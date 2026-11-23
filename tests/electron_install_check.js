@@ -76,8 +76,8 @@ const api = async (m, u, tok, body, raw) => {
     // ---------- 自动更新：从这台服务器 ----------
     const s0 = await page.evaluate(() => window.vfNative.checkForUpdates());
     ok('服务器上没放更新：检查更新报"没有找到"一类的错误（不崩）', s0.status === 'error' || s0.status === 'latest', s0);
-    const yml = ['version: 99.0.0', 'files:', '  - url: HoneyVF-Setup-99.0.0.exe', '    sha512: ' + 'A'.repeat(86) + '==', '    size: 1024',
-      'path: HoneyVF-Setup-99.0.0.exe', 'sha512: ' + 'A'.repeat(86) + '==', ''].join('\n');
+    const yml = ['version: 99.0.0', 'files:', '  - url: SimFactory-Setup-99.0.0.exe', '    sha512: ' + 'A'.repeat(86) + '==', '    size: 1024',
+      'path: SimFactory-Setup-99.0.0.exe', 'sha512: ' + 'A'.repeat(86) + '==', ''].join('\n');
     await api('PUT', '/api/admin/client-update/latest.yml', admin, null, Buffer.from(yml));
     const s1 = await page.evaluate(() => window.vfNative.checkForUpdates());
     ok('服务器放了 99.0.0：装好的客户端发现新版本', s1.status === 'available' && s1.version === '99.0.0' && s1.url === SV + '/api/client/update/', s1);

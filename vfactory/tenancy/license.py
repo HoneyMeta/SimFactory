@@ -43,7 +43,7 @@ def path():
 def verify(doc, keys=None, today=None):
     """→ (payload, '') 或 (None, 原因)。不看到期（到期由 status() 判断，到期的授权仍然能看到内容）。"""
     if not isinstance(doc, dict) or doc.get('format') != FORMAT:
-        return None, _tr('不是蜂元虚拟工厂的授权文件')
+        return None, _tr('不是智能仿真工厂的授权文件')
     if doc.get('alg') != 'ed25519':
         return None, _tr('授权文件的签名算法不对')
     keys = trusted() if keys is None else keys

@@ -1,4 +1,4 @@
-// UI language (vue-i18n). Same setup as HoneyMOM (web/src/i18n/index.ts there):
+// UI language (vue-i18n). Same setup as SmartMOM (web/src/i18n/index.ts there):
 // - Default: a stored choice (localStorage vf_lang, or ?lang=en|zh-CN on any page URL, which is stored), else the browser language
 //   (zh* -> zh-CN, otherwise English).
 // - Messages live in ../locales/{en,zh-CN}.json, namespaced per page/component ("workbench.runToHere").

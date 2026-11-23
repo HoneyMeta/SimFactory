@@ -1,4 +1,4 @@
-/* HoneyFactory global styles. Light theme only since 5.0.1: shared tokens and utilities live in design/tokens.css and design/base.css (shared with HoneyMOM); only HoneyFactory-specific styles belong here. */
+/* SimFactory global styles. Light theme only since 5.0.1: shared tokens and utilities live in design/tokens.css and design/base.css (shared with SmartMOM); only SimFactory-specific styles belong here. */
 body { font-size: var(--hm-fs-sm); }
 
 /* ---- Simulation status pills (Executing / Idle / Stopped …; same five status colors as MES) ---- */

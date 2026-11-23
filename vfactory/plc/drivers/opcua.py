@@ -1,9 +1,9 @@
 """OPC UA 外接驱动。
 
-opcua_server：在虚拟工厂自己的 OPC UA 服务器（和工厂点位同一个端口）上发布本单元 I/O：
+opcua_server：在智能仿真工厂自己的 OPC UA 服务器（和工厂点位同一个端口）上发布本单元 I/O：
     NodeId ns=<idx>;s=<工厂>/<单元>/PLC/Inputs/<名称>（传感器，外部只读）
            ns=<idx>;s=<工厂>/<单元>/PLC/Outputs/<名称>（执行器，外部 PLC 写）
-opcua：虚拟工厂当客户端连外部 OPC UA 服务器（CODESYS、PLCSIM Advanced、TwinCAT…），mapping 里每个 I/O 填 NodeId。
+opcua：智能仿真工厂当客户端连外部 OPC UA 服务器（CODESYS、PLCSIM Advanced、TwinCAT…），mapping 里每个 I/O 填 NodeId。
 """
 from ...i18n import _tr
 import asyncio
@@ -31,7 +31,7 @@ class OpcUaServerDriver:
         self.ext, self.ctx = ext, ctx or {}
         hub = getattr(self.ctx.get('mgr'), 'opcua', None)
         if hub is None:
-            raise RuntimeError(_tr('虚拟工厂的 OPC UA 服务器没有启动'))
+            raise RuntimeError(_tr('智能仿真工厂的 OPC UA 服务器没有启动'))
         self.hub = hub
         self.pid, self.bid = self.ctx.get('pid', 'plant'), self.ctx.get('bid', 'cell')
         self.nodes_in, self.nodes_out = [], []

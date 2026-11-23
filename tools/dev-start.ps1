@@ -26,7 +26,7 @@ if (-not $NoServer) {
   if (Listening $ServerPort) { Write-Host "服务端已经在运行：http://localhost:$ServerPort" }
   else {
     Write-Host '启动服务端（新窗口，关掉窗口就停）…'
-    Start-Process cmd -ArgumentList '/k', "title 服务端 VirtualFactory :$ServerPort & cd /d `"$root`" & `"$py`" -m vfactory serve --http $ServerPort" -WorkingDirectory $root
+    Start-Process cmd -ArgumentList '/k', "title 服务端 SimFactory :$ServerPort & cd /d `"$root`" & `"$py`" -m vfactory serve --http $ServerPort" -WorkingDirectory $root
     if (-not (WaitPort $ServerPort 180)) { Write-Host '服务端 3 分钟内没起来，请看它的窗口' -ForegroundColor Yellow }
   }
   Start-Process "http://localhost:$ServerPort"

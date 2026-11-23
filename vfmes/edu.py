@@ -1,16 +1,16 @@
-"""蜂元教学 MES 的教学部分：蜂元虚拟工厂客户端在本机按需启动它（vfactory/mes/sidecar.py），只接一座本机工厂。
+"""蜂元教学 MES 的教学部分：智能仿真工厂客户端在本机按需启动它（vfactory/mes/sidecar.py），只接一座本机工厂。
 
 - 单用户：本机学员账号 learner（管理员权限，不用密码，客户端用一次性登录票自动登录），其他账号一律停用；只监听 127.0.0.1。
-- 不接外部系统：只接本机的虚拟工厂（数据源和接口地址由客户端用环境变量给定），第一次启动自动"从虚拟工厂导入"。
+- 不接外部系统：只接本机的虚拟工厂（数据源和接口地址由客户端用环境变量给定），第一次启动自动"从智能仿真工厂导入"。
 - 数据放在客户端的数据目录（HM_DATA，每个工厂一份）。
 - 给客户端和教学评分用的接口：/api/edu/*（客户端用 HM_EDU_KEY 调用），评分取数是声明式检查（见 QUERIES）。
 
-环境变量（由虚拟工厂客户端 vfactory/mes/sidecar.py 设置）：
-  HM_DATA              数据目录（mes.db、secret.key）；不给时用 <虚拟工厂目录>/data/mes-dev
+环境变量（由智能仿真工厂客户端 vfactory/mes/sidecar.py 设置）：
+  HM_DATA              数据目录（mes.db、secret.key）；不给时用 <智能仿真工厂目录>/data/mes-dev
   HM_EDU_KEY           客户端专用钥匙（x-hm-key 请求头）：换一次性登录票、查状态、评分取数
   HM_PLANT / HM_PLANT_NAME   虚拟工厂里的工厂编号 / 名称
-  HM_VF_HTTP           虚拟工厂接口地址，如 http://127.0.0.1:52011/api/p/local-xxx
-  HM_VF_TOKEN          虚拟工厂会话令牌（导入设备、取刀具数据用）
+  HM_VF_HTTP           智能仿真工厂接口地址，如 http://127.0.0.1:52011/api/p/local-xxx
+  HM_VF_TOKEN          智能仿真工厂会话令牌（导入设备、取刀具数据用）
   HM_MQTT              虚拟工厂 MQTT 地址，如 mqtt://127.0.0.1:52012
   HM_USER_NAME         学员显示名（默认"学员"）
   HM_WATCH_PID         客户端本地服务的进程号：它没了 MES 跟着退出
@@ -41,7 +41,7 @@ def env(k, default=''):
 
 
 def source_info() -> dict:
-    """这个进程跑的是哪一份代码：vfmes 包所在目录；有没有混进别的 MES 包（旧的 honeymes）。客户端测试用来确认 MES 来自虚拟工厂目录。"""
+    """这个进程跑的是哪一份代码：vfmes 包所在目录；有没有混进别的 MES 包（旧的 honeymes）。客户端测试用来确认 MES 来自智能仿真工厂目录。"""
     foreign = [p for p in sys.path if p and ('honeymes' in p.lower() or os.path.isfile(os.path.join(p, 'honeymes', '__init__.py')))]
     return {'source': PKG_DIR, 'honeymes_loaded': any(m == 'honeymes' or m.startswith('honeymes.') for m in sys.modules),
             'honeymes_paths': foreign}
@@ -63,18 +63,18 @@ def seed(c):
     pid, pname = env('HM_PLANT'), env('HM_PLANT_NAME')
     ds = db.get(c, 'datasource', code='VF')
     # 只接客户端给的本机虚拟工厂；没给 MQTT 地址就不采集（不去连默认的 1883）
-    row = {'enabled': bool(env('HM_MQTT')), 'remark': _tr('本机虚拟工厂（客户端自动配置）')}
+    row = {'enabled': bool(env('HM_MQTT')), 'remark': _tr('本机智能仿真工厂（客户端自动配置）')}
     if env('HM_MQTT'):
         row['endpoint'] = env('HM_MQTT')
     if pid:
         row['prefix'] = f'vfactory/{pid}/'
-        row['name'] = _tr('虚拟工厂（{v}）', v=pname or pid)
+        row['name'] = _tr('智能仿真工厂（{v}）', v=pname or pid)
     if ds:
         db.update(c, 'datasource', ds['id'], row, raw=True)
     if env('HM_VF_HTTP'):
-        db.set_setting(c, 'vf_http', env('HM_VF_HTTP').rstrip('/'), _tr('虚拟工厂接口地址'))
+        db.set_setting(c, 'vf_http', env('HM_VF_HTTP').rstrip('/'), _tr('智能仿真工厂接口地址'))
     if env('HM_VF_TOKEN'):
-        db.set_setting(c, 'vf_token', env('HM_VF_TOKEN'), _tr('虚拟工厂会话令牌（客户端每次启动时更新）'))
+        db.set_setting(c, 'vf_token', env('HM_VF_TOKEN'), _tr('智能仿真工厂会话令牌（客户端每次启动时更新）'))
     db.set_setting(c, 'company', pname or _tr('教学工厂'), _tr('公司名称'))
     db.set_setting(c, 'edu', '1', _tr('蜂元教学 MES'))
 
@@ -86,7 +86,7 @@ def edu_user():
 
 # ---------------- 自动导入、跟随客户端退出 ----------------
 async def auto_import():
-    """第一次启动（还没有设备）时自动从虚拟工厂导入设备、产线、点表、刀具；虚拟工厂还没就绪就每 3 秒再试，最多 2 分钟。"""
+    """第一次启动（还没有设备）时自动从智能仿真工厂导入设备、产线、点表、刀具；虚拟工厂还没就绪就每 3 秒再试，最多 2 分钟。"""
     from . import db
     from .collector import import_vf
     loop = asyncio.get_running_loop()
@@ -107,10 +107,10 @@ async def auto_import():
         try:
             r = await loop.run_in_executor(None, go)
             STATE['import'], STATE['imported_at'] = 'ok', time.time()
-            log.info(_tr('从虚拟工厂导入：%s'), r.get('msg'))
+            log.info(_tr('从智能仿真工厂导入：%s'), r.get('msg'))
             return
         except Exception as e:                     # noqa: BLE001  虚拟工厂还没起来
-            STATE['import'] = _tr('等待虚拟工厂：{getattr}', getattr=getattr(e, "detail", e))
+            STATE['import'] = _tr('等待智能仿真工厂：{getattr}', getattr=getattr(e, "detail", e))
             await asyncio.sleep(3 if i < 20 else 6)
 
 
@@ -155,7 +155,7 @@ def _key_ok(request: Request) -> bool:
 
 def need_key(request: Request):
     if not _key_ok(request):
-        raise HTTPException(403, _tr('只有虚拟工厂客户端能调用'))
+        raise HTTPException(403, _tr('只有智能仿真工厂客户端能调用'))
 
 
 def _user_or_key(request: Request):
@@ -191,7 +191,7 @@ def session(request: Request, body: dict = Body(...)):
         raise HTTPException(403, _tr('只允许本机访问'))
     t = str(body.get('ticket') or '')
     if not t or _tickets.pop(t, 0) < time.time():
-        raise HTTPException(401, _tr('登录票无效或已用过：请在虚拟工厂里重新打开 MES'))
+        raise HTTPException(401, _tr('登录票无效或已用过：请在智能仿真工厂里重新打开 MES'))
     u = edu_user()
     return {'token': make_token(u, hours=24), 'user': {'username': u['username'], 'name': u['name'], 'roles': u['roles']}}
 
@@ -213,7 +213,7 @@ def status(request: Request):
 
 @router.post('/api/edu/import')
 def reimport(request: Request):
-    """客户端：重新从虚拟工厂导入（工厂改了设备之后）。"""
+    """客户端：重新从智能仿真工厂导入（工厂改了设备之后）。"""
     need_key(request)
     from . import db
     from .collector import import_vf

@@ -1,4 +1,4 @@
-/* Model Editor (Workbench): light theme only since 5.0.1, sharing HoneyMOM design tokens (--hm-* in design/tokens.css).
+/* Model Editor (Workbench): light theme only since 5.0.1, sharing SmartMOM design tokens (--hm-* in design/tokens.css).
    Short variables here are internal Workbench aliases; components still use var(--bg0), etc., all mapped to --hm-* tokens. */
 .ed {
   --bg0: var(--hm-canvas);            /* Canvas (background for 3D / floor plan / flow / architecture views) */

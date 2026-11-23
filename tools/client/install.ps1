@@ -1,11 +1,11 @@
-﻿# 蜂元虚拟工厂 客户端安装脚本（IExpress 自解压安装包解出 payload.zip + 本文件后运行；不需要管理员权限）。
+﻿# 智能仿真工厂 客户端安装脚本（IExpress 自解压安装包解出 payload.zip + 本文件后运行；不需要管理员权限）。
 #   安装到 %LOCALAPPDATA%\Programs\HoneyVF\<版本>\，建开始菜单和桌面快捷方式，注册 .vfhw（作业包）文件关联，写"应用和功能"里的卸载项。
 #   测试 / 静默：环境变量 VF_INSTALL_ROOT=<安装根目录>、VF_INSTALL_QUIET=1（不弹窗、装完不启动）。
 param([string]$InstallRoot = $env:VF_INSTALL_ROOT, [switch]$Quiet)
 $ErrorActionPreference = 'Stop'
 if ($env:VF_INSTALL_QUIET -eq '1') { $Quiet = $true }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.IO.Compression, System.IO.Compression.FileSystem
-$Product = '蜂元虚拟工厂'
+$Product = '智能仿真工厂'
 $Publisher = '蜂元科技（郑州）有限责任公司'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ver = (Get-Content -LiteralPath (Join-Path $here 'version.txt') -TotalCount 1).Trim()

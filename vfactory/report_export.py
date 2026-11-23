@@ -593,7 +593,7 @@ def build_docx(d, image, template=None):
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(_tr('工厂：{plant}\u3000产品：{v}\n仿真时间（模型里的时钟）：{sim_time}\u3000统计区间（仿真时间）：{window}\n导出时间（北京时间）：{exported}{v2}\u3000蜂元虚拟工厂', plant=d['plant'], v=d['product'] or '—', sim_time=d['sim_time'], window=d['window'], exported=d['exported'], v2=_tr('\u3000编制：') + d['author'] if d['author'] else ''))
+    r = p.add_run(_tr('工厂：{plant}\u3000产品：{v}\n仿真时间（模型里的时钟）：{sim_time}\u3000统计区间（仿真时间）：{window}\n导出时间（北京时间）：{exported}{v2}\u3000智能仿真工厂', plant=d['plant'], v=d['product'] or '—', sim_time=d['sim_time'], window=d['window'], exported=d['exported'], v2=_tr('\u3000编制：') + d['author'] if d['author'] else ''))
     r.font.size = Pt(9)
     r.font.color.rgb = RGBColor(0x66, 0x70, 0x7a)
     n = 0
@@ -743,7 +743,7 @@ def build_pptx(d, image, template=None):
         bar.line.fill.background()
         txt(s, Inches(0.5), Inches(0.15), Inches(12), Inches(0.7), title, 26, True, RGBColor(0xFF, 0xFF, 0xFF))
         txt(s, Inches(0.5), H - Inches(0.45), Inches(12.3), Inches(0.35),
-            _tr('{plant} · 统计区间（仿真时间）{v} — {to} · 导出（北京时间）{exported} · 蜂元虚拟工厂', plant=d['plant'], v=d['from'], to=d['to'], exported=d['exported']), 10, color=RGBColor(0x88, 0x90, 0x98))
+            _tr('{plant} · 统计区间（仿真时间）{v} — {to} · 导出（北京时间）{exported} · 智能仿真工厂', plant=d['plant'], v=d['from'], to=d['to'], exported=d['exported']), 10, color=RGBColor(0x88, 0x90, 0x98))
         return s
 
     def picture(s, png, x, y, maxw, maxh):

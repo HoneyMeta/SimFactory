@@ -6,8 +6,8 @@
   1. 只认本机工厂；同一时间只跑一个 MES（换工厂时先停掉上一个）。
   2. 给这个工厂打开协议（Manager.enable_proto：总开关不动，只这一个工厂挂 OPC UA / Modbus / MQTT，端口被占就换空闲端口）。
   3. 起 MES 子进程：同一个 Python（安装包里的精简运行时）跑 vfmes，监听 127.0.0.1 的空闲端口，数据在 <数据目录>\\mes\\<工厂>\\，
-     数据源指向这个工厂的 MQTT，第一次启动自动"从虚拟工厂导入"设备和点表（用当前账号的本机会话令牌读工厂接口）。
-  4. 5.0.1 起 MES 的页面就在虚拟工厂自己的网页里（web/src/mes/，路径 /mes/...），不再内嵌 MES 的网页。
+     数据源指向这个工厂的 MQTT，第一次启动自动"从智能仿真工厂导入"设备和点表（用当前账号的本机会话令牌读工厂接口）。
+  4. 5.0.1 起 MES 的页面就在智能仿真工厂自己的网页里（web/src/mes/，路径 /mes/...），不再内嵌 MES 的网页。
      网页只和本地服务说话：/api/mes/<路径> 由这里转发到 MES 的 /api/<路径>（register 里的 mes_proxy）。
      MES 的钥匙（x-hm-key）和本机学员的会话令牌只在本地服务里：钥匙 → 一次性登录票 → /api/edu/session 换会话令牌，
      转发时带 Authorization: Bearer <令牌>（401 就重新换一次）。网页拿不到钥匙和令牌。
@@ -37,7 +37,7 @@ log = logging.getLogger('vfactory.mes')
 IDLE_MIN = 30                       # 默认空闲多少分钟自动停止（设置里 mes_idle_min 可改，0 = 不自动停）
 START_TIMEOUT = 90
 MES_KINDS = {'furnace', 'treatment', 'sand', 'molding', 'cooling', 'shotblast', 'cnc', 'deburr', 'inspection', 'warehouse', 'receiving'}
-# 子进程入口：把虚拟工厂目录（vfmes 包所在）放在 sys.path 最前面（精简运行时的 ._pth 不认 PYTHONPATH），
+# 子进程入口：把智能仿真工厂目录（vfmes 包所在）放在 sys.path 最前面（精简运行时的 ._pth 不认 PYTHONPATH），
 # 并去掉别处带 vfmes / honeymes 包的目录（开发机的 ._pth 里可能有旧的 HoneyMES 仓库），保证用的是这一份
 BOOT = ("import os, sys; r = os.path.abspath(sys.argv[1]); "
         "sys.path = [r] + [p for p in sys.path if p and os.path.normcase(os.path.abspath(p)) != os.path.normcase(r) "
@@ -46,8 +46,8 @@ BOOT = ("import os, sys; r = os.path.abspath(sys.argv[1]); "
 
 
 def mes_source():
-    """蜂元教学 MES 的位置：虚拟工厂目录本身（开发时是仓库根目录，安装包里是 resources\\vf）。要有 vfmes 包（安装包里默认带上，-NoMes 时不带）。
-    5.0.1 起 MES 的页面在虚拟工厂自己的网页里（web/src/mes/），不再需要 web-mes\\dist。缺了返回 ''。"""
+    """蜂元教学 MES 的位置：智能仿真工厂目录本身（开发时是仓库根目录，安装包里是 resources\\vf）。要有 vfmes 包（安装包里默认带上，-NoMes 时不带）。
+    5.0.1 起 MES 的页面在智能仿真工厂自己的网页里（web/src/mes/），不再需要 web-mes\\dist。缺了返回 ''。"""
     ok = os.path.isfile(os.path.join(paths.APP, 'vfmes', '__main__.py'))
     return os.path.abspath(paths.APP) if ok else ''
 
@@ -166,7 +166,7 @@ class MesSidecar:
                 await self._stop(_tr('换到另一个工厂'))
             src = mes_source()
             if not src:
-                raise HTTPException(400, _tr('这个客户端没有带蜂元教学 MES（虚拟工厂目录里没有 vfmes 包：打包时用了 -NoMes）'))
+                raise HTTPException(400, _tr('这个客户端没有带蜂元教学 MES（智能仿真工厂目录里没有 vfmes 包：打包时用了 -NoMes）'))
             self.state, self.pid, self.error, self.stopped_why = 'starting', pid, '', ''
             rt = m.get(pid)
             self.plant_name = rt.plant.name

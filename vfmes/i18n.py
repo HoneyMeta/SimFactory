@@ -1,4 +1,4 @@
-"""Teaching MES i18n: the same language rules and catalogue as the Virtual Factory (vfactory/i18n.py, vfactory/locale/en.json).
+"""Teaching MES i18n: the same language rules and catalogue as SimFactory (vfactory/i18n.py, vfactory/locale/en.json).
 
 The MES runs as a separate process started by the desktop client; it inherits VF_LANG, and the client forwards the page's
 `X-Lang` header with every proxied request (vfactory/mes/sidecar.py).

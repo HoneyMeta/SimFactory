@@ -298,7 +298,7 @@ onUnmounted(() => { removeEventListener('vf:assistant-ask', onAsk); removeEventL
 </script>
 
 <style>
-/* 5.0.1: match HoneyMOM's AI button / panel (white pill + cyan→blue→purple gradient border and star icon; white panel with thin border, cobalt-blue primary action) */
+/* 5.0.1: match SmartMOM's AI button / panel (white pill + cyan→blue→purple gradient border and star icon; white panel with thin border, cobalt-blue primary action) */
 .aid-root { position: fixed; right: 22px; bottom: 22px; z-index: 2000; font-size: var(--hm-fs-sm); }
 .aid-root.wb { bottom: 34px; }
 .aid-pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; border-radius: var(--hm-r-pill); cursor: pointer; font: inherit; font-weight: 700; font-size: 12.5px; letter-spacing: .06em;

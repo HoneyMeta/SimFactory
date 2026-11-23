@@ -1,4 +1,4 @@
-﻿; 蜂元虚拟工厂 NSIS 安装包的补充脚本（electron-builder 的 nsis.include）。
+﻿; 智能仿真工厂 NSIS 安装包的补充脚本（electron-builder 的 nsis.include）。
 ; 卸载时多一页"卸载选项"：默认保留数据目录（%LOCALAPPDATA%\HoneyVF：工厂、作业、PLC 程序、设置），勾选"同时删除数据"才删。
 ; 静默卸载（/S）和自动更新时卸载旧版本都不会删数据。另外卸载时删掉运行时注册的 vfactory:// 链接。
 ; 这个文件要存成带 BOM 的 UTF-8（NSIS 才认中文）。

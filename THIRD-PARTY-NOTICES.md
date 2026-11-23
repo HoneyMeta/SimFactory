@@ -1,6 +1,6 @@
 # Third-party notices
 
-HoneyFactory, Copyright (C) 2026 蜂元科技（郑州）有限责任公司 (HoneyMeta Technology (Zhengzhou) Co., Ltd.), is licensed
+SimFactory, Copyright (C) 2026 蜂元科技（郑州）有限责任公司 (HoneyMeta Technology (Zhengzhou) Co., Ltd.), is licensed
 under AGPL-3.0-or-later (see [LICENSE](LICENSE)). It builds on the open-source projects and assets listed below. Each
 component is licensed under its own terms; the license texts are included in the respective packages (Python wheels,
 npm packages), next to the bundled files in this repository, and, for the Docker image and the desktop client, in the
@@ -61,12 +61,12 @@ From `requirements.txt`; the teaching MES additionally needs `tools/client/mes-r
 | cryptography | Ed25519 signatures for licence files and course packages | Apache-2.0 OR BSD-3-Clause |
 | SQLAlchemy (teaching MES only) | database access of `vfmes/` | MIT |
 
-asyncua is used unmodified as a separately installed library, as the LGPL permits. If you distribute HoneyFactory,
+asyncua is used unmodified as a separately installed library, as the LGPL permits. If you distribute SimFactory,
 including under a commercial license or inside the desktop client's bundled Python runtime, keep it replaceable (as an
 installed package, not merged into other code) and include its license text.
 
-No dependency of HoneyFactory is under the AGPL, the GPL (other than the GCC runtime under its library exception) or a
-license that restricts commercial use, so the HoneyFactory commercial license needs no additional third-party
+No dependency of SimFactory is under the AGPL, the GPL (other than the GCC runtime under its library exception) or a
+license that restricts commercial use, so the SimFactory commercial license needs no additional third-party
 commercial license.
 
 ## Web UI dependencies
@@ -101,7 +101,7 @@ Build tools (not part of the shipped UI): Vite (MIT), @vitejs/plugin-vue (MIT), 
 The Kenney assets (https://www.kenney.nl) are in the public domain under CC0; we credit Kenney with thanks, as the
 author asks (not required). Foundry equipment, CNC machines and AGVs are generated procedurally in code. Logos,
 illustrations and course covers under `web/public/brand/`, `web/public/art/` and `docs/brand/` were made for
-HoneyFactory and are part of it; the names and logos "HoneyMeta" and "HoneyFactory" identify the copyright holder's
+SimFactory and are part of it; the names and logos "HoneyMeta" and "SimFactory" identify the copyright holder's
 products (see [NOTICE](NOTICE)).
 
 ## Desktop client
@@ -121,7 +121,7 @@ The client also bundles the Python packages listed above (and SQLAlchemy for the
 
 | Image | Used for | License |
 |---|---|---|
-| `python:3.12-slim-trixie` | runtime base of the HoneyFactory image (Debian packages under their own licenses; Python under the PSF License) | various |
+| `python:3.12-slim-trixie` | runtime base of the SimFactory image (Debian packages under their own licenses; Python under the PSF License) | various |
 | `node:22-bookworm-slim` | build stage for the web UI only, not part of the final image | various |
 
 Debian packages added to the runtime image: `fonts-wqy-microhei` (WenQuanYi Micro Hei, Apache-2.0 or GPL-3.0 with font
@@ -131,4 +131,4 @@ embedding exception; used to draw CJK text in report charts), `tzdata` (public d
 
 The demo plant `foundry-housing` (a ductile-iron steering-housing foundry with machining), its products, orders,
 workers and process data, the plant templates, the courses and the demo class are fictional. They are part of
-HoneyFactory and licensed under AGPL-3.0-or-later.
+SimFactory and licensed under AGPL-3.0-or-later.

@@ -1,7 +1,7 @@
 """客户端（Electron）自动更新的下载源：服务器把新版安装包放在 data/client-updates/，客户端连着哪台服务器就从哪台更新（设计 4.5）。
 
     GET  /api/client/update/latest.yml          electron-updater（generic 提供方）读的版本说明：version、path、sha512、size
-    GET  /api/client/update/<文件>               安装包（HoneyVF-Setup-<版本>.exe）和 .blockmap（增量下载用）
+    GET  /api/client/update/<文件>               安装包（SimFactory-Setup-<版本>.exe）和 .blockmap（增量下载用）
     GET  /api/admin/client-update               管理员：现在放着哪些文件、对外的版本号
     PUT  /api/admin/client-update/<文件>         管理员：上传一个文件（请求体就是文件内容）。先传安装包和 .blockmap，最后传 latest.yml
     DELETE /api/admin/client-update/<文件>       管理员：删掉一个文件

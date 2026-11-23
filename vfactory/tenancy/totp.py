@@ -45,7 +45,7 @@ def verify(secret, code, last_counter=0, window=1, t=None):
     return None
 
 
-def otpauth_uri(secret, account, issuer='HoneyVF Ops'):
+def otpauth_uri(secret, account, issuer='SimFactory Ops'):
     label = urllib.parse.quote(f'{issuer}:{account}')
     return f'otpauth://totp/{label}?secret={secret}&issuer={urllib.parse.quote(issuer)}&algorithm=SHA1&digits={DIGITS}&period={STEP}'
 

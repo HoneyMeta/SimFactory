@@ -1,5 +1,5 @@
-// Design system entry (5.0.1: ported from HoneyMOM's web/src/design, sharing light-theme tokens, components, and chart themes). app.use(installDesign) in main.ts globally registers Hm* components.
-// HoneyFactory has no "Hand off to AI" selection layer: register v-ai / v-ai-rows as no-op directives so ported HoneyMOM pages and HmKpi work unchanged.
+// Design system entry (5.0.1: ported from SmartMOM's web/src/design, sharing light-theme tokens, components, and chart themes). app.use(installDesign) in main.ts globally registers Hm* components.
+// SimFactory has no "Hand off to AI" selection layer: register v-ai / v-ai-rows as no-op directives so ported SmartMOM pages and HmKpi work unchanged.
 import type { App, Directive } from 'vue';
 import HmAutoScroll from './components/HmAutoScroll.vue';
 import HmCard from './components/HmCard.vue';

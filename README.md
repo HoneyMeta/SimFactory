@@ -1,11 +1,13 @@
-# HoneyFactory
+# SimFactory
+
+> Formerly **HoneyFactory**: renamed to SimFactory; see [CHANGELOG.md](CHANGELOG.md) for what was kept for compatibility.
 
 **English** | [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/HoneyMeta/HoneyFactory/actions/workflows/ci.yml/badge.svg)](https://github.com/HoneyMeta/HoneyFactory/actions/workflows/ci.yml)
+[![CI](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml/badge.svg)](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
-HoneyFactory is an open-source virtual factory. It simulates a plant from process models (melting, moulding, machining,
+SimFactory is an open-source virtual factory. It simulates a plant from process models (melting, moulding, machining,
 inspection, conveyors, robots, AGVs, people) and publishes every signal over real OPC UA, Modbus TCP and MQTT servers,
 so MES, SCADA, data platforms and AI algorithms can be developed and tested against it as if it were a real plant. A
 browser workbench edits the plant in 3D, on a floor plan, as a flow chart and as a control and network architecture;
@@ -24,9 +26,12 @@ What makes the data useful for testing:
 - **Ground truth.** The full genealogy and the true defects of every part are recorded, so you can score an AI
   algorithm or an MES against what really happened.
 
-It pairs with [HoneyMOM](https://github.com/HoneyMeta/HoneyMOM), the open-source MOM/MES from the same team: HoneyMOM
-onboards a HoneyFactory plant from its standard delivery package and consumes its `_mes` MQTT topics.
+It pairs with [SmartMOM](https://github.com/HoneyMeta/SmartMOM), the open-source MOM/MES from the same team: SmartMOM
+onboards a SimFactory plant from its standard delivery package and consumes its `_mes` MQTT topics. In a SmartMOM
+checkout, `docker compose --profile factory up` runs this image (`ghcr.io/honeymeta/simfactory`) with the demo plant
+as SmartMOM's live data source.
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
@@ -36,6 +41,19 @@ onboards a HoneyFactory plant from its standard delivery package and consumes it
 - [Roadmap](#roadmap)
 - [License](#license)
 - [Contributing](#contributing)
+
+## Screenshots
+
+Demo plant: a fictional ductile-iron foundry with machining.
+
+| | |
+|---|---|
+| ![3D view of the running demo plant in the workbench](docs/images/workbench-3d.webp) | ![Floor plan view of the demo plant](docs/images/floor-plan.webp) |
+| Workbench, 3D view: the demo plant running, with live state labels on stations, operators and AGVs | Floor plan view: zones, equipment, material flow links and the control cell |
+| ![Soft PLC ladder diagram editor with online monitoring](docs/images/soft-plc-ladder.webp) | ![Signals page with OPC UA, Modbus TCP and MQTT addresses and a tag trend](docs/images/signals.webp) |
+| Soft PLC: ladder diagram of the sorting cell with online monitoring, next to the I/O monitor | Signals: OPC UA, Modbus TCP and MQTT endpoints, the tag browser, one tag's addresses and trend, connected clients |
+| ![Student sandbox with a graded PLC lesson](docs/images/teaching-sandbox.webp) | ![Run report with KPIs, conclusions, hourly throughput and bottleneck](docs/images/run-report.webp) |
+| Teaching: a student's sandbox for a PLC lesson, graded automatically, with the operator panel and run log | Run report: KPIs, generated conclusions, hourly throughput and bottleneck analysis |
 
 ## Features
 
@@ -94,7 +112,7 @@ onboards a HoneyFactory plant from its standard delivery package and consumes it
 - Network model: link, switch and gateway faults act on all three protocols along the path device → gateway; gateways
   buffer MES reports while a link is down.
 - **Standard delivery package** (`points.xlsx` point table, `layout.dxf` floor plan, `*.glb` 3D models, README), the
-  same format HoneyMOM's onboarding reads, and a **raw-site mode** that renames tags the way a real integrator would
+  same format SmartMOM's onboarding reads, and a **raw-site mode** that renames tags the way a real integrator would
   (`S7.PLC2.DB10.DBD4`) to test AI-assisted tag mapping against an answer key.
 - Test scripts (step tables with assertions over REST, OPC UA and MQTT) in the UI or headless with JUnit output for CI.
 - API tokens with scopes, plant restriction, expiry and IP allow-list; OpenAPI documentation at `/docs` and `/redoc`.
@@ -124,8 +142,8 @@ onboards a HoneyFactory plant from its standard delivery package and consumes it
 Requires Docker with Compose v2.
 
 ```bash
-git clone https://github.com/HoneyMeta/HoneyFactory.git
-cd HoneyFactory
+git clone https://github.com/HoneyMeta/SimFactory.git
+cd SimFactory
 docker compose up
 ```
 
@@ -171,7 +189,7 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 
 ## Configuration
 
-HoneyFactory reads environment variables at start-up. The most used ones:
+SimFactory reads environment variables at start-up. The most used ones:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -205,7 +223,7 @@ VF_LLM_MODEL=your-model-name
 or by copying `config/llm.example.json` to `config/llm.local.json` (in the data directory, git-ignored) and filling it
 in. Environment variables take precedence over the file.
 
-HoneyFactory ships with no model endpoint, model name or key, and no keys are stored in the repository. AI stays off
+SimFactory ships with no model endpoint, model name or key, and no keys are stored in the repository. AI stays off
 until all three values are configured; the tutor then falls back to the built-in hints. Model changes proposed by the
 assistant are tried on a copy first and applied only after you confirm them. When a model is configured, prompts that
 contain model data, plant data and student answers are sent to that endpoint. Desktop clients without their own
@@ -228,10 +246,10 @@ Payloads, gateways, faults, protocol settings and test scripts: [docs/protocols.
 
 ```
   Browser (Vue 3 + three.js)            Windows desktop client (Electron)       MES / SCADA / AI clients
-  workbench, signal centre, courses     same UI, local server, offline work     (HoneyMOM, UaExpert, Node-RED ...)
+  workbench, signal centre, courses     same UI, local server, offline work     (SmartMOM, UaExpert, Node-RED ...)
               │ HTTP /api, WebSocket /ws          │ /api proxy, homework              │ OPC UA / Modbus / MQTT
  ┌────────────┴───────────────────────────────────┴───────────────────────────────────┴──────────┐
- │ HoneyFactory: one Python process (FastAPI)                                                      │
+ │ SimFactory: one Python process (FastAPI)                                                      │
  │   plants: simulation kernel + process models + control cells + soft PLC + network model         │
  │   protocol servers: OPC UA (asyncua), Modbus TCP (pymodbus), MQTT broker (amqtt)                │
  │   workbench API · run control · analysis · experiments · reports · delivery package             │
@@ -272,10 +290,10 @@ Possible next steps, not commitments; discussion and contributions are welcome i
 
 Copyright (C) 2026 蜂元科技（郑州）有限责任公司 (HoneyMeta Technology (Zhengzhou) Co., Ltd.)
 
-HoneyFactory is licensed under the **GNU Affero General Public License v3.0 or later** ([LICENSE](LICENSE)). If you
+SimFactory is licensed under the **GNU Affero General Public License v3.0 or later** ([LICENSE](LICENSE)). If you
 run a modified version for users over a network, the AGPL requires you to offer them its source code.
 
-A **commercial license** is available for organisations that want to use HoneyFactory without the AGPL obligations, for
+A **commercial license** is available for organisations that want to use SimFactory without the AGPL obligations, for
 example in a proprietary training product or a hosted service, and it can include support with an SLA. See
 [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md) or contact dev@honeymeta.com, https://www.honeymeta.com.
 
@@ -288,4 +306,4 @@ Bug reports, fixes, translations, process models, plant templates and courses ar
 request. Please follow the [code of conduct](CODE_OF_CONDUCT.md) and report security problems privately as described in
 [SECURITY.md](SECURITY.md).
 
-Main repository: https://github.com/HoneyMeta/HoneyFactory. Read-only mirrors on Gitee and GitCode.
+Main repository: https://github.com/HoneyMeta/SimFactory. Read-only mirrors on Gitee and GitCode.

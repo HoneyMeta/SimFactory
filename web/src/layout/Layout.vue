@@ -1,10 +1,10 @@
 <template>
-  <!-- 5.0.1 Shell: same light theme as HoneyMOM (glass sidebar + top command bar + main-area breadcrumbs; see design/README.md). Light theme only. -->
+  <!-- 5.0.1 Shell: same light theme as SmartMOM (glass sidebar + top command bar + main-area breadcrumbs; see design/README.md). Light theme only. -->
   <el-container class="shell">
     <el-aside :width="sideW" class="side" :class="{ collapsed }">
       <div class="brand" data-k="brand" @click="router.push(startPrefs.showWelcome || stu ? '/welcome' : '/')">
         <img :src="markUrl()" :alt="$t('common.honey')" />
-        <div v-if="!collapsed" class="bt"><b>{{ $t('common.honeyfactory') }}</b><small>{{ $t('layout.industrialDigitalTwinSimulationPlatf') }}</small></div>
+        <div v-if="!collapsed" class="bt"><b>{{ $t('common.simfactory') }}</b><small>{{ $t('layout.industrialDigitalTwinSimulationPlatf') }}</small></div>
       </div>
       <el-scrollbar class="scroll">
         <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" :default-openeds="openeds" @select="go" @open="onOpen">
@@ -165,7 +165,7 @@ function onHelp(c: string) {
 }
 const pageName = computed(() => PLANT_MENU.find((m) => m[0] === sub.value)?.[1] || SYS_MENU.find((m) => m[0] === route.path)?.[1] || (route.path === '/settings' ? $t('common.settings') : route.path === '/welcome' ? $t('common.start')
   : route.path === '/progress' ? $t('common.classProgress') : ''));
-// Breadcrumbs (top row of the main area, as in HoneyMOM)
+// Breadcrumbs (top row of the main area, as in SmartMOM)
 const crumbs = computed(() => {
   const p = route.path;
   if (onMes.value) return mesCrumbs(p);
@@ -212,7 +212,7 @@ const pwOpen = ref(false);
 <style scoped>
 .shell { height: 100vh; background: var(--hm-canvas); }
 .col { min-width: 0; }
-/* ---- Left menu: translucent white background and thin border, matching the HoneyMOM sidebar ---- */
+/* ---- Left menu: translucent white background and thin border, matching the SmartMOM sidebar ---- */
 .side { background: var(--hm-glass-strong); backdrop-filter: var(--hm-glass-blur); border-right: 1px solid var(--hm-border); display: flex; flex-direction: column;
   transition: width var(--hm-dur-3) var(--hm-ease); overflow: hidden; position: relative; z-index: 21; }
 .brand { display: flex; align-items: center; gap: 10px; height: 52px; flex: none; padding: 0 14px; cursor: pointer; border-bottom: 1px solid var(--hm-border); }
@@ -234,7 +234,7 @@ const pwOpen = ref(false);
 .side :deep(.el-menu-item.is-active)::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--hm-primary); }
 .side :deep(.el-sub-menu.is-active > .el-sub-menu__title) { color: var(--hm-text); font-weight: 600; }
 .side :deep(.el-sub-menu.is-active > .el-sub-menu__title .el-icon) { color: var(--hm-primary); }
-/* MES groups: indentation + thin left border (matching the HoneyMOM menu) */
+/* MES groups: indentation + thin left border (matching the SmartMOM menu) */
 .side :deep(.mes-sub .el-menu--inline) { background: transparent; }
 .side :deep(.mes-grp > .el-sub-menu__title) { height: 32px; line-height: 32px; font-size: var(--hm-fs-sm); }
 .side :deep(.mes-grp .el-menu-item) { height: 30px; line-height: 30px; font-size: var(--hm-fs-sm); }

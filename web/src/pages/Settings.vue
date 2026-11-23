@@ -1,7 +1,7 @@
 <template>
   <!-- Desktop client settings: account and server, pending assignments, version and data directory, local factory protocol services, 3D quality -->
   <div class="page">
-    <div class="page-head"><h2>{{ $t('common.settings') }}</h2><span class="sub">{{ $t('settings.theHoneyfactoryDesktopClientOn') }}</span></div>
+    <div class="page-head"><h2>{{ $t('common.settings') }}</h2><span class="sub">{{ $t('settings.theSimfactoryDesktopClientOn') }}</span></div>
     <div v-if="info" class="grid g2">
       <div class="card">
         <h3>{{ $t('settings.accountServer') }}</h3>

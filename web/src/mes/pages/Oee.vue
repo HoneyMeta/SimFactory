@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-// /api/oee loss buckets: HoneyMOM keys them in Chinese and adds English aliases (down/setup/idle); prefer the aliases
+// /api/oee loss buckets: SmartMOM keys them in Chinese and adds English aliases (down/setup/idle); prefer the aliases
 const LOSS_ZH: Record<string, string> = { down: '\u505c\u673a', setup: '\u6362\u578b\u6362\u5200', idle: '\u5f85\u673a/\u7b49\u5f85' };
 const lossOf = (l: any, k: string) => l?.[k] ?? l?.[LOSS_ZH[k]];
 import { $t } from '../../i18n';

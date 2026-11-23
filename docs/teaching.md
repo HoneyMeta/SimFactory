@@ -1,6 +1,6 @@
 # Teaching
 
-HoneyFactory can be used as a training system for vocational schools, universities and in-company training: PLC
+SimFactory can be used as a training system for vocational schools, universities and in-company training: PLC
 programming on simulated machines, troubleshooting, production-line operation and optimisation, and MES basics.
 Teachers and students use the same web UI (or the desktop client); students see a reduced interface with the
 teaching workspace and the panels their lesson needs.
@@ -94,7 +94,7 @@ and nodularising records, NC programs and tool life; dashboards for the shop flo
 
 It runs only on the student's PC, started on demand by the desktop client for one local plant, and receives the plant's
 data by the point-table addresses like a real MES would. MES lessons query its state for grading. The intelligent
-MOM/MES product is [HoneyMOM](https://github.com/HoneyMeta/HoneyMOM); the teaching MES does not depend on it. The
+MOM/MES product is [SmartMOM](https://github.com/HoneyMeta/SmartMOM); the teaching MES does not depend on it. The
 module structure of the teaching MES was designed with reference to the open-source ktg-mes (see
 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)). Details: [vfmes/README.md](../vfmes/README.md) (Chinese).
 

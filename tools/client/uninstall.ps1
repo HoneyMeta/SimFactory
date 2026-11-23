@@ -1,10 +1,10 @@
-﻿# 蜂元虚拟工厂 客户端卸载脚本（安装时复制到 %LOCALAPPDATA%\Programs\HoneyVF\uninstall.ps1；"应用和功能"里的卸载就是运行它）。
+﻿# 智能仿真工厂 客户端卸载脚本（安装时复制到 %LOCALAPPDATA%\Programs\HoneyVF\uninstall.ps1；"应用和功能"里的卸载就是运行它）。
 #   删除：所有版本的程序文件、开始菜单和桌面快捷方式、.vfhw 文件关联、卸载项。
 #   数据目录（%LOCALAPPDATA%\HoneyVF：工厂、PLC 程序、课程进度、作业）会问要不要一起删；静默时 -KeepData / -RemoveData 决定（默认保留）。
 param([switch]$Quiet, [switch]$KeepData, [switch]$RemoveData)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
-$Product = '蜂元虚拟工厂'
+$Product = '智能仿真工厂'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HoneyVF'
 $dataDir = Join-Path $env:LOCALAPPDATA 'HoneyVF'

@@ -132,7 +132,7 @@ defineExpose({ load });
 </script>
 
 <style scoped>
-/* 5.0.1: light theme (shared with HoneyMOM) */
+/* 5.0.1: light theme (shared with SmartMOM) */
 .cs { color: var(--hm-text); max-width: calc(1720px * var(--hm-scale)); margin: 0 auto; padding: var(--hm-sp-4) var(--hm-sp-5) 40px; box-sizing: border-box; }
 .cs-hero { position: relative; border-radius: var(--hm-r-lg); overflow: hidden; border: 1px solid var(--hm-border); min-height: 190px; box-shadow: var(--hm-e1);
   background: radial-gradient(700px 260px at 92% -20%, rgba(11, 165, 196, .08), transparent 60%), radial-gradient(500px 220px at 100% 120%, rgba(217, 130, 43, .06), transparent 60%), var(--hm-surface); display: flex; }

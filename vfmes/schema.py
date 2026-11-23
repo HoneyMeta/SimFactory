@@ -62,7 +62,7 @@ ROLES = {'admin': '系统管理员', 'manager': '厂长/经理', 'planner': '计
 
 ENTITIES: list[E] = [
     # ---------------- 主数据 ----------------
-    E('plant', '工厂', '主数据', [CODE(), NAME(), S('address', '地址'), S('vf_source', '虚拟工厂来源', list=False, hint='如 http://127.0.0.1:8800|foundry-housing')],
+    E('plant', '工厂', '主数据', [CODE(), NAME(), S('address', '地址'), S('vf_source', '智能仿真工厂来源', list=False, hint='如 http://127.0.0.1:8800|foundry-housing')],
       children=[('workshop', 'plant')]),
     E('workshop', '车间', '主数据', [CODE(), NAME(), R('plant', '工厂', 'plant'),
                                    EN('wtype', '类型', {'foundry': '铸造', 'machining': '机加', 'warehouse': '仓储', 'other': '其他'})],
@@ -167,7 +167,7 @@ ENTITIES: list[E] = [
     E('datasource', '数据源', '系统', [CODE(), NAME(), EN('protocol', '协议', {'mqtt': 'MQTT (UNS)', 'opcua': 'OPC UA', 'modbus': 'Modbus TCP'}),
                                     S('endpoint', '地址', hint='mqtt://host:1883 / opc.tcp://host:4840/… / host:5020'), S('prefix', '主题/节点前缀'),
                                     B('enabled', '启用', default=True), S('status', '运行状态', ro=True), S('remark', '备注', list=False)],
-      children=[('tag_point', 'datasource')], actions={'import_vf': '从虚拟工厂导入', 'restart': '重连'}),
+      children=[('tag_point', 'datasource')], actions={'import_vf': '从智能仿真工厂导入', 'restart': '重连'}),
     E('tag_point', '采集点', '系统', [R('equipment', '设备', 'equipment'), R('datasource', '数据源', 'datasource'), S('name', '点位', search=True),
                                    S('address', '地址', hint='MQTT 主题 / OPC UA NodeId / Modbus unit:table:addr'), S('dtype', '类型'), S('unit', '单位'),
                                    N('scale', '缩放', list=False),

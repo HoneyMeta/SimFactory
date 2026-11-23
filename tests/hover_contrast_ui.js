@@ -81,7 +81,7 @@ const SEL = 'button, .el-button, .el-radio-button__inner, .el-tabs__item, .el-dr
     await cdp.detach().catch(() => null);
   }
 
-  // 5.0.1 只有浅色（和蜂元 MES 同一套设计系统）：只查浅色一遍
+  // 5.0.1 只有浅色（和智能 MOM 同一套设计系统）：只查浅色一遍
   for (const theme of ['light']) {
     let p = await page(admin, theme);
     await p.goto(B + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);

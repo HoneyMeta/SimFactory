@@ -265,7 +265,7 @@ def _get(url, token=''):
 
 
 def _tool_name(desc):
-    """Tool name from the Virtual Factory's tag description "<tool> 寿命设定（到数换刀）" (Chinese or English)."""
+    """Tool name from SimFactory's tag description "<tool> 寿命设定（到数换刀）" (Chinese or English)."""
     for v in variants('{nm} 寿命设定（到数换刀）'):
         suffix = v.replace('{nm}', '')
         if suffix.strip() and desc.endswith(suffix):
@@ -275,18 +275,18 @@ def _tool_name(desc):
 
 @action('datasource', 'import_vf')
 def import_vf(c, ds, body, user):
-    """从虚拟工厂导入设备、产线、工位、采集点、刀具（相当于现场"导入设备清单 + 点表"）。"""
+    """从智能仿真工厂导入设备、产线、工位、采集点、刀具（相当于现场"导入设备清单 + 点表"）。"""
     base = (body.get('url') or db.setting(c, 'vf_http') or 'http://127.0.0.1:8800/api/p/foundry-housing').rstrip('/')
     tok = (body.get('token') or db.setting(c, 'vf_token') or '').strip()
     try:
         meta = _get(base + '/meta', tok)
         points = _get(base + '/points', tok)
     except Exception as ex:
-        hint = _tr('（虚拟工厂需要 API 令牌：在虚拟工厂"API 令牌"页面创建后填入）') if '401' in str(ex) else ''
-        raise HTTPException(400, _tr('连不上虚拟工厂 {base}：{ex}{hint}', base=base, ex=ex, hint=hint))
-    db.set_setting(c, 'vf_http', base, _tr('虚拟工厂接口地址（演示用，取刀具真值对照）'))
+        hint = _tr('（智能仿真工厂需要 API 令牌：在智能仿真工厂"API 令牌"页面创建后填入）') if '401' in str(ex) else ''
+        raise HTTPException(400, _tr('连不上智能仿真工厂 {base}：{ex}{hint}', base=base, ex=ex, hint=hint))
+    db.set_setting(c, 'vf_http', base, _tr('智能仿真工厂接口地址（演示用，取刀具真值对照）'))
     if tok:
-        db.set_setting(c, 'vf_token', tok, _tr('虚拟工厂 API 令牌'))
+        db.set_setting(c, 'vf_token', tok, _tr('智能仿真工厂 API 令牌'))
     pid = meta['id']
     plant = db.get(c, 'plant', code=pid.upper()) or db.get(c, 'plant', id=1)
     if not plant:
@@ -296,7 +296,7 @@ def import_vf(c, ds, body, user):
               '机加区': ('WS-M', _tr('机加车间'), 'machining'), '检测区': ('WS-M', _tr('机加车间'), 'machining'), '收货区': ('WS-M', _tr('机加车间'), 'machining'),
               '仓储区': ('WS-W', _tr('仓储物流'), 'warehouse'), '物流': ('WS-W', _tr('仓储物流'), 'warehouse'), '人员': ('WS-W', _tr('仓储物流'), 'warehouse')}
     line_code = {'熔炼区': 'MELT', '造型区': 'MOLD', '清理区': 'CLEAN', '机加区': 'MACH', '检测区': 'INSP', '仓储区': 'WH', '物流': 'LOG', '人员': 'CREW', '收货区': 'RCV'}
-    # area names come from the plant model in the Virtual Factory's language: match the Chinese names and their English translations
+    # area names come from the plant model in SimFactory's language: match the Chinese names and their English translations
     for zh in list(ws_map):
         ws_map.setdefault(en_text(zh), ws_map[zh])
         line_code.setdefault(en_text(zh), line_code[zh])

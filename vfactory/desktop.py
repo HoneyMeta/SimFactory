@@ -419,7 +419,7 @@ class Desktop:
             """网页打开时用启动器给的一次性令牌换会话：单机模式、或联网模式记住的登录还有效时给会话；否则 need_login。"""
             local_only(request)
             if not d.take(body.get('token')):
-                raise HTTPException(401, _tr('本机令牌无效或已用过：请关闭窗口，重新打开蜂元虚拟工厂'))
+                raise HTTPException(401, _tr('本机令牌无效或已用过：请关闭窗口，重新打开智能仿真工厂'))
             who = d.resume()
             if not who:
                 return {'need_login': True, **(await login_info())}
@@ -462,7 +462,7 @@ class Desktop:
             if code in (400, 401, 403, 423, 429):                  # 423 连续输错被锁、429 限流（5.0）：服务器的中文说明原样给
                 raise HTTPException(400, jbody(b).get('detail') or _tr('账号或密码不对'))
             if code != 200 or not jbody(b).get('token'):
-                raise HTTPException(502, _tr('服务器登录失败（{v}）：确认地址是蜂元虚拟工厂服务器', v=jbody(b).get('detail') or code))
+                raise HTTPException(502, _tr('服务器登录失败（{v}）：确认地址是智能仿真工厂服务器', v=jbody(b).get('detail') or code))
             tok = jbody(b)['token']
             code, _, mb = await acall('GET', url + '/api/me', token=tok, timeout=15)
             me = jbody(mb) if code == 200 else {}

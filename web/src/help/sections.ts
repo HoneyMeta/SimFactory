@@ -12,7 +12,7 @@ ${$t('sections.n5SubmitInTheTask')}"${$t('common.submitForGrading')}"${$t('secti
 ${$t('sections.stuckCheckTheHintsIn')}"${$t('common.aiTutor')}"${$t('sections.itOffersGuidanceWithoutGiving')}` };
 export const STU_IDS = ['stu', 'welcome', 'course', 'client', 'plc', 'cell', 'graph', 'teach', 'account'];
 export const SECTIONS: HelpSection[] = [
-  { id: 'start', title: $t('sections.quickStart'), text: `${$t('sections.honeyfactoryIsAnIndustrialDigital')}
+  { id: 'start', title: $t('sections.quickStart'), text: `${$t('sections.simfactoryIsAnIndustrialDigital')}
 
 ${$t('sections.n1In')}"${$t('common.allFactories')}"${$t('sections.openAFactorySWorkbench')}
 ${$t('sections.n2In')}"${$t('common.scenario')}"${$t('sections.runABuiltInScenario')}"${$t('sections.nightShiftToolBreakage')}"${$t('sections.andObserveChangesInAlarms')}

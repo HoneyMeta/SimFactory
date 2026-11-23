@@ -6,13 +6,13 @@ Please do not report security problems in public issues, pull requests or discus
 
 Use one of these private channels:
 
-- GitHub: **Security → Report a vulnerability** on https://github.com/HoneyMeta/HoneyFactory (private vulnerability
+- GitHub: **Security → Report a vulnerability** on https://github.com/HoneyMeta/SimFactory (private vulnerability
   reporting), or
 - e-mail **dev@honeymeta.com** with the subject `SECURITY: <short description>`.
 
 Include what you can of the following:
 
-- the affected version or commit, and how HoneyFactory was deployed (Docker, bare metal, Windows desktop client,
+- the affected version or commit, and how SimFactory was deployed (Docker, bare metal, Windows desktop client,
   self-hosted or SaaS mode);
 - the component (API endpoint, web page, OPC UA / Modbus / MQTT server, soft PLC, teaching MES, assignment packages
   `.vfhw`, desktop client, Docker setup);
@@ -36,7 +36,7 @@ according to their agreement.
 
 These are known properties of the software, not vulnerabilities. Please take them into account before you report.
 
-- **Demo mode is not for production.** With `VF_DEMO=1` HoneyFactory creates demo accounts (teacher, students,
+- **Demo mode is not for production.** With `VF_DEMO=1` SimFactory creates demo accounts (teacher, students,
   engineers) that share the published password `honey123`. Never expose a demo instance to an untrusted network.
   Without `VF_DEMO` there are no default accounts; the first administrator is created in the browser on first start or
   with `python -m vfactory create-admin`.
@@ -45,7 +45,7 @@ These are known properties of the software, not vulnerabilities. Please take the
   commissioning). They are meant for labs and test benches. Do not publish these ports beyond a trusted network, and
   never connect them to a real plant network without segmentation. `docker/compose.production.yml` publishes them on
   `127.0.0.1` only.
-- **HTTPS.** HoneyFactory serves plain HTTP. Put it behind a reverse proxy with TLS when it is reachable beyond a
+- **HTTPS.** SimFactory serves plain HTTP. Put it behind a reverse proxy with TLS when it is reachable beyond a
   trusted network.
 - **AI features.** When you configure a model endpoint, the assistant and the AI tutor send prompts that contain model
   and plant data (scene, signals, student answers) to that endpoint. Use an endpoint you trust, or a self-hosted

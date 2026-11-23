@@ -1,15 +1,15 @@
 # syntax=docker/dockerfile:1
-# HoneyFactory image: the web UI is built with Node, then served by the Python application together with the
+# SimFactory image: the web UI is built with Node, then served by the Python application together with the
 # simulation and the protocol servers (OPC UA, Modbus TCP, embedded MQTT broker). One container, see docker-compose.yml.
 #
-#   docker build -t honeyfactory:local .
-#   docker run -p 8800:8800 -p 4840:4840 -p 1883:1883 -p 5020-5029:5020-5029 -e VF_DEMO=1 -v vf-data:/data honeyfactory:local
+#   docker build -t simfactory:local .
+#   docker run -p 8800:8800 -p 4840:4840 -p 1883:1883 -p 5020-5029:5020-5029 -e VF_DEMO=1 -v vf-data:/data simfactory:local
 #
 # The teaching MES (vfmes/) and the Windows desktop client (desktop/) are not part of the server image.
 #
 # Base images can be replaced, e.g. with a registry mirror:
 #   docker build --build-arg NODE_IMAGE=<mirror>/library/node:22-bookworm-slim \
-#                --build-arg PYTHON_IMAGE=<mirror>/library/python:3.12-slim-trixie -t honeyfactory:local .
+#                --build-arg PYTHON_IMAGE=<mirror>/library/python:3.12-slim-trixie -t simfactory:local .
 ARG NODE_IMAGE=node:22-bookworm-slim
 ARG PYTHON_IMAGE=python:3.12-slim-trixie
 
@@ -59,7 +59,7 @@ COPY tests/scripts/ ./tests/scripts/
 COPY config/llm.example.json ./config/llm.example.json
 COPY --from=web /src/web/dist ./web/dist
 
-RUN useradd --system --uid 10001 --gid 0 --home-dir /app --shell /usr/sbin/nologin honeyfactory \
+RUN useradd --system --uid 10001 --gid 0 --home-dir /app --shell /usr/sbin/nologin simfactory \
  && mkdir -p /data \
  && chown -R 10001:0 /data \
  && chmod -R g=u /data

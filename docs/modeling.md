@@ -1,6 +1,6 @@
 # Modeling
 
-A HoneyFactory plant is a model file `plants/<plant>.yaml` (the file name is the plant id). Every file in `plants/`
+A SimFactory plant is a model file `plants/<plant>.yaml` (the file name is the plant id). Every file in `plants/`
 runs when the server starts. New plants are created in the UI from the templates in `templates/` (blank plant,
 foundry, machining, foundry + machining, full showcase) or by copying an existing plant. The recommended way to change
 a plant is the workbench in the UI; you can also edit the YAML and restart.
@@ -67,7 +67,7 @@ Action faults slow individual actions, and the extra time is added to the cycle,
 
 Inject them from the device's fault menu, in scenarios (`cyl_leak:cyl=clamp,extra_s=2`), with
 `POST /api/p/<plant>/station/<device>/fault {"kind": "cyl_leak", "params": {"extra_s": 2}}` or the block parameter
-`action_faults`. This is what cycle-time analysis in an MES (for example HoneyMOM's breakdown down to individual
+`action_faults`. This is what cycle-time analysis in an MES (for example SmartMOM's breakdown down to individual
 machine actions) is meant to find.
 
 ## Workbench

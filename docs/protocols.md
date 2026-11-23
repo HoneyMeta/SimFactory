@@ -1,7 +1,7 @@
 # Protocols
 
 Every simulated plant publishes its signals over three real protocol servers. Any standard client (UaExpert,
-Node-RED, Ignition, a PLC, a SCADA or MES, your own code) can connect to them; there is nothing HoneyFactory-specific
+Node-RED, Ignition, a PLC, a SCADA or MES, your own code) can connect to them; there is nothing SimFactory-specific
 in the wire format.
 
 | Service | Default address | Notes |
@@ -60,7 +60,7 @@ For MES and MOM systems the plant also publishes business events, in addition to
 | `vfactory/<plant>/_mes/part` | one message per part event: `{sn, type, station, event, t, data, attrs?, sim_ts, wall_ts}` (no simulation ground truth) |
 | `vfactory/<plant>/_mes/event` | structured production log: `{seq, t, station, kind, msg, ...fields, sim_ts, wall_ts}` |
 
-[HoneyMOM](https://github.com/HoneyMeta/HoneyMOM) consumes these topics directly. During a protocol-level freeze or
+[SmartMOM](https://github.com/HoneyMeta/SmartMOM) consumes these topics directly. During a protocol-level freeze or
 disconnect the `_mes` messages are held and sent in order when the connection recovers, the way an edge gateway
 buffers; delay, jitter and packet loss apply to them too. When you inject a fault you can choose to leave `_mes` out.
 With a network model, a device whose link to the gateway is down has its reports held at the gateway, and when every
@@ -93,12 +93,12 @@ a private API. The delivery package (`vfactory/delivery.py`) is that set of docu
 
 | File | Content |
 |---|---|
-| `points.xlsx` | four sheets: devices, point table, protocols, notes; column format in [interface/点表格式.md](interface/点表格式.md) (the same format as HoneyMOM's onboarding) |
+| `points.xlsx` | four sheets: devices, point table, protocols, notes; column format in [interface/点表格式.md](interface/点表格式.md) (the same format as SmartMOM's onboarding) |
 | `layout.dxf` | floor plan in metres, one layer per kind (`VF_WALL`, `VF_AREA`, `VF_AISLE`, `VF_DEVICE`, `VF_CONVEYOR`, `VF_AGV_PATH`, `VF_TEXT`); devices are blocks with `CODE`, `NAME`, `TYPE` attributes |
 | `models/<type>.glb`, `models/scene.glb` | 3D models (from the browser: the models shown in the UI; from the API: simplified models generated on the server) |
 | `README.md` | protocol endpoints, OPC UA namespace, MQTT topics and payloads, Modbus conventions, coordinate system |
 
-HoneyMOM imports this package (validate, preview, confirm, then check tag by tag). The OPC UA namespace URI is
+SmartMOM imports this package (validate, preview, confirm, then check tag by tag). The OPC UA namespace URI is
 `http://honeymeta.cn/vfactory`; clients should resolve its index by URI instead of hard-coding `ns=2`.
 
 ### Raw-site mode

@@ -1,6 +1,6 @@
 # Commercial license
 
-HoneyFactory is dual-licensed:
+SimFactory is dual-licensed:
 
 1. **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**, the full text is in [LICENSE](LICENSE).
    Free of charge. Use it, study it, change it and share it under the AGPL's conditions.
@@ -15,10 +15,10 @@ the teaching features, the AI features, the teaching MES (`vfmes/`) and the Wind
 
 You do not need a commercial license if you can comply with the AGPL. In practice that covers, for example:
 
-- running an unmodified HoneyFactory in your own school, lab, training centre or plant;
-- modifying HoneyFactory and offering the source code of your modified version to everyone who uses it over a network
+- running an unmodified SimFactory in your own school, lab, training centre or plant;
+- modifying SimFactory and offering the source code of your modified version to everyone who uses it over a network
   (AGPL section 13), under the AGPL;
-- evaluation, teaching and research, including courses where students use a HoneyFactory server.
+- evaluation, teaching and research, including courses where students use a SimFactory server.
 
 This page is a summary, not legal advice. The license text decides.
 
@@ -26,22 +26,22 @@ This page is a summary, not legal advice. The license text decides.
 
 You need a commercial license if you want to do any of the following without the AGPL's obligations:
 
-- ship HoneyFactory, or a product that contains or is derived from it (for example a training system, a
+- ship SimFactory, or a product that contains or is derived from it (for example a training system, a
   commissioning test bench or a digital-twin product), to customers without releasing your changes and your combined
   work under the AGPL;
-- offer HoneyFactory or a modified version as a hosted service (SaaS, an online teaching platform, a hosted virtual
+- offer SimFactory or a modified version as a hosted service (SaaS, an online teaching platform, a hosted virtual
   commissioning service) without offering the corresponding source code to its users;
 - keep modifications or integrations (for example device models, plant templates, course packs, connectors) proprietary
-  while they are combined with HoneyFactory;
-- use HoneyFactory in an organisation whose policy does not allow AGPL software.
+  while they are combined with SimFactory;
+- use SimFactory in an organisation whose policy does not allow AGPL software.
 
 ## What the commercial license includes
 
-- The right to use, modify and distribute HoneyFactory under terms without AGPL obligations, for the scope agreed in
+- The right to use, modify and distribute SimFactory under terms without AGPL obligations, for the scope agreed in
   the contract (number of sites, seats, classrooms or end customers, OEM or hosted use).
 - Support and maintenance: issue handling with agreed response times (SLA), security fixes and upgrade help.
 - Optional services: modeling of your plant or production line, course and lab design, MES/SCADA virtual
-  commissioning, integration with HoneyMOM, training and custom development.
+  commissioning, integration with SmartMOM, training and custom development.
 
 Prices depend on the scope. Ask us for a quote.
 
@@ -50,7 +50,7 @@ Prices depend on the scope. Ask us for a quote.
 - E-mail: dev@honeymeta.com
 - Website: https://www.honeymeta.com
 
-Please tell us your organisation, how you plan to use HoneyFactory (teaching, own plants, product, hosted service),
+Please tell us your organisation, how you plan to use SimFactory (teaching, own plants, product, hosted service),
 the number of sites, seats or deployments, and the support level you need.
 
 ## Contributions

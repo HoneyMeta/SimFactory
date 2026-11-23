@@ -62,12 +62,12 @@ const login = async (u, p) => (await api('', 'POST', '/api/login', { username: u
   ok('管理员：打开首页先到开始页', /\/welcome$/.test(a.url()) && (await a.locator('[data-k="welcome"][data-role="admin"]').count()) === 1, a.url());
   ok('管理员：服务器状态（版本、工厂、沙箱）', /\d+\.\d+/.test(await a.locator('[data-k="wc-server"]').innerText().catch(() => '')), (await a.locator('[data-k="wc-server"]').innerText().catch(() => '')).replace(/\s+/g, ' '));
   ok('管理员：学习 / 资源 / 提示', (await a.locator('[data-k="wc-learn"] .wc-li').count()) >= 2 && (await a.locator('[data-k="wc-res"] a').count()) >= 3 && (await a.locator('[data-k="welcome-tip"] p').innerText()).length > 10);
-  ok('页面标题：蜂元虚拟工厂 · 开始', (await a.title()) === '蜂元虚拟工厂 · 开始', await a.title());
+  ok('页面标题：智能仿真工厂 · 开始', (await a.title()) === '智能仿真工厂 · 开始', await a.title());
   ok('侧栏有"开始"并选中', (await a.locator('.side .el-menu-item.is-active[data-k="menu-welcome"]').count()) === 1);
   await shot(a, 'w01_admin_1680');
   // 最近打开：进一次工作台，再用命令面板回开始页（应用内跳转，离开时截缩略图）
   await a.goto(`${B}/p/foundry-housing/workbench`, { waitUntil: 'networkidle' }); await a.waitForTimeout(9000);
-  ok('工作台标题带工厂名', /蜂元虚拟工厂 · 工作台 · /.test(await a.title()), await a.title());
+  ok('工作台标题带工厂名', /智能仿真工厂 · 工作台 · /.test(await a.title()), await a.title());
   const first = await palette(a, '开始页');
   ok('Ctrl+K：找到"开始页"', /开始页/.test(first), first);
   await a.keyboard.press('Enter'); await a.waitForTimeout(2000);
@@ -222,7 +222,7 @@ const login = async (u, p) => (await api('', 'POST', '/api/login', { username: u
   await shot(hp, 'w10_help_empty');
   const fav = await hp.evaluate(() => [...document.querySelectorAll('link[rel="icon"]')].map((l) => l.getAttribute('href')).join(' '));
   ok('favicon 用品牌图标', /\/brand\/favicon/.test(fav), fav);
-  ok('侧栏是品牌标志（蜂元标志 + 产品名）', /logo-mark|\/logo\.png/.test(await hp.locator('.side .brand img').getAttribute('src') || '') && /蜂元虚拟工厂/.test(await hp.locator('.side .brand').innerText().catch(() => '')));
+  ok('侧栏是品牌标志（蜂元标志 + 产品名）', /logo-mark|\/logo\.png/.test(await hp.locator('.side .brand img').getAttribute('src') || '') && /智能仿真工厂/.test(await hp.locator('.side .brand').innerText().catch(() => '')));
 
   ok('页面没有报错', errs.length === 0, errs.slice(0, 6).join(' | '));
   const bad = res.filter((x) => !x[1]).map((x) => x[0]);

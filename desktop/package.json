@@ -1,8 +1,8 @@
 {
   "name": "honeyvf-desktop",
-  "productName": "蜂元虚拟工厂",
+  "productName": "SimFactory",
   "version": "5.0.1",
-  "description": "蜂元虚拟工厂 Windows 客户端（Electron 外壳 + 本机 Python 服务）",
+  "description": "智能仿真工厂 Windows 客户端（Electron 外壳 + 本机 Python 服务）",
   "author": "蜂元科技（郑州）有限责任公司 HoneyMeta",
   "license": "AGPL-3.0-or-later",
   "private": true,

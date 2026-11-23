@@ -5,7 +5,7 @@
     python tools/publish_client_update.py --server http://192.168.1.10:8800 --user admin   # 通过接口上传（管理员账号，密码会问；或环境变量 VF_ADMIN_TOKEN）
     python tools/publish_client_update.py --list --server …                 # 看服务器上现在放着什么
 
-发的是 latest.yml 里写的那个安装包（HoneyVF-Setup-<版本>.exe）和它的 .blockmap；latest.yml 最后发（客户端看到新版本号时安装包已经在了）。
+发的是 latest.yml 里写的那个安装包（SimFactory-Setup-<版本>.exe）和它的 .blockmap；latest.yml 最后发（客户端看到新版本号时安装包已经在了）。
 已经连着这台服务器的客户端在启动时和每 6 小时检查一次，后台下载，下好后问"现在重启更新 / 下次启动时"。
 """
 import argparse

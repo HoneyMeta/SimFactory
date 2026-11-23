@@ -13,14 +13,14 @@ import re
 
 from . import orgs, saas
 
-SAAS_MSG = 'SaaS 云服务不在服务器上运行工厂和仿真：请在蜂元虚拟工厂客户端里打开（工厂在你自己的电脑上运行）'
+SAAS_MSG = 'SaaS 云服务不在服务器上运行工厂和仿真：请在智能仿真工厂客户端里打开（工厂在你自己的电脑上运行）'
 SAAS_BLOCK_PREFIX = ('/api/p/', '/api/templates', '/api/assistant', '/api/settings/', '/api/report/templates', '/api/admin/client-update',
                      '/api/teach/sandboxes', '/api/teach/demo', '/api/teach/authoring', '/api/scenes', '/api/copilot', '/api/cells/',
                      '/api/plants/', '/api/desktop/', '/api/client/', '/api/tutor')
 SAAS_BLOCK_RE = (re.compile(r'^/api/teach/assignments/\d+/(sandbox(/reset)?|submit|live|diagnose|package)$'),
                  re.compile(r'^/api/teach/assignments/\d+/students/[^/]+/(faults|watch|takeover)$'),
                  re.compile(r'^/api/teach/submissions/\d+/open$'))
-SAAS_WHY = {'/api/teach/authoring': '课程在客户端里做（出题检查、预览要在你的电脑上跑工厂）：打开蜂元虚拟工厂客户端 → 课程 → 新建课程 / 编辑，'
+SAAS_WHY = {'/api/teach/authoring': '课程在客户端里做（出题检查、预览要在你的电脑上跑工厂）：打开智能仿真工厂客户端 → 课程 → 新建课程 / 编辑，'
                                     '发布时自动传到云端',
             '/api/settings/': '全局设置只在自部署版里有（SaaS 由蜂元统一维护）',
             '/api/admin/client-update': '客户端更新由蜂元统一发布',

@@ -2,11 +2,11 @@
 
 ExternalPlc 和 PlcRuntime 接口相同（scan(inputs, dt) -> outputs），控制单元不用区分。
 真正的通讯由驱动在后台完成（vfactory/plc/drivers/）：
-  modbus_server  虚拟工厂当 Modbus TCP 服务器：传感器 → 离散输入 DI / 输入寄存器 IR，执行器 ← 线圈 CO / 保持寄存器 HR（和 Factory I/O 一样）
-  modbus         虚拟工厂当 Modbus TCP 客户端，连外部 PLC 的 Modbus 服务器：传感器写到对方线圈/保持寄存器，执行器从对方读
-  opcua_server   在虚拟工厂自己的 OPC UA 服务器上发布本单元 I/O：Inputs 只读、Outputs 可写，外部 PLC 用 OPC UA 客户端读写
-  opcua          虚拟工厂当 OPC UA 客户端，按节点号读写外部服务器（CODESYS、TIA PLCSIM Advanced 的 OPC UA）
-  s7             虚拟工厂当 S7 客户端（自带 S7comm 实现），读写 S7-1200/1500 或 PLCSIM Advanced 的 I/Q/M/DB 区
+  modbus_server  智能仿真工厂当 Modbus TCP 服务器：传感器 → 离散输入 DI / 输入寄存器 IR，执行器 ← 线圈 CO / 保持寄存器 HR（和 Factory I/O 一样）
+  modbus         智能仿真工厂当 Modbus TCP 客户端，连外部 PLC 的 Modbus 服务器：传感器写到对方线圈/保持寄存器，执行器从对方读
+  opcua_server   在智能仿真工厂自己的 OPC UA 服务器上发布本单元 I/O：Inputs 只读、Outputs 可写，外部 PLC 用 OPC UA 客户端读写
+  opcua          智能仿真工厂当 OPC UA 客户端，按节点号读写外部服务器（CODESYS、TIA PLCSIM Advanced 的 OPC UA）
+  s7             智能仿真工厂当 S7 客户端（自带 S7comm 实现），读写 S7-1200/1500 或 PLCSIM Advanced 的 I/Q/M/DB 区
 信号映射表 mapping：[{name: I/O 名, addr: 外部地址}]，没写的按默认规则自动分配（default_mapping）。
 实时模式（realtime，默认开）：外接 PLC 连上后把工厂仿真速度限制为 1×，否则外部 PLC 的扫描跟不上仿真时间。
 """
@@ -20,8 +20,8 @@ from .compiler import zero, wrapper
 from .st import norm_addr
 
 log = logging.getLogger('vfactory.plc')
-PROTOCOLS = {'modbus_server': 'Modbus TCP（虚拟工厂做服务器）', 'modbus': 'Modbus TCP（虚拟工厂做客户端）',
-             'opcua_server': 'OPC UA（发布到虚拟工厂的服务器）', 'opcua': 'OPC UA（虚拟工厂做客户端）', 's7': '西门子 S7（S7-1200/1500、PLCSIM Advanced）'}
+PROTOCOLS = {'modbus_server': 'Modbus TCP（智能仿真工厂做服务器）', 'modbus': 'Modbus TCP（智能仿真工厂做客户端）',
+             'opcua_server': 'OPC UA（发布到智能仿真工厂的服务器）', 'opcua': 'OPC UA（智能仿真工厂做客户端）', 's7': '西门子 S7（S7-1200/1500、PLCSIM Advanced）'}
 
 
 def _is_bool(ent):
@@ -212,7 +212,7 @@ class ExternalPlc:
         if self.protocol == 'modbus_server':
             return _tr('0.0.0.0:{get}（Unit {get2}）', get=c.get('port', 1502), get2=c.get('unit', 1))
         if self.protocol == 'opcua_server':
-            return _tr('虚拟工厂 OPC UA 服务器')
+            return _tr('智能仿真工厂 OPC UA 服务器')
         return str(c.get('endpoint') or c.get('host') or '')
 
     # -- 驱动

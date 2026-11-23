@@ -1,5 +1,5 @@
 <template>
-  <!-- 5.0.1 Teaching MES shell: parent route for /mes/** within the HoneyFactory UI (expand "MES" in the sidebar for the MES menu).
+  <!-- 5.0.1 Teaching MES shell: parent route for /mes/** within the SimFactory UI (expand "MES" in the sidebar for the MES menu).
        Desktop client: local MES running → top status bar (MesBar) + page; otherwise → auto-start for the remembered/only local factory, or prompt to select one (MesStart).
        Browser / server web / SaaS web: no MES (MES connects to local factories only in the desktop client); show explanation + open in desktop client (MesClientOnly). -->
   <div class="mes-shell" data-k="mes-page">

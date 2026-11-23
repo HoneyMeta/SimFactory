@@ -517,8 +517,8 @@ try:
     ok('最近的工厂：网页也能读（按当前账号）', [r['pid'] for r in C('GET', '/api/desktop/recent', tok=L)['recent']] == [r['pid'] for r in rc])
     c, d = err(SV, 'GET', '/api/client/update/latest.yml')
     ok('更新源：服务器还没放更新 → 404 中文提示（不用登录）', c == 404 and '更新' in d, (c, d))
-    yml = '\n'.join(['version: 99.0.0', 'files:', '  - url: HoneyVF-Setup-99.0.0.exe', '    sha512: abc', '    size: 3',
-                     'path: HoneyVF-Setup-99.0.0.exe', 'sha512: abc', ''])
+    yml = '\n'.join(['version: 99.0.0', 'files:', '  - url: SimFactory-Setup-99.0.0.exe', '    sha512: abc', '    size: 3',
+                     'path: SimFactory-Setup-99.0.0.exe', 'sha512: abc', ''])
     ok('更新源：非管理员不能上传', err(SV, 'PUT', '/api/admin/client-update/latest.yml', tok=T)[0] == 403)
     call.quiet = True
     try:
@@ -528,13 +528,13 @@ try:
         bad = e.code
     call.quiet = False
     ok('更新源：文件名只能是字母数字点横线', bad == 400, bad)
-    S('PUT', '/api/admin/client-update/HoneyVF-Setup-99.0.0.exe', data=b'exe', tok=admin)
+    S('PUT', '/api/admin/client-update/SimFactory-Setup-99.0.0.exe', data=b'exe', tok=admin)
     up1 = S('PUT', '/api/admin/client-update/latest.yml', data=yml.encode(), tok=admin)
     ok('更新源：管理员上传安装包和 latest.yml', up1['ok'] and up1['version'] == '99.0.0', up1)
     ok('更新源：不登录就能下 latest.yml 和安装包（electron-updater 不带令牌）', S('GET', '/api/client/update/latest.yml', raw=True).decode().startswith('version: 99.0.0')
-       and S('GET', '/api/client/update/HoneyVF-Setup-99.0.0.exe', raw=True) == b'exe')
+       and S('GET', '/api/client/update/SimFactory-Setup-99.0.0.exe', raw=True) == b'exe')
     lst = S('GET', '/api/admin/client-update', tok=admin)
-    ok('更新源：管理员看得到版本和文件', lst['version'] == '99.0.0' and {f['name'] for f in lst['files']} == {'latest.yml', 'HoneyVF-Setup-99.0.0.exe'}, lst['files'])
+    ok('更新源：管理员看得到版本和文件', lst['version'] == '99.0.0' and {f['name'] for f in lst['files']} == {'latest.yml', 'SimFactory-Setup-99.0.0.exe'}, lst['files'])
     S('DELETE', '/api/admin/client-update/latest.yml', tok=admin)
     ok('更新源：删掉 latest.yml 后又是"没有更新"', err(SV, 'GET', '/api/client/update/latest.yml')[0] == 404)
 

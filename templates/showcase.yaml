@@ -506,7 +506,7 @@ blocks:
   node: [1840, 900]
 - id: MES1
   type: mes
-  name: 蜂元 MES
+  name: 智能 MOM
   pos: [143.0, 50.0]
   size: [1, 0.8]
   rot: 0

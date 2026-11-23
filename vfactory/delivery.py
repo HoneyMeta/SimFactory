@@ -136,7 +136,7 @@ def devices(rt):
         if st.acts is not None:
             note.append('有动作级信号（Actions/…）')
         out.append({'设备编码': st.id, '设备名称': st.name, '设备类型': type_label(typ), '型号': st.cfg.get('model') or MODEL.get(st.kind, ''),
-                    '厂家': st.cfg.get('vendor') or '蜂元虚拟工厂（仿真设备）', '车间': st.cfg.get('workshop') or WORKSHOP.get(st.area, '生产车间' if st.area else '公共'),
+                    '厂家': st.cfg.get('vendor') or '智能仿真工厂（仿真设备）', '车间': st.cfg.get('workshop') or WORKSHOP.get(st.area, '生产车间' if st.area else '公共'),
                     '产线': st.area or '公共', '工位': f'WS-{st.id}', 'X(m)': x, 'Y(m)': y, '宽(m)': round(float(size[0]), 3), '深(m)': round(float(size[1]), 3),
                     '朝向(°)': round((-float(st.rot or 0)) % 360, 1), '3D模型文件': f'models/{_safe(typ)}.glb', '理想节拍(s)': ideal_cycle(st),
                     '备注': '；'.join(note), '_type': typ, '_kind': st.kind})
@@ -681,7 +681,7 @@ def model_parts(kind, L, W):
 class _Gltf:
     def __init__(self):
         self.bin = bytearray()
-        self.j = {'asset': {'version': '2.0', 'generator': 'HoneyMeta VirtualFactory delivery'}, 'scene': 0, 'scenes': [{'nodes': []}], 'nodes': [], 'meshes': [],
+        self.j = {'asset': {'version': '2.0', 'generator': 'HoneyMeta SimFactory delivery'}, 'scene': 0, 'scenes': [{'nodes': []}], 'nodes': [], 'meshes': [],
                   'materials': [], 'accessors': [], 'bufferViews': [], 'buffers': []}
         self.mat = {}
 
@@ -804,7 +804,7 @@ def readme(rt, devs, rows, files):
     n_act = sum(1 for r in rows if r.get('用途') in ('action', 'step'))
     acts = sorted({st.id for st in rt.plant.stations.values() if st.acts is not None})
     L = [f'# 交付包：{rt.plant.name}（{rt.pid}）', '',
-         f'生成时间 {datetime.now():%Y-%m-%d %H:%M:%S}，蜂元虚拟工厂。格式：蜂元交付包 点表格式 v1（和蜂元智能 MES 接入规范一致）。', '']
+         f'生成时间 {datetime.now():%Y-%m-%d %H:%M:%S}，智能仿真工厂。格式：蜂元交付包 点表格式 v1（和智能 MOM 接入规范一致）。', '']
     if raw:
         L += ['> **原始现场**：这是集成商刚调完、还没整理的现场。点表只有 点位编码 / 协议 / 地址 / 数据类型，'
               '含义、单位、所属设备需要接入方自己摸清（读值、看变化、对照设备清单和图纸）。地址命名是 PLC / 数控系统的原始地址和拼音缩写，'

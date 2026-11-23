@@ -231,7 +231,7 @@ def export_xml(program, io=None, name=None, vendor_data=True):
     lang = str(program.get('lang') or 'ST').upper()
     root = ET.Element(N + 'project')
     now = datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
-    _sub(root, 'fileHeader', companyName='HoneyMeta', productName=_tr('蜂元虚拟工厂'), productVersion='4.0', creationDateTime=now)
+    _sub(root, 'fileHeader', companyName='HoneyMeta', productName=_tr('智能仿真工厂'), productVersion='4.0', creationDateTime=now)
     ch = _sub(root, 'contentHeader', name=name or program.get('name') or 'VirtualFactory', modificationDateTime=now)
     ci = _sub(ch, 'coordinateInfo')
     for k in ('fbd', 'ld', 'sfc'):

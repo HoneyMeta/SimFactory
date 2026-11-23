@@ -1,4 +1,4 @@
-/* PLC programming colors (light theme only since 5.0.1, sharing HoneyMOM tokens). Backgrounds, text, and lines follow Workbench variables (.ed, mapped to --hm-*);
+/* PLC programming colors (light theme only since 5.0.1, sharing SmartMOM tokens). Backgrounds, text, and lines follow Workbench variables (.ed, mapped to --hm-*);
    define semantic colors for ladder power flow, syntax highlighting, and HMI panels here. Components use only these variables. */
 .plc-root {
   --ld-bg: var(--hm-surface-2, #f7f9fc); --ld-card: var(--bg2, var(--hm-surface, #fff)); --ld-bar: var(--hm-surface-2, #f7f9fc); --ld-ln: var(--ln, var(--hm-border, #e2e8f0)); --ld-ln2: var(--ln2, var(--hm-border-strong, #cbd5e1));

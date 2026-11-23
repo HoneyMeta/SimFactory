@@ -245,7 +245,7 @@ function coverFor(course = '', chapter = '') {
   return (course === 'plc_basics' && PLC_CH[chapter] ? brandUrl(PLC_CH[chapter] + '.png') : '') || (COURSE[course] ? brandUrl(COURSE[course] + '.png') : '');
 }
 const greet = (() => { const h = new Date().getHours(); return h < 5 ? $t('welcome.itSGettingLate') : h < 11 ? $t('welcome.goodMorning') : h < 13 ? $t('welcome.goodAfternoon') : h < 18 ? $t('welcome.goodAfternoon2') : $t('welcome.goodEvening'); })();
-const kicker = computed(() => (desk.mode === 'standalone' ? $t('welcome.honeyfactoryStandalone') : desk.on ? $t('welcome.honeyfactoryDesktopClient') : $t('common.honeyfactory')) + (ui.version ? ' ' + ui.version : ''));
+const kicker = computed(() => (desk.mode === 'standalone' ? $t('welcome.simfactoryStandalone') : desk.on ? $t('welcome.simfactoryDesktopClient') : $t('common.simfactory')) + (ui.version ? ' ' + ui.version : ''));
 const subline = computed(() => ({
   student: $t('welcome.continueYourLastLessonOr'), teacher: $t('welcome.checkClassProgressReviewStudent'),
   admin: desk.mode === 'standalone' ? $t('welcome.allFactoriesAndCourseProgress') : $t('welcome.theServerIsRunningNormally'),
@@ -444,7 +444,7 @@ onUnmounted(() => { clearInterval(tipT); });
 
 
 <style scoped>
-/* 5.0.1: same light theme as HoneyMOM (white cards + thin borders + cobalt blue primary, amber accents only) */
+/* 5.0.1: same light theme as SmartMOM (white cards + thin borders + cobalt blue primary, amber accents only) */
 .wc { min-height: 100%; color: var(--hm-text); padding: var(--hm-sp-4) var(--hm-sp-5) var(--hm-sp-8); }
 .wc-wrap { max-width: calc(1640px * var(--hm-scale)); margin: 0 auto; display: flex; flex-direction: column; gap: var(--hm-gap); }
 .muted { color: var(--hm-text-3); } .grow { flex: 1; }

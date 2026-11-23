@@ -1,4 +1,4 @@
-# Build the Docker image. Tags v* are published to ghcr.io/honeymeta/honeyfactory;
+# Build the Docker image. Tags v* are published to ghcr.io/honeymeta/simfactory;
 # pull requests and manual runs only build (nothing is pushed unless a tag is built).
 name: Docker image
 
@@ -22,7 +22,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/honeymeta/honeyfactory
+  IMAGE: ghcr.io/honeymeta/simfactory
 
 jobs:
   image:
@@ -48,7 +48,7 @@ jobs:
             type=ref,event=pr
             type=sha,enable=${{ github.event_name == 'workflow_dispatch' }}
           labels: |
-            org.opencontainers.image.title=HoneyFactory
+            org.opencontainers.image.title=SimFactory
             org.opencontainers.image.description=Virtual factory: process simulation with OPC UA, Modbus TCP and MQTT servers, modeling workbench, soft PLC and teaching
             org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.vendor=HoneyMeta

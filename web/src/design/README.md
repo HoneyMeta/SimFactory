@@ -1,14 +1,14 @@
-# HoneyFactory Design System (= HoneyMOM Design System, Light · Tech)
+# SimFactory Design System (= SmartMOM Design System, Light · Tech)
 
-> This design system is shared with [HoneyMOM](https://github.com/HoneyMeta/HoneyMOM). Some component paths and tests mentioned below (for example `components/home`, `ai`, `tour`, `pages_ui.js`) exist only in the HoneyMOM repository.
+> This design system is shared with [SmartMOM](https://github.com/HoneyMeta/SmartMOM). Some component paths and tests mentioned below (for example `components/home`, `ai`, `tour`, `pages_ui.js`) exist only in the SmartMOM repository.
 
-> Since 5.0.1, HoneyFactory and HoneyMOM share one design system. This directory was ported from HoneyMOM's `web/src/design` (tokens, base styles, chart theme, formatting, Hm* components).
-> HoneyFactory only has a light theme (dark mode has been removed; legacy `vf_theme` settings are silently migrated by `web/src/theme.ts`). Differences from MES:
+> Since 5.0.1, SimFactory and SmartMOM share one design system. This directory was ported from SmartMOM's `web/src/design` (tokens, base styles, chart theme, formatting, Hm* components).
+> SimFactory only has a light theme (dark mode has been removed; legacy `vf_theme` settings are silently migrated by `web/src/theme.ts`). Differences from MES:
 > - `index.ts`: No "Send to AI" selection layer; `v-ai` / `v-ai-rows` are no-op directives. No `HmPageHead` (page headers use `.page-head`; breadcrumbs are in the shell, `layout/Layout.vue`).
 > - End of `tokens.css`: Legacy variables `--ln --mu --ok --warn --bad --acc --honey` also map to the new tokens; `--hm-scale` is fixed at 1 in `html.compact` (compact layout, `compact.ts`).
 > - Charts: `components/Chart.vue` uses the `hm` theme from `chart.ts`; illustrations for `HmEmpty` are in `web/public/art/`.
 > - The Workbench (`.ed` variables in `editor/editor.css`) and the 3D / floor plan / flow canvases also map to these tokens.
-> Below is the original HoneyMOM documentation. MES-specific features—AI panel, Home widgets, and guided tour engine—are not included in HoneyFactory; use HoneyFactory's own implementations instead.
+> Below is the original SmartMOM documentation. MES-specific features—AI panel, Home widgets, and guided tour engine—are not included in SimFactory; use SimFactory's own implementations instead.
 
 ## Original Documentation
 
@@ -112,5 +112,5 @@ The inventory and generation prompts are in `public/art/manifest.json`: login pa
 ## Guided Tours (`web/src/tour/`)
 
 Define tour content in `guides.ts` (module tours map to pages via `routes`; `task-*` entries are guided tasks; `welcome` runs automatically on first login). Target steps with `data-tour="name"` (if not found, fall back to the CSS selectors later in the array).
-Entry points: the "?" next to the page title (built into `HmPageHead`; for pages without it, add one to the breadcrumb row) or Ctrl+K, then type "tour". The engine in `engine.ts` is ported from HoneyFactory's tour engine: spotlight, step cards (Previous / Next / Skip / Exit), cross-page navigation, resuming the current step after a refresh, and a "Resume from step N?" prompt when reopening after exiting.
+Entry points: the "?" next to the page title (built into `HmPageHead`; for pages without it, add one to the breadcrumb row) or Ctrl+K, then type "tour". The engine in `engine.ts` is ported from SimFactory's tour engine: spotlight, step cards (Previous / Next / Skip / Exit), cross-page navigation, resuming the current step after a refresh, and a "Resume from step N?" prompt when reopening after exiting.
 

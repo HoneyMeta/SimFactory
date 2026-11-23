@@ -208,7 +208,7 @@ def view(mgr, pid, meta=None):
 def register(app, mgr):
     def need(request):
         if not is_desktop(mgr):
-            raise HTTPException(404, _tr('"我的工厂"只在客户端里有：装上蜂元虚拟工厂客户端，登录后在左边菜单里找"我的工厂"'))
+            raise HTTPException(404, _tr('"我的工厂"只在客户端里有：装上智能仿真工厂客户端，登录后在左边菜单里找"我的工厂"'))
         return request.state.user
 
     @app.get('/api/client/myplants')

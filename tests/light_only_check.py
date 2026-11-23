@@ -1,4 +1,4 @@
-"""5.0.1 只有浅色（和蜂元 MES 同一套设计系统）：源码和构建产物里不能再有深色主题。
+"""5.0.1 只有浅色（和智能 MOM 同一套设计系统）：源码和构建产物里不能再有深色主题。
 
 查的东西：
 - 网页源码（web/src）：html.dark / .ed.dark / .plc-root.dark 这类深色样式、Element Plus 深色变量（theme-chalk/dark）、
@@ -71,7 +71,7 @@ ok('theme.ts 把以前存的深色设置悄悄迁移成浅色', 'removeItem' in 
 main = open(os.path.join(SRC, 'main.ts'), encoding='utf-8').read()
 ok('main.ts 引入设计令牌、基础样式和迁移', all(k in main for k in ("./design/tokens.css", "./design/base.css", "./theme")))
 tokens = open(os.path.join(SRC, 'design', 'tokens.css'), encoding='utf-8').read()
-ok('设计令牌是钴蓝主色（和蜂元 MES 一致）', '--hm-primary: #1463d6' in tokens and '--el-color-primary: #1463d6' in tokens)
+ok('设计令牌是钴蓝主色（和智能 MOM 一致）', '--hm-primary: #1463d6' in tokens and '--el-color-primary: #1463d6' in tokens)
 
 wb = os.path.join(SRC, 'commands', 'workbench.ts')
 ok('命令面板没有"切换深色 / 浅色"', '深色' not in open(wb, encoding='utf-8').read() if os.path.exists(wb) else True)

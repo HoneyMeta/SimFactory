@@ -37,7 +37,7 @@ docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
 - Behind a slow or filtered connection, the build takes mirrors as build arguments (all optional):
 
   ```bash
-  docker build -t honeyfactory:local \
+  docker build -t simfactory:local \
     --build-arg NODE_IMAGE=<registry mirror>/library/node:22-bookworm-slim \
     --build-arg PYTHON_IMAGE=<registry mirror>/library/python:3.12-slim-trixie \
     --build-arg NPM_REGISTRY=https://<npm mirror>/ \
@@ -47,7 +47,7 @@ docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
 
   `DEBIAN_MIRROR` replaces `http://deb.debian.org` in the apt sources. If the `# syntax=` line cannot be resolved,
   add `--build-arg BUILDKIT_SYNTAX=<registry mirror>/docker/dockerfile:1`. Then start with
-  `HONEYFACTORY_IMAGE=honeyfactory:local docker compose up` (Compose builds only when the image is missing).
+  `SIMFACTORY_IMAGE=simfactory:local docker compose up` (Compose builds only when the image is missing).
 - Headless test script against the image: `docker compose --profile test run --rm factory-test` (JUnit in
   `./test-results/junit.xml`).
 
@@ -56,7 +56,7 @@ docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
 ```bash
 pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..
-VF_HOME=/srv/honeyfactory python -m vfactory serve --http 8800
+VF_HOME=/srv/simfactory python -m vfactory serve --http 8800
 ```
 
 Run it under a service manager (systemd, NSSM on Windows) with a dedicated user. `VF_HOME` keeps the data outside the
@@ -73,7 +73,7 @@ never offer this form.
 
 ## HTTPS reverse proxy
 
-HoneyFactory serves plain HTTP. Put a reverse proxy with TLS in front of it whenever it is reachable beyond a trusted
+SimFactory serves plain HTTP. Put a reverse proxy with TLS in front of it whenever it is reachable beyond a trusted
 network; the WebSocket path `/ws/` (live plant view) needs the upgrade headers.
 
 Nginx:
@@ -149,7 +149,7 @@ the organisation's data as a zip and delete all of it.
 
 ```bash
 export VF_MODE=saas
-export VF_HOME=/srv/honeyfactory
+export VF_HOME=/srv/simfactory
 export VF_HTTPS=1
 export FORWARDED_ALLOW_IPS=127.0.0.1
 python -m vfactory serve --http 8800
@@ -169,7 +169,7 @@ re-signs the package with its own key when students download it.
 ### Operations console (`/ops`)
 
 ```bash
-VF_HOME=/srv/honeyfactory python tools/ops_admin.py create --username ops.admin --name "Operations"
+VF_HOME=/srv/simfactory python tools/ops_admin.py create --username ops.admin --name "Operations"
 ```
 
 prints a one-time password. Log in at `https://<host>/ops`, bind an authenticator app (TOTP), save the 10 recovery
@@ -189,7 +189,7 @@ quota is used up.
 
 ## Security checklist
 
-| Topic | What HoneyFactory does |
+| Topic | What SimFactory does |
 |---|---|
 | Tenant isolation | every endpoint checks the user's organisation (`vfactory/tenancy/policy.py`); `tests/tenant_check.py` enumerates all endpoints |
 | Login | 5 failed attempts lock an account for 15 minutes; 30 failures from one IP within 10 minutes pause it |

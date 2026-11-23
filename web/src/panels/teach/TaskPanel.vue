@@ -113,7 +113,7 @@
           </template>
           <template v-else>
             <b>{{ $t('taskPanel.thisFactoryDesignAssignmentRequires') }}</b>
-            <div class="vp-small" style="margin-top: 4px">{{ $t('taskPanel.installTheHoneyfactoryDesktopClient') }}</div>
+            <div class="vp-small" style="margin-top: 4px">{{ $t('taskPanel.installTheSimfactoryDesktopClient') }}</div>
           </template>
         </div>
 

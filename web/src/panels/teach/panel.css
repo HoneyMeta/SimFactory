@@ -1,4 +1,4 @@
-/* Shared teaching / design / integration test panel styles: use only color variables (.ed --ok/--warn/--bad in the Workbench, Element Plus --el-* elsewhere). Light theme only since 5.0.1 (shared HoneyMOM tokens). */
+/* Shared teaching / design / integration test panel styles: use only color variables (.ed --ok/--warn/--bad in the Workbench, Element Plus --el-* elsewhere). Light theme only since 5.0.1 (shared SmartMOM tokens). */
 .vp { display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: 13px; color: var(--el-text-color-primary); background: var(--el-bg-color); }
 .vp-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--el-border-color-lighter); flex-wrap: wrap; }
 .vp-head .ttl { font-weight: 600; font-size: 14px; margin-right: auto; }

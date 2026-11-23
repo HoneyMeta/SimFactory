@@ -203,7 +203,7 @@ export function select(ids: string[], add = false) {
 export function areaOf(pos: number[]) { return (ed.model.areas || []).find((a: any) => a.x[0] <= pos[0] && pos[0] < a.x[1])?.name || ''; }
 
 export const STATE_CN: Record<string, string> = { Executing: $t('common.running'), Idle: $t('common.idle'), Starved: $t('common.materialShortage'), Blocked: $t('common.blocked'), Setup: $t('common.changeover'), Stopped: $t('common.down'), Planned: $t('store.plannedStop'), Moving: $t('view3DHover.traveling'), WaitPLC: $t('store.waitingForPlc') };
-/** Status colors: match HoneyMOM's five status colors (running / idle / stopped / changeover); use similar but distinct colors for starved, blocked, planned stops, and waiting for PLC. */
+/** Status colors: match SmartMOM's five status colors (running / idle / stopped / changeover); use similar but distinct colors for starved, blocked, planned stops, and waiting for PLC. */
 export const STATE_COLOR: Record<string, string> = { Executing: '#15a34a', Idle: '#d99a16', Starved: '#c7a12a', Blocked: '#8e5bd1', Setup: '#1463d6', Stopped: '#dc2b2b', Planned: '#7d7aa8', WaitPLC: '#d9822b' };
 export const PORT_CN: Record<string, string> = { in: $t('common.in'), out: $t('common.out'), ng: 'NG', melt: $t('store.iron'), ladle: $t('common.ladle'), sand: $t('store.sand'), mold: $t('store.sandMold') };
 export const rtById = computed<Record<string, any>>(() => Object.fromEntries((viewState.value?.stations || []).map((s: any) => [s.id, s])));

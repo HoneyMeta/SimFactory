@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 from .schema import BY_NAME, TABLES, metadata
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # 虚拟工厂目录（vfmes 包的上一级）
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # 智能仿真工厂目录（vfmes 包的上一级）
 # 可写数据目录：客户端用 HM_DATA 给每个工厂一份（<客户端数据目录>/mes/<工厂>）；单独跑时默认 <ROOT>/data/mes-dev
 DATA = os.path.abspath(os.environ['HM_DATA']) if os.environ.get('HM_DATA') else os.path.join(ROOT, 'data', 'mes-dev')
 engine: sa.Engine = None  # type: ignore

@@ -1,4 +1,4 @@
-/* HoneyFactory design tokens (shared light "tech" theme with HoneyMOM since 5.0.1, ported from HoneyMOM web/src/design). Define colors/font sizes/spacing/radii/shadows/animations only here; all pages and components must use var(--hm-*).
+/* SimFactory design tokens (shared light "tech" theme with SmartMOM since 5.0.1, ported from SmartMOM web/src/design). Define colors/font sizes/spacing/radii/shadows/animations only here; all pages and components must use var(--hm-*).
    See design/README.md. */
 :root {
   /* ---- Density: scale font sizes, spacing, control heights, and shell dimensions with viewport width (1.0 / 1.125 / 1.25; breakpoints at end of file) ---- */
@@ -114,7 +114,7 @@
   --el-component-size: calc(32px * var(--hm-scale)); --el-component-size-small: calc(24px * var(--hm-scale)); --el-component-size-large: calc(40px * var(--hm-scale));
   --el-box-shadow-light: 0 2px 6px rgba(15, 32, 60, .08), 0 10px 28px rgba(15, 32, 60, .1);
 
-  /* ---- Legacy variables (used by older Virtual Factory pages, mapped to new tokens) ---- */
+  /* ---- Legacy variables (used by older SimFactory pages, mapped to new tokens) ---- */
   --honey: var(--hm-amber); --ink: var(--hm-text); --mu: var(--hm-text-3); --bg: var(--hm-canvas); --card: var(--hm-surface); --line: var(--hm-border); --fg: var(--hm-text);
   --ln: var(--hm-border); --ok: var(--hm-run-ink); --warn: var(--hm-idle-ink); --bad: var(--hm-fault); --acc: var(--hm-primary);
 }
@@ -131,5 +131,5 @@
    Charts (design/chart.ts) use the same --hm-scale for axis and legend text. */
 @media (min-width: 1800px) { :root { --hm-scale: 1.125; } }
 @media (min-width: 2300px) { :root { --hm-scale: 1.25; } }
-/* Virtual Factory compact layout (compact.ts, 1280×720 and up): always most compact */
+/* SimFactory compact layout (compact.ts, 1280×720 and up): always most compact */
 html.compact:root { --hm-scale: 1; }

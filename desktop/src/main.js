@@ -1,4 +1,4 @@
-// 蜂元虚拟工厂 Windows 客户端（Electron 外壳，设计 4.5）。界面就是网页版（同一个 Vue 构建，由本机 Python 服务提供），外壳负责：
+// 智能仿真工厂 Windows 客户端（Electron 外壳，设计 4.5）。界面就是网页版（同一个 Vue 构建，由本机 Python 服务提供），外壳负责：
 //   启动画面 → 起本机服务（resources\python + resources\vf，或开发时的源码）→ 一次性令牌换会话 → 主窗口；单实例；托盘；关闭行为；
 //   窗口位置记忆；任务栏跳转列表和角标；系统通知；.vfhw / .vfplant 文件关联和 vfactory:// 链接；自动更新。
 // 环境变量（开发/测试用）：VF_HOME 数据目录；VF_PYTHON 解释器；VF_ENTRY 启动脚本（空 = -m vfactory）；VF_SOURCE 源码目录；
@@ -14,7 +14,7 @@ const { Updater } = require('./updater');
 const { badgeImage } = require('./badge');
 
 const APP_ID = 'com.honeymeta.vfactory';
-const PRODUCT = '蜂元虚拟工厂';
+const PRODUCT = 'SimFactory';
 const PACKAGED = app.isPackaged;
 const DEV = !PACKAGED || process.argv.includes('--dev');
 const DEBUG = DEV || process.env.VF_DEBUG === '1';
@@ -361,7 +361,7 @@ function askClose() {
   if (closeWin && !closeWin.isDestroyed()) { closeWin.focus(); return; }
   closeWin = new BrowserWindow({
     parent: main && main.isVisible() ? main : undefined, modal: !!(main && main.isVisible()), width: 470, height: 290, useContentSize: true,
-    resizable: false, minimizable: false, maximizable: false, fullscreenable: false, show: false, title: '关闭' + PRODUCT, icon: windowIcon(),
+    resizable: false, minimizable: false, maximizable: false, fullscreenable: false, show: false, title: '关闭 ' + PRODUCT, icon: windowIcon(),
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'ui', 'ui-preload.js'), contextIsolation: true, sandbox: true },
   });
   closeWin.setMenu(null);
@@ -382,7 +382,7 @@ function hideToTray() {
   if (main && !main.isDestroyed()) main.hide();
   if (!prefs.get('trayNotified')) {
     prefs.set('trayNotified', true);
-    const body = '蜂元虚拟工厂还在后台运行（本机工厂、待交作业照常）。点托盘图标打开，右键菜单里可以退出。';
+    const body = '智能仿真工厂还在后台运行（本机工厂、待交作业照常）。点托盘图标打开，右键菜单里可以退出。';
     T.notifications.push({ title: PRODUCT, body, kind: 'tray' });
     if (tray && !tray.isDestroyed()) tray.displayBalloon({ title: PRODUCT, content: body, iconType: 'info', noSound: true });
   }
@@ -592,7 +592,7 @@ const updater = new Updater({
   feedFromBackend: async () => { const n = nativeInfo || (backend.info ? await backend.native(seq) : {}); return n.mode === 'server' ? n.update_url || '' : ''; },
   ask: async (i) => {
     const parent = main && main.isVisible() ? main : undefined;
-    const r = await dialog.showMessageBox(parent, { type: 'info', title: '有新版本', message: `蜂元虚拟工厂 ${i.version} 已经下载好了`,
+    const r = await dialog.showMessageBox(parent, { type: 'info', title: '有新版本', message: `智能仿真工厂 ${i.version} 已经下载好了`,
       detail: '现在重启就装上新版本（没保存的改动请先保存）；也可以下次启动时再装。', buttons: ['现在重启更新', '下次启动时'], defaultId: 0, cancelId: 1, noLink: true });
     return r.response === 0;
   },

@@ -3,8 +3,8 @@
     <LangSwitch class="lang-pos" />
     <div class="lg-card">
     <div class="intro" :style="bg ? { backgroundImage: `url(${bg})` } : {}">
-      <img :src="logoSrc()" :alt="$t('common.honeyfactory')" :class="{ word: wordmark }" />
-      <h1 v-if="!wordmark">{{ $t('common.honeyfactory') }}</h1>
+      <img :src="logoSrc()" :alt="$t('common.simfactory')" :class="{ word: wordmark }" />
+      <h1 v-if="!wordmark">{{ $t('common.simfactory') }}</h1>
       <p>{{ $t('layout.industrialDigitalTwinSimulationPlatf') }}</p>
       <ul>
         <li>{{ $t('login.realisticSignalsDrivenByProcess') }}</li>
@@ -34,7 +34,7 @@
       </el-form>
       <div class="demo">{{ $t('login.useYourWebAccountCreated') }}</div>
       <div class="alone"><el-button link type="info" :disabled="busy" @click="goAlone">{{ $t('login.useStandaloneMode') }}</el-button></div>
-      <div class="foot">{{ $t('login.honeyfactory0DesktopClientHoneymeta', [desk.version]) }}</div>
+      <div class="foot">{{ $t('login.simfactory0DesktopClientHoneymeta', [desk.version]) }}</div>
     </div>
     <!-- First run of a production install (no administrator yet): create one here (GET/POST /api/setup/admin) -->
     <div v-else-if="setup.needed" class="box" data-test="setup-admin">
@@ -168,7 +168,7 @@ function pwDone() { pwOpen.value = false; const r = pwResolve; pwResolve = null;
 </script>
 
 <style scoped>
-/* 5.0.1: light theme (shared with HoneyMOM): fine light-gray grid canvas, white cards, cobalt-blue primary button; amber only for the logo and tagline */
+/* 5.0.1: light theme (shared with SmartMOM): fine light-gray grid canvas, white cards, cobalt-blue primary button; amber only for the logo and tagline */
 .lang-pos { position: fixed; top: 14px; right: 16px; z-index: 5; }
 .login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; color: var(--hm-text); }
 .lg-card { display: flex; align-items: center; justify-content: center; gap: 70px; flex-wrap: wrap; }

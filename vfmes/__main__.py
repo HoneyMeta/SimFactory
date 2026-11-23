@@ -1,4 +1,4 @@
-"""命令行（蜂元教学 MES，一般由蜂元虚拟工厂客户端启动，见 vfactory/mes/sidecar.py 和 vfmes/README.md）：
+"""命令行（蜂元教学 MES，一般由智能仿真工厂客户端启动，见 vfactory/mes/sidecar.py 和 vfmes/README.md）：
     python -m vfmes serve [--http 8900]     启动（首次自动建库、写入基础数据）；只监听 127.0.0.1
     python -m vfmes seed                    补全基础数据（可重复执行）
 """
@@ -31,7 +31,7 @@ def main(argv=None):
     import uvicorn
     from . import edu
     from .app import build_app
-    print(_tr('{BRAND}：http://127.0.0.1:{http}（本机学员，由蜂元虚拟工厂客户端打开）', BRAND=edu.BRAND, http=a.http), flush=True)
+    print(_tr('{BRAND}：http://127.0.0.1:{http}（本机学员，由智能仿真工厂客户端打开）', BRAND=edu.BRAND, http=a.http), flush=True)
     uvicorn.run(build_app(), host=a.host, port=a.http, log_level='warning')
 
 

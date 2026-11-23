@@ -205,7 +205,7 @@ BLOCK_TYPES = {
         'ip': {'label': 'IP 地址', 't': 'text', 'default': '', 'group': '网络'}},
         size=(1, 0.8), needs_in=False, needs_out=False, help='中控室的监控电脑：看全厂状态、报警、趋势'),
     'mes': T('MES 系统', '控制与网络', 'Histogram', '#2e9d5b', [], [], {
-        'url': {'label': '地址', 't': 'text', 'default': '', 'group': '基本', 'help': '外部 MES 的地址（如蜂元 MES http://127.0.0.1:8900）'}},
+        'url': {'label': '地址', 't': 'text', 'default': '', 'group': '基本', 'help': '外部 MES 的地址（如智能 MOM http://127.0.0.1:8900）'}},
         size=(1, 0.8), needs_in=False, needs_out=False, help='制造执行系统：工单、报工、质量、追溯；从网关取数据'),
 }
 

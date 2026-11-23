@@ -1,11 +1,13 @@
-# HoneyFactory（蜂元虚拟工厂）
+# SimFactory（智能仿真工厂）
+
+> 原名 **HoneyFactory（蜂元虚拟工厂）**，现改名为 SimFactory（智能仿真工厂）；为兼容保留的标识见 [CHANGELOG.md](CHANGELOG.md)。
 
 [English](README.md) | **简体中文**
 
-[![CI](https://github.com/HoneyMeta/HoneyFactory/actions/workflows/ci.yml/badge.svg)](https://github.com/HoneyMeta/HoneyFactory/actions/workflows/ci.yml)
+[![CI](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml/badge.svg)](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
-HoneyFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔炼、造型、机加工、检测、输送线、机器人、AGV、人员），
+SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔炼、造型、机加工、检测、输送线、机器人、AGV、人员），
 每个点位都通过真实的 OPC UA、Modbus TCP、MQTT 服务对外发布，MES、SCADA、数据平台和 AI 算法可以像接真实工厂一样
 拿它来开发和测试。浏览器里的工作台可以在三维、平面图、流程图和控制/网络架构图里编辑工厂；内置的软 PLC（梯形图和
 结构化文本）和 HMI 编辑器运行控制层。课程、班级、每个学生一份的沙箱和自动评分，让它也是一套 PLC 编程和生产运营的
@@ -19,9 +21,11 @@ HoneyFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（�
 - **可控制**：运行中改参数、注入设备 / 元件 / 网络 / 通讯故障、增减设备。
 - **有标准答案**：每个零件的完整谱系和真实缺陷都记录下来，可以拿来给 AI 算法或 MES 打分。
 
-它和同一团队开源的 MOM/MES 系统 [HoneyMOM](https://github.com/HoneyMeta/HoneyMOM) 配套：HoneyMOM 用标准交付包接入
-HoneyFactory 的工厂，并订阅它的 `_mes` MQTT 主题。
+它和同一团队开源的 MOM/MES 系统 [SmartMOM（智能 MOM）](https://github.com/HoneyMeta/SmartMOM) 配套：SmartMOM 用标准交付包接入
+SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源码目录里运行 `docker compose --profile factory up`，
+就会用本镜像（`ghcr.io/honeymeta/simfactory`）的示范工厂做智能 MOM 的实时数据源。
 
+- [截图](#截图)
 - [功能](#功能)
 - [快速开始](#快速开始)
 - [配置](#配置)
@@ -31,6 +35,19 @@ HoneyFactory 的工厂，并订阅它的 `_mes` MQTT 主题。
 - [路线图](#路线图)
 - [许可证](#许可证)
 - [参与贡献](#参与贡献)
+
+## 截图
+
+示范工厂：虚构的球墨铸铁铸造 + 机加工厂。截图为英文界面。
+
+| | |
+|---|---|
+| ![工作台三维视图中运行的示范工厂](docs/images/workbench-3d.webp) | ![示范工厂的平面图视图](docs/images/floor-plan.webp) |
+| 工作台三维视图：示范工厂运行中，工位、人员和 AGV 上有实时状态标签 | 平面图视图：区域、设备、物流连线和控制单元 |
+| ![软 PLC 梯形图编辑器（在线监视）](docs/images/soft-plc-ladder.webp) | ![信号页：OPC UA、Modbus TCP、MQTT 地址和点位趋势](docs/images/signals.webp) |
+| 软 PLC：分拣单元的梯形图，在线监视，左侧是 I/O 监视 | 信号：OPC UA、Modbus TCP、MQTT 接入地址，点位浏览，单个点位的各协议地址和趋势，已连接的客户端 |
+| ![学生沙箱里自动评分的 PLC 课](docs/images/teaching-sandbox.webp) | ![运行报表：指标、结论、小时产量和瓶颈](docs/images/run-report.webp) |
+| 教学：学生在自己的沙箱里做一节 PLC 课，自动评分，旁边是操作台和运行日志 | 运行报表：关键指标、自动生成的结论、小时产量和瓶颈分析 |
 
 ## 功能
 
@@ -79,7 +96,7 @@ HoneyFactory 的工厂，并订阅它的 `_mes` MQTT 主题。
 - 信号中心：浏览所有点位及其 OPC UA、Modbus、MQTT 地址、实时值、趋势和写入；按协议 × 设备 × 点位注入通讯故障
   （断开、坏质量、延迟、抖动、丢包、冻结、卡死、漂移）；录制与回放；报文抓取。
 - 网络模型：网络线、交换机、网关故障按"设备 → 网关"的路径作用于三种协议；链路断开时网关缓存 MES 报文。
-- **标准交付包**（点表 `points.xlsx`、平面图 `layout.dxf`、三维模型 `*.glb`、说明），和 HoneyMOM 接入读取的格式
+- **标准交付包**（点表 `points.xlsx`、平面图 `layout.dxf`、三维模型 `*.glb`、说明），和 SmartMOM 接入读取的格式
   一致；**原始现场模式**把点位改成集成商现场那样的名字（`S7.PLC2.DB10.DBD4`），配有标准答案，用来测 AI 辅助的点位映射。
 - 测试剧本（步骤表，经 REST、OPC UA、MQTT 断言），在界面里运行，或无界面运行并输出 JUnit，接进 CI。
 - API 令牌可设范围、限定工厂、有效期、IP 白名单；OpenAPI 文档在 `/docs` 和 `/redoc`。
@@ -105,8 +122,8 @@ HoneyFactory 的工厂，并订阅它的 `_mes` MQTT 主题。
 需要 Docker 和 Compose v2。
 
 ```bash
-git clone https://github.com/HoneyMeta/HoneyFactory.git
-cd HoneyFactory
+git clone https://github.com/HoneyMeta/SimFactory.git
+cd SimFactory
 docker compose up
 ```
 
@@ -186,7 +203,7 @@ VF_LLM_MODEL=your-model-name
 
 或者把 `config/llm.example.json` 复制成数据目录下的 `config/llm.local.json`（不进仓库）再填写。环境变量优先于文件。
 
-HoneyFactory 不带任何默认的大模型地址、模型名和密钥，仓库里也没有密钥。三项都配好之前 AI 一直关闭，AI 助教这时只给
+SimFactory 不带任何默认的大模型地址、模型名和密钥，仓库里也没有密钥。三项都配好之前 AI 一直关闭，AI 助教这时只给
 内置提示。助手提出的模型修改先在副本上试算，你确认后才写入。配置了大模型以后，包含模型数据、工厂数据和学生作答的
 提示词会发给那个接口。桌面客户端本机没有配置时，经服务器的 AI 代理（`/api/ai/proxy`）调用，密钥只留在服务器上。
 
@@ -208,10 +225,10 @@ HoneyFactory 不带任何默认的大模型地址、模型名和密钥，仓库�
 
 ```
   浏览器（Vue 3 + three.js）              Windows 桌面客户端（Electron）         MES / SCADA / AI 客户端
-  工作台、信号中心、课程                  同一套界面、本机服务、可离线            （HoneyMOM、UaExpert、Node-RED……）
+  工作台、信号中心、课程                  同一套界面、本机服务、可离线            （SmartMOM、UaExpert、Node-RED……）
               │ HTTP /api、WebSocket /ws          │ /api 转发、交作业                  │ OPC UA / Modbus / MQTT
  ┌────────────┴───────────────────────────────────┴───────────────────────────────────┴──────────┐
- │ HoneyFactory：一个 Python 进程（FastAPI）                                                        │
+ │ SimFactory：一个 Python 进程（FastAPI）                                                        │
  │   工厂：仿真内核 + 工艺模型 + 控制单元 + 软 PLC + 网络模型                                        │
  │   协议服务：OPC UA（asyncua）、Modbus TCP（pymodbus）、MQTT Broker（amqtt）                       │
  │   工作台接口 · 运行控制 · 分析 · 实验 · 报告 · 交付包                                              │
@@ -247,7 +264,7 @@ HoneyFactory 不带任何默认的大模型地址、模型名和密钥，仓库�
 
 Copyright (C) 2026 蜂元科技（郑州）有限责任公司（HoneyMeta Technology (Zhengzhou) Co., Ltd.）
 
-HoneyFactory 采用 **GNU Affero 通用公共许可证 v3.0 或更高版本**（[LICENSE](LICENSE)）。如果你修改后通过网络给用户使用，
+SimFactory 采用 **GNU Affero 通用公共许可证 v3.0 或更高版本**（[LICENSE](LICENSE)）。如果你修改后通过网络给用户使用，
 AGPL 要求你向这些用户提供修改后的源代码。
 
 需要不承担 AGPL 义务的使用方式（比如放进闭源的实训产品、做成托管服务），可以购买**商业许可证**，也可以包含带 SLA 的
@@ -261,4 +278,4 @@ AGPL 要求你向这些用户提供修改后的源代码。
 贡献者需要签一次 [CLA](CLA.md)，第一次提交 pull request 时 CLA 机器人会提示。请遵守[行为准则](CODE_OF_CONDUCT.md)，
 安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
-主仓库：https://github.com/HoneyMeta/HoneyFactory 。Gitee 和 GitCode 上有只读镜像。
+主仓库：https://github.com/HoneyMeta/SimFactory 。Gitee 和 GitCode 上有只读镜像。

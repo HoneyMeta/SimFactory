@@ -238,7 +238,7 @@ const api = async (tok, method, url, body) => (await fetch(API + url, { method, 
     { id: 'w4', type: 'lamp', x: 200, y: 130, w: 160, h: 50, label: '光电 S1', var: 'S1', color: '#f2b632' },
     { id: 'w5', type: 'number', x: 460, y: 40, w: 160, h: 60, label: 'T1 已计时', var: 'T1.ET', unit: '' },
     { id: 'w6', type: 'trend', x: 460, y: 130, w: 400, h: 200, label: '输送线 / 光电', vars: ['C1_FWD', 'S1'], min: 0, max: 1.2 },
-    { id: 'w7', type: 'text', x: 40, y: 250, w: 380, h: 30, label: '蜂元虚拟工厂 · 输送线', size: 18 }] });
+    { id: 'w7', type: 'text', x: 40, y: 250, w: 380, h: 30, label: '智能仿真工厂 · 输送线', size: 18 }] });
   await p.reload({ waitUntil: 'domcontentloaded' }); await wait(1500);
   const btn = p.locator('.w-button .hbtn').first();
   await btn.dispatchEvent('pointerdown'); await wait(900);

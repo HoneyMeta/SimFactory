@@ -1,6 +1,6 @@
-// Data APIs for Teaching MES pages (integrated into the HoneyFactory UI in 5.0.1, under /mes/...).
+// Data APIs for Teaching MES pages (integrated into the SimFactory UI in 5.0.1, under /mes/...).
 // Pages keep MES API paths ('/api/e/work_order'); rewrite them here to the local service proxy '/api/mes/e/work_order'
-// (mes_proxy in vfactory/mes/sidecar.py forwards the local student's MES session to local MES). The browser uses only the HoneyFactory login token, with no access to MES keys or sessions.
+// (mes_proxy in vfactory/mes/sidecar.py forwards the local student's MES session to local MES). The browser uses only the SimFactory login token, with no access to MES keys or sessions.
 import { $t, lang } from '../i18n';
 import { ElMessage } from 'element-plus';
 import { reactive } from 'vue';
@@ -22,7 +22,7 @@ export async function call(method: string, path: string, body?: any, quiet = fal
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) {                          // HoneyFactory login expired (the local service does not pass through MES 401 responses)
+  if (r.status === 401) {                          // SimFactory login expired (the local service does not pass through MES 401 responses)
     vf.token = ''; try { localStorage.removeItem('vf_token'); } catch { /* */ }
     if (!location.pathname.startsWith('/login')) location.href = '/login?next=' + encodeURIComponent(location.pathname);
     throw new Error($t('rootApi.pleaseSignInFirst'));
@@ -44,7 +44,7 @@ export const get = (p: string, quiet = false) => call('GET', p, undefined, quiet
 export const post = (p: string, b: any = {}) => call('POST', p, b);
 export const put = (p: string, b: any) => call('PUT', p, b);
 export const del = (p: string) => call('DELETE', p);
-/** Download / print (new window): pass the HoneyFactory login token in ?token= (as with other HoneyFactory downloads); strip it when proxying through the local service. */
+/** Download / print (new window): pass the SimFactory login token in ?token= (as with other SimFactory downloads); strip it when proxying through the local service. */
 export function openFile(path: string) {
   const u = M(path);
   window.open(u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(vf.token) + '&lang=' + lang);

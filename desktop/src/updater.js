@@ -31,7 +31,7 @@ class Updater {
     u.on('update-not-available', (i) => this.set('latest', `已是最新版本（${app.getVersion()}）`, i && i.version));
     u.on('update-available', (i) => {
       this.set('available', `有新版本 ${i.version}${u.autoDownload ? '，正在后台下载' : ''}`, i.version);
-      this.o.notify('有新版本', `蜂元虚拟工厂 ${i.version} 正在后台下载，下好后提示你重启更新。`);
+      this.o.notify('有新版本', `智能仿真工厂 ${i.version} 正在后台下载，下好后提示你重启更新。`);
     });
     u.on('download-progress', (p) => { this.state.percent = Math.round(p.percent || 0); });
     u.on('error', (e) => this.set('error', '检查更新失败：' + ((e && e.message) || e).toString().split('\n')[0]));

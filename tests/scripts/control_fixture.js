@@ -15,7 +15,7 @@ async function addControl(api, tok, pid) {
   blk('HMIT1', 'hmi', '熔炼 HMI', [f1[0] + 8, f1[1] + 8], [260, 900], [0.6, 0.4]);
   blk('SW1', 'switch', '车间交换机', [60, 3], [700, -300], [0.8, 0.3]);
   blk('GW1', 'gateway', '工业网关', [66, 3], [800, -420], [0.8, 0.5]);
-  blk('MES1', 'mes', '蜂元 MES', [72, 3], [900, -540], [1, 0.8]);
+  blk('MES1', 'mes', '智能 MOM', [72, 3], [900, -540], [1, 0.8]);
   const lk = (l) => { if (!m.links.some((x) => x.id === l.id)) m.links.push(l); };
   [['ST1', 'FUR1', 'PLCT1', 0], ['ST2', 'FUR2', 'PLCT1', 1], ['ST3', 'CNC1', 'PLCT2', 0], ['ST4', 'CNC2', 'PLCT2', 1]]
     .forEach(([id, dev, plc, n]) => lk({ id, kind: 'signal', from: dev, to: plc, signals: SIG(n) }));

@@ -1,6 +1,6 @@
 # Configuration
 
-HoneyFactory is configured with environment variables, command-line options and a few optional files in the data
+SimFactory is configured with environment variables, command-line options and a few optional files in the data
 directory. Plant-specific settings (protocol settings, energy tariffs, shifts, scenarios) are edited in the UI and
 stored with the plant.
 

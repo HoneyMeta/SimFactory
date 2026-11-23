@@ -64,7 +64,7 @@ def plan(mapping):
 
 
 class ModbusServerDriver:
-    """虚拟工厂当服务器：外部 PLC（客户端）读传感器（DI/IR），写执行器（CO/HR）。每次扫描直接读写数据区。"""
+    """智能仿真工厂当服务器：外部 PLC（客户端）读传感器（DI/IR），写执行器（CO/HR）。每次扫描直接读写数据区。"""
     SIZE = 2048
 
     def __init__(self, ext, ctx):
@@ -154,7 +154,7 @@ def _spans(items):
 
 
 class ModbusClientDriver(PollingDriver):
-    """虚拟工厂当客户端：把传感器写到外部服务器的线圈/保持寄存器，从外部读执行器。"""
+    """智能仿真工厂当客户端：把传感器写到外部服务器的线圈/保持寄存器，从外部读执行器。"""
     def __init__(self, ext, ctx):
         super().__init__(ext, ctx)
         ep = str(ext.cfg.get('endpoint') or ext.cfg.get('host') or '127.0.0.1:502')

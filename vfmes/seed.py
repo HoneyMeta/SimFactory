@@ -115,8 +115,8 @@ def base(c):
             from .services.warehouse import move
             move(c, 'in', mid[code], q, whs['aux'], who='系统', reason='期初库存')
     # 数据源：虚拟工厂（MQTT 统一命名空间）
-    ensure(c, 'datasource', 'code', {'code': 'VF', 'name': '虚拟工厂（示范工厂）', 'protocol': 'mqtt', 'endpoint': 'mqtt://127.0.0.1:1883', 'prefix': 'vfactory/foundry-housing/',
-                                     'enabled': True, 'remark': '先点"从虚拟工厂导入"建设备和点表'})
+    ensure(c, 'datasource', 'code', {'code': 'VF', 'name': '智能仿真工厂（示范工厂）', 'protocol': 'mqtt', 'endpoint': 'mqtt://127.0.0.1:1883', 'prefix': 'vfactory/foundry-housing/',
+                                     'enabled': True, 'remark': '先点"从智能仿真工厂导入"建设备和点表'})
     db.set_setting(c, 'company', '教学工厂', '公司名称')
 
 

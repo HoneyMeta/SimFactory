@@ -1,5 +1,5 @@
 @echo off
-rem HoneyFactory: simulation + OPC UA + Modbus + MQTT + web UI (http://localhost:8800). Close this window to stop.
+rem SimFactory: simulation + OPC UA + Modbus + MQTT + web UI (http://localhost:8800). Close this window to stop.
 rem Overrides: VF_PYTHON = Python interpreter (default: python on PATH), VF_NODE_DIR = folder with node/npm,
 rem VF_DEMO=1 = demo accounts (admin / honey123), VF_LANG = en or zh-CN, VF_HOME = data directory (default: this folder).
 cd /d "%~dp0"
@@ -11,9 +11,9 @@ if not exist "web\dist\index.html" (
   pushd web && call npm ci && call npm run build && popd
 )
 if "%VF_DEMO%"=="1" (
-  echo HoneyFactory starting in demo mode... open http://localhost:8800  ^(admin / honey123^)
+  echo SimFactory starting in demo mode... open http://localhost:8800  ^(admin / honey123^)
 ) else (
-  echo HoneyFactory starting... open http://localhost:8800  ^(first start: create the administrator in the browser^)
+  echo SimFactory starting... open http://localhost:8800  ^(first start: create the administrator in the browser^)
 )
 "%PY%" -m vfactory serve
 pause

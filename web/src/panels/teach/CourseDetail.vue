@@ -65,7 +65,7 @@ function lockText(l: any) { return l.prereq?.length ? $t('courseDetail.completeP
 </script>
 
 <style scoped>
-/* 5.0.1: light theme (shared with HoneyMOM) */
+/* 5.0.1: light theme (shared with SmartMOM) */
 .cd { color: var(--hm-text); display: flex; flex-direction: column; min-height: 100%; background: var(--hm-surface); }
 .cd-cover { position: relative; aspect-ratio: 16 / 7; background: var(--hm-surface-2); overflow: hidden; flex: none; border-bottom: 1px solid var(--hm-border); }
 .cd-cover img { width: 100%; height: 100%; object-fit: cover; }

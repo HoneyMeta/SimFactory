@@ -1,5 +1,5 @@
 import { $t } from '../i18n';
-// HoneyFactory Teaching MES menu (5.0.1: MES pages share the HoneyFactory UI under /mes; expanding "MES" in the sidebar shows these groups).
+// SimFactory Teaching MES menu (5.0.1: MES pages share the SimFactory UI under /mes; expanding "MES" in the sidebar shows these groups).
 // Group → pages. The e/ prefix denotes a generic entity page (EntityPage).
 export type MesNavGroup = { group: string; icon: string; items: [string, string][] };
 

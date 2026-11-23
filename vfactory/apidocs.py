@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'apidocs')
 
 DESCRIPTION = """
-蜂元虚拟工厂对外接口。除 `/api/login`、`/api/health` 外，所有 `/api` 接口都要令牌：请求头 `Authorization: Bearer <令牌>`。
+智能仿真工厂对外接口。除 `/api/login`、`/api/health` 外，所有 `/api` 接口都要令牌：请求头 `Authorization: Bearer <令牌>`。
 
 **令牌**：登录得到的会话令牌（7 天），或在「API 令牌」页面创建的 `vf_` 开头的令牌。API 令牌可以设置
 范围（read 只读 / write 读 + 写点位 / control 读写 + 仿真控制、故障注入、测试剧本 / admin 等同创建者）、限定工厂、有效期和 IP 白名单。
@@ -104,7 +104,7 @@ def register(app):
 
     @app.get('/docs', include_in_schema=False)
     async def docs():
-        return get_swagger_ui_html(openapi_url=app.openapi_url, title=_tr('蜂元虚拟工厂 API 文档'),
+        return get_swagger_ui_html(openapi_url=app.openapi_url, title=_tr('智能仿真工厂 API 文档'),
                                    swagger_js_url='/_apidocs/swagger-ui-bundle.js', swagger_css_url='/_apidocs/swagger-ui.css',
                                    swagger_favicon_url='/_apidocs/favicon-32x32.png',
                                    swagger_ui_parameters={'docExpansion': 'none', 'defaultModelsExpandDepth': -1, 'persistAuthorization': True,
@@ -112,7 +112,7 @@ def register(app):
 
     @app.get('/redoc', include_in_schema=False)
     async def redoc():
-        return get_redoc_html(openapi_url=app.openapi_url, title=_tr('蜂元虚拟工厂 API 文档（ReDoc）'), redoc_js_url='/_apidocs/redoc.standalone.js',
+        return get_redoc_html(openapi_url=app.openapi_url, title=_tr('智能仿真工厂 API 文档（ReDoc）'), redoc_js_url='/_apidocs/redoc.standalone.js',
                               redoc_favicon_url='/_apidocs/favicon-32x32.png', with_google_fonts=False)
 
     @app.get('/docs/help', include_in_schema=False, response_class=HTMLResponse)

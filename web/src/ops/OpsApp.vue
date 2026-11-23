@@ -3,7 +3,7 @@
   <div class="ops hm-grid-bg">
     <header class="bar">
       <img :src="markUrl()" alt="" />
-      <div class="brand"><b>{{ $t('opsApp.honeyfactoryPlatformOperations') }}</b><small>{{ $t('opsApp.saasOperationsConsole') }}</small></div>
+      <div class="brand"><b>{{ $t('opsApp.simfactoryPlatformOperations') }}</b><small>{{ $t('opsApp.saasOperationsConsole') }}</small></div>
       <span class="grow" />
       <LangSwitch compact />
       <template v-if="me">
@@ -209,7 +209,7 @@ import qrcode from 'qrcode-generator';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { markUrl } from '../brand';
 
-document.title = $t('opsApp.honeyfactoryPlatformOperations');
+document.title = $t('opsApp.simfactoryPlatformOperations');
 const me = ref<any>(null), step = ref<'pw' | 'enroll' | 'totp'>('pw'), busy = ref(false);
 const lf = reactive({ username: '', password: '' }), pending = reactive<any>({ pending: '', secret: '', uri: '' });
 const code = ref(''), recovery = ref(''), useRecovery = ref(false), codes = ref<string[]>([]), codesOpen = ref(false);
@@ -274,7 +274,7 @@ async function loadMe() {
 }
 async function logout() { await ops('POST', '/api/ops/logout', {}); me.value = null; step.value = 'pw'; csrf = ''; }
 function downloadCodes() {
-  const blob = new Blob([$t('opsApp.honeyfactoryOperationsRecoveryCodes0', [me.value?.admin?.username, new Date().toLocaleString()]) + codes.value.join('\n') + '\n'], { type: 'text/plain' });
+  const blob = new Blob([$t('opsApp.simfactoryOperationsRecoveryCodes0', [me.value?.admin?.username, new Date().toLocaleString()]) + codes.value.join('\n') + '\n'], { type: 'text/plain' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vf-ops-recovery-codes.txt'; a.click();
 }
 async function changePw() {
@@ -355,7 +355,7 @@ onUnmounted(() => clearInterval(timer));
 </script>
 
 <style scoped>
-/* 5.0.1: same light theme as HoneyMOM: white top bar with a thin border, light gray fine-grid canvas, white cards */
+/* 5.0.1: same light theme as SmartMOM: white top bar with a thin border, light gray fine-grid canvas, white cards */
 .ops { min-height: 100vh; color: var(--hm-text); }
 .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; height: var(--hm-top-h); padding: 0 18px; background: var(--hm-glass-strong);
   backdrop-filter: var(--hm-glass-blur); border-bottom: 1px solid var(--hm-border); color: var(--hm-text); }

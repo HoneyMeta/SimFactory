@@ -52,7 +52,7 @@ def splash(p):
         d.line([(0, y), (640, y)], fill=c)
     lg = logo(150)
     im.paste(lg, (440, 90), lg)
-    d.text((48, 118), '蜂元虚拟工厂', font=font(38), fill=(255, 255, 255))
+    d.text((48, 118), '智能仿真工厂', font=font(38), fill=(255, 255, 255))
     d.text((50, 176), '工艺模型 · 控制层 · 教学实训', font=font(15), fill=ACCENT)
     im.save(p)
 
@@ -62,7 +62,7 @@ def sidebar(p):
     lg = logo(96)
     im.paste(lg, (34, 40), lg)
     d = ImageDraw.Draw(im)
-    d.text((22, 160), '蜂元虚拟工厂', font=font(19), fill=(255, 255, 255))
+    d.text((22, 160), '智能仿真工厂', font=font(19), fill=(255, 255, 255))
     d.rectangle([22, 192, 64, 195], fill=ACCENT)
     im.save(p, format='BMP')
 

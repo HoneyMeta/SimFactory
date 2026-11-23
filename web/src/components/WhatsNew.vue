@@ -6,8 +6,8 @@
     <div class="wn" data-k="whatsnew">
       <div class="wn-hero" :class="{ ph: !hero.src }">
         <img v-if="hero.src" :src="hero.src" :srcset="hero.srcset || undefined" alt="" @error="heroBad = true" />
-        <div v-if="hero.src" class="wn-ttl"><small>{{ $t('common.honeyfactory') }}</small><b>{{ $t('whatsNew.whatSNewIn0', [latest?.version]) }}</b></div>
-        <div v-else class="wn-ph"><el-icon :size="34"><MagicStick /></el-icon><span>{{ $t('whatsNew.honeyfactory0', [latest?.version]) }}</span></div>
+        <div v-if="hero.src" class="wn-ttl"><small>{{ $t('common.simfactory') }}</small><b>{{ $t('whatsNew.whatSNewIn0', [latest?.version]) }}</b></div>
+        <div v-else class="wn-ph"><el-icon :size="34"><MagicStick /></el-icon><span>{{ $t('whatsNew.simfactory0', [latest?.version]) }}</span></div>
       </div>
       <div v-for="e in ui.whatsNewEntries" :key="e.version" class="wn-ver" :data-ver="e.version">
         <div class="wn-vh"><span class="wn-v">{{ e.version }}</span><b>{{ e.title }}</b><small class="muted">{{ e.date }}</small></div>

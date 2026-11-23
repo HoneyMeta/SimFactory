@@ -852,7 +852,7 @@ def clear_editor_state(pid, keep_to=None):
 
 def build_app(mgr: Manager) -> FastAPI:
     from . import apidocs
-    app = FastAPI(title=_tr('蜂元虚拟工厂 API'), version='1.0.0', description=apidocs.DESCRIPTION, openapi_tags=apidocs.TAGS,
+    app = FastAPI(title=_tr('智能仿真工厂 API'), version='1.0.0', description=apidocs.DESCRIPTION, openapi_tags=apidocs.TAGS,
                   docs_url=None, redoc_url=None)        # 接口文档用本地打包的 Swagger UI / ReDoc（内网、离线可用），见 apidocs.py
     OPEN = {'/api/login', '/api/health', '/api/setup/admin'}
     if mgr.desktop:                               # 桌面模式：一次性令牌换会话、启动器接口（只认本机，见 vfactory/desktop.py）

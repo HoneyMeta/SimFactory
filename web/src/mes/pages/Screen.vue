@@ -1,5 +1,5 @@
 <template>
-  <!-- Workshop dashboard (light theme, same design as HoneyMOM): embedded in the HoneyFactory UI; "Fullscreen" fills the screen with this panel for workshop TV displays -->
+  <!-- Workshop dashboard (light theme, same design as SmartMOM): embedded in the SimFactory UI; "Fullscreen" fills the screen with this panel for workshop TV displays -->
   <div ref="root" class="scr hm-grid-bg" :class="{ fs }" data-k="mes-screen">
     <header>
       <img src="/brand/logo-mark-64.png" :alt="$t('common.honey')" />

@@ -1,6 +1,6 @@
-// 蜂元虚拟工厂 Windows 客户端启动器（tools/build_client.ps1 用 Windows 自带的 .NET Framework csc.exe 编译，C# 5，不依赖第三方）。
+// 智能仿真工厂 Windows 客户端启动器（tools/build_client.ps1 用 Windows 自带的 .NET Framework csc.exe 编译，C# 5，不依赖第三方）。
 //
-//   蜂元虚拟工厂.exe [作业包.vfhw] [--home 数据目录] [--browser edge|chrome|default]
+//   智能仿真工厂.exe [作业包.vfhw] [--home 数据目录] [--browser edge|chrome|default]
 //
 // 1. 数据目录：--home > 环境变量 VF_CLIENT_HOME > 程序旁边有 portable.flag 时用程序旁的 data\（绿色版）> %LOCALAPPDATA%\HoneyVF
 // 2. 单实例（按数据目录）：已经在运行时，只再开一个窗口（双击作业包时把路径带过去），然后退出。
@@ -26,7 +26,7 @@ using System.Windows.Forms;
 
 static class Program
 {
-    const string Product = "蜂元虚拟工厂";
+    const string Product = "智能仿真工厂";
     static string AppDir, Home, RunJson, LogPath;
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();

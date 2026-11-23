@@ -1,7 +1,7 @@
 <template><div ref="el" class="vf-chart" :style="{ height: height + 'px', width: '100%' }" /></template>
 
 <script setup lang="ts">
-// ECharts container: since 5.0.1, uses HoneyMOM's theme (design/chart.ts: PALETTE colors, axes, tooltips, legends, donut labels; text scales with --hm-scale) + responsive sizing.
+// ECharts container: since 5.0.1, uses SmartMOM's theme (design/chart.ts: PALETTE colors, axes, tooltips, legends, donut labels; text scales with --hm-scale) + responsive sizing.
 // Pages define only data and chart types, not hardcoded colors; use CH from design/chart.ts for semantic colors.
 import * as echarts from 'echarts';
 import { onMounted, onUnmounted, ref, watch } from 'vue';

@@ -419,7 +419,7 @@ async function totp() {
   ok('走一遍每个页面（网页 3 个角色 + 客户端 2 个角色）：没有一个 403 死胡同', dead.length === 0, [...new Set(dead)].slice(0, 6).join(' | '));
   await k.goto(`${CL2}/courses`, { waitUntil: 'networkidle' }); await k.waitForTimeout(1500);
   await k.screenshot({ path: `${OUT}/s19_client_teacher_courses.png` });
-  // 5.0.1 评审截图（浅色，和蜂元 MES 一套）：运维后台、单位管理 × 1680 / 1280
+  // 5.0.1 评审截图（浅色，和智能 MOM 一套）：运维后台、单位管理 × 1680 / 1280
   for (const [w, h] of [[1680, 1050], [1280, 720]]) {
     await o.setViewportSize({ width: w, height: h }); await o.goto(`${SV}/ops`, { waitUntil: 'networkidle' }); await o.waitForTimeout(1500);
     await o.screenshot({ path: `${OUT}/r_ops_console-${w}x${h}.png` });

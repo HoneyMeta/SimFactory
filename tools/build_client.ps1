@@ -5,9 +5,9 @@
 # -Server：预置服务器地址（写进安装目录的 server.json，登录页直接填好）；不填就由用户第一次打开时自己填。
 #
 # 产物（dist-client\，已在 .gitignore 里）：
-#   蜂元虚拟工厂-安装-<版本>.exe     IExpress 自解压安装包（按用户安装，不要管理员权限）
-#   蜂元虚拟工厂-绿色版-<版本>.zip   绿色版（解压即用，数据放在程序旁的 data\）
-#   work\stage\蜂元虚拟工厂\         安装后的目录结构：蜂元虚拟工厂.exe、runtime\（精简 Python）、app\（vfactory、templates、web\dist）、uninstall.ps1
+#   智能仿真工厂-安装-<版本>.exe     IExpress 自解压安装包（按用户安装，不要管理员权限）
+#   智能仿真工厂-绿色版-<版本>.zip   绿色版（解压即用，数据放在程序旁的 data\）
+#   work\stage\智能仿真工厂\         安装后的目录结构：智能仿真工厂.exe、runtime\（精简 Python）、app\（vfactory、templates、web\dist）、uninstall.ps1
 #
 # 旧版（C# 启动器 + Edge 窗口 + IExpress 安装包），保留一轮；默认的客户端已经是 Electron 版：tools\build_electron.ps1。
 # 版本号只在 vfactory\__init__.py 的 __version__ 里改。
@@ -28,7 +28,7 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 if (-not $Repo) { $Repo = Split-Path -Parent $PSScriptRoot }
 $Repo = (Resolve-Path $Repo).Path
 if (-not $Out) { $Out = Join-Path $Repo 'dist-client' }
-$Product = '蜂元虚拟工厂'
+$Product = '智能仿真工厂'
 $utf8bom = New-Object Text.UTF8Encoding $true
 $sw = [Diagnostics.Stopwatch]::StartNew()
 function Step($m) { Write-Host ("[{0,5:n0}s] {1}" -f $sw.Elapsed.TotalSeconds, $m) }
@@ -126,7 +126,7 @@ $leak = Get-ChildItem $stage -Recurse -File -Include 'llm.local.json', '*.db', '
 if ($leak) { throw "安装内容里不该有：$($leak.FullName -join ', ')" }
 Step "程序目录 $(SizeMB $stage) MB（运行时 $(SizeMB "$stage\runtime") MB，程序 $(SizeMB "$stage\app") MB）"
 
-# ---------------------------------------------------------------- 6. 绿色版 zip（带 portable.flag，外面套一层"蜂元虚拟工厂"目录）
+# ---------------------------------------------------------------- 6. 绿色版 zip（带 portable.flag，外面套一层"智能仿真工厂"目录）
 $portable = Join-Path $Out "$Product-绿色版-$ver.zip"
 if (Test-Path $portable) { Remove-Item $portable -Force }
 Set-Content -Path (Join-Path $stage 'portable.flag') -Value '有这个文件时，数据放在程序旁的 data 文件夹（绿色版）。删掉它数据就放到 %LOCALAPPDATA%\HoneyVF。' -Encoding UTF8
@@ -142,7 +142,7 @@ New-Item -ItemType Directory -Force -Path $iexp | Out-Null
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$iexp\payload.zip", [IO.Compression.CompressionLevel]::Optimal, $false)
 WriteBom "$PSScriptRoot\client\install.ps1" "$iexp\install.ps1"
 Set-Content -Path "$iexp\version.txt" -Value $ver -Encoding ASCII
-$target = Join-Path $work "HoneyVF-Setup-$ver.exe"
+$target = Join-Path $work "SimFactory-Setup-$ver.exe"
 if (Test-Path $target) { Remove-Item $target -Force }
 $sed = Join-Path $work 'setup.sed'
 @"
@@ -173,7 +173,7 @@ InstallPrompt=
 DisplayLicense=
 FinishMessage=
 TargetName=$target
-FriendlyName=HoneyVF $ver
+FriendlyName=SimFactory $ver
 AppLaunched=powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File install.ps1
 PostInstallCmd=<None>
 AdminQuietInstCmd=powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File install.ps1 -Quiet

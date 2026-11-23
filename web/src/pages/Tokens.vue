@@ -24,7 +24,7 @@
 
     <el-dialog v-model="dlg" :title="$t('tokens.newApiToken')" width="520px">
       <el-form label-width="90px" size="default">
-        <el-form-item :label="$t('tokens.purpose')"><el-input v-model="nf.name" :placeholder="$t('tokens.eGHoneymomIntegrationTest')" maxlength="40" /></el-form-item>
+        <el-form-item :label="$t('tokens.purpose')"><el-input v-model="nf.name" :placeholder="$t('tokens.eGSmartmomIntegrationTest')" maxlength="40" /></el-form-item>
         <el-form-item :label="$t('common.scope')"><el-radio-group v-model="nf.scope" class="scopes">
           <el-radio v-for="o in opts.scopes" :key="o.value" :value="o.value" :disabled="!o.allowed"><b>{{ o.value }}</b> <span class="small muted">{{ o.label }}</span></el-radio></el-radio-group></el-form-item>
         <el-form-item :label="$t('tokens.factoryScope')"><el-select v-model="nf.plants" multiple clearable :placeholder="$t('tokens.unrestrictedAllFactories')" style="width:100%">

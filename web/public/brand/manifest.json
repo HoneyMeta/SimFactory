@@ -1,5 +1,5 @@
 {
- "name": "HoneyFactory brand assets",
+ "name": "SimFactory brand assets",
  "generated": "2026-11-03",
  "generator": "OpenAI gpt-image-2.5-sunburst / flare + PIL post-processing; prompts in docs/brand/prompts.md",
  "notes": [
@@ -294,8 +294,8 @@
    "path": "/brand/logo-dark.png",
    "width": 440,
    "height": 96,
-   "bytes": 10599,
-   "purpose": "Wordmark (mark + HoneyFactory) for dark backgrounds, transparent; display at 220x48",
+   "bytes": 10092,
+   "purpose": "Wordmark (mark + Chinese product name SimFactory) for dark backgrounds, transparent; display at 220x48",
    "theme": "dark",
    "scale": "1x"
   },
@@ -303,8 +303,8 @@
    "path": "/brand/logo-light.png",
    "width": 440,
    "height": 96,
-   "bytes": 10683,
-   "purpose": "Wordmark (mark + HoneyFactory) for light backgrounds, transparent; display at 220x48",
+   "bytes": 10130,
+   "purpose": "Wordmark (mark + Chinese product name SimFactory) for light backgrounds, transparent; display at 220x48",
    "theme": "light",
    "scale": "1x"
   },

@@ -264,7 +264,7 @@ def export_zip(oid):
     }
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('README.txt', _tr('蜂元虚拟工厂 单位数据导出\n单位：{name}（{oid}）\n导出时间：{now}\n每个 .json 是一张表（UTF-8）；packages/ 是学生交的作业包（.vfhw）。账号不含密码。\n', name=o['name'], oid=oid, now=store.now()))
+        z.writestr('README.txt', _tr('智能仿真工厂 单位数据导出\n单位：{name}（{oid}）\n导出时间：{now}\n每个 .json 是一张表（UTF-8）；packages/ 是学生交的作业包（.vfhw）。账号不含密码。\n', name=o['name'], oid=oid, now=store.now()))
         for k, v in data.items():
             z.writestr(k, json.dumps(v, ensure_ascii=False, indent=1, default=str))
         pdir = os.path.join(_data_dir(), 'teach', 'packages')

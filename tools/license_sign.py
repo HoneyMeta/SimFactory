@@ -132,7 +132,7 @@ def verify(a):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='license_sign', description='蜂元虚拟工厂自部署授权文件：生成密钥、签发、验证')
+    ap = argparse.ArgumentParser(prog='license_sign', description='智能仿真工厂自部署授权文件：生成密钥、签发、验证')
     sub = ap.add_subparsers(dest='cmd', required=True)
     k = sub.add_parser('keygen')
     k.add_argument('--out', required=True, help='放私钥的目录（不能在仓库里）')

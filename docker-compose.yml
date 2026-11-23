@@ -1,6 +1,6 @@
-# HoneyFactory one-command start:  docker compose up
+# SimFactory one-command start:  docker compose up
 #
-#   factory   HoneyFactory: simulation, web UI and API      http://localhost:8800
+#   factory   SimFactory: simulation, web UI and API        http://localhost:8800
 #             OPC UA opc.tcp://localhost:4840/vfactory/, MQTT localhost:1883, Modbus TCP localhost:5020 (one port per plant)
 #
 # Default = demo mode (VF_DEMO=1): demo accounts admin / engineer / guest with password honey123, a demo class
@@ -14,20 +14,20 @@
 # Headless test script (JUnit written to ./test-results/junit.xml):
 #   docker compose --profile test run --rm factory-test
 #
-# HoneyMOM (https://github.com/HoneyMeta/HoneyMOM) can use this plant as its data source: point its MQTT data source
+# SmartMOM (https://github.com/HoneyMeta/SmartMOM) can use this plant as its data source: point its MQTT data source
 # at mqtt://<host>:1883 (topics vfactory/<plant>/#, including vfactory/<plant>/_mes/part|event) or import the delivery
 # package from http://<host>:8800/api/p/foundry-housing/delivery.zip.
 
-name: honeyfactory
+name: simfactory
 
-x-honeyfactory-image: &honeyfactory-image
-  image: ${HONEYFACTORY_IMAGE:-honeyfactory:local}
+x-simfactory-image: &simfactory-image
+  image: ${SIMFACTORY_IMAGE:-simfactory:local}
   build:
     context: .
 
 services:
   factory:
-    <<: *honeyfactory-image
+    <<: *simfactory-image
     restart: unless-stopped
     environment:
       VF_DEMO: ${VF_DEMO:-1}
@@ -50,7 +50,7 @@ services:
       - vf-data:/data
 
   factory-test:
-    <<: *honeyfactory-image
+    <<: *simfactory-image
     profiles: ["test"]
     user: "0:0"
     environment:

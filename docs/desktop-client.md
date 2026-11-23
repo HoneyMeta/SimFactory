@@ -1,6 +1,6 @@
 # Windows desktop client
 
-The desktop client runs HoneyFactory on a student's or engineer's own PC. It is an Electron shell (`desktop/`)
+The desktop client runs SimFactory on a student's or engineer's own PC. It is an Electron shell (`desktop/`)
 around the same web UI, served by a local Python server (`python -m vfactory desktop`) that listens on 127.0.0.1 only.
 Plants, sandboxes and the teaching MES run on the local machine; the client can log in to a school or company server
 for accounts, assignments and grades, or be used stand-alone.
@@ -8,10 +8,10 @@ for accounts, assignments and grades, or be used stand-alone.
 
 ## Install
 
-- `HoneyVF-Setup-<version>.exe`: NSIS installer, per user, installation folder selectable, Start menu and desktop
+- `SimFactory-Setup-<version>.exe`: NSIS installer, per user, installation folder selectable, Start menu and desktop
   shortcuts, file associations for `.vfhw` (homework package) and `.vfplant` (plant). Uninstalling keeps the data
   unless you tick the box.
-- `HoneyVF-Portable-<version>.zip`: unzip and run; data stays in `data\` next to the program (for lab PCs with restore
+- `SimFactory-Portable-<version>.zip`: unzip and run; data stays in `data\` next to the program (for lab PCs with restore
   cards and USB sticks).
 - Data of an installed client: `%LOCALAPPDATA%\HoneyVF`.
 - The builds are not code-signed, so Windows SmartScreen may warn on first start.

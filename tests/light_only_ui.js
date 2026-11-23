@@ -1,7 +1,7 @@
 // 5.0.1 只有浅色（B 机，先启动 serve）：node tests/light_only_ui.js
 // 以前存过深色（localStorage vf_theme = dark、mes_theme = dark）的浏览器打开各页面：悄悄变成浅色、旧记录被删掉；
 // 页面上没有深浅色切换按钮 / 菜单项，命令面板里搜"深色"没有切换命令；外壳、主区、工作台、三维和平面画布的底色都是浅色；
-// 外壳是和蜂元 MES 同一套样子（玻璃白侧栏、钴蓝选中、面包屑行）。截图在 SHOT_DIR。
+// 外壳是和智能 MOM 同一套样子（玻璃白侧栏、钴蓝选中、面包屑行）。截图在 SHOT_DIR。
 // Pinned to zh-CN (browser locale + localStorage vf_lang + X-Lang on API calls): the assertions use the Chinese UI texts; tests/i18n_ui.js covers English.
 const path = require('path');
 const pw = require(path.join(process.env.APPDATA, 'npm', 'node_modules', 'playwright'));
@@ -44,7 +44,7 @@ const lum = (c) => {            // 'rgb(a)(r, g, b[, a])' → 相对亮度（透
     ok(`${name}：没有 html.dark、旧的深色设置已删掉`, !s.dark && s.vt === null && s.mt === null, JSON.stringify(s));
     ok(`${name}：外壳和主区是浅色（侧栏、顶栏、主区亮度 > 0.85）`, [s.body, s.side, s.top, s.main].every((c) => lum(c) > 0.85), JSON.stringify([s.body, s.side, s.top, s.main]));
     ok(`${name}：没有深浅色切换按钮`, s.themeBtns === 0 && s.themeText === 0, JSON.stringify(s));
-    ok(`${name}：主色是钴蓝（和蜂元 MES 一样）`, /^#1463d6$/i.test(s.primary), s.primary);
+    ok(`${name}：主色是钴蓝（和智能 MOM 一样）`, /^#1463d6$/i.test(s.primary), s.primary);
     await p.screenshot({ path: `${OUT}/${name}.png` });
   }
   // 用户菜单里没有主题项
@@ -53,7 +53,7 @@ const lum = (c) => {            // 'rgb(a)(r, g, b[, a])' → 相对亮度（透
   const um = await p.evaluate(() => [...document.querySelectorAll('.el-dropdown-menu')].filter((m) => m.offsetParent).map((m) => m.textContent).join(' | '));
   ok('用户菜单里没有深色 / 浅色', um && !/深色|浅色|主题/.test(um), um);
   await p.keyboard.press('Escape');
-  // 外壳：和蜂元 MES 同一套样子
+  // 外壳：和智能 MOM 同一套样子
   const sh = await p.evaluate(() => {
     const act = document.querySelector('.side .el-menu-item.is-active');
     return { crumbs: !!document.querySelector('.main .crumbs'), cmd: !!document.querySelector('.top .cmd'), act: act ? getComputedStyle(act).backgroundColor : '', actColor: act ? getComputedStyle(act).color : '' };

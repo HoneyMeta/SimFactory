@@ -9,15 +9,15 @@
 # -Dir        只出 win-unpacked 目录（不做安装包，快，测试用）。
 # -Version    测试用：不用 vfactory\__init__.py 的版本号（例如做一个"新版本"测自动更新）；desktop\package.json 下次正常构建时会改回来。
 #             蜂元教学 MES 在本仓库（vfmes\ 包，见 vfmes\README.md）：默认一起打包到 resources\vf\vfmes（客户端按需启动，见 vfactory\mes\sidecar.py），
-#             它多要的依赖（sqlalchemy，tools\client\mes-requirements.txt）装进同一个运行时。5.0.1 起 MES 的页面在虚拟工厂自己的网页里（web\src\mes\），不再单独构建。
+#             它多要的依赖（sqlalchemy，tools\client\mes-requirements.txt）装进同一个运行时。5.0.1 起 MES 的页面在智能仿真工厂自己的网页里（web\src\mes\），不再单独构建。
 # -NoMes      不带 MES（客户端里的"MES"页面会提示没带）。
 # -Mirror     cn（默认）= Electron 和打包工具从 npmmirror.com 下载（国内连不上 GitHub）；none = 用官方地址或已设好的环境变量。
 #
 # 产物（dist-electron\，已在 .gitignore 里）：
-#   HoneyVF-Setup-<版本>.exe           NSIS 安装包：按用户安装（不要管理员），可改安装目录，开始菜单 + 桌面快捷方式，.vfhw/.vfplant 关联，卸载时可选删数据
-#   HoneyVF-Setup-<版本>.exe.blockmap  增量更新用
+#   SimFactory-Setup-<版本>.exe           NSIS 安装包：按用户安装（不要管理员），可改安装目录，开始菜单 + 桌面快捷方式，.vfhw/.vfplant 关联，卸载时可选删数据
+#   SimFactory-Setup-<版本>.exe.blockmap  增量更新用
 #   latest.yml                         自动更新的版本说明：和安装包一起发布到服务器（python tools\publish_client_update.py）
-#   HoneyVF-Portable-<版本>.zip        绿色版（解压即用，带 portable.flag，数据放在程序旁的 data\）
+#   SimFactory-Portable-<版本>.zip        绿色版（解压即用，带 portable.flag，数据放在程序旁的 data\）
 #   win-unpacked\                      安装后的目录结构：HoneyVF.exe、resources\app.asar（外壳）、resources\python（精简运行时）、resources\vf（vfactory、templates、web\dist，以及蜂元教学 MES 的 vfmes）
 #
 # 步骤：版本号同步（vfactory\__init__.py → desktop\package.json）→ 网页构建 → 精简运行时（tools\client\runtime.ps1，和旧客户端共用，缓存在 dist-client\cache）
@@ -72,7 +72,7 @@ $pj = Join-Path $desk 'package.json'
 $pjText = [IO.File]::ReadAllText($pj, [Text.Encoding]::UTF8)
 $pjNew = ([regex]'"version"\s*:\s*"[^"]*"').Replace($pjText, "`"version`": `"$ver`"", 1)
 if ($pjNew -ne $pjText) { [IO.File]::WriteAllText($pj, $pjNew, $utf8); Step "desktop\package.json 版本改成 $ver" }
-Step "构建 蜂元虚拟工厂（Electron）$ver → $Out"
+Step "构建 智能仿真工厂（Electron）$ver → $Out"
 
 # ---------------------------------------------------------------- 1. 网页
 if (-not $SkipWeb) {
@@ -159,9 +159,9 @@ try {
     Check 'electron-builder'
 } finally { Pop-Location }
 
-# ---------------------------------------------------------------- 6. 绿色版 zip（win-unpacked + portable.flag，外面套一层 HoneyVF 目录）
+# ---------------------------------------------------------------- 6. 绿色版 zip（win-unpacked + portable.flag，外面套一层 SimFactory 目录）
 $unpacked = Join-Path $Out 'win-unpacked'
-$portable = Join-Path $Out "HoneyVF-Portable-$ver.zip"
+$portable = Join-Path $Out "SimFactory-Portable-$ver.zip"
 if (-not $NoPortable -and -not $Dir) {
     Step '打包绿色版 zip'
     if (Test-Path $portable) { Remove-Item $portable -Force }
@@ -170,7 +170,7 @@ if (-not $NoPortable -and -not $Dir) {
     try {
         $tmp = Join-Path $Out 'work\portable'
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-        Mirror $unpacked "$tmp\HoneyVF"
+        Mirror $unpacked "$tmp\SimFactory"
         [IO.Compression.ZipFile]::CreateFromDirectory($tmp, $portable, [IO.Compression.CompressionLevel]::Optimal, $false)
         Remove-Item $tmp -Recurse -Force
     } finally { Remove-Item $flag -Force -ErrorAction SilentlyContinue }
@@ -178,7 +178,7 @@ if (-not $NoPortable -and -not $Dir) {
 
 Step '完成'
 Write-Host ''
-$setup = Join-Path $Out "HoneyVF-Setup-$ver.exe"
+$setup = Join-Path $Out "SimFactory-Setup-$ver.exe"
 if (Test-Path $setup) { Write-Host ("  安装包    {0}  {1} MB" -f $setup, (SizeMB $setup)) }
 if (Test-Path $portable) { Write-Host ("  绿色版    {0}  {1} MB" -f $portable, (SizeMB $portable)) }
 $mesMB = 0

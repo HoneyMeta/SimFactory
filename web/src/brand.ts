@@ -45,5 +45,5 @@ function applyFavicon() {
   if (l) l.href = '/logo.png';
 }
 
-/** Page title: HoneyFactory · <page>. */
-export function setTitle(page = '') { document.title = page ? $t('brand.honeyfactory0', [page]) : $t('common.honeyfactory'); }
+/** Page title: SimFactory · <page>. */
+export function setTitle(page = '') { document.title = page ? $t('brand.simfactory0', [page]) : $t('common.simfactory'); }

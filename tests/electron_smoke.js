@@ -60,7 +60,7 @@ function feed() {
     const s = http.createServer((req, r) => {
       if (req.url.startsWith('/latest.yml')) {
         r.writeHead(200, { 'Content-Type': 'text/yaml' });
-        r.end('version: 99.0.0\nfiles:\n  - url: HoneyVF-Setup-99.0.0.exe\n    sha512: ' + 'A'.repeat(86) + '==\n    size: 1024\npath: HoneyVF-Setup-99.0.0.exe\nsha512: ' + 'A'.repeat(86) + "==\nreleaseDate: '2026-11-03T00:00:00.000Z'\n");
+        r.end('version: 99.0.0\nfiles:\n  - url: SimFactory-Setup-99.0.0.exe\n    sha512: ' + 'A'.repeat(86) + '==\n    size: 1024\npath: SimFactory-Setup-99.0.0.exe\nsha512: ' + 'A'.repeat(86) + "==\nreleaseDate: '2026-11-03T00:00:00.000Z'\n");
         s.hits = (s.hits || 0) + 1;
       } else { r.writeHead(404); r.end(); }
     });
@@ -70,7 +70,7 @@ function feed() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  if (EXE) {   // 4.7：蜂元教学 MES 在 resources\vf\vfmes（5.0.1 起页面在虚拟工厂自己的网页里，不再带 web-mes\dist；-NoMes 打的包这一条会失败）
+  if (EXE) {   // 4.7：蜂元教学 MES 在 resources\vf\vfmes（5.0.1 起页面在智能仿真工厂自己的网页里，不再带 web-mes\dist；-NoMes 打的包这一条会失败）
     const R = path.join(path.dirname(EXE), 'resources');
     ok('打包版带蜂元教学 MES（resources\\vf\\vfmes；没有 web-mes、旧的 resources\\mes）', fs.existsSync(path.join(R, 'vf', 'vfmes', '__main__.py'))
       && !fs.existsSync(path.join(R, 'vf', 'web-mes')) && !fs.existsSync(path.join(R, 'mes')) && !fs.existsSync(path.join(R, 'vf', 'vfmes', 'agent')), R);

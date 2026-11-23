@@ -1,11 +1,11 @@
-# Contributing to HoneyFactory
+# Contributing to SimFactory
 
 Thank you for helping. This page explains how to set up a development environment, which checks to run and how
 pull requests are handled.
 
 ## Before you start
 
-- **Bugs:** open an issue with steps to reproduce, the version (`/api/health` shows it), how you run HoneyFactory
+- **Bugs:** open an issue with steps to reproduce, the version (`/api/health` shows it), how you run SimFactory
   (Docker, from source, desktop client; self-hosted or SaaS mode) and the plant you used.
 - **Features and larger changes:** open an issue first and describe the problem (the plant, the lesson, the
   integration). Agreeing on the approach before you write code saves both sides time.
@@ -14,7 +14,7 @@ pull requests are handled.
 
 ## Contributor License Agreement
 
-HoneyFactory is dual-licensed (AGPL-3.0-or-later and commercial, see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)).
+SimFactory is dual-licensed (AGPL-3.0-or-later and commercial, see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)).
 Before we can merge your first pull request you sign the [Individual CLA](CLA.md) once. The CLA bot posts a comment on
 your pull request; reply with the sentence it shows. You keep the copyright in your contribution; the CLA allows
 HoneyMeta to distribute it under the AGPL and under commercial terms.
@@ -25,8 +25,8 @@ Requirements: Python 3.12, Node.js 20 or later, Git. Windows, Linux and macOS wo
 and its installer are Windows only.
 
 ```bash
-git clone https://github.com/HoneyMeta/HoneyFactory.git
-cd HoneyFactory
+git clone https://github.com/HoneyMeta/SimFactory.git
+cd SimFactory
 python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt -r tools/client/mes-requirements.txt
 cd web && npm ci && npm run build && cd ..
@@ -71,7 +71,7 @@ plant. `VF_LANG=zh-CN` runs the plants in Chinese (the legacy test suites expect
 - **No `eval`/`exec` on user input.** Expressions and PLC programs go through the AST allow-list (`flow/expr.py`) and
   the PLC compiler.
 - **Protocol addresses are contracts.** Tag names, block ids, NodeIds, MQTT topics and Modbus addresses are used by
-  MES systems such as HoneyMOM and by recorded datasets. Do not rename them; add aliases when a structure changes.
+  MES systems such as SmartMOM and by recorded datasets. Do not rename them; add aliases when a structure changes.
 - **Translations.** Backend messages are the original Chinese texts wrapped in `_tr(...)`, with English in
   `vfactory/locale/en.json`; content (courses, scenes, tours, templates, plants) has English maps next to each file
   (`python tools/i18n_maps.py --sync`). The front end has no CJK characters in `web/src` outside

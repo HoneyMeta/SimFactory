@@ -835,7 +835,7 @@ async def ext_tests():
     ok('S7：读 Q 区位和实数', o['Motor'] is True and abs(o['Speed'] - 7.5) < 1e-6, o)
     await s7.stop()
     server.close()
-    # --- OPC UA：发布到虚拟工厂的服务器 + 客户端模式读写它
+    # --- OPC UA：发布到智能仿真工厂的服务器 + 客户端模式读写它
     try:
         from asyncua import Client
         from vfactory.protocols.opcua import OpcUaHub

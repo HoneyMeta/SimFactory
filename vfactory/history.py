@@ -333,7 +333,7 @@ def _parse(plant, s):
     return (datetime.strptime(s, '%Y-%m-%d %H:%M:%S') - plant.t0).total_seconds()
 
 
-README = """# 蜂元虚拟工厂数据集
+README = """# 智能仿真工厂数据集
 
 工厂：{plant}
 区间：{frm} ~ {to}（仿真时间）

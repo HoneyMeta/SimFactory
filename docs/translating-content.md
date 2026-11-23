@@ -1,7 +1,7 @@
 # Backend i18n: messages, content, server language
 
-HoneyFactory is English by default and switchable to Simplified Chinese (zh-CN). The product was written in Chinese, so the
-Chinese source text is the message id everywhere. Same approach as HoneyMOM (`honeymom/i18n.py`).
+SimFactory is English by default and switchable to Simplified Chinese (zh-CN). The product was written in Chinese, so the
+Chinese source text is the message id everywhere. Same approach as SmartMOM (`smartmom/i18n.py`).
 
 ## Request language
 
@@ -35,7 +35,7 @@ uses the same module and catalogue; the client's `/api/mes/...` proxy forwards t
 - AI: every model call (`copilot.chat`) gets `i18n.llm_instruction()` after the system prompts: answer in the UI language, keep
   ids, tag names and addresses.
 - `tests/i18n_check.py` fails on new Chinese literals that are neither in the catalogue nor allowlisted
-  (`tests/i18n_allowlist.json`, with a reason per entry: input parsing, data contracts such as the delivery package for HoneyMOM).
+  (`tests/i18n_allowlist.json`, with a reason per entry: input parsing, data contracts such as the delivery package for SmartMOM).
 
 Adding a message: write `_tr('中文原文')` (or English source text: an English id needs no catalogue entry), then add the English
 to `vfactory/locale/en.json` and run `python tests/i18n_check.py`.
@@ -54,7 +54,7 @@ A map is a flat JSON object `{"<source text>": "<English>"}`. Structure (rules, 
 in the original file, so grading is identical in both languages; a changed source text simply falls back to the source language
 until its map entry is updated. Values under `i18n.CONTENT_SKIP` keys (`id`, `key`, `type`, `source`, `program`, `st`, `expr`,
 `cond`, ...) are never translated: they are identifiers and code. Tag names, block ids and protocol addresses never change (they are
-data contracts with HoneyMOM and its replayer over MQTT / OPC UA / Modbus); only display names and descriptions are translated.
+data contracts with SmartMOM and its replayer over MQTT / OPC UA / Modbus); only display names and descriptions are translated.
 
 Where it is applied:
 

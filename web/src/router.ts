@@ -8,7 +8,7 @@ import { findMesNav } from './mes/nav';
 import { homeFor, startPrefs } from './start/recent';
 
 const P = (n: string) => () => import(`./pages/${n}.vue`);
-/** Teaching MES pages (5.0.1: integrated into the HoneyFactory UI, web/src/mes/pages) */
+/** Teaching MES pages (5.0.1: integrated into the SimFactory UI, web/src/mes/pages) */
 const MP = (n: string) => () => import(`./mes/pages/${n}.vue`);
 
 // Factory feature pages ("Current Factory" group in the left navigation)
@@ -114,7 +114,7 @@ router.beforeEach(async (to, from) => {
   return true;
 });
 
-// Page title: HoneyFactory · <page> (include the factory name for the Workbench).
+// Page title: SimFactory · <page> (include the factory name for the Workbench).
 const TITLES: Record<string, string> = { '/': $t('common.allFactories'), '/welcome': $t('common.start'), '/teach': $t('common.teaching'), '/courses': $t('common.courses'), '/mine': $t('common.myFactories'), '/help': $t('common.helpCenter'), '/settings': $t('common.settings'), '/login': $t('common.signIn'), '/mes': 'MES',
   '/org': $t('common.organizationManagement'), '/progress': $t('common.classProgress'), '/ops': $t('opsApp.platformOperations') };
 router.afterEach((to) => {
