@@ -45,6 +45,11 @@ ok('瓶颈：与统计接口同一份结果', s['bottleneck']['top'] == bn['top'
 rp = call('GET', P + '/report?hours=24')
 ok('报表与统计同区间同口径（在制品、产出）', rp['from'] == s['from'] and abs(rp['wip_avg'] - s['plant']['wip_avg']) < 3, (rp['wip_avg'], s['plant']['wip_avg']))
 sk = call('GET', P + '/analysis/sankey?hours=24')
+for _ in range(60):  # a freshly started server has no part flows yet (slow CI runners): wait up to 2 min
+    if sk['links']:
+        break
+    time.sleep(2)
+    sk = call('GET', P + '/analysis/sankey?hours=24')
 ok('桑基图接口', sk['nodes'] and sk['links'], f"{len(sk['nodes'])} 节点 {len(sk['links'])} 条流")
 g = call('GET', P + '/analysis/gantt?by=resource&hours=4')
 ok('甘特图（设备）接口', g['rows'] and g['items'], f"{len(g['rows'])} 行 {len(g['items'])} 段")
