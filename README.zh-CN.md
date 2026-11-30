@@ -1,11 +1,27 @@
-# SimFactory（智能仿真工厂）
+<div align="center">
+
+<img src="docs/images/banner.gif" alt="SimFactory 智能仿真工厂：开源虚拟工厂" width="100%" />
+
+<h3>开源虚拟工厂：用真实的 OPC UA、Modbus TCP、MQTT 对外发布数据</h3>
+
+<p>用工艺模型仿真整座工厂；三维 / 平面图 / 流程图工作台、梯形图和结构化文本软 PLC、自动评分的实训教学平台。<br/>MES、SCADA 和 AI 算法可以像连真实工厂一样，拿它来开发和测试。</p>
+
+[![Stars](https://img.shields.io/github/stars/HoneyMeta/SimFactory?style=flat-square&logo=github&color=yellow)](https://github.com/HoneyMeta/SimFactory/stargazers)
+[![Release](https://img.shields.io/github/v/release/HoneyMeta/SimFactory?style=flat-square&color=blue)](https://github.com/HoneyMeta/SimFactory/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/HoneyMeta/SimFactory/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml)
+[![Docker](https://img.shields.io/badge/image-ghcr.io%2Fhoneymeta%2Fsimfactory-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/HoneyMeta/SimFactory/pkgs/container/simfactory)
+[![Python](https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](requirements.txt)
+[![Vue](https://img.shields.io/badge/vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white)](web/package.json)
+[![License](https://img.shields.io/github/license/HoneyMeta/SimFactory?style=flat-square)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/HoneyMeta/SimFactory?style=flat-square)](https://github.com/HoneyMeta/SimFactory/commits)
+
+[English](README.md) · **简体中文**
+
+[快速开始](#-快速开始) · [截图](#-截图) · [功能](#-功能) · [协议](#-协议) · [架构](#️-架构) · [文档](docs/) · [SmartMOM](https://github.com/HoneyMeta/SmartMOM)
+
+</div>
 
 > 原名 **HoneyFactory（蜂元虚拟工厂）**，现改名为 SimFactory（智能仿真工厂）；为兼容保留的标识见 [CHANGELOG.md](CHANGELOG.md)。
-
-[English](README.md) | **简体中文**
-
-[![CI](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml/badge.svg)](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
 SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔炼、造型、机加工、检测、输送线、机器人、AGV、人员），
 每个点位都通过真实的 OPC UA、Modbus TCP、MQTT 服务对外发布，MES、SCADA、数据平台和 AI 算法可以像接真实工厂一样
@@ -25,18 +41,63 @@ SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔
 SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源码目录里运行 `docker compose --profile factory up`，
 就会用本镜像（`ghcr.io/honeymeta/simfactory`）的示范工厂做智能 MOM 的实时数据源。
 
-- [截图](#截图)
-- [功能](#功能)
-- [快速开始](#快速开始)
-- [配置](#配置)
-- [AI 配置](#ai-配置)
-- [协议](#协议)
-- [架构](#架构)
-- [路线图](#路线图)
-- [许可证](#许可证)
-- [参与贡献](#参与贡献)
+## 🚀 快速开始
 
-## 截图
+### Docker（演示）
+
+需要 Docker 和 Compose v2。
+
+```bash
+git clone https://github.com/HoneyMeta/SimFactory.git
+cd SimFactory
+docker compose up
+```
+
+第一次运行要构建镜像（几分钟）。然后打开 http://localhost:8800 ，用 `admin` / `honey123` 登录（`engineer` 和只读的
+`guest` 密码相同）。演示班级的老师是 `demo_teacher`（`teach123`），学生 `demo_s01` … `demo_s06`（`123456`）。
+示范工厂 `foundry-housing` 已经在运行：OPC UA 客户端连 `opc.tcp://localhost:4840/vfactory/`，MQTT 客户端连
+`localhost:1883`（主题 `vfactory/#`），Modbus 客户端连 `localhost:5020`。
+
+界面默认英文，右上角可切换中文。要让工厂本身（设备名、事件、点位说明）也用中文，启动前设 `VF_LANG=zh-CN`：
+
+```bash
+VF_LANG=zh-CN docker compose up
+```
+
+生产部署（没有演示账号，第一次打开时创建管理员）：
+
+```bash
+cp docker/env.example .env        # VF_LANG、TZ、端口、大模型地址……
+docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
+```
+
+生产部署、HTTPS、备份和 SaaS 模式见 [docs/deployment.md](docs/deployment.md)。
+
+### 手动安装（开发）
+
+需要 Python 3.12 和 Node.js 20 或更高版本。
+
+```bash
+python -m venv .venv
+source .venv/bin/activate            # Windows：.venv\Scripts\activate
+pip install -r requirements.txt
+cd web && npm ci && npm run build && cd ..
+
+VF_DEMO=1 python -m vfactory serve   # Windows：set VF_DEMO=1 && python -m vfactory serve
+```
+
+打开 http://localhost:8800 。不设 `VF_DEMO=1` 就是生产安装：没有任何账号，在浏览器里或用
+`python -m vfactory create-admin --username admin` 创建管理员。Windows 上 `run.cmd` 做同样的事（`VF_PYTHON` 指定解释器）。
+
+改前端时在 `web/` 里运行 `npm run dev`（Vite 开发服务器，`/api` 和 `/ws` 转发到 8800 端口）。
+
+不启动服务、直接快进一座工厂并输出指标：
+
+```bash
+python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
+```
+
+## 📸 截图
 
 示范工厂：虚构的球墨铸铁铸造 + 机加工厂。截图为英文界面。
 
@@ -49,7 +110,7 @@ SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源�
 | ![学生沙箱里自动评分的 PLC 课](docs/images/teaching-sandbox.webp) | ![运行报表：指标、结论、小时产量和瓶颈](docs/images/run-report.webp) |
 | 教学：学生在自己的沙箱里做一节 PLC 课，自动评分，旁边是操作台和运行日志 | 运行报表：关键指标、自动生成的结论、小时产量和瓶颈分析 |
 
-## 功能
+## 🧩 功能
 
 ### 仿真与模型
 
@@ -115,63 +176,39 @@ SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源�
   [docs/部署-自部署与SaaS.md](docs/部署-自部署与SaaS.md)。
 - Windows 桌面客户端（Electron）：本机跑工厂、可离线、向学校服务器交作业。见 [docs/desktop-client.md](docs/desktop-client.md)（英文）。
 
-## 快速开始
+## 🔌 协议
 
-### Docker（演示）
+| 服务 | 默认地址 | 说明 |
+|---|---|---|
+| 网页和 REST API | `http://<主机>:8800` | `/api/...`，WebSocket `/ws/<工厂>`，OpenAPI 文档 `/docs`、`/redoc` |
+| OPC UA | `opc.tcp://<主机>:4840/vfactory/` | NodeId `ns=2;s=<工厂>/<设备>/<点位>`，AnalogItemType（工程单位、量程），HistoryRead（24 小时），A&C 报警事件 |
+| Modbus TCP | `<主机>:5020` 起 | 每个工厂一个端口，每台设备一个单元，保持寄存器 1000 起，默认 `float32` ABCD |
+| MQTT | `<主机>:1883` | 内置 Broker；`vfactory/<工厂>/<区域>/<设备>/<点位>`，写入 `.../set`，回执 `.../set/ack` |
+| 给 MES 的 MQTT | 同一个 Broker | `vfactory/<工厂>/_mes/part`（零件事件）、`vfactory/<工厂>/_mes/event`（生产日志） |
+| 交付包 | `GET /api/p/<工厂>/delivery.zip` | `points.xlsx`、`layout.dxf`、`models/*.glb`、`README.md` |
 
-需要 Docker 和 Compose v2。
+载荷格式、网关、故障、协议设置和测试剧本见 [docs/protocols.md](docs/protocols.md)（英文）；点表格式见
+[docs/interface/点表格式.md](docs/interface/点表格式.md)。
 
-```bash
-git clone https://github.com/HoneyMeta/SimFactory.git
-cd SimFactory
-docker compose up
-```
+## 🏗️ 架构
 
-第一次运行要构建镜像（几分钟）。然后打开 http://localhost:8800 ，用 `admin` / `honey123` 登录（`engineer` 和只读的
-`guest` 密码相同）。演示班级的老师是 `demo_teacher`（`teach123`），学生 `demo_s01` … `demo_s06`（`123456`）。
-示范工厂 `foundry-housing` 已经在运行：OPC UA 客户端连 `opc.tcp://localhost:4840/vfactory/`，MQTT 客户端连
-`localhost:1883`（主题 `vfactory/#`），Modbus 客户端连 `localhost:5020`。
+<p align="center">
+  <img src="docs/images/architecture.webp" alt="SimFactory 架构" width="100%" />
+</p>
 
-界面默认英文，右上角可切换中文。要让工厂本身（设备名、事件、点位说明）也用中文，启动前设 `VF_LANG=zh-CN`：
+- `vfactory/core.py`、`vfactory/models/`：仿真内核（时钟、点位、零件档案、缓存、故障）和工艺模型；`vfactory/flow/`：
+  块目录、模型、编辑命令、校验、表达式。
+- `vfactory/protocols/`、`vfactory/netmodel.py`、`vfactory/comm.py`：OPC UA、Modbus、MQTT 适配，网关和网络故障，通讯故障。
+- `vfactory/control/`、`vfactory/plc/`：控制层、实训场景、软 PLC（编译器、运行时、PLCopen、外接 PLC 驱动）。
+- `vfactory/server.py`、`editor_api.py`、`runctl.py`、`analysis.py`、`experiment.py`、`report_export.py`、`delivery.py`：
+  多工厂管理和 HTTP 接口、工作台、运行控制、分析、实验、报告、交付包。
+- `vfactory/teach/`、`vfactory/courses/`、`vfactory/tutor.py`：教学、课程、AI 助教；`vfactory/assistant.py`、`copilot.py`：
+  AI 助手；`vfactory/tenancy/`：单位、席位、授权、SaaS、运维后台。
+- `vfactory/locale/`、`vfactory/i18n.py`：后端翻译；内容的英文映射在 `*/i18n/*.en.json`。
+- `vfmes/`：教学 MES；`desktop/`：Electron 外壳；`web/`：Vue 3 前端，构建到 `web/dist`，由后端提供。
+- `plants/`、`templates/`：工厂文件和模板；`tests/`：离线和接口检查（`*_check.py`）、浏览器走查（`*_ui.js`）、测试剧本。
 
-```bash
-VF_LANG=zh-CN docker compose up
-```
-
-生产部署（没有演示账号，第一次打开时创建管理员）：
-
-```bash
-cp docker/env.example .env        # VF_LANG、TZ、端口、大模型地址……
-docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
-```
-
-生产部署、HTTPS、备份和 SaaS 模式见 [docs/deployment.md](docs/deployment.md)。
-
-### 手动安装（开发）
-
-需要 Python 3.12 和 Node.js 20 或更高版本。
-
-```bash
-python -m venv .venv
-source .venv/bin/activate            # Windows：.venv\Scripts\activate
-pip install -r requirements.txt
-cd web && npm ci && npm run build && cd ..
-
-VF_DEMO=1 python -m vfactory serve   # Windows：set VF_DEMO=1 && python -m vfactory serve
-```
-
-打开 http://localhost:8800 。不设 `VF_DEMO=1` 就是生产安装：没有任何账号，在浏览器里或用
-`python -m vfactory create-admin --username admin` 创建管理员。Windows 上 `run.cmd` 做同样的事（`VF_PYTHON` 指定解释器）。
-
-改前端时在 `web/` 里运行 `npm run dev`（Vite 开发服务器，`/api` 和 `/ws` 转发到 8800 端口）。
-
-不启动服务、直接快进一座工厂并输出指标：
-
-```bash
-python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
-```
-
-## 配置
+## ⚙️ 配置
 
 启动时读取环境变量。最常用的：
 
@@ -188,7 +225,7 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 `python -m vfactory serve` 的参数：`--http`（默认 8800）、`--opcua`（4840）、`--mqtt`（1883）、`--modbus`（5020，第一个
 Modbus 端口）、`--no-mqtt`。完整列表（含安全、SaaS、桌面客户端相关的变量）见 [docs/configuration.md](docs/configuration.md)。
 
-## AI 配置
+## 🤖 AI 配置
 
 AI 功能（每个页面右下角的建模助手、学生的 AI 助教、给老师的 AI 辅助评分）用 OpenAI chat-completions 接口格式
 （`POST <base_url>/chat/completions`，带工具调用），托管服务和自建的 vLLM、Ollama、LM Studio 等 OpenAI 兼容服务都能用。
@@ -207,49 +244,7 @@ SimFactory 不带任何默认的大模型地址、模型名和密钥，仓库里
 内置提示。助手提出的模型修改先在副本上试算，你确认后才写入。配置了大模型以后，包含模型数据、工厂数据和学生作答的
 提示词会发给那个接口。桌面客户端本机没有配置时，经服务器的 AI 代理（`/api/ai/proxy`）调用，密钥只留在服务器上。
 
-## 协议
-
-| 服务 | 默认地址 | 说明 |
-|---|---|---|
-| 网页和 REST API | `http://<主机>:8800` | `/api/...`，WebSocket `/ws/<工厂>`，OpenAPI 文档 `/docs`、`/redoc` |
-| OPC UA | `opc.tcp://<主机>:4840/vfactory/` | NodeId `ns=2;s=<工厂>/<设备>/<点位>`，AnalogItemType（工程单位、量程），HistoryRead（24 小时），A&C 报警事件 |
-| Modbus TCP | `<主机>:5020` 起 | 每个工厂一个端口，每台设备一个单元，保持寄存器 1000 起，默认 `float32` ABCD |
-| MQTT | `<主机>:1883` | 内置 Broker；`vfactory/<工厂>/<区域>/<设备>/<点位>`，写入 `.../set`，回执 `.../set/ack` |
-| 给 MES 的 MQTT | 同一个 Broker | `vfactory/<工厂>/_mes/part`（零件事件）、`vfactory/<工厂>/_mes/event`（生产日志） |
-| 交付包 | `GET /api/p/<工厂>/delivery.zip` | `points.xlsx`、`layout.dxf`、`models/*.glb`、`README.md` |
-
-载荷格式、网关、故障、协议设置和测试剧本见 [docs/protocols.md](docs/protocols.md)（英文）；点表格式见
-[docs/interface/点表格式.md](docs/interface/点表格式.md)。
-
-## 架构
-
-```
-  浏览器（Vue 3 + three.js）              Windows 桌面客户端（Electron）         MES / SCADA / AI 客户端
-  工作台、信号中心、课程                  同一套界面、本机服务、可离线            （SmartMOM、UaExpert、Node-RED……）
-              │ HTTP /api、WebSocket /ws          │ /api 转发、交作业                  │ OPC UA / Modbus / MQTT
- ┌────────────┴───────────────────────────────────┴───────────────────────────────────┴──────────┐
- │ SimFactory：一个 Python 进程（FastAPI）                                                        │
- │   工厂：仿真内核 + 工艺模型 + 控制单元 + 软 PLC + 网络模型                                        │
- │   协议服务：OPC UA（asyncua）、Modbus TCP（pymodbus）、MQTT Broker（amqtt）                       │
- │   工作台接口 · 运行控制 · 分析 · 实验 · 报告 · 交付包                                              │
- │   教学（班级、沙箱、评分）· AI 助手和助教 · 账号、单位隔离、审计                                    │
- └────────────┬────────────────────────────────────────────────────────────────────────────────────┘
-              │ SQLite（data/vf.db）、YAML 工厂文件（plants/*.yaml）、data/ 下的文件
-```
-
-- `vfactory/core.py`、`vfactory/models/`：仿真内核（时钟、点位、零件档案、缓存、故障）和工艺模型；`vfactory/flow/`：
-  块目录、模型、编辑命令、校验、表达式。
-- `vfactory/protocols/`、`vfactory/netmodel.py`、`vfactory/comm.py`：OPC UA、Modbus、MQTT 适配，网关和网络故障，通讯故障。
-- `vfactory/control/`、`vfactory/plc/`：控制层、实训场景、软 PLC（编译器、运行时、PLCopen、外接 PLC 驱动）。
-- `vfactory/server.py`、`editor_api.py`、`runctl.py`、`analysis.py`、`experiment.py`、`report_export.py`、`delivery.py`：
-  多工厂管理和 HTTP 接口、工作台、运行控制、分析、实验、报告、交付包。
-- `vfactory/teach/`、`vfactory/courses/`、`vfactory/tutor.py`：教学、课程、AI 助教；`vfactory/assistant.py`、`copilot.py`：
-  AI 助手；`vfactory/tenancy/`：单位、席位、授权、SaaS、运维后台。
-- `vfactory/locale/`、`vfactory/i18n.py`：后端翻译；内容的英文映射在 `*/i18n/*.en.json`。
-- `vfmes/`：教学 MES；`desktop/`：Electron 外壳；`web/`：Vue 3 前端，构建到 `web/dist`，由后端提供。
-- `plants/`、`templates/`：工厂文件和模板；`tests/`：离线和接口检查（`*_check.py`）、浏览器走查（`*_ui.js`）、测试剧本。
-
-## 路线图
+## 🗺️ 路线图
 
 下面是可能的方向，不是承诺；欢迎在 issue 里讨论和贡献：
 
@@ -260,7 +255,15 @@ SimFactory 不带任何默认的大模型地址、模型名和密钥，仓库里
 - SaaS 模式下作业的服务器复评；
 - Linux 和 macOS 桌面客户端。
 
-## 许可证
+## 🤝 参与贡献
+
+欢迎提交问题报告、修复、翻译、工艺模型、工厂模板和课程。请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+贡献者需要签一次 [CLA](CLA.md)，第一次提交 pull request 时 CLA 机器人会提示。请遵守[行为准则](CODE_OF_CONDUCT.md)，
+安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+
+主仓库：https://github.com/HoneyMeta/SimFactory 。Gitee 和 GitCode 上有只读镜像。
+
+## 📄 许可证
 
 Copyright (C) 2026 蜂元科技（郑州）有限责任公司（HoneyMeta Technology (Zhengzhou) Co., Ltd.）
 
@@ -271,11 +274,3 @@ AGPL 要求你向这些用户提供修改后的源代码。
 技术支持。见 [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)，或联系 dev@honeymeta.com、https://www.honeymeta.com 。
 
 第三方组件和致谢见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
-
-## 参与贡献
-
-欢迎提交问题报告、修复、翻译、工艺模型、工厂模板和课程。请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。
-贡献者需要签一次 [CLA](CLA.md)，第一次提交 pull request 时 CLA 机器人会提示。请遵守[行为准则](CODE_OF_CONDUCT.md)，
-安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
-
-主仓库：https://github.com/HoneyMeta/SimFactory 。Gitee 和 GitCode 上有只读镜像。

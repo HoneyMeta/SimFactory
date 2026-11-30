@@ -1,11 +1,27 @@
-# SimFactory
+<div align="center">
+
+<img src="docs/images/banner.gif" alt="SimFactory: an open-source virtual factory with real OPC UA, Modbus and MQTT" width="100%" />
+
+<h3>An open-source virtual factory that speaks real OPC UA, Modbus TCP and MQTT</h3>
+
+<p>Process-model simulation of a whole plant, a 3D / floor-plan / flow-chart workbench, a soft PLC with ladder diagram and Structured Text, and a teaching platform with automatic grading.<br/>Develop and test MES, SCADA and AI against it as if it were a real plant.</p>
+
+[![Stars](https://img.shields.io/github/stars/HoneyMeta/SimFactory?style=flat-square&logo=github&color=yellow)](https://github.com/HoneyMeta/SimFactory/stargazers)
+[![Release](https://img.shields.io/github/v/release/HoneyMeta/SimFactory?style=flat-square&color=blue)](https://github.com/HoneyMeta/SimFactory/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/HoneyMeta/SimFactory/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml)
+[![Docker](https://img.shields.io/badge/image-ghcr.io%2Fhoneymeta%2Fsimfactory-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/HoneyMeta/SimFactory/pkgs/container/simfactory)
+[![Python](https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](requirements.txt)
+[![Vue](https://img.shields.io/badge/vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white)](web/package.json)
+[![License](https://img.shields.io/github/license/HoneyMeta/SimFactory?style=flat-square)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/HoneyMeta/SimFactory?style=flat-square)](https://github.com/HoneyMeta/SimFactory/commits)
+
+**English** · [简体中文](README.zh-CN.md)
+
+[Quick start](#-quick-start) · [Screenshots](#-screenshots) · [Features](#-features) · [Protocols](#-protocols) · [Architecture](#️-architecture) · [Docs](docs/) · [SmartMOM](https://github.com/HoneyMeta/SmartMOM)
+
+</div>
 
 > Formerly **HoneyFactory**: renamed to SimFactory; see [CHANGELOG.md](CHANGELOG.md) for what was kept for compatibility.
-
-**English** | [简体中文](README.zh-CN.md)
-
-[![CI](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml/badge.svg)](https://github.com/HoneyMeta/SimFactory/actions/workflows/ci.yml)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
 SimFactory is an open-source virtual factory. It simulates a plant from process models (melting, moulding, machining,
 inspection, conveyors, robots, AGVs, people) and publishes every signal over real OPC UA, Modbus TCP and MQTT servers,
@@ -31,18 +47,59 @@ onboards a SimFactory plant from its standard delivery package and consumes its 
 checkout, `docker compose --profile factory up` runs this image (`ghcr.io/honeymeta/simfactory`) with the demo plant
 as SmartMOM's live data source.
 
-- [Screenshots](#screenshots)
-- [Features](#features)
-- [Quick start](#quick-start)
-- [Configuration](#configuration)
-- [AI configuration](#ai-configuration)
-- [Protocols](#protocols)
-- [Architecture](#architecture)
-- [Roadmap](#roadmap)
-- [License](#license)
-- [Contributing](#contributing)
+## 🚀 Quick start
 
-## Screenshots
+### Docker (demo)
+
+Requires Docker with Compose v2.
+
+```bash
+git clone https://github.com/HoneyMeta/SimFactory.git
+cd SimFactory
+docker compose up
+```
+
+The first run builds the image (a few minutes). Then open http://localhost:8800 and log in as `admin` with password
+`honey123` (also `engineer` and the read-only `guest`, same password). The demo class has the teacher `demo_teacher`
+(`teach123`) and the students `demo_s01` … `demo_s06` (`123456`). The demo plant `foundry-housing` is running; connect
+an OPC UA client to `opc.tcp://localhost:4840/vfactory/`, an MQTT client to `localhost:1883` (topic `vfactory/#`) or
+a Modbus client to `localhost:5020`.
+
+For production (no demo accounts, the first start asks you to create the administrator):
+
+```bash
+cp docker/env.example .env        # VF_LANG, TZ, ports, AI endpoint ...
+docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
+```
+
+See [docs/deployment.md](docs/deployment.md) for production, HTTPS, backups and the SaaS mode.
+
+### Manual setup (development)
+
+Requires Python 3.12 and Node.js 20 or later.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cd web && npm ci && npm run build && cd ..
+
+VF_DEMO=1 python -m vfactory serve   # Windows: set VF_DEMO=1 && python -m vfactory serve
+```
+
+Open http://localhost:8800. Without `VF_DEMO=1` you get a production install: no accounts; create the administrator
+in the browser or with `python -m vfactory create-admin --username admin`. On Windows, `run.cmd` does the same
+(`VF_PYTHON` selects the interpreter).
+
+For front-end work, run `npm run dev` in `web/` (Vite dev server; `/api` and `/ws` are proxied to port 8800).
+
+Without a server, fast-forward a plant and print its KPIs:
+
+```bash
+python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
+```
+
+## 📸 Screenshots
 
 Demo plant: a fictional ductile-iron foundry with machining.
 
@@ -55,7 +112,7 @@ Demo plant: a fictional ductile-iron foundry with machining.
 | ![Student sandbox with a graded PLC lesson](docs/images/teaching-sandbox.webp) | ![Run report with KPIs, conclusions, hourly throughput and bottleneck](docs/images/run-report.webp) |
 | Teaching: a student's sandbox for a PLC lesson, graded automatically, with the operator panel and run log | Run report: KPIs, generated conclusions, hourly throughput and bottleneck analysis |
 
-## Features
+## 🧩 Features
 
 ### Simulation and models
 
@@ -135,59 +192,43 @@ Demo plant: a fictional ductile-iron foundry with machining.
 - Windows desktop client (Electron) that runs plants locally, works offline and submits homework to a school server.
   See [docs/desktop-client.md](docs/desktop-client.md).
 
-## Quick start
+## 🔌 Protocols
 
-### Docker (demo)
+| Service | Default address | Notes |
+|---|---|---|
+| Web UI and REST API | `http://<host>:8800` | `/api/...`, WebSocket `/ws/<plant>`, OpenAPI at `/docs` and `/redoc` |
+| OPC UA | `opc.tcp://<host>:4840/vfactory/` | NodeId `ns=2;s=<plant>/<device>/<point>`, AnalogItemType with EU and range, HistoryRead (24 h), Alarms & Conditions events |
+| Modbus TCP | `<host>:5020` and up | one port per plant, one unit per device, holding registers from 1000, `float32` ABCD by default |
+| MQTT | `<host>:1883` | embedded broker; `vfactory/<plant>/<area>/<device>/<point>`, writes on `.../set` with `.../set/ack` |
+| MQTT for MES | same broker | `vfactory/<plant>/_mes/part` (part events), `vfactory/<plant>/_mes/event` (production log) |
+| Delivery package | `GET /api/p/<plant>/delivery.zip` | `points.xlsx`, `layout.dxf`, `models/*.glb`, `README.md` |
 
-Requires Docker with Compose v2.
+Payloads, gateways, faults, protocol settings and test scripts: [docs/protocols.md](docs/protocols.md).
 
-```bash
-git clone https://github.com/HoneyMeta/SimFactory.git
-cd SimFactory
-docker compose up
-```
+## 🏗️ Architecture
 
-The first run builds the image (a few minutes). Then open http://localhost:8800 and log in as `admin` with password
-`honey123` (also `engineer` and the read-only `guest`, same password). The demo class has the teacher `demo_teacher`
-(`teach123`) and the students `demo_s01` … `demo_s06` (`123456`). The demo plant `foundry-housing` is running; connect
-an OPC UA client to `opc.tcp://localhost:4840/vfactory/`, an MQTT client to `localhost:1883` (topic `vfactory/#`) or
-a Modbus client to `localhost:5020`.
+<p align="center">
+  <img src="docs/images/architecture.webp" alt="SimFactory architecture" width="100%" />
+</p>
 
-For production (no demo accounts, the first start asks you to create the administrator):
+- `vfactory/core.py`, `vfactory/models/`: simulation kernel (clock, points, part records, buffers, failures) and
+  process models; `vfactory/flow/`: block catalogue, model, edit commands, validation, expressions.
+- `vfactory/protocols/`, `vfactory/netmodel.py`, `vfactory/comm.py`: OPC UA, Modbus and MQTT adapters, gateways and
+  network faults, communication faults.
+- `vfactory/control/`, `vfactory/plc/`: control layer, training scenes, soft PLC (compiler, runtime, PLCopen, external
+  PLC drivers).
+- `vfactory/server.py`, `editor_api.py`, `runctl.py`, `analysis.py`, `experiment.py`, `report_export.py`,
+  `delivery.py`: plant manager and HTTP API, workbench, run control, analysis, experiments, reports, delivery package.
+- `vfactory/teach/`, `vfactory/courses/`, `vfactory/tutor.py`: teaching, courses, AI tutor;
+  `vfactory/assistant.py`, `copilot.py`: AI assistant; `vfactory/tenancy/`: organisations, seats, licences, SaaS,
+  operations console.
+- `vfactory/locale/`, `vfactory/i18n.py`: backend translations; content maps in `*/i18n/*.en.json`.
+- `vfmes/`: teaching MES; `desktop/`: Electron shell; `web/`: Vue 3 front end, built into `web/dist` and served by the
+  backend.
+- `plants/`, `templates/`: plant files and templates; `tests/`: offline and API checks (`*_check.py`), browser
+  walk-throughs (`*_ui.js`), test scripts.
 
-```bash
-cp docker/env.example .env        # VF_LANG, TZ, ports, AI endpoint ...
-docker compose -f docker-compose.yml -f docker/compose.production.yml up -d
-```
-
-See [docs/deployment.md](docs/deployment.md) for production, HTTPS, backups and the SaaS mode.
-
-### Manual setup (development)
-
-Requires Python 3.12 and Node.js 20 or later.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cd web && npm ci && npm run build && cd ..
-
-VF_DEMO=1 python -m vfactory serve   # Windows: set VF_DEMO=1 && python -m vfactory serve
-```
-
-Open http://localhost:8800. Without `VF_DEMO=1` you get a production install: no accounts; create the administrator
-in the browser or with `python -m vfactory create-admin --username admin`. On Windows, `run.cmd` does the same
-(`VF_PYTHON` selects the interpreter).
-
-For front-end work, run `npm run dev` in `web/` (Vite dev server; `/api` and `/ws` are proxied to port 8800).
-
-Without a server, fast-forward a plant and print its KPIs:
-
-```bash
-python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
-```
-
-## Configuration
+## ⚙️ Configuration
 
 SimFactory reads environment variables at start-up. The most used ones:
 
@@ -205,7 +246,7 @@ SimFactory reads environment variables at start-up. The most used ones:
 Modbus port) and `--no-mqtt`. The full list, including security, SaaS and desktop-client variables, is in
 [docs/configuration.md](docs/configuration.md).
 
-## AI configuration
+## 🤖 AI configuration
 
 The AI features (the modeling assistant on every page, the AI tutor for students, AI grading suggestions for
 teachers) use the OpenAI chat-completions API format (`POST <base_url>/chat/completions`, with tool calling), so they
@@ -229,53 +270,7 @@ assistant are tried on a copy first and applied only after you confirm them. Whe
 contain model data, plant data and student answers are sent to that endpoint. Desktop clients without their own
 configuration use the server's AI proxy (`/api/ai/proxy`), so the key stays on the server.
 
-## Protocols
-
-| Service | Default address | Notes |
-|---|---|---|
-| Web UI and REST API | `http://<host>:8800` | `/api/...`, WebSocket `/ws/<plant>`, OpenAPI at `/docs` and `/redoc` |
-| OPC UA | `opc.tcp://<host>:4840/vfactory/` | NodeId `ns=2;s=<plant>/<device>/<point>`, AnalogItemType with EU and range, HistoryRead (24 h), Alarms & Conditions events |
-| Modbus TCP | `<host>:5020` and up | one port per plant, one unit per device, holding registers from 1000, `float32` ABCD by default |
-| MQTT | `<host>:1883` | embedded broker; `vfactory/<plant>/<area>/<device>/<point>`, writes on `.../set` with `.../set/ack` |
-| MQTT for MES | same broker | `vfactory/<plant>/_mes/part` (part events), `vfactory/<plant>/_mes/event` (production log) |
-| Delivery package | `GET /api/p/<plant>/delivery.zip` | `points.xlsx`, `layout.dxf`, `models/*.glb`, `README.md` |
-
-Payloads, gateways, faults, protocol settings and test scripts: [docs/protocols.md](docs/protocols.md).
-
-## Architecture
-
-```
-  Browser (Vue 3 + three.js)            Windows desktop client (Electron)       MES / SCADA / AI clients
-  workbench, signal centre, courses     same UI, local server, offline work     (SmartMOM, UaExpert, Node-RED ...)
-              │ HTTP /api, WebSocket /ws          │ /api proxy, homework              │ OPC UA / Modbus / MQTT
- ┌────────────┴───────────────────────────────────┴───────────────────────────────────┴──────────┐
- │ SimFactory: one Python process (FastAPI)                                                      │
- │   plants: simulation kernel + process models + control cells + soft PLC + network model         │
- │   protocol servers: OPC UA (asyncua), Modbus TCP (pymodbus), MQTT broker (amqtt)                │
- │   workbench API · run control · analysis · experiments · reports · delivery package             │
- │   teaching (classes, sandboxes, grading) · AI assistant and tutor · accounts, tenancy, audit    │
- └────────────┬────────────────────────────────────────────────────────────────────────────────────┘
-              │ SQLite (data/vf.db), YAML plant files (plants/*.yaml), files under data/
-```
-
-- `vfactory/core.py`, `vfactory/models/`: simulation kernel (clock, points, part records, buffers, failures) and
-  process models; `vfactory/flow/`: block catalogue, model, edit commands, validation, expressions.
-- `vfactory/protocols/`, `vfactory/netmodel.py`, `vfactory/comm.py`: OPC UA, Modbus and MQTT adapters, gateways and
-  network faults, communication faults.
-- `vfactory/control/`, `vfactory/plc/`: control layer, training scenes, soft PLC (compiler, runtime, PLCopen, external
-  PLC drivers).
-- `vfactory/server.py`, `editor_api.py`, `runctl.py`, `analysis.py`, `experiment.py`, `report_export.py`,
-  `delivery.py`: plant manager and HTTP API, workbench, run control, analysis, experiments, reports, delivery package.
-- `vfactory/teach/`, `vfactory/courses/`, `vfactory/tutor.py`: teaching, courses, AI tutor;
-  `vfactory/assistant.py`, `copilot.py`: AI assistant; `vfactory/tenancy/`: organisations, seats, licences, SaaS,
-  operations console.
-- `vfactory/locale/`, `vfactory/i18n.py`: backend translations; content maps in `*/i18n/*.en.json`.
-- `vfmes/`: teaching MES; `desktop/`: Electron shell; `web/`: Vue 3 front end, built into `web/dist` and served by the
-  backend.
-- `plants/`, `templates/`: plant files and templates; `tests/`: offline and API checks (`*_check.py`), browser
-  walk-throughs (`*_ui.js`), test scripts.
-
-## Roadmap
+## 🗺️ Roadmap
 
 Possible next steps, not commitments; discussion and contributions are welcome in the issues:
 
@@ -286,7 +281,16 @@ Possible next steps, not commitments; discussion and contributions are welcome i
 - server-side re-scoring of homework submitted in SaaS mode;
 - desktop clients for Linux and macOS.
 
-## License
+## 🤝 Contributing
+
+Bug reports, fixes, translations, process models, plant templates and courses are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first. Contributors sign the [CLA](CLA.md) once; the CLA bot asks on your first pull
+request. Please follow the [code of conduct](CODE_OF_CONDUCT.md) and report security problems privately as described in
+[SECURITY.md](SECURITY.md).
+
+Main repository: https://github.com/HoneyMeta/SimFactory. Read-only mirrors on Gitee and GitCode.
+
+## 📄 License
 
 Copyright (C) 2026 蜂元科技（郑州）有限责任公司 (HoneyMeta Technology (Zhengzhou) Co., Ltd.)
 
@@ -298,12 +302,3 @@ example in a proprietary training product or a hosted service, and it can includ
 [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md) or contact dev@honeymeta.com, https://www.honeymeta.com.
 
 Third-party components and acknowledgements: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-## Contributing
-
-Bug reports, fixes, translations, process models, plant templates and courses are welcome. Read
-[CONTRIBUTING.md](CONTRIBUTING.md) first. Contributors sign the [CLA](CLA.md) once; the CLA bot asks on your first pull
-request. Please follow the [code of conduct](CODE_OF_CONDUCT.md) and report security problems privately as described in
-[SECURITY.md](SECURITY.md).
-
-Main repository: https://github.com/HoneyMeta/SimFactory. Read-only mirrors on Gitee and GitCode.
