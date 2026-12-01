@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.gif" alt="SimFactory 智能仿真工厂：开源虚拟工厂" width="100%" />
+<img src="docs/images/banner-zh.gif" alt="SimFactory 智能仿真工厂：开源虚拟工厂" width="100%" />
 
 <h3>开源虚拟工厂：用真实的 OPC UA、Modbus TCP、MQTT 对外发布数据</h3>
 
@@ -40,6 +40,10 @@ SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔
 它和同一团队开源的 MOM/MES 系统 [SmartMOM（智能 MOM）](https://github.com/HoneyMeta/SmartMOM) 配套：SmartMOM 用标准交付包接入
 SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源码目录里运行 `docker compose --profile factory up`，
 就会用本镜像（`ghcr.io/honeymeta/simfactory`）的示范工厂做智能 MOM 的实时数据源。
+
+<p align="center">
+  <img src="docs/images/architecture-zh.webp" alt="SimFactory 架构" width="100%" />
+</p>
 
 ## 🚀 快速开始
 
@@ -192,9 +196,7 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 
 ## 🏗️ 架构
 
-<p align="center">
-  <img src="docs/images/architecture.webp" alt="SimFactory 架构" width="100%" />
-</p>
+结构图见页首。
 
 - `vfactory/core.py`、`vfactory/models/`：仿真内核（时钟、点位、零件档案、缓存、故障）和工艺模型；`vfactory/flow/`：
   块目录、模型、编辑命令、校验、表达式。

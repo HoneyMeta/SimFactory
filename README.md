@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.gif" alt="SimFactory: an open-source virtual factory with real OPC UA, Modbus and MQTT" width="100%" />
+<img src="docs/images/banner-en.gif" alt="SimFactory: an open-source virtual factory with real OPC UA, Modbus and MQTT" width="100%" />
 
 <h3>An open-source virtual factory that speaks real OPC UA, Modbus TCP and MQTT</h3>
 
@@ -46,6 +46,10 @@ It pairs with [SmartMOM](https://github.com/HoneyMeta/SmartMOM), the open-source
 onboards a SimFactory plant from its standard delivery package and consumes its `_mes` MQTT topics. In a SmartMOM
 checkout, `docker compose --profile factory up` runs this image (`ghcr.io/honeymeta/simfactory`) with the demo plant
 as SmartMOM's live data source.
+
+<p align="center">
+  <img src="docs/images/architecture-en.webp" alt="SimFactory architecture" width="100%" />
+</p>
 
 ## 🚀 Quick start
 
@@ -207,9 +211,7 @@ Payloads, gateways, faults, protocol settings and test scripts: [docs/protocols.
 
 ## 🏗️ Architecture
 
-<p align="center">
-  <img src="docs/images/architecture.webp" alt="SimFactory architecture" width="100%" />
-</p>
+The diagram at the top of this page shows the layers.
 
 - `vfactory/core.py`, `vfactory/models/`: simulation kernel (clock, points, part records, buffers, failures) and
   process models; `vfactory/flow/`: block catalogue, model, edit commands, validation, expressions.
