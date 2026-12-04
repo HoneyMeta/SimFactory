@@ -17,7 +17,7 @@
 
 [English](README.md) · **简体中文**
 
-[快速开始](#-快速开始) · [截图](#-截图) · [功能](#-功能) · [协议](#-协议) · [架构](#️-架构) · [文档](docs/) · [SmartMOM](https://github.com/HoneyMeta/SmartMOM)
+[快速开始](#-快速开始) · [截图](#-截图) · [功能](#-功能) · [协议](#-协议) · [架构](#️-架构) · [文档](docs/) · [SmartMOM](https://github.com/HoneyMeta/SmartMOM) · [Gitee 镜像](https://gitee.com/honeymeta/SimFactory)
 
 </div>
 
@@ -52,7 +52,7 @@ SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源�
 需要 Docker 和 Compose v2。
 
 ```bash
-git clone https://github.com/HoneyMeta/SimFactory.git
+git clone https://github.com/HoneyMeta/SimFactory.git    # 国内可改用 https://gitee.com/honeymeta/SimFactory.git
 cd SimFactory
 docker compose up
 ```
@@ -263,7 +263,7 @@ SimFactory 不带任何默认的大模型地址、模型名和密钥，仓库里
 贡献者需要签一次 [CLA](CLA.md)，第一次提交 pull request 时 CLA 机器人会提示。请遵守[行为准则](CODE_OF_CONDUCT.md)，
 安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
-主仓库：https://github.com/HoneyMeta/SimFactory 。Gitee 和 GitCode 上有只读镜像。
+主仓库：https://github.com/HoneyMeta/SimFactory 。国内镜像：https://gitee.com/honeymeta/SimFactory （只读，自动同步；问题和 pull request 请提到 GitHub）。
 
 ## 📄 许可证
 

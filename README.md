@@ -290,7 +290,7 @@ Bug reports, fixes, translations, process models, plant templates and courses ar
 request. Please follow the [code of conduct](CODE_OF_CONDUCT.md) and report security problems privately as described in
 [SECURITY.md](SECURITY.md).
 
-Main repository: https://github.com/HoneyMeta/SimFactory. Read-only mirrors on Gitee and GitCode.
+Main repository: https://github.com/HoneyMeta/SimFactory. Read-only mirror for users in China: https://gitee.com/honeymeta/SimFactory (synced automatically).
 
 ## 📄 License
 
