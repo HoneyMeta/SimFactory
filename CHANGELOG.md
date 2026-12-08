@@ -15,8 +15,8 @@ and an MES connected to it can tell the runs apart.
   (the workbench reset still stops in edit mode).
 - **Real time.** A new clock mode follows the real time: 1×, and after a pause the plant catches up with the current
   time. Pick **Real time** in the speed list of the workbench (or in Ctrl+K); picking a speed switches back to the free
-  clock. The showcase plant now starts in real time (`clock: realtime` in `templates/showcase.yaml`); existing plants
-  keep their speed. Speed and clock mode are kept per plant over resets and server restarts.
+  clock. A plant can also start in real time with `clock: realtime` under `plant:` in its YAML; the shipped plants keep
+  their speed. Speed and clock mode are kept per plant over resets and server restarts.
 - **Runs.** Every start of a plant (server start, reset, rebuild) is a new run with its own number. `run` is in every
   MQTT `_mes` message and in `_status`, and the first `_mes` message of a run is a `sim_reset` event with the reason and
   the previous simulation time. `_mes/part` and `_mes/event` also carry `ts` (the time chosen in the protocol settings),

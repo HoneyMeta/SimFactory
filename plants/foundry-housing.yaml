@@ -7,7 +7,6 @@ plant:
   start: now
   dt: 1.0
   speed: 10
-  clock: realtime         # 5.3: follow the real time (1x, catches up after a pause); pick a speed on the page to run faster
   modbus_port: 5020
   warmup_h: 3
   floor: [150, 56]

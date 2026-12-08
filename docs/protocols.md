@@ -75,7 +75,8 @@ backwards. For plants with `start: now` the clock of a new run is the current ti
 **Clock mode (5.3).** `clock: realtime` runs at 1× and, for `start: now` plants, catches up with the wall clock after a
 pause, so the simulation time stays the real time. `clock: free` runs at the chosen speed. Choosing a speed on the page
 switches to `free`, choosing **Real time** switches back; the choice is kept per plant over resets and server restarts
-(`POST /api/p/<plant>/sim {speed}` or `{clock}`). The showcase plant starts in real time. When a `start: now` plant is
+(`POST /api/p/<plant>/sim {speed}` or `{clock}`). To start a plant in real time, put `clock: realtime` under `plant:`
+in its YAML. When a `start: now` plant is
 more than 10 minutes away from the real time, the factory list and the workbench show it with a **Back to now**
 button (a reset that keeps running). During a protocol-level freeze or
 disconnect the `_mes` messages are held and sent in order when the connection recovers, the way an edge gateway
