@@ -57,10 +57,27 @@ For MES and MOM systems the plant also publishes business events, in addition to
 
 | Topic | Payload |
 |---|---|
-| `vfactory/<plant>/_mes/part` | one message per part event: `{sn, type, station, event, t, data, attrs?, sim_ts, wall_ts}` (no simulation ground truth) |
-| `vfactory/<plant>/_mes/event` | structured production log: `{seq, t, station, kind, msg, ...fields, sim_ts, wall_ts}` |
+| `vfactory/<plant>/_mes/part` | one message per part event: `{sn, type, station, event, t, data, attrs?, ts, sim_ts, wall_ts, run}` (no simulation ground truth) |
+| `vfactory/<plant>/_mes/event` | structured production log: `{seq, t, station, kind, msg, ...fields, ts, sim_ts, wall_ts, run}` |
+| `vfactory/<plant>/_status` | plant status, retained: `{online, ts, sim_ts, wall_ts, speed, paused, time_mode, run, clock, offset_s, version}`; sent when it changes and with the heartbeat set in the protocol settings |
 
-[SmartMOM](https://github.com/HoneyMeta/SmartMOM) consumes these topics directly. During a protocol-level freeze or
+[SmartMOM](https://github.com/HoneyMeta/SmartMOM) consumes these topics directly.
+
+**Runs and resets (5.3).** Every start of a plant is a new *run*: the server starts, the plant is reset or rebuilt.
+`run` counts them per plant and is in every `_mes` message and in `_status`. The first `_mes` message of a run is a
+`_mes/event` with `kind: "sim_reset"` and `{run, reason, prev_time, clock, anchored}`; an MES should close what was
+still open from the previous run (equipment states, alarms) and follow the new simulation time even when it goes
+backwards. For plants with `start: now` the clock of a new run is the current time, and part serials start at
+`run × 100000` (`SH261208300001` is part 1 of run 3), so a reset on the same day never repeats a serial. `offset_s` in
+`_status` says how far the simulation clock is ahead of the real time (`null` for plants with a fixed start date).
+`GET /api/p/<plant>/status` returns the same information.
+
+**Clock mode (5.3).** `clock: realtime` runs at 1× and, for `start: now` plants, catches up with the wall clock after a
+pause, so the simulation time stays the real time. `clock: free` runs at the chosen speed. Choosing a speed on the page
+switches to `free`, choosing **Real time** switches back; the choice is kept per plant over resets and server restarts
+(`POST /api/p/<plant>/sim {speed}` or `{clock}`). The showcase plant starts in real time. When a `start: now` plant is
+more than 10 minutes away from the real time, the factory list and the workbench show it with a **Back to now**
+button (a reset that keeps running). During a protocol-level freeze or
 disconnect the `_mes` messages are held and sent in order when the connection recovers, the way an edge gateway
 buffers; delay, jitter and packet loss apply to them too. When you inject a fault you can choose to leave `_mes` out.
 With a network model, a device whose link to the gateway is down has its reports held at the gateway, and when every

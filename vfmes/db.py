@@ -56,6 +56,11 @@ class Clock:
         else:
             self._behind = 0
 
+    def reset(self, ts: datetime | None):
+        """5.3: the factory started a new simulation run (sim_reset event): follow its clock at once, also backwards."""
+        if ts:
+            self.data_now, self._behind = ts, 0
+
 
 clock = Clock()
 

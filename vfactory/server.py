@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import time
+from datetime import datetime
 
 import uvicorn
 import yaml
@@ -189,6 +190,65 @@ def _mb_struct(port, m):
             'mirror': {'coil': 'discrete_input', 'hr': 'input_register'}.get(m.get('kind'))}
 
 
+def next_run(pid) -> int:
+    """5.3: the plant's run number, one up on every start (server start, reset, rebuild). Kept in the settings table next to proto:<pid>."""
+    try:
+        r = store.q('select v from settings where k=?', (f'run:{pid}',), one=True)
+        n = int(r['v']) + 1 if r else 1
+        store.x('insert or replace into settings(k,v) values(?,?)', (f'run:{pid}', str(n)))
+        return n
+    except Exception:                             # noqa: BLE001  no settings table (tests without a store): count in memory
+        _RUNS[pid] = _RUNS.get(pid, 0) + 1
+        return _RUNS[pid]
+
+
+_RUNS: dict[str, int] = {}
+SPEED_MIN, SPEED_MAX = 0.1, 3600.0
+
+
+def load_sim(pid, plant):
+    """Speed and clock mode saved for this plant (sim:<pid>), over the plant file's values."""
+    try:
+        r = store.q('select v from settings where k=?', (f'sim:{pid}',), one=True)
+        s = json.loads(r['v']) if r else {}
+    except Exception:                             # noqa: BLE001
+        s = {}
+    if s.get('clock') in ('realtime', 'free'):
+        plant.clock = s['clock']
+    if isinstance(s.get('speed'), (int, float)):
+        plant.speed = max(SPEED_MIN, min(SPEED_MAX, float(s['speed'])))
+    if plant.clock == 'realtime':
+        plant.speed = 1.0
+
+
+def set_sim(pid, plant, speed=None, clock=None):
+    """Change speed / clock mode and keep them for the next run. A speed means the free clock; realtime means 1x."""
+    if clock is not None and clock not in ('realtime', 'free'):
+        raise HTTPException(400, _tr('时钟只能是 realtime（跟随现实时间）或 free（按倍速）'))
+    if speed is not None:
+        try:
+            plant.speed = max(SPEED_MIN, min(SPEED_MAX, float(speed)))
+        except (TypeError, ValueError):
+            raise HTTPException(400, _tr('倍速需要数字'))
+        plant.clock = 'free'
+    if clock is not None:
+        plant.clock = clock
+    if plant.clock == 'realtime':
+        plant.speed = 1.0
+    try:
+        store.x('insert or replace into settings(k,v) values(?,?)', (f'sim:{pid}', json.dumps({'speed': plant.speed, 'clock': plant.clock})))
+    except Exception:                             # noqa: BLE001
+        log.warning('sim settings not saved', exc_info=True)
+
+
+def sim_status(rt) -> dict:
+    """GET /api/p/<pid>/status and the MQTT _status heartbeat: run, clock mode, speed, sim / wall time, how far ahead."""
+    from . import __version__
+    p = rt.plant
+    return {'run': p.run_id, 'clock': p.clock, 'anchored': p.anchored, 'speed': p.speed, 'paused': p.paused, 'sim_time': p.clock_str(),
+            'wall_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'offset_s': p.offset_s(), 'version': __version__}
+
+
 class _NoOpcUa:
     """沙箱模式下的协议占位：不发布端口，点表/信号接口照常可用（地址为空）。"""
     top = None
@@ -220,31 +280,49 @@ class PlantRuntime:
         self.last_access = time.time()
         self.noproto = False                     # 桌面模式关了协议服务：普通工厂也不挂 OPC UA/Modbus/MQTT
 
-    async def start(self):
+    async def start(self, reason: str = 'start', prev_time: str | None = None):
+        """Build and warm up the plant, attach the protocols, start the loops. Every start is a new run (5.3): the run number goes up,
+        a start: now plant's clock is put on the current time, and MES clients get a sim_reset event first (reason, previous sim time)."""
         self.cfg = read_plant(self.path)
         if 'blocks' not in self.cfg:               # 旧版配置：内存里转成 2.0，下次保存时写成新格式
             from .flow.model import to_v2
             self.cfg = to_v2(self.cfg)
+        pcfg = self.cfg.get('plant') or {}
+        # 5.3: a start: now plant that MES systems read (not a sandbox) is warmed up afresh on every run, in a worker thread so the
+        # other plants and the protocol servers keep running; its part serials start at run x 100000, so a reset on the same day
+        # never repeats a serial. Plants with a fixed start date keep the warm-up cache and stay reproducible.
+        fresh_run = str(pcfg.get('start', '')) == 'now' and not self.sandbox
+        run = 0 if self.sandbox else next_run(self.pid)
         # 预热后的工厂按"模型内容"缓存在内存里：重置时模型没变就直接复制一份（结果和重新预热完全一样，但不用再跑几秒）
         # Modbus 端口不影响仿真：换端口（打开协议、本机 MES）时也用得上预热缓存
-        kcfg = {**self.cfg, 'plant': {k: v for k, v in (self.cfg.get('plant') or {}).items() if k not in ('modbus_port', 'raw_site')}}   # 原始现场模式只影响协议层
+        kcfg = {**self.cfg, 'plant': {k: v for k, v in pcfg.items() if k not in ('modbus_port', 'raw_site')}}   # 原始现场模式只影响协议层
         key = hashlib.sha1(json.dumps(kcfg, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
-        use_warm = not self.sandbox or getattr(self.mgr, 'warm_sandbox', False)   # 命令行测试（无协议）也用预热缓存
+        use_warm = (not self.sandbox or getattr(self.mgr, 'warm_sandbox', False)) and not fresh_run   # 命令行测试（无协议）也用预热缓存
         cached = self.mgr.warm.get(self.pid) if use_warm else None
-        wh = float(self.cfg['plant'].get('warmup_h', 0))
+        wh = float(pcfg.get('warmup_h', 0))
         if cached and cached[0] == key:
             self.plant = copy.deepcopy(cached[1])
-            self.plant.cfg.setdefault('plant', {})['raw_site'] = bool((self.cfg.get('plant') or {}).get('raw_site'))
+            self.plant.cfg.setdefault('plant', {})['raw_site'] = bool(pcfg.get('raw_site'))
         else:
-            self.plant = Plant(self.cfg)
+            plant = Plant(self.cfg)
+            if fresh_run:
+                plant.part_seq = run * 100000
             if wh > 0:
-                self.plant.run_for(wh * 3600)
-                self.plant.log('PLANT', 'info', _tr('已预热 {wh:g} 小时，进入稳态', wh=wh))
+                if fresh_run:
+                    await asyncio.to_thread(plant.run_for, wh * 3600)
+                else:
+                    plant.run_for(wh * 3600)
+                plant.log('PLANT', 'info', _tr('已预热 {wh:g} 小时，进入稳态', wh=wh))
+            self.plant = plant
             try:
                 if use_warm:
                     self.mgr.warm[self.pid] = (key, copy.deepcopy(self.plant))
             except Exception:
                 log.warning(_tr('预热状态无法缓存，重置时会重新预热'), exc_info=True)
+        self.plant.reanchor()                     # start: now: the clock is the current time, also for a copy of an older warm-up
+        self.plant.run_id = run
+        if not self.sandbox:
+            load_sim(self.pid, self.plant)        # speed and clock mode chosen on the page survive a reset and a server restart
         from . import comm as _comm
         _comm.load_settings(self)                 # 协议设置（对外时间、宽松类型、越界写入、Modbus 地址分配）
         from . import netmodel
@@ -274,6 +352,9 @@ class PlantRuntime:
                     self.mqtt = None
         self._loop = asyncio.get_running_loop()
         self.hibernating = False
+        if not self.sandbox:                      # the first MES message of a run (MQTT _mes/event): MES systems close what was open and start over
+            self.plant.log('PLANT', 'sim_reset', _tr('第 {run} 轮仿真开始，仿真时间 {time}', run=run, time=self.plant.clock_str()),
+                           run=run, reason=reason, prev_time=prev_time, clock=self.plant.clock, anchored=self.plant.anchored)
         # the simulation runs in the server language (VF_LANG), not in the language of the request that started it
         self.tasks = [asyncio.create_task(self.sim_loop(), context=contextvars.Context()), asyncio.create_task(self.ws_loop(), context=contextvars.Context())]
         self.dirty = False
@@ -336,7 +417,12 @@ class PlantRuntime:
             el, last = now - last, now
             if p.paused:
                 continue
-            acc += el * p.speed
+            if p.clock == 'realtime':             # 5.3: 1x; a start: now plant that fell behind (pause, slow machine) catches up with the wall clock
+                acc += el
+                if p.anchored:
+                    acc = max(acc, (datetime.now() - p.now()).total_seconds())
+            else:
+                acc += el * p.speed
             n, t0 = 0, time.perf_counter()
             while acc >= p.dt and n < 4000 and not p.paused:      # 断点命中会把 paused 置真
                 p.step()
@@ -776,7 +862,7 @@ class Manager:
 
     def list(self):
         return [{'id': pid, 'name': rt.plant.name, 'product': rt.cfg['plant'].get('product', ''), 'modbus_port': rt.cfg['plant']['modbus_port'],
-                 'paused': rt.plant.paused, 'speed': rt.plant.speed,
+                 'paused': rt.plant.paused, 'speed': rt.plant.speed, 'clock': rt.plant.clock, 'run': rt.plant.run_id, 'offset_s': rt.plant.offset_s(),
                  'stations': len(rt.plant.stations), 'time': rt.plant.clock_str(), 'dirty': rt.dirty} for pid, rt in self.rts.items()]
 
     async def create(self, name, template=None, copy_from=None, want_id=None):
@@ -825,15 +911,22 @@ class Manager:
         shutil.move(rt.path, os.path.join(trash, f'{pid}-{stamp}.yaml'))
         clear_editor_state(pid, os.path.join(trash, f'{pid}-{stamp}'))
 
-    async def restart(self, pid):
-        rt = self.get(pid)
-        clients = rt.clients
-        await rt.stop()
-        nrt = PlantRuntime(self, pid, sandbox=rt.sandbox, path=rt.path)
-        await nrt.start()
-        nrt.clients = clients
-        nrt.ctl.bps = rt.ctl.bps                 # 断点跟着工厂走
-        (self.sandboxes if rt.sandbox else self.rts)[pid] = nrt
+    async def restart(self, pid, reason='restart'):
+        """Rebuild the plant from its saved model: a new run (5.3: a start: now plant's clock goes back to the current time).
+        One rebuild at a time, since a start: now plant now warms up in a worker thread while the server keeps answering."""
+        lock = getattr(self, '_restart_lock', None)
+        if lock is None:
+            lock = self._restart_lock = asyncio.Lock()
+        async with lock:
+            rt = self.get(pid)
+            clients = rt.clients
+            prev = rt.plant.clock_str()
+            await rt.stop()
+            nrt = PlantRuntime(self, pid, sandbox=rt.sandbox, path=rt.path)
+            await nrt.start(reason=reason, prev_time=prev)
+            nrt.clients = clients
+            nrt.ctl.bps = rt.ctl.bps                 # 断点跟着工厂走
+            (self.sandboxes if rt.sandbox else self.rts)[pid] = nrt
 
 
 def clear_editor_state(pid, keep_to=None):
@@ -1053,21 +1146,29 @@ def build_app(mgr: Manager) -> FastAPI:
         return {'ok': True}
 
     @app.post('/api/p/{pid}/restart')
-    async def restart(pid: str):
+    async def restart(pid: str, body: dict | None = Body(None)):
+        """Save, rebuild and keep running: a new run; a start: now plant's clock goes back to the current time."""
         rt = mgr.get(pid)
         if rt.dirty:
             rt.save()
-        await mgr.restart(pid)
-        return {'ok': True}
+        await mgr.restart(pid, reason=str((body or {}).get('reason') or 'restart')[:40])
+        return {'ok': True, **sim_status(mgr.get(pid))}
 
     @app.post('/api/p/{pid}/sim')
     async def sim(pid: str, body: dict = Body(...)):
-        p = mgr.get(pid).plant
-        if 'speed' in body:
-            p.speed = max(0.1, min(3600.0, float(body['speed'])))
+        """Speed {speed}, clock mode {clock: realtime | free} (kept for the next run), pause {paused}."""
+        rt = mgr.get(pid)
+        p = rt.plant
+        if 'speed' in body or 'clock' in body:
+            set_sim(pid, p, speed=body.get('speed'), clock=body.get('clock'))
         if 'paused' in body:
             p.paused = bool(body['paused'])
-        return {'speed': p.speed, 'paused': p.paused}
+        return {'speed': p.speed, 'paused': p.paused, 'clock': p.clock, 'offset_s': p.offset_s()}
+
+    @app.get('/api/p/{pid}/status')
+    async def status(pid: str):
+        """Run number, clock mode, speed, sim and wall time, how far the sim clock is ahead of the real time (start: now plants)."""
+        return sim_status(mgr.get(pid))
 
     @app.get('/api/p/{pid}/parts')
     async def parts(pid: str, status: str = '', limit: int = 50):

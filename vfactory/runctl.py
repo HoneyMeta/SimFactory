@@ -277,8 +277,9 @@ def register(app, mgr):
         if a == 'play':
             c.fresh = False
             c.hit = None
-            if 'speed' in body:
-                p.speed = max(0.1, min(3600.0, float(body['speed'])))
+            if 'speed' in body or 'clock' in body:
+                from .server import set_sim
+                set_sim(pid, p, speed=body.get('speed'), clock=body.get('clock'))
             p.paused = False
         elif a == 'pause':
             p.paused = True
@@ -295,17 +296,21 @@ def register(app, mgr):
         return {'ok': True, 'time': p.clock_str(), **c.status()}
 
     @app.post('/api/p/{pid}/ctl/reset')
-    async def reset(pid: str, request: Request):
-        """重置：按已保存的模型重建工厂并预热，停在"编辑"状态。草稿的去留由前端先处理。"""
+    async def reset(pid: str, request: Request, body: dict | None = Body(None)):
+        """重置：按已保存的模型重建工厂并预热（新的一轮；start: now 的工厂时钟回到现在）。
+        {run: false}（默认）停在"编辑"状态；{run: true} 重置后直接运行。{reason} 写进发给 MES 的 sim_reset 事件。草稿的去留由前端先处理。"""
         need(request)
+        body = body or {}
         old = mgr.get(pid)
         old.ctl.cancel()
-        await mgr.restart(pid)
+        await mgr.restart(pid, reason=str(body.get('reason') or 'reset')[:40])
         rt = mgr.get(pid)
         rt.ctl.bps = old.ctl.bps
-        rt.plant.paused = True
-        rt.ctl.fresh = True
-        return {'ok': True, 'time': rt.plant.clock_str(), **rt.ctl.status()}
+        if not body.get('run'):
+            rt.plant.paused = True
+            rt.ctl.fresh = True
+        from .server import sim_status
+        return {'ok': True, 'time': rt.plant.clock_str(), **sim_status(rt), **rt.ctl.status()}
 
     @app.get('/api/p/{pid}/breakpoints')
     async def bp_list(pid: str):

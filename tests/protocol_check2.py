@@ -297,7 +297,7 @@ async def mqtt_checks():
             msgs.append((time.time(), m.topic, m.data.decode('utf-8', 'replace')))
         except asyncio.TimeoutError:
             pass
-        except Exception:      # noqa: BLE001
+        except (Exception, asyncio.CancelledError):      # noqa: BLE001  (a kick while waiting cancels the delivery)
             kicked = True
             break
         if not c.session or not getattr(c, '_connected_state', None) or (hasattr(c._connected_state, 'is_set') and not c._connected_state.is_set()):

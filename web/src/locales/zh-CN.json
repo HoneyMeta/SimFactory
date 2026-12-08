@@ -4351,6 +4351,21 @@
   "write": "写入",
   "written": "已写入"
  },
+ "simClock": {
+  "realtime": "实时",
+  "realtimeTip": "跟随现实时间：按 1 倍速运行，暂停后会追上现在的时间",
+  "runningRealtime": "实时运行",
+  "ahead0": "比现实快 {0}",
+  "behind0": "比现实慢 {0}",
+  "days0": "{0} 天",
+  "hours0": "{0} 小时",
+  "minutes0": "{0} 分钟",
+  "backToNow": "回到现在",
+  "backToNowTip": "仿真时间和现实时间差得较多，接入的 MES 会按仿真时间记录数据。点这里重置仿真，时钟回到现在",
+  "backToNowConfirm": "按已保存的模型重建工厂并预热，仿真时间回到现在，然后继续运行。这是新的一轮仿真：零件序列号不会和上一轮重复，接入的 MES 会先收到重置通知。倍速和时钟模式保持不变。",
+  "resetting": "正在重置，预热需要几秒…",
+  "backToNowDone": "已重置，仿真时间回到现在"
+ },
  "sopPanel": {
   "addStep": "加一步",
   "autoAdvance": "自动下一步",

@@ -56,12 +56,15 @@
         </el-popover>
       </el-button-group>
       <el-select v-model="speed" size="small" class="ed-speed" data-tour="wb-speed" :disabled="!canEdit()" @change="setSpeed">
+        <el-option :value="0" :label="$t('simClock.realtime')" :title="$t('simClock.realtimeTip')" data-test="speed-realtime" />
         <el-option v-for="v in SPEEDS" :key="v" :value="v" :label="v === 3600 ? $t('workbench.max3600') : v + '×'" />
       </el-select>
       <el-tooltip v-if="running && actual && actual < speed * 0.8" :content="$t('workbench.largeModelsOrSlowerComputers')">
         <span class="ed-actual">{{ $t('workbench.actual0', [actual >= 10 ? Math.round(actual) : actual.toFixed(1)]) }}</span></el-tooltip>
       <div class="ed-clock" :title="$t('workbench.simulationTimeNotTheCurrent')"><b class="mono"><small class="ed-simlbl">{{ ed.replay ? $t('common.replay') : $t('workbench.simulation') }}</small>{{ ed.replay?.time || ed.runtime?.time || '--' }}</b>
         <span v-if="ed.runtime" class="small muted">{{ ed.runtime.off || ed.runtime.shift }} · {{ ed.runtime.product }}{{ ed.runtime.order ? ' · ' + ed.runtime.order : '' }}</span></div>
+      <el-tooltip v-if="!ed.replay && offsetShown(ed.runtime?.offset_s)" :content="$t('simClock.backToNowTip')">
+        <el-button size="small" type="warning" plain class="ed-offset" data-test="back-to-now" :disabled="!canEdit() || busyCtl" @click="toNow">{{ offsetText(ed.runtime.offset_s) }} · {{ $t('simClock.backToNow') }}</el-button></el-tooltip>
       <div v-if="busy" class="ed-busy"><el-progress :percentage="Math.round(busy.progress * 100)" :stroke-width="6" style="width:110px" /><span class="small">{{ $t('workbench.runTo0', [busy.goal]) }}</span>
         <el-button size="small" text @click="ctl('cancel')">{{ $t('common.cancel') }}</el-button></div>
       <span class="grow" />
@@ -235,6 +238,7 @@ import { useRouter } from 'vue-router';
 import { handleTeachOpen, isStudent, isTeachRole } from './shell/teach';
 import { canEdit, connect, del, desk, get, isLocalPlant, P, pct, post, session } from '../api';
 import { aiCtx } from '../assistant';
+import { backToNow, offsetShown, offsetText } from '../simClock';
 import DeliveryExport from '../components/DeliveryExport.vue';
 import ForkPanel from '../components/ForkPanel.vue';
 import GuideButton from '../components/GuideButton.vue';
@@ -365,13 +369,14 @@ async function play() {
       ElMessage.success(r.msg);
       await reload();
     }
-    await ctl('play', { speed: speed.value });
+    await ctl('play', speed.value ? { speed: speed.value } : { clock: 'realtime' });
   });
 }
 async function pause() { await ctl('pause'); }
 async function step(c: string) { if (ed.replay) ed.replay = null; await guarded(() => (c === 'event' ? ctl('step', { event: true }) : ctl('step', { seconds: Number(c) }))); }
 async function runTo(b: any) { if (ed.replay) ed.replay = null; const r = await ctl('run_to', b); ElMessage.info($t('breakpoints.runInBackgroundUntil') + r.goal); }
-async function setSpeed(v: number) { await post(P(pid.value) + '/sim', { speed: v }); }
+async function setSpeed(v: number) { await post(P(pid.value) + '/sim', v ? { speed: v } : { clock: 'realtime' }); }   // 0 = real time (5.3)
+async function toNow() { if (await guarded(() => backToNow(pid.value))) { ed.replay = null; await reload(); } }
 async function reset() {
   let keep = false;
   if (ed.changes.length) {
@@ -541,7 +546,7 @@ watch(() => ed.runtime?.ctl?.hit, (h) => {
   ElNotification({ title: $t('common.paused'), message: h.msg || h.name, type: 'warning', duration: 6000 });
   if (h.station && blocksById.value[h.station]) { showHit(h.station); ed.rightTab = 'live'; }
 });
-watch(() => ed.runtime?.speed, (v) => { if (v) speed.value = v; });
+watch(() => [ed.runtime?.speed, ed.runtime?.clock], ([v, c]) => { if (c === 'realtime') speed.value = 0; else if (v) speed.value = v as number; });
 
 // ---------- Context for the bottom-right AI Assistant ----------
 function syncAi() {

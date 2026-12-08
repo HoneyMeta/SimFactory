@@ -8,7 +8,7 @@
       <div v-for="p in plants" :key="p.id" class="card plant">
         <div class="ph" @click="router.push(`/p/${p.id}/workbench`)">
           <div><b class="click">{{ p.name }}</b><span v-if="p.local && desk.mode === 'server'" class="here" :title="$t('plants.thisFactoryRunsOnThis')">{{ $t('common.local') }}</span><div class="muted small">{{ $t('plants.id0Product12', [p.id, p.product, p.shift ? ' · ' + p.shift : '']) }}</div></div>
-          <span class="tag-st" :class="p.paused ? 'st-Idle' : p.off ? 'st-Planned' : 'st-Executing'">{{ p.paused ? $t('common.paused') : p.off ? p.off : $t('common.runningAt0', [p.speed]) }}</span>
+          <span class="tag-st" :class="p.paused ? 'st-Idle' : p.off ? 'st-Planned' : 'st-Executing'">{{ p.paused ? $t('common.paused') : p.off ? p.off : p.clock === 'realtime' ? $t('simClock.runningRealtime') : $t('common.runningAt0', [p.speed]) }}</span>
         </div>
         <div class="stats">
           <div><small>{{ $t('common.simTime') }}</small><b class="mono">{{ p.time.slice(5, 16) }}</b></div>
@@ -22,6 +22,8 @@
           <template v-if="!desk.on || (p.local ? desk.protocols : desk.mode === 'server')"><span class="tag-st">Modbus :{{ p.modbus_port }}</span><span class="tag-st">{{ $t('plants.connectedClients0', [p.clients]) }}</span></template>
           <span v-if="p.scenario" class="tag-st st-running">{{ $t('plants.scenario0', [p.scenario]) }}</span><span v-if="p.recording" class="tag-st st-Stopped">{{ $t('plants.recording') }}</span>
           <span v-if="p.dirty" class="tag-st st-Idle">{{ $t('plants.unsavedChanges') }}</span>
+          <span v-if="offsetShown(p.offset_s)" class="tag-st st-Stopped" :class="{ click: canEdit() }" data-test="back-to-now" :title="$t('simClock.backToNowTip')"
+            @click="canEdit() && toNow(p)">{{ offsetText(p.offset_s) }}<template v-if="canEdit()"> · {{ $t('simClock.backToNow') }}</template></span>
         </div>
         <div class="acts">
           <el-button type="primary" size="small" @click="router.push(`/p/${p.id}/workbench`)">{{ $t('plants.openWorkbench') }}</el-button>
@@ -89,6 +91,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { canEdit, del, desk, get, P, pct, post, session } from '../api';
 import EmptyState from '../components/EmptyState.vue';
+import { backToNow, offsetShown, offsetText } from '../simClock';
 
 const router = useRouter(), route = useRoute();
 const plants = computed(() => session.plants), ports = ref<any>({});
@@ -111,6 +114,7 @@ async function load() { const r = await get('/api/overview', true); session.plan
 onMounted(() => { load(); t = setInterval(load, 3000); if (route.query.new && canEdit()) openNew(); });
 onUnmounted(() => clearInterval(t));
 async function toggle(p: any) { await post(P(p.id) + '/sim', { paused: !p.paused }); load(); }
+async function toNow(p: any) { if (await backToNow(p.id)) load(); }
 async function openNew() { const r = await get('/api/plants'); templates.value = r.templates; tinfo.value = r.template_info || Object.fromEntries(Object.entries(r.templates).map(([k, v]) => [k, { name: v }])); newOpen.value = true; }
 async function create() {
   busy.value = true;

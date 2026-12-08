@@ -140,6 +140,9 @@ Demo plant: a fictional ductile-iron foundry with machining.
 - Edit while it runs, like a game-engine editor: run, pause, step, run to a time or a state, speed 1× to 3600×,
   breakpoints on states, values, alarms and KPIs, replay of the last 24 hours, draft → check → trial run → apply with
   undo/redo and versions.
+- Runs and resets for MES work: "Back to now" restarts a plant on the current time as a new run, and the real-time
+  clock mode keeps it on the wall clock. Part serials and MES messages carry the run number, and a `sim_reset` event
+  tells the MES to close what the previous run left open.
 - Object panel with every relation of a device: material flow, the PLC that controls it, signal wires with channel and
   live value, network links and the reporting path.
 - Workspaces for general use, teaching, design and commissioning; English and Simplified Chinese UI.

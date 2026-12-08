@@ -4344,5 +4344,8 @@
 "［{name}］{t}": "[{name}]{t}",
 "［此处原有代码，助教不直接给代码］": "[Existing code goes here; the tutor must not provide code directly]",
 "［此处原有程序片段，助教不直接给代码］": "[Original code snippet here; the teaching assistant should not provide code directly]",
-"🎉 检查表全部打勾：可以点\"提交评分\"了（提交时系统会按同样的标准从头再测一遍）": "🎉 All checklist items are checked. You can click \"Submit for Grading\". The system will rerun the same tests from the beginning when you submit."
+"🎉 检查表全部打勾：可以点\"提交评分\"了（提交时系统会按同样的标准从头再测一遍）": "🎉 All checklist items are checked. You can click \"Submit for Grading\". The system will rerun the same tests from the beginning when you submit.",
+"第 {run} 轮仿真开始，仿真时间 {time}": "Simulation run {run} started, simulation time {time}",
+"时钟只能是 realtime（跟随现实时间）或 free（按倍速）": "The clock can only be realtime (follow the real time) or free (speed setting)",
+"倍速需要数字": "The speed must be a number"
 }

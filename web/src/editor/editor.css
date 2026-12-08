@@ -437,6 +437,7 @@
 .kb-table td:first-child { width: 170px; white-space: nowrap; } .kb-table kbd { font: 12px ui-monospace, Consolas, monospace; padding: 1px 6px; border: 1px solid var(--el-border-color); border-radius: 4px; background: var(--el-fill-color-light); }
 .ed-status .click { cursor: pointer; } .ed-status .click:hover { color: var(--tx); }
 .ed-actual { font-size: 11.5px; color: var(--warn); margin-left: 4px; white-space: nowrap; }
+.ed-offset { margin-left: 8px; }                /* 5.3: "3 days ahead of real time · Back to now" */
 /* 3D label collision avoidance: collapse to status-colored dots */
 .lbl.mini { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .lbl.mini b, .lbl.mini small, .lbl.mini em.wv { display: none; }

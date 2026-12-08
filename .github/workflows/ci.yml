@@ -129,12 +129,13 @@ jobs:
           python tests/protocol_check2.py
           python tests/protocol_check3.py
 
-      - name: Simulation API, workbench (run control, breakpoints, replay, assistant), editor
+      - name: Simulation API, workbench (run control, reset and clock, breakpoints, replay, assistant), editor
         if: matrix.group == 'workbench'
         run: |
           python tests/sim_api_check.py
           python tests/workbench_check.py
           python tests/editor_check.py
+          python tests/reset_check.py
 
       - name: Teaching, courses, homework packages, reports
         if: matrix.group == 'teaching'

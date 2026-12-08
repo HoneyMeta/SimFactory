@@ -4351,6 +4351,21 @@
   "write": "Write",
   "written": "Written"
  },
+ "simClock": {
+  "realtime": "Real time",
+  "realtimeTip": "Follow the real clock: run at 1×, and catch up with the current time after a pause",
+  "runningRealtime": "Running in real time",
+  "ahead0": "{0} ahead of real time",
+  "behind0": "{0} behind real time",
+  "days0": "{0} days",
+  "hours0": "{0} hours",
+  "minutes0": "{0} minutes",
+  "backToNow": "Back to now",
+  "backToNowTip": "The simulation clock is far from the real time, and a connected MES records data with the simulation time. Click to reset the simulation with the clock on the current time",
+  "backToNowConfirm": "Rebuild the factory from the saved model, warm it up, put the simulation clock on the current time and keep running. This is a new simulation run: part serial numbers do not repeat the previous run, and a connected MES is told about the reset first. Speed and clock mode stay as they are.",
+  "resetting": "Resetting, the warm-up takes a few seconds…",
+  "backToNowDone": "Reset: the simulation time is back to now"
+ },
  "sopPanel": {
   "addStep": "Add Step",
   "autoAdvance": "Auto-Advance",

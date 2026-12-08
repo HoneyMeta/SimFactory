@@ -10,14 +10,18 @@
 有网关的工厂（4.3）：每个北向含 mqtt 的网关另发 vfactory/<工厂>/<网关>/<设备>/<点位>（写入同样 …/set、回执 …/set/ack），
   网关状态 vfactory/<工厂>/<网关>/_status {online, devices, devices_down}；旧主题照发（是主网关的别名，协议设置 mqtt.legacy_topics 可关）。
   网络线 / 交换机 / 网关故障按路径作用；设备到网关的路断了，它的 _mes 报文存在网关，路通后补发；网关到 MES 的路断了，全部 _mes 先存着。
-心跳：vfactory/<工厂>/_status（retain）{"online", "ts", "sim_ts", "wall_ts", "speed", "paused"}，按协议设置的间隔重发。
+心跳：vfactory/<工厂>/_status（retain）{"online", "ts", "sim_ts", "wall_ts", "speed", "paused", "time_mode", "run", "clock", "offset_s", "version"}，
+  按协议设置的间隔重发；倍速、暂停、时钟模式变化时立即发。run 是第几轮仿真（每次启动、重置加 1），clock 是 realtime / free，
+  offset_s 是仿真时钟比现实时间快多少秒（start: now 的工厂；固定起始日期的工厂为 null）。
 AGV 另按 VDA 5050 风格发布 vda5050/v2/<工厂>/<AGV>/state。
 5.0 动作级信号（Actions/…，见 vfactory/actions.py）：每次变化单独发一条，ts / sim_ts 是动作发生的精确时刻（毫秒），不靠轮询比对。
 5.0 原始现场模式（plant.raw_site，见 vfactory/rawsite.py）：点位主题换成集成商风格（vfactory/<工厂>/edge01/PLC2/DB10.DBD4、…/jj/M3_ZZFZ），
   不再发按网关组织的主题；有一台 PLC 的载荷是纯文本数值。_status、_mes、VDA 5050 不变。
 MES 网关（相当于产线扫码枪 / PLC 报工经网关上送）：
-  vfactory/<工厂>/_mes/part   每个零件事件 {sn, type, station, event, t, data, attrs?, sim_ts, wall_ts}（不含仿真真值）
-  vfactory/<工厂>/_mes/event  生产日志 {seq, t, station, kind, msg, ...结构化字段, sim_ts, wall_ts}
+  vfactory/<工厂>/_mes/part   每个零件事件 {sn, type, station, event, t, data, attrs?, ts, sim_ts, wall_ts, run}（不含仿真真值）
+  vfactory/<工厂>/_mes/event  生产日志 {seq, t, station, kind, msg, ...结构化字段, ts, sim_ts, wall_ts, run}
+  5.3：每轮仿真的第一条 _mes 是 kind=sim_reset 的事件 {run, reason, prev_time, clock, anchored}：MES 据此结束上一轮的未完记录、
+  时钟跟着回到新的仿真时间；零件序列号带轮次（start: now 的工厂从 轮次×100000 开始编号），同一天重置也不会重号。
   协议级的冻结/断开期间 _mes 消息先存着、恢复后补发（像网关的断点续传）；延迟/抖动/丢包同样作用于 _mes。注入故障时可以选择不影响 _mes。
 认证与权限（全局设置 mqtt_auth.anonymous）：
   rw   匿名可读写（默认，和旧版一致）     ro   匿名只读（不能写 /set）     none  必须登录
@@ -36,7 +40,7 @@ from datetime import timedelta
 from amqtt.contexts import Action
 from amqtt.plugins.base import BaseAuthPlugin, BaseTopicPlugin
 
-from .. import comm, rawsite
+from .. import __version__ as _VERSION, comm, rawsite
 from ..actions import events_since
 
 log = logging.getLogger('vfactory.mqtt')
@@ -318,12 +322,13 @@ class MqttAdapter:
             if what == 'received':
                 msg['attrs']['supplier'] = part.get('heat')
         st = comm.stamps(self.plant)
-        msg['sim_ts'], msg['wall_ts'] = st['sim_ts'], st['wall_ts']
+        msg['ts'], msg['sim_ts'], msg['wall_ts'] = st['ts'], st['sim_ts'], st['wall_ts']
+        msg['run'] = self.plant.run_id
         self.mesq.append(('part', msg))
 
     def _on_event(self, ev):
         st = comm.stamps(self.plant)
-        self.mesq.append(('event', {**ev, 'sim_ts': st['sim_ts'], 'wall_ts': st['wall_ts']}))
+        self.mesq.append(('event', {**ev, 'ts': st['ts'], 'sim_ts': st['sim_ts'], 'wall_ts': st['wall_ts'], 'run': self.plant.run_id}))
 
     async def start(self):
         from amqtt.client import MQTTClient
@@ -417,7 +422,7 @@ class MqttAdapter:
             await asyncio.sleep(0.05)
 
     async def loop(self):
-        online, last_hb, last_kick = None, 0.0, 0.0
+        online, last_hb, last_kick, last_sig = None, 0.0, 0.0, None
         while not self.stopped:
             try:
                 p = self.plant
@@ -426,10 +431,12 @@ class MqttAdapter:
                 self.offline = pmode == 'disconnect'
                 now_online = not self.offline
                 hb = comm.settings(p)['mqtt'].get('heartbeat_s') or 0
-                if now_online != online or (hb and time.time() - last_hb >= hb):
-                    online, last_hb = now_online, time.time()
+                sig = (p.speed, p.paused, p.clock)    # 5.3: a speed / pause / clock-mode change is published at once, not only with the heartbeat
+                if now_online != online or sig != last_sig or (hb and time.time() - last_hb >= hb):
+                    online, last_hb, last_sig = now_online, time.time(), sig
                     await self._send(f'vfactory/{self.pid}/_status', {'online': online, **comm.stamps(p), 'speed': p.speed, 'paused': p.paused,
-                                                                      'time_mode': comm.settings(p)['time']}, retain=True)
+                                                                      'time_mode': comm.settings(p)['time'], 'run': p.run_id, 'clock': p.clock,
+                                                                      'offset_s': p.offset_s(), 'version': _VERSION}, retain=True)
                     net = getattr(p, 'net', None)
                     if net is not None and net.gateways:
                         await self.gw_status(net, comm.stamps(p))

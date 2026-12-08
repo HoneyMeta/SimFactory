@@ -48,7 +48,9 @@ registerCommands([
     run: () => { ed.replay = null; return ctl('step', { seconds: s }); } })),
   { id: 'wb.reset', title: $t('workbench.resetToStart'), keywords: $t('workbench.resetRestartBeginning'), icon: 'RefreshLeft', group: $t('common.run'), when: editable, run: () => click('.ed-bar .rb button', $t('workbench.reset')) },
   { id: 'wb.runto', title: $t('workbench.runTo'), keywords: $t('workbench.runToConditionHour'), icon: 'Promotion', group: $t('common.run'), when: editable, run: () => click('.ed-bar .rb button', $t('workbench.runTo2')) },
-  ...[1, 10, 60, 300, 1200, 3600].map((v): Command => ({ id: 'wb.speed' + v, title: $t('workbench.speed0', [v]), keywords: $t('workbench.speedMultiplier'), icon: 'Odometer', group: $t('common.run'), when: () => editable() && ed.runtime?.speed !== v,
+  { id: 'wb.speedRealtime', title: $t('simClock.realtime'), keywords: $t('workbench.speedMultiplier'), icon: 'Odometer', group: $t('common.run'), when: () => editable() && ed.runtime?.clock !== 'realtime',
+    run: () => post(P(ed.pid) + '/sim', { clock: 'realtime' }) },
+  ...[1, 10, 60, 300, 1200, 3600].map((v): Command => ({ id: 'wb.speed' + v, title: $t('workbench.speed0', [v]), keywords: $t('workbench.speedMultiplier'), icon: 'Odometer', group: $t('common.run'), when: () => editable() && (ed.runtime?.clock === 'realtime' || ed.runtime?.speed !== v),
     run: () => post(P(ed.pid) + '/sim', { speed: v }) })),
   { id: 'wb.fork', title: $t('common.runWhatIfFromHere'), keywords: $t('workbench.forkWhatIfSimulateCompare'), icon: 'Connection', group: $t('common.run'), when: editable, run: () => click('.ed-bar button', $t('workbench.whatIf')) },
 

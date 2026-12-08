@@ -404,6 +404,8 @@ KIND_CN = {'sand': '砂处理系统', 'treatment': '球化孕育站', 'cooling':
 
 
 class Plant:
+    anchored, clock, run_id = False, 'free', 0          # class defaults for warm-up snapshots pickled by 5.2 (testing/cli.py)
+
     def __init__(self, cfg: dict):
         self.cfg = cfg
         p = cfg['plant']
@@ -411,12 +413,16 @@ class Plant:
         self.seed = int(p.get('seed', 42))
         self.t = 0.0                                   # 仿真秒
         start = str(p.get('start', '2026-11-02T07:00:00'))
+        self.anchored = start == 'now'                 # 5.3: the sim clock belongs to the real calendar (re-anchored to now on every new run)
         if start == 'now':                               # 仿真时钟接近真实时间（预热结束时约等于启动时刻）
             self.t0 = datetime.now().replace(second=0, microsecond=0) - timedelta(hours=float(p.get('warmup_h', 0)))
         else:
             self.t0 = datetime.fromisoformat(start)
         self.dt = float(p.get('dt', 1.0))
         self.speed = float(p.get('speed', 10))
+        # 5.3 clock mode: realtime = 1x and, for start: now plants, catch up with the wall clock after a pause; free = the speed setting
+        self.clock = 'realtime' if str(p.get('clock', 'free')) == 'realtime' else 'free'
+        self.run_id = 0                                # 5.3: run number of this plant (server.PlantRuntime.start), sent with every MES message
         self.paused = False
         self.events: deque = deque(maxlen=5000)
         self.event_seq = 0
@@ -465,6 +471,15 @@ class Plant:
 
     def now(self) -> datetime:
         return self.t0 + timedelta(seconds=self.t)
+
+    def reanchor(self, now: datetime | None = None):
+        """start: now plants: put the sim clock on the current time (t0 = now - t) without simulating anything."""
+        if self.anchored:
+            self.t0 = (now or datetime.now()).replace(microsecond=0) - timedelta(seconds=self.t)
+
+    def offset_s(self) -> float | None:
+        """How far the sim clock is ahead of the real time (negative = behind); None for plants with a fixed start date."""
+        return round((self.now() - datetime.now()).total_seconds(), 1) if self.anchored else None
 
     def clock_str(self):
         return self.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -639,6 +654,7 @@ class Plant:
         melt_t = self.kpi['melt_kg'] / 1000
         return {
             'time': self.clock_str(), 't': round(self.t, 1), 'speed': self.speed, 'paused': self.paused,
+            'clock': self.clock, 'run': self.run_id, 'offset_s': self.offset_s(),
             'shift': self.plan.shift_name(), 'off': self.plan.off_reason, 'product': self.plan.product['code'],
             'order': self.plan.order['code'] if self.plan.order else None,
             'kpi': {**self.kpi, 'hours': round(hours, 2), 'energy_kwh': round(energy, 1),

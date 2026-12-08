@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.3.0 (2026-12-08)
+
+### Reset and the simulation clock
+
+A plant whose clock runs ahead of the real time (for example at 10× for a week) can now be put back on the current time,
+and an MES connected to it can tell the runs apart.
+
+- **Back to now.** Resetting a plant with `start: now` (the showcase, and any plant whose start time is "now") starts
+  the clock at the current time. Before, a reset went back to the time of the first start of the server, so a plant
+  that had been running for a day restarted a day in the past. The factory list and the workbench show
+  "3 days ahead of real time · Back to now" when a `start: now` plant is more than 10 minutes off; the button resets the
+  plant and keeps it running. **Reset simulation** in the factory list and **Reset** in the workbench do the same
+  (the workbench reset still stops in edit mode).
+- **Real time.** A new clock mode follows the real time: 1×, and after a pause the plant catches up with the current
+  time. Pick **Real time** in the speed list of the workbench (or in Ctrl+K); picking a speed switches back to the free
+  clock. The showcase plant now starts in real time (`clock: realtime` in `templates/showcase.yaml`); existing plants
+  keep their speed. Speed and clock mode are kept per plant over resets and server restarts.
+- **Runs.** Every start of a plant (server start, reset, rebuild) is a new run with its own number. `run` is in every
+  MQTT `_mes` message and in `_status`, and the first `_mes` message of a run is a `sim_reset` event with the reason and
+  the previous simulation time. `_mes/part` and `_mes/event` also carry `ts` (the time chosen in the protocol settings),
+  and `_status` carries `clock`, `offset_s` (how far ahead of the real time) and `version`; it is now also sent when
+  the speed, pause or clock mode changes. See [docs/protocols.md](docs/protocols.md).
+- **Serials do not repeat.** Part serials of a `start: now` plant start at run × 100000 (`SH261208300001` is part 1 of
+  run 3), so a reset on the same day no longer issues the serials of the previous run again. Plants with a fixed start
+  date keep their serials and stay reproducible.
+- **No stall during a reset.** A `start: now` plant warms up in a worker thread, so the other plants, the protocol
+  servers and the pages keep running during its few seconds of warm-up.
+- New `GET /api/p/<plant>/status`: run, clock mode, speed, simulation and real time, offset. `POST /api/p/<plant>/sim`
+  takes `{clock: "realtime" | "free"}`; `POST /api/p/<plant>/ctl/reset` takes `{run: true}` to keep running and
+  `{reason}`; `POST /api/p/<plant>/restart` takes `{reason}` and returns the new run.
+- The teaching MES (desktop client) follows the plant's clock at once after a reset, also backwards.
+- New check `tests/reset_check.py` (CI, workbench group).
+
 ## 5.2.0 (2026-11-23)
 
 ### Renamed: HoneyFactory is now SimFactory (智能仿真工厂)

@@ -335,8 +335,11 @@ class Ingest:
     # ---------- 网关：生产日志 ----------
     def on_event(self, src: str, ev: dict):
         ts = parse_dt(ev.get('t')) or clock.now()
-        clock.feed(ts)
         kind, station = ev.get('kind'), ev.get('station', '')
+        if kind == 'sim_reset':                  # 5.3: a new run of the factory (reset, restart): the data clock follows it, even backwards
+            clock.reset(ts)
+        else:
+            clock.feed(ts)
         self.stats['events'] += 1
         eid = self.equip(f'{src}:{station}')
         from .services import foundry

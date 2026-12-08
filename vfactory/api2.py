@@ -274,7 +274,7 @@ def register(app, mgr):
             p = rt.plant
             k = p.kpi
             st = [s.state for s in p.stations.values() if s.kind not in ('crew', 'agv') and s.cfg.get('type') not in INFRA_TYPES]
-            out.append({'id': pid, 'name': p.name, 'product': p.plan.product['code'], 'time': p.clock_str(), 'speed': p.speed, 'paused': p.paused,
+            out.append({'id': pid, 'name': p.name, 'product': p.plan.product['code'], 'time': p.clock_str(), 'speed': p.speed, 'paused': p.paused, 'clock': p.clock, 'run': p.run_id, 'offset_s': p.offset_s(),
                         'stations': len(st), 'running': st.count('Executing'), 'stopped': st.count('Stopped'),
                         'alarms': sum(1 for s in p.stations.values() if s.alarm and s.kind != 'crew'), 'good': k['good'], 'castings': k['castings'],
                         'scrap_rate': round(k['scrap'] / k['castings'], 4) if k['castings'] else 0, 'rate': round(p.recent_rate(), 1),
