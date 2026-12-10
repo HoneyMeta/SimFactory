@@ -32,6 +32,13 @@ from ..plc.station import HmiStation, PlcStation  # noqa: E402  4.3：PLC、HMI 
 REGISTRY['plc'] = PlcStation
 REGISTRY['hmi'] = HmiStation
 
+from .realdev import Handoff, RealDevice, RealStation, Shadow  # noqa: E402  6.0：实体设备块（设备接入，vfactory/devio）
+
+REGISTRY['device'] = RealDevice
+REGISTRY['shadow'] = Shadow
+REGISTRY['real_station'] = RealStation
+REGISTRY['handoff'] = Handoff
+
 from ..netmodel import register as _register_net  # noqa: E402
 
 _register_net(REGISTRY)                  # 4.3：网关 / 交换机 / SCADA / MES（通讯层与信息系统，见 vfactory/netmodel.py）

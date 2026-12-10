@@ -7,6 +7,9 @@
 # Not in CI: plc_api_check.py (needs the extra `plctest` plant), testing_check.py (its "delete script" step depends
 # on sample re-seeding), client_check.py / mes_edu_check.py (desktop mode, Windows), tenant_check.py (long SaaS run),
 # ai_cmds.py (needs a real model).
+# Device access (6.0): the devio job runs every device-access check against protocol simulators and the device test
+# rig (tests/devrig.py); the browser walk-through tests/devio_ui.py (Playwright) is not run here. The virtual training
+# bench, classroom benches and the hybrid-mode suites belong to the Training Edition and are tested in its own repository.
 name: CI
 
 on:
@@ -80,6 +83,43 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  devio:
+    name: Device access and hybrid lines (no server)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VF_DEVIO_ALLOW: 127.0.0.0/8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install dependencies (and tshark for the pcap checks)
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q tshark
+
+      - name: Core, drivers, protocol faces, safety, faults and packet traces
+        run: |
+          python tests/devio_core.py
+          python tests/devio_drivers.py
+          python tests/faces_cross.py
+          python tests/devio_safety.py
+          python tests/devio_fault_trace.py
+
+      - name: REST API, adapters (SDAP v1), edge agent, soft PLC as S7 server
+        run: |
+          python tests/devio_api.py
+          python tests/adapter_conformance.py
+          python tests/edge_agent.py
+          python tests/plc_s7server.py
+
 
   server:
     name: API checks (${{ matrix.group }})

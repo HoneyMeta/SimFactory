@@ -1,0 +1,71 @@
+// Add-ons (6.0): features that are not part of the open-source core plug into named slots of the core pages.
+// The Training Edition (智能仿真工厂 实训版) copies its web sources into web/src/addons/pro/ before the build; the open-source
+// build has no add-ons, every slot renders nothing and the core pages work as they are. Server side: vfactory/plugins.py.
+//
+// An add-on is a folder web/src/addons/<name>/ whose index.ts default-exports an Addon:
+//   slots     { 'teach.tabs': [{ key: 'benches', component, order }] }    rendered by <AddonSlot name="teach.tabs" ...props />
+//   routes    extra pages under the main layout ({ path: 'pro', component })
+//   messages  { en: {...}, 'zh-CN': {...} } merged into the UI messages (namespaced, e.g. "benches.title")
+// Slots used by the core pages (props passed to every component of the slot):
+//   teach.tabs       Teach page (teacher view), inside <el-tabs>: components render an <el-tab-pane>    { tab }
+//   task.requires    assignment editors (publish wizard, console "edit")                                { m: ReqModel (reactive) }
+//   task.status      student task panel, under the lesson status line                                 { aid, requires, sandbox }
+//   device.actions   device block actions (workbench device pane, factory device page)                 { pid, block, mode, conns }
+//   user.menu        web user menu (self-hosted server), inside <el-dropdown-menu>                     { }
+//   settings.sections  desktop client settings page, cards                                            { }
+//   org.tabs         organization admin page, inside <el-tabs>                                         { info }
+//   ops.org.features platform ops: organization form, extra feature fields (edit features in place)    { features }
+//   ops.org          platform ops: organization form (existing organization)                           { org, ops: fetch helper }
+// The server tells which add-ons are installed and which of their features are active: GET /api/ext → ext (below).
+import { markRaw, reactive, type App, type Component } from 'vue';
+import type { Router, RouteRecordRaw } from 'vue-router';
+
+export interface SlotItem { key: string; component: Component; order?: number }
+export interface Addon {
+  name: string;
+  slots?: Record<string, SlotItem[]>;
+  routes?: RouteRecordRaw[];
+  messages?: Record<string, Record<string, any>>;
+}
+
+const mods = import.meta.glob('./*/index.ts', { eager: true }) as Record<string, { default?: Addon }>;
+export const ADDONS: Addon[] = Object.values(mods).map((m) => m.default).filter((a): a is Addon => !!a);
+
+for (const a of ADDONS) for (const items of Object.values(a.slots || {})) for (const it of items) it.component = markRaw(it.component);
+
+/** Items of a slot, in order. */
+export function slotItems(name: string): SlotItem[] {
+  return ADDONS.flatMap((a) => a.slots?.[name] || []).sort((x, y) => (x.order ?? 50) - (y.order ?? 50));
+}
+export function hasSlot(name: string): boolean {
+  return slotItems(name).length > 0;
+}
+
+/** Installed add-ons and their active features (GET /api/ext; loaded once, reload with loadExt(true)). */
+export const ext = reactive({ loaded: false, plugins: [] as { name: string; version: string }[], features: [] as string[] });
+let pending: Promise<void> | null = null;
+export function loadExt(force = false): Promise<void> {
+  if (!ADDONS.length) { ext.loaded = true; return Promise.resolve(); }
+  if (pending && !force) return pending;
+  pending = (async () => {
+    try {
+      const { get } = await import('../api');
+      const r: any = await get('/api/ext', true);
+      ext.plugins = r?.plugins || [];
+      ext.features = r?.features || [];
+    } catch { ext.plugins = []; ext.features = []; }
+    ext.loaded = true;
+  })();
+  return pending;
+}
+export function hasFeature(f: string): boolean {
+  return ext.features.includes(f);
+}
+
+/** main.ts: merge add-on messages and pages (before the router resolves the first page). */
+export function installAddons(_app: App, router: Router, i18n: any) {
+  for (const a of ADDONS) {
+    for (const [lang, msgs] of Object.entries(a.messages || {})) i18n.global.mergeLocaleMessage(lang, msgs);
+    for (const r of a.routes || []) router.addRoute('layout', r);
+  }
+}

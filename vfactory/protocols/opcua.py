@@ -34,6 +34,9 @@ from ..actions import events_since
 log = logging.getLogger('vfactory.opcua')
 VT = {'float': ua.VariantType.Double, 'int': ua.VariantType.Int32, 'bool': ua.VariantType.Boolean, 'str': ua.VariantType.String,
       'datetime': ua.VariantType.DateTime}
+# 6.0 点质量 → 状态码：bad 读不到；stale 保持上次的值；uncertain 设备自报不确定；sim 实体设备不在线、值来自虚拟替身；off 通讯故障演练的断开
+QCODE = {'bad': ua.StatusCodes.BadCommunicationError, 'off': ua.StatusCodes.BadNotConnected, 'stale': ua.StatusCodes.UncertainLastUsableValue,
+         'uncertain': ua.StatusCodes.Uncertain, 'sim': ua.StatusCodes.UncertainSubstituteValue}
 DT = {'float': ua.ObjectIds.Double, 'int': ua.ObjectIds.Int32, 'bool': ua.ObjectIds.Boolean, 'str': ua.ObjectIds.String, 'datetime': ua.ObjectIds.DateTime}
 NS_URI = 'http://honeymeta.cn/vfactory'
 UNECE_NS = 'http://www.opcfoundation.org/UA/units/un/cefact'
@@ -721,6 +724,8 @@ class PlantOpcUa:
             return
         val = comm.view(p, r, f'{st.id}/{tname}', _val(tag), tag.dtype)
         q = 'bad' if mode == 'bad' else 'off' if mode == 'disconnect' or self.disconnected else 'good'
+        if q == 'good' and getattr(tag, 'quality', 'good') != 'good':     # 6.0 实体点的质量照实反映
+            q = tag.quality
         if not force and rec[3] == val and rec[4] == q:
             return
         rec[3], rec[4] = val, q
@@ -728,7 +733,7 @@ class PlantOpcUa:
         if q == 'good':
             dv = ua.DataValue(ua.Variant(val, vt), **self.stamp())
         else:
-            code = ua.StatusCodes.BadCommunicationError if q == 'bad' else ua.StatusCodes.BadNotConnected
+            code = QCODE.get(q, ua.StatusCodes.BadNotConnected)
             dv = ua.DataValue(ua.Variant(val, vt), StatusCode=ua.StatusCode(code), **self.stamp())
         await self.hub.server.write_attribute_value(nid, dv)
 

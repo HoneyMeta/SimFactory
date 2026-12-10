@@ -20,6 +20,7 @@ import json
 import logging
 
 from ..core import Station
+from .runtime import PlcRuntime
 
 log = logging.getLogger('vfactory.plc')
 NOT_DEVICES = {'plc', 'hmi', 'gateway', 'switch', 'scada', 'mes'}
@@ -94,6 +95,14 @@ def _addr(ch):
         return None
     na = norm_addr(ch if ch.startswith('%') else '%' + ch)
     return na[0] if na else None
+
+
+def _s7(station):
+    # 运行中工厂里这台软 PLC 的 S7 服务端（plc/s7server.py，PlantIO 管开关）；没开、工厂副本时 None
+    from .. import devio
+    pio = devio.of(station.plant)
+    s7 = getattr(pio, 's7', None) if pio is not None else None
+    return s7.get(station.id) if s7 else None
 
 
 class PlcStation(Station):
@@ -184,13 +193,14 @@ class PlcStation(Station):
                 continue
             meta = {p.get('name'): p for p in points_of(eq)}
             cellish = getattr(eq, 'kind', '') == 'cell'
+            named = cellish or bool(getattr(eq, 'CTL_NAMED', False))     # 6.0 实体设备块：变量名就是点名
             wired_out = set()
             sigs = list(l.get('signals') or [])
-            if cellish and l.get('all_io'):               # 迁移来的信号线：单元的全部 I/O（单元里新加的传感器、执行器自动接上）
+            if named and l.get('all_io'):                 # 迁移来的信号线：单元的全部 I/O（单元里新加的传感器、执行器自动接上）
                 from .migrate import ch_of
                 have = {str(x.get('point') or '') for x in sigs}
                 for p in points_of(eq):
-                    if p.get('name') and p['name'] not in have and (p.get('addr') or p.get('comp')):
+                    if p.get('name') and p['name'] not in have and (p.get('addr') or p.get('comp') or not cellish):
                         sigs.append({'point': p['name'], 'ch': ch_of(p.get('addr')) or '', 'dir': p.get('dir') or 'in'})
             for sg in sigs:
                 pt = str(sg.get('point') or '').strip()
@@ -198,7 +208,7 @@ class PlcStation(Station):
                     continue
                 m = meta.get(pt) or {}
                 d = sg.get('dir') or m.get('dir') or 'in'
-                nm = str(sg.get('name') or (pt if cellish else f'{eid}_{pt}'))
+                nm = str(sg.get('name') or (pt if named else f'{eid}_{pt}'))
                 ch = str(sg.get('ch') or '').strip()
                 addr = _addr(ch)
                 if not addr and ch and not sg.get('name') and ch.replace('_', '').isalnum() and not ch[0].isdigit():
@@ -306,7 +316,12 @@ class PlcStation(Station):
                 v = get(pt) if get is not None else eq_get(eq, pt)
                 if v is not None:
                     ins[name] = v
+        srv = _s7(self) if isinstance(p, PlcRuntime) else None
+        if srv is not None:
+            srv.pull(p)                                   # 组态软件经 S7 写的 Q / M / DB1（6.0，plc/s7server.py）
         outs = p.scan(ins, dt)
+        if srv is not None:
+            srv.push(p)
         for eq, put, fast, slow in rout:
             if fast:
                 co = eq._ctl_out
@@ -346,6 +361,24 @@ class PlcStation(Station):
             n += 1
         if n >= 1000:
             self.t_done = t
+
+    def pump(self, seconds):
+        """6.0：S7 服务端有组态软件连着时按墙钟扫描（实时泵每 20 ms 调一次），按钮按下马上有反应；
+        平时（没有客户端）什么也不做，PLC 照旧每个整厂步扫一次。最多扫到下一个整厂步之前，剩下的由 tick 补齐。"""
+        if self._driven or self.t_done is None or not isinstance(self.plc, PlcRuntime):
+            return 0.0
+        srv = _s7(self)
+        if srv is None or not srv.clients:
+            self._pump_to = None
+            return 0.0
+        now, dt = self.plant.t, self.plant.dt
+        base = getattr(self, '_pump_to', None)
+        base = now if base is None or base < now else base
+        self._pump_to = min(base + max(0.0, seconds), now + dt - self.scan_ms() / 1000)
+        t0 = self.t_done
+        if self._pump_to > t0:
+            self.sync_to(self._pump_to)
+        return self.t_done - t0
 
     def tick(self, dt):
         self.wire()

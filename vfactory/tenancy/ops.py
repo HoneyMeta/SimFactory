@@ -310,7 +310,7 @@ def register(app, mgr):
     @app.get('/api/ops/orgs')
     async def org_list(request: Request):
         need_ops(request)
-        return {'orgs': [org_full(orgs.get(o['id'])) for o in orgs.all_orgs()], 'features': orgs.FEATURES, 'kinds': orgs.KINDS, 'trial': orgs.TRIAL}
+        return {'orgs': [org_full(orgs.get(o['id'])) for o in orgs.all_orgs()], 'features': orgs.FEATURES, 'feature_types': orgs.FEATURE_TYPES, 'kinds': orgs.KINDS, 'trial': orgs.TRIAL}
 
     @app.get('/api/ops/orgs/{oid}')
     async def org_get(oid: str, request: Request):

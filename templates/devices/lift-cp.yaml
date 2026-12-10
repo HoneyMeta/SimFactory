@@ -1,0 +1,34 @@
+# 提升小台（欧姆龙 CP 风格）——SimFactory 自定的通用布局，不对应任何厂家的产品。
+# 实体台的接法：CIO 0.00–0.06 是现场输入（软件只读）；软件的命令写 W0.00–W0.05，PLC 里的直通程序按 心跳（W1.00）正常 AND 未急停 抄到 CIO 100.xx。
+# CX-Programmer：PLC 的以太网单元设好 IP 和 FINS 节点号（UDP 默认取 IP 最后一段）；FINS/TCP 也可以。
+# 注意：FINS 驱动和面孔没有独立的开源实现可交叉验证，只按公开手册的字节向量验证过（docs/首次真机联调清单.md）。
+id: lift-cp
+label: 提升小台（欧姆龙 CP 风格）
+desc: 下层输送线 → 提升机（带辊道正反转）→ 上层输送线，按钮、急停；对应控制单元场景 s11_lift。
+version: 1
+channels:
+  - id: main
+    driver: fins
+    label: PLC（FINS）
+    defaults: {port: 9600, transport: udp, poll_ms: 20, timeout_ms: 1000}
+    tags:
+      - {name: L1_BOTTOM, label: 提升机在下位, address: CIO0.00, dtype: BOOL, access: r}
+      - {name: L1_TOP, label: 提升机在上位, address: CIO0.01, dtype: BOOL, access: r}
+      - {name: L1_PART, label: 提升机上有件, address: CIO0.02, dtype: BOOL, access: r}
+      - {name: S_TOP, label: 上层末端光电, address: CIO0.03, dtype: BOOL, access: r}
+      - {name: START, label: 启动按钮, address: CIO0.04, dtype: BOOL, access: r}
+      - {name: STOP, label: 停止按钮（常闭）, address: CIO0.05, dtype: BOOL, access: r}
+      - {name: ESTOP, label: 急停（常闭，真 = 正常）, address: CIO0.06, dtype: BOOL, access: r, role: estop_nc}
+      - {name: C1_FWD, label: 下层输送线正转, address: W0.00, dtype: BOOL, access: w, risk: motion}
+      - {name: L1_UP, label: 提升机上升, address: W0.01, dtype: BOOL, access: w, risk: motion}
+      - {name: L1_ROLL_FWD, label: 提升机辊道正转, address: W0.02, dtype: BOOL, access: w, risk: motion}
+      - {name: L1_ROLL_REV, label: 提升机辊道反转, address: W0.03, dtype: BOOL, access: w, risk: motion}
+      - {name: C2_FWD, label: 上层输送线正转, address: W0.04, dtype: BOOL, access: w, risk: motion}
+      - {name: LAMP_RUN, label: 运行指示灯, address: W0.05, dtype: BOOL, access: w}
+      - {name: HB, label: 心跳（主程序翻转）, address: W1.00, dtype: BOOL, access: w, internal: true}
+watchdog: {tag: HB, period_ms: 200, timeout_ms: 1000}
+twin: {cell: s11_lift}
+bench:
+  faces:
+    - {channel: main, offset: 1}                         # FINS/TCP 和 FINS/UDP 同一个端口
+  model: {cell: s11_lift}

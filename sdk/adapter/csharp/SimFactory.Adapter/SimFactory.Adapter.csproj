@@ -1,0 +1,24 @@
+<!--
+Copyright 2026 蜂元科技（郑州）有限责任公司
+SPDX-License-Identifier: Apache-2.0
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.0：.NET Framework 4.6.1+（含 32 位进程）和 .NET 6/8 都能引用 -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>SimFactory.Adapter</RootNamespace>
+    <AssemblyName>SimFactory.Adapter</AssemblyName>
+    <Version>1.0.0</Version>
+    <Authors>蜂元科技（郑州）有限责任公司</Authors>
+    <Description>SimFactory 设备适配器 SDK（SDAP v1）</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+  </ItemGroup>
+
+</Project>

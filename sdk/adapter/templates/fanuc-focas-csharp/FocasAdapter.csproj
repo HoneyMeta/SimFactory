@@ -1,0 +1,27 @@
+<!--
+Copyright 2026 蜂元科技（郑州）有限责任公司
+SPDX-License-Identifier: Apache-2.0
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Fwlib32.dll 是 32 位的：进程也必须是 32 位 -->
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>FocasAdapter</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\csharp\SimFactory.Adapter\SimFactory.Adapter.csproj" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- 客户提供的 Fwlib32.dll（及附带 DLL）放在 lib\ 里（不进仓库），编译时复制到 exe 旁边 -->
+  <ItemGroup>
+    <None Include="lib\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

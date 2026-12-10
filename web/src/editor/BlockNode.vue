@@ -7,6 +7,8 @@
       <b :title="b.name">{{ b.name }}</b>
       <span v-if="ed.overlay && rt" class="bn-st" :style="{ background: STATE_COLOR[rt.state] || '#888' }" :title="STATE_CN[rt.state] || rt.state" />
     </div>
+    <!-- 6.0 real-type blocks: real device / virtual twin / offline badge -->
+    <span v-if="rt?.device" class="bn-dev" :class="'dm-' + (rt.device.mode || 'none')" :title="rt.device.why || ''" data-k="dev-badge">{{ modeText(rt.device.mode) }}</span>
     <div class="bn-sub"><span class="mono">{{ b.id }}</span> · {{ t.label }}<span v-if="t.legacy" class="bn-adv">{{ $t('blockNode.advanced') }}</span></div>
     <!-- Control layer / communications layer / information system equipment: show I/O channel counts, protocols, and status -->
     <div v-if="layer !== 'process'" class="bn-ctl">
@@ -72,6 +74,7 @@ import { computed } from 'vue';
 import { bpMark, watchRows } from './shell/graphdebug';
 import { relatedSet } from './shell/relations';
 import { canEdit } from '../api';
+import { modeText } from '../devio/devio';
 import { blocksById, ed, PORT_CN, rtById, STATE_CN, STATE_COLOR, typeOf } from './store';
 
 const props = defineProps<{ id: string; data: any; selected?: boolean }>();

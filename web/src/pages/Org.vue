@@ -81,6 +81,7 @@
           <p class="muted">{{ $t('org.licenseFilesAreIssuedBy') }}</p>
         </div>
       </el-tab-pane>
+      <AddonSlot name="org.tabs" :info="info" />
     </el-tabs>
 
     <el-dialog v-model="impOpen" :title="$t('org.bulkImportStudents')" width="min(720px, 96vw)">
@@ -112,6 +113,7 @@
 
 <script setup lang="ts">
 import { $t } from '../i18n';
+import AddonSlot from '../addons/AddonSlot.vue';
 /** Button action: api already shows errors (including cancellation); do not rethrow as a page script error. */
 const run = (fn: (...a: any[]) => any, ...a: any[]) => Promise.resolve().then(() => fn(...a)).catch(() => null);
 import { ElMessage, ElMessageBox } from 'element-plus';

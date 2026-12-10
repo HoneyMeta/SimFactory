@@ -1,0 +1,26 @@
+{
+  "name": "simfactory-adapter",
+  "version": "1.0.0",
+  "description": "SimFactory 设备适配器 SDK（SDAP v1，Node.js，零依赖）",
+  "main": "simfactory-adapter.js",
+  "files": [
+    "simfactory-adapter.js",
+    "examples/",
+    "README.md"
+  ],
+  "scripts": {
+    "example": "node examples/sim_feeder.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "simfactory",
+    "sdap",
+    "adapter",
+    "plc",
+    "industrial"
+  ],
+  "author": "蜂元科技（郑州）有限责任公司",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,46 @@
+# 远程 I/O + 变频器输送线——SimFactory 自定的通用布局，不对应任何厂家的产品。
+# 远程 I/O 模块（Modbus TCP）：16 DI / 16 DO / 4 AI / 2 AO；变频器（Modbus RTU，经串口服务器或 USB 转 485）。
+# 变频器寄存器（我们自定）：线圈 0 运行、线圈 2 故障复位；保持寄存器 0 给定频率（0.01 Hz）；
+#   输入寄存器 0 状态字（bit0 运行 / bit1 到速 / bit3 故障）、1 输出频率（0.01 Hz）、2 电流（0.01 A）、3 故障码。
+# 真实变频器的寄存器各家不同：换成实物时只改这份点表的地址，工厂模型和 PLC 程序都不用动。
+id: conveyor-modbus
+label: 远程 I/O + 变频器输送线
+desc: 一条变频器拖动的输送线，按钮、急停、指示灯走远程 I/O；对应控制单元场景 s03_conveyor。
+version: 1
+channels:
+  - id: io
+    driver: modbus_tcp
+    label: 远程 I/O（Modbus TCP）
+    defaults: {port: 502, unit: 1, poll_ms: 20, timeout_ms: 1000}
+    tags:
+      - {name: S_END, label: 末端光电, address: DI0, dtype: BOOL, access: r}
+      - {name: START, label: 启动按钮, address: DI1, dtype: BOOL, access: r}
+      - {name: STOP, label: 停止按钮（常闭）, address: DI2, dtype: BOOL, access: r}
+      - {name: ESTOP, label: 急停（常闭，真 = 正常）, address: DI3, dtype: BOOL, access: r, role: estop_nc}
+      - {name: LAMP_RUN, label: 运行指示灯, address: CO0, dtype: BOOL, access: w}
+      - {name: LAMP_STOP, label: 停止指示灯, address: CO1, dtype: BOOL, access: w}
+      - {name: HB, label: 心跳（主程序翻转）, address: CO15, dtype: BOOL, access: w, internal: true}
+  - id: vfd
+    driver: modbus_rtu
+    label: 变频器（Modbus RTU）
+    defaults: {port: 4001, unit: 1, poll_ms: 50, timeout_ms: 1000, baudrate: 19200, parity: E}
+    tags:
+      - {name: C1_FWD, label: 变频器运行（输送线正转）, address: CO0, dtype: BOOL, access: w, risk: motion}
+      - {name: VFD_RESET, label: 故障复位, address: CO2, dtype: BOOL, access: w, internal: true}
+      - {name: VFD_FREQ_SP, label: 给定频率, address: HR0, dtype: UINT, access: w, internal: true, risk: process, unit: Hz,
+         scale: {raw: [0, 5000], eng: [0, 50]}, limits: {min: 0, max: 50}, safe: 0}
+      - {name: VFD_STATUS, label: 状态字, address: IR0, dtype: UINT, access: r, internal: true}
+      - {name: VFD_FREQ, label: 输出频率, address: IR1, dtype: UINT, access: r, internal: true, unit: Hz, scale: {raw: [0, 5000], eng: [0, 50]}}
+      - {name: VFD_CURRENT, label: 输出电流, address: IR2, dtype: UINT, access: r, internal: true, unit: A, scale: {raw: [0, 1000], eng: [0, 10]}}
+      - {name: VFD_FAULT, label: 故障码, address: IR3, dtype: UINT, access: r, internal: true}
+watchdog: {tag: HB, period_ms: 200, timeout_ms: 1000}
+twin: {cell: s03_conveyor}
+bench:
+  faces:
+    - {channel: io, offset: 1}
+    - {channel: vfd, offset: 2}                          # RTU 成帧走 TCP（= 串口服务器的做法）
+  model: {cell: s03_conveyor}
+  init: {VFD_FREQ_SP: 50}
+  gadgets:
+    - {type: vfd, run: C1_FWD, reset: VFD_RESET, setpoint: VFD_FREQ_SP, status: VFD_STATUS, freq: VFD_FREQ, current: VFD_CURRENT,
+       fault: VFD_FAULT, drives: C1_FWD, accel_s: 0.4, rated_hz: 50, rated_a: 2.5, min_hz: 5}

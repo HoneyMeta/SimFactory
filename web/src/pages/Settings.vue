@@ -59,6 +59,7 @@
         <p class="muted small">{{ $t('settings.appliesOnlyToFactoriesRunning') }}</p>
         <p v-if="info.protocols" class="small">{{ $t('settings.portsOpcUa0Mqtt', [info.ports.opcua, info.ports.mqtt ?? $t('settings.off'), info.ports.modbus]) }}</p>
       </div>
+      <AddonSlot name="settings.sections" />
       <div class="card" data-k="density-card">
         <h3>{{ $t('settings.interfaceLayout') }}</h3>
         <el-radio-group :model-value="density.pref" size="small" data-k="density" @change="(v: any) => setCompact(v)">
@@ -82,6 +83,7 @@
 
 <script setup lang="ts">
 import { $t } from '../i18n';
+import AddonSlot from '../addons/AddonSlot.vue';
 import { ElMessage } from 'element-plus';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';

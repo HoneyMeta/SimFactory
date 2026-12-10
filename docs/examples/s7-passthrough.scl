@@ -1,0 +1,166 @@
+// ============================================================================================================
+// SimFactory 6.0 - passthrough program for the "sort-s7" bench layout (TIA Portal SCL external source)
+//
+// NOT TESTED ON A REAL PLC. This source was written from the template templates/devices/sort-s7.yaml and the
+// passthrough logic of the device test rig (tests/devrig.py) and the Training Edition's virtual bench. It has not been compiled in TIA Portal and
+// has not run on an S7-1200/1500. Check it, compile it and test it with the outputs disconnected before use.
+//
+// This program is NOT a safety function. The e-stop must cut the actuators in hardware (safety relay / F-CPU).
+// The e-stop input below only keeps SimFactory's commands from reaching the outputs while the e-stop is pressed.
+//
+// What it does (same rule as docs/safety.md):
+//   - copies the bench inputs into DB100, which SimFactory reads;
+//   - physical output = command from SimFactory (DB101) AND heartbeat OK AND NOT e-stop (moving outputs)
+//                       AND interlock (P1_EXTEND only if ESTOP is OK);
+//   - heartbeat OK = DB101.HB has toggled at least once and toggled again within 1000 ms (template watchdog:
+//     period 200 ms, timeout 1000 ms). SimFactory toggles HB only while the connection is read/write and online;
+//   - while the heartbeat is lost, the commands in DB101 are also cleared (stricter than the virtual bench).
+//
+// Layout expected by the template (non-optimised DBs, absolute addresses):
+//   DB100 (SimFactory reads)              DB101 (SimFactory writes)
+//   DBX0.0  V1_DETECT  vision part        DBX0.0  C1_FWD     conveyor forward   (risk: motion)
+//   DBX0.1  S1         push position      DBX0.1  P1_EXTEND  push cylinder out  (risk: motion, max 10 writes/s)
+//   DBX0.2  P1_FRONT   cylinder extended  DBX0.2  LAMP_RUN   run lamp
+//   DBX0.3  P1_BACK    cylinder retracted DBX1.0  HB         heartbeat (toggled by SimFactory)
+//   DBX0.4  START      start button
+//   DBX0.5  STOP       stop button (NC)
+//   DBX0.6  ESTOP      e-stop (NC, TRUE = OK)
+//   DBW2    V1_CODE    colour code (INT)
+//
+// Setup in TIA Portal:
+//   1. External source files -> add this file -> "Generate blocks from source".
+//   2. Set the numbers of "SF_In" to DB100 and "SF_Out" to DB101 (block properties -> General), if not already.
+//   3. Check that "Optimized block access" is OFF for both DBs (the attribute below should set it).
+//   4. CPU properties -> Protection & Security -> Connection mechanisms -> "Permit access with PUT/GET
+//      communication from remote partner".
+//   5. Call "SF_Passthrough" in OB1 with your I/O addresses (example at the end), compile, download.
+//   6. SimFactory connection: template sort-s7, host = PLC IP, rack 0, slot 1. Start read-only.
+// ============================================================================================================
+
+DATA_BLOCK "SF_In"
+{ S7_Optimized_Access := 'FALSE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      V1_DETECT : Bool;   // DBX0.0
+      S1 : Bool;          // DBX0.1
+      P1_FRONT : Bool;    // DBX0.2
+      P1_BACK : Bool;     // DBX0.3
+      START : Bool;       // DBX0.4
+      STOP : Bool;        // DBX0.5  normally closed
+      ESTOP : Bool;       // DBX0.6  normally closed, TRUE = OK
+      V1_CODE : Int;      // DBW2    (word-aligned after the bits of byte 0)
+   END_STRUCT;
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "SF_Out"
+{ S7_Optimized_Access := 'FALSE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      C1_FWD : Bool;      // DBX0.0
+      P1_EXTEND : Bool;   // DBX0.1
+      LAMP_RUN : Bool;    // DBX0.2
+      Spare0_3 : Bool;    // DBX0.3  unused, keeps HB at DBX1.0
+      Spare0_4 : Bool;    // DBX0.4
+      Spare0_5 : Bool;    // DBX0.5
+      Spare0_6 : Bool;    // DBX0.6
+      Spare0_7 : Bool;    // DBX0.7
+      HB : Bool;          // DBX1.0  heartbeat, toggled by SimFactory
+   END_STRUCT;
+
+BEGIN
+
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "SF_Passthrough"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      I_V1_DETECT : Bool;     // field inputs, wired on the bench
+      I_S1 : Bool;
+      I_P1_FRONT : Bool;
+      I_P1_BACK : Bool;
+      I_START : Bool;
+      I_STOP_NC : Bool;       // normally closed contact
+      I_ESTOP_NC : Bool;      // normally closed contact (auxiliary contact of the e-stop circuit)
+      I_V1_CODE : Int;        // colour code from the vision sensor
+   END_VAR
+
+   VAR_OUTPUT
+      Q_C1_FWD : Bool;        // field outputs
+      Q_P1_EXTEND : Bool;
+      Q_LAMP_RUN : Bool;
+      HeartbeatOk : Bool;     // for an HMI or a lamp
+   END_VAR
+
+   VAR
+      hbLast : Bool;          // last value of SF_Out.HB
+      hbSeen : Bool;          // HB has changed at least once since start-up
+      wdTimer {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+   END_VAR
+
+   VAR_TEMP
+      hbChanged : Bool;
+      motionOk : Bool;
+   END_VAR
+
+BEGIN
+   // ---- 1. inputs to SimFactory ---------------------------------------------------------------------------
+   "SF_In".V1_DETECT := #I_V1_DETECT;
+   "SF_In".S1 := #I_S1;
+   "SF_In".P1_FRONT := #I_P1_FRONT;
+   "SF_In".P1_BACK := #I_P1_BACK;
+   "SF_In".START := #I_START;
+   "SF_In".STOP := #I_STOP_NC;
+   "SF_In".ESTOP := #I_ESTOP_NC;
+   "SF_In".V1_CODE := #I_V1_CODE;
+
+   // ---- 2. heartbeat watchdog -----------------------------------------------------------------------------
+   // A change of HB resets the timer for one cycle; without a change for 1000 ms the timer output goes TRUE.
+   #hbChanged := "SF_Out".HB XOR #hbLast;
+   #hbLast := "SF_Out".HB;
+   IF #hbChanged THEN
+      #hbSeen := TRUE;
+   END_IF;
+   #wdTimer(IN := NOT #hbChanged,
+            PT := T#1000MS);
+   #HeartbeatOk := #hbSeen AND NOT #wdTimer.Q;
+
+   // ---- 3. outputs ------------------------------------------------------------------------------------------
+   // Moving outputs (risk: motion) also need the e-stop circuit to be OK.
+   #motionOk := #HeartbeatOk AND #I_ESTOP_NC;
+
+   #Q_C1_FWD := "SF_Out".C1_FWD AND #motionOk;
+   // Interlock from the template: P1_EXTEND allow_if "ESTOP".
+   #Q_P1_EXTEND := "SF_Out".P1_EXTEND AND #motionOk AND #I_ESTOP_NC;
+   // The lamp does not move anything: heartbeat only.
+   #Q_LAMP_RUN := "SF_Out".LAMP_RUN AND #HeartbeatOk;
+
+   // Lost heartbeat: also clear the commands in DB101, so that stale commands cannot switch the outputs on again
+   // when the heartbeat comes back (for example right after a reconnect, before SimFactory has written its safe
+   // values). SimFactory sends its commands again after a reconnect or a stall, if a write permit is still valid.
+   // This is stricter than the virtual bench, which only gates the commands and does not clear them.
+   IF NOT #HeartbeatOk THEN
+      "SF_Out".C1_FWD := FALSE;
+      "SF_Out".P1_EXTEND := FALSE;
+      "SF_Out".LAMP_RUN := FALSE;
+   END_IF;
+END_FUNCTION_BLOCK
+
+// ---- Example call in OB1 (Main). Replace the addresses with the bench wiring. ----------------------------------
+//
+// "SF_Passthrough_DB"(I_V1_DETECT := %I0.0,
+//                     I_S1        := %I0.1,
+//                     I_P1_FRONT  := %I0.2,
+//                     I_P1_BACK   := %I0.3,
+//                     I_START     := %I0.4,
+//                     I_STOP_NC   := %I0.5,
+//                     I_ESTOP_NC  := %I0.6,
+//                     I_V1_CODE   := %IW64,
+//                     Q_C1_FWD    => %Q0.0,
+//                     Q_P1_EXTEND => %Q0.1,
+//                     Q_LAMP_RUN  => %Q0.2);

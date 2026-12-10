@@ -21,8 +21,9 @@ from .schema import DEFAULT_ORG
 ORG_ID_RE = re.compile(r'^[a-z][a-z0-9-]{1,30}$')
 KINDS = {'school': '学校', 'enterprise': '企业'}
 STATUS = {'active': '正常', 'suspended': '已停用', 'deleted': '数据已删除'}
-FEATURES = {'courses': '课程包', 'plc': 'PLC 实训', 'ai': 'AI 助教/助手', 'client': '客户端'}
-DEFAULT_FEATURES = {'courses': 'all', 'plc': True, 'ai': True, 'client': True}
+FEATURES = {'courses': '课程包', 'plc': 'PLC 实训', 'ai': 'AI 助教/助手', 'client': '客户端', 'devio': '设备接入（实体设备、虚实混编）'}
+DEFAULT_FEATURES = {'courses': 'all', 'plc': True, 'ai': True, 'client': True, 'devio': True}
+FEATURE_TYPES: dict = {}          # 不是开关的功能项：{键: 'int'}（扩展包加的，例如实训版的可激活台数）
 TRIAL = {'teachers': 5, 'students': 50, 'days': 30, 'ai_quota': 200000}
 SEAT_ROLES = {'teacher': 'teachers', 'student': 'students'}
 
@@ -62,6 +63,11 @@ def clean_features(v):
                 out[k] = [str(x) for x in c if str(x).strip()][:200]
             else:
                 out[k] = [x.strip() for x in str(c).replace('，', ',').split(',') if x.strip()]
+        elif FEATURE_TYPES.get(k) == 'int':
+            try:
+                out[k] = max(0, int(v[k] or 0))
+            except (TypeError, ValueError):
+                raise HTTPException(400, _tr('功能项 {k} 要填整数', k=FEATURES[k]))
         else:
             out[k] = bool(v[k])
     return out

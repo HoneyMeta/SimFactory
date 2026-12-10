@@ -27,6 +27,7 @@
           <template #dropdown><el-dropdown-menu>
             <el-dropdown-item v-if="isTeacher" command="reference" data-act="reference">{{ $t('plcWorkbench.loadReferenceSolutionReadOnly') }}</el-dropdown-item>
             <el-dropdown-item command="export" :divided="isTeacher">{{ $t('plcWorkbench.exportPlcopenXml') }}</el-dropdown-item>
+            <el-dropdown-item v-if="isPlcBlock" command="s7" :disabled="isExt" data-act="s7-server">{{ $t('plcDevio.s7Menu') }}</el-dropdown-item>
             <template v-if="!ro">
             <el-dropdown-item command="clearbp" :disabled="!SS.online?.bps?.length">{{ $t('plcWorkbench.clearAllBreakpoints') }}</el-dropdown-item>
             <el-dropdown-item command="unforce" :disabled="!Object.keys(SS.online?.forced || {}).length">{{ $t('plcWorkbench.releaseAllForces') }}</el-dropdown-item>
@@ -134,7 +135,8 @@
 import { $t } from '../i18n';
 import './plc.css';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { openFloat } from '../editor/store';
 import { useCells } from './cells';
 import EmptyCells from './EmptyCells.vue';
 import IoTable from './IoTable.vue';
@@ -154,7 +156,9 @@ import RunLog from '../panels/teach/RunLog.vue';
 import { useCoach } from '../panels/teach/coach';
 
 const props = defineProps<{ pid: string; bid?: string; tab?: string }>();
-const { bid, options, noCells, running } = useCells(() => props.pid, () => props.bid);
+const { bid, options, noCells, running, cells } = useCells(() => props.pid, () => props.bid);
+/** 6.0: only PLC blocks (not legacy control units) can run an S7 server. */
+const isPlcBlock = computed(() => cells.value.find((c: any) => c.id === bid.value)?.kind === 'plc');
 let tipSeen = false;
 try { tipSeen = localStorage.getItem('vf_plc_tip') === '1'; } catch { /* Private browsing mode */ }
 const tipOn = ref(!tipSeen);
@@ -291,6 +295,10 @@ async function more(c: string) {
   else if (c === 'reference') await loadReference();
   else if (c === 'reset_stats') await act('reset_stats');
   else if (c === 'export') await downloadFile(plcApi.exportUrl(props.pid, bid.value), `${props.pid}-${bid.value}-plc.xml`);
+  else if (c === 's7') {
+    const m = await import('./S7ServerCard.vue');
+    openFloat({ id: 'plc-s7', title: $t('plcDevio.s7Title'), icon: 'Connection', component: markRaw(m.default), size: [440, 540] }, { bid: bid.value }, bid.value);
+  }
   else if (c === 'reset_program') {
     await ElMessageBox.confirm($t('plcWorkbench.discardTheCurrentProgramIncluding'), $t('plcWorkbench.restoreOriginalProgram'), { type: 'warning' });
     await act('reset_program'); await s.load(true); s.clearCompile(); ElMessage.success($t('plcWorkbench.originalProgramRestored'));

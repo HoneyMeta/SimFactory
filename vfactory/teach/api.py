@@ -236,6 +236,35 @@ def need_scene(sid):
     return s
 
 
+def _benches_env(rt):
+    from .. import plugins
+    return plugins.first('teach.env_of', rt)             # 实训版：实体 / 替身（工位）
+
+
+def clean_requires(v):
+    """任务要实体设备（6.0）：{template: 设备模板, gate: '' | virtual_pass, pass: 0–100}；空 = 不要求。"""
+    if v in (None, '', {}):
+        return None
+    if not isinstance(v, dict):
+        raise ValueError(_tr('requires 要是对象：{template, gate, pass}'))
+    tpl = str(v.get('template') or '').strip()
+    if not tpl:
+        raise ValueError(_tr('requires.template 要填设备模板编号'))
+    from ..devio import model as dm
+    if tpl not in dm.templates():
+        raise ValueError(_tr('没有设备模板 {t}', t=tpl))
+    gate = str(v.get('gate') or '')
+    if gate not in ('', 'virtual_pass'):
+        raise ValueError(_tr('requires.gate 只能是空或 virtual_pass（先在虚拟替身上通过评分）'))
+    out = {'template': tpl, 'gate': gate}
+    if v.get('pass') not in (None, ''):
+        try:
+            out['pass'] = max(0.0, min(100.0, float(v['pass'])))
+        except (TypeError, ValueError):
+            raise ValueError(_tr('requires.pass 要是 0–100 的分数'))
+    return out
+
+
 def final(sub):
     return sub['override_score'] if sub.get('override_score') is not None else sub.get('auto_score')
 
@@ -254,6 +283,7 @@ def sub_view(r, full=False, show=True):
     d['rule_comments'] = db.jl(r.get('rule_comments'), {}) or {}
     d['source'] = r.get('source') or 'sandbox'
     d['has_package'] = bool(r.get('package'))
+    d['env'] = det.get('env')                    # 6.0：{mode: real / twin / mixed, label: 实体 / 替身, bench}
     st = det.get('stats')
     if isinstance(st, dict) and 'plcs' in st and 'types' in st:          # 提交工厂：交的是哪座工厂（factory.summary）
         d['plant'] = {k: st.get(k) for k in ('name', 'blocks', 'plcs', 'programs', 'links')}
@@ -753,7 +783,16 @@ def register(app, mgr):
                     u['username'], store.now(), store.now(), _due(body.get('start_at')), int(body['max_subs']) if body.get('max_subs') else None,
                     0 if body.get('allow_late') is False else 1, 0 if body.get('show_details') is False else 1, 'cell'))
         db.x('update assignments set reveal=? where id=?', (rv, aid))
+        req = _requires_arg(body.get('requires'))
+        if req:
+            db.x('update assignments set requires=? where id=?', (json.dumps(req, ensure_ascii=False), aid))
         return {'ok': True, 'id': aid}
+
+    def _requires_arg(v):
+        try:
+            return clean_requires(v)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
 
     @app.patch('/api/teach/assignments/{aid}')
     async def assignment_patch(aid: int, request: Request, body: dict = Body(...)):
@@ -780,6 +819,9 @@ def register(app, mgr):
             sets.append(('reveal', _reveal_arg(body['reveal'])))
         if 'max_subs' in body:
             sets.append(('max_subs', int(body['max_subs']) if body['max_subs'] else None))
+        if 'requires' in body:
+            req = _requires_arg(body['requires'])
+            sets.append(('requires', json.dumps(req, ensure_ascii=False) if req else None))
         if a.get('kind') == 'factory' and any(k in body for k in ('brief_md', 'checks', 'hours')):
             cur = a.get('spec') or {}
             sets.append(('spec', json.dumps(_factory_spec({'brief_md': body.get('brief_md', cur.get('brief_md')), 'checks': body.get('checks', cur.get('checks')),
@@ -820,7 +862,8 @@ def register(app, mgr):
                           "order by coalesce(course,''), coalesce(seq,0), id desc", (cid, store.now()[:16])):
                 a = db.assignment(r['id'])
                 try:
-                    tname = task_of(a).name
+                    t = task_of(a)
+                    tname = t.name
                 except HTTPException:
                     continue
                 b = best_scores(a['id']).get(u['username'])
@@ -830,7 +873,8 @@ def register(app, mgr):
                             'course': a.get('course'), 'lesson': a.get('lesson'), 'kind': a.get('kind') or 'cell', 'seq': a.get('seq'),
                             'locked': ls['locked'], 'state': ls['state'],
                             'due': a['due'], 'overdue': bool(a['due'] and a['due'] < store.now()[:16]), 'best': b and b['score'],
-                            'submissions': n, 'sandbox': pool.status(pid_for(u['username'], a['id'])), 'tutor': a['tutor'], 'hints': a['hints']})
+                            'submissions': n, 'sandbox': pool.status(pid_for(u['username'], a['id'])), 'tutor': a['tutor'], 'hints': a['hints'],
+                            'requires': getattr(t, 'requires', None)})
         return out
 
     @app.get('/api/teach/my/courses')
@@ -966,7 +1010,7 @@ def register(app, mgr):
             return {'running': False, 'sandbox': 'none'}
         rt.touch()
         t = need_task(a)
-        extra = {'takeover': _takeover_info(rt.pid), 'faults_active': len(open_faults(aid, u['username'], rt, t)),
+        extra = {'takeover': _takeover_info(rt.pid), 'faults_active': len(open_faults(aid, u['username'], rt, t)), 'env': _benches_env(rt),
                  'diagnose': t.parts(rt) if open_faults(aid, u['username'], rt, t) else None}
         if isinstance(t, LessonTask):
             ans = db.q('select data from answers where assignment_id=? and username=?', (aid, u['username']), one=True)
@@ -992,7 +1036,7 @@ def register(app, mgr):
                     raise HTTPException(400, _tr('提交次数已用完（最多 {max_subs} 次）', max_subs=a['max_subs']))
         return late
 
-    async def _score_and_record(a, t, username, program, answers, late, trial=False, source='sandbox', pkg_bytes=None):
+    async def _score_and_record(a, t, username, program, answers, late, trial=False, source='sandbox', pkg_bytes=None, env=None):
         """记一次提交并评分（沙箱提交、作业包提交、老师导入都走这里，评分代码完全相同）。返回提交记录。"""
         aid = a['id']
         if getattr(t, 'kind', '') == 'mes':                   # MES 课：评分时取的是这个学生在 MES 里的状态
@@ -1031,6 +1075,8 @@ def register(app, mgr):
             keep['answers'] = answers
         keep['raw_score'] = r.get('score')
         keep['log'] = (r.get('log') or [])[-30:]
+        if env:
+            keep['env'] = env                       # 6.0：交作业时沙箱的设备块用的是实体还是替身
         db.x('update submissions set status=?, auto_score=?, details=? where id=?',
              (st, sc, json.dumps(keep, ensure_ascii=False, default=str), sid))
         return db.q('select * from submissions where id=?', (sid,), one=True)
@@ -1047,6 +1093,7 @@ def register(app, mgr):
             return sub_view(row, show=a['show_details'] or a['_teacher'])
         teacher_art = u['role'] in ('teacher', 'admin') and (body.get('program') or body.get('model'))
         program = (body.get('program') or body.get('model')) if teacher_art else None
+        env = None
         late = _submit_checks(a, u['username'], as_student=not a['_teacher'])
         if program is None and getattr(t, 'sandbox', True) is False:     # 4.6 测验 / MES 课：没有沙箱，只交作答（MES 课可以带 pid：在哪座工厂的 MES 上做的）
             program = {'kind': t.kind, 'pid': body.get('pid')}
@@ -1058,6 +1105,7 @@ def register(app, mgr):
                 raise HTTPException(400, _tr('还没进入沙箱做这个任务：先点"进入"，写好程序并下载到 PLC，再提交'))
             rt = await pool.ensure(u['username'], a, t)
             program = t.artifact(rt)
+            env = _benches_env(rt)
         if not program:
             raise HTTPException(400, _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再提交'))
         answers = None
@@ -1066,7 +1114,7 @@ def register(app, mgr):
                 await answers_put(aid, request, {'answers': body['answers']})
             ar = db.q('select data from answers where assignment_id=? and username=?', (aid, u['username']), one=True)
             answers = db.jl(ar['data'], {}) if ar else {}
-        row = await _score_and_record(a, t, u['username'], program, answers, late, trial=a['_teacher'])
+        row = await _score_and_record(a, t, u['username'], program, answers, late, trial=a['_teacher'], env=env)
         return with_reveal(sub_view(row, show=a['show_details'] or a['_teacher']), a, t, row)
 
     async def _factory_art(u, plant):

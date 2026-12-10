@@ -149,6 +149,8 @@
             <div v-for="(f, i) in sceneFaults" :key="i"><el-checkbox :value="i">{{ faultLabel(f) }}</el-checkbox></div>
           </el-checkbox-group>
         </el-form-item>
+        <!-- 6.0: task runs on a real classroom bench (virtual twin until a bench is assigned) -->
+        <el-form-item v-if="hasSlot('task.requires')" :label="$t('benches.device')"><AddonSlot name="task.requires" :m="req" /></el-form-item>
       </el-form>
     </div>
 
@@ -168,6 +170,7 @@
           <span>{{ $t('publishWizard.hintsAiTutor') }}</span><span>{{ form.hints ? $t('publishWizard.showHints') : $t('publishWizard.hideHints') }} / {{ form.tutor ? $t('operatorPanel.on') : $t('operatorPanel.off') }}</span>
           <span>{{ $t('publishWizard.injectableFailures') }}</span><span>{{ faultSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
           <span>{{ $t('publishWizard.initialFailures') }}</span><span>{{ startSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
+          <template v-if="hasSlot('task.requires')"><span>{{ $t('benches.device') }}</span><span data-k="pw-requires">{{ reqText(reqBody(req)) }}</span></template>
         </template>
       </div>
       <div v-if="!factory && detail?.warnings?.length" class="warn vp-small" style="margin-top: 10px">{{ $t('publishWizard.thereAre0PrePublish', [detail.warnings.length]) }}</div>
@@ -193,6 +196,9 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { get, post } from '../../api';
 import { md } from '../../editor/md';
 import { faultLabel, humanRule, REVEAL_OPTS, revealHint, teachBus } from './util';
+import { reqBody, reqModel, reqText, type ReqModel } from './requires';
+import AddonSlot from '../../addons/AddonSlot.vue';
+import { hasSlot } from '../../addons';
 import './panel.css';
 
 const props = defineProps<{ classId?: number; kind?: string }>();
@@ -211,6 +217,7 @@ const form = reactive<any>({ kind: props.kind || 'cell', scene: '', class_id: pr
 const chk = reactive<any>({ valid: true, blocksOn: false, blocks: [{ type: 'plc', min: 1 }], plcOn: false, plcMin: 1, goodOn: false, goodMin: 100, oeeOn: false, oeeBlock: '', oeeMin: 60, hours: 8 });
 const faultSel = ref<number[]>([]);
 const startSel = ref<number[]>([]);
+const req = reactive<ReqModel>(reqModel(null));          // 6.0 requires: {template, gate, pass}
 const factory = computed(() => form.kind === 'factory');
 const scene = computed(() => scenes.value.find((s) => s.id === form.scene));
 const sceneFaults = computed(() => scene.value?.faults || []);
@@ -232,7 +239,8 @@ const checkList = computed(() => {
   return out;
 });
 const canNext = computed(() => (step.value === 0 ? (factory.value ? !!form.title.trim() && !!form.brief_md.trim() : !!form.scene)
-  : step.value === 1 ? !!form.class_id && !!form.title : step.value === 2 && factory.value ? !(chk.oeeOn && !chk.oeeBlock) : true));
+  : step.value === 1 ? !!form.class_id && !!form.title : step.value === 2 && factory.value ? !(chk.oeeOn && !chk.oeeBlock)
+    : step.value === 2 ? !(req.on && !req.template) : true));
 
 async function pickScene(s: any) {
   if (s.error) return;
@@ -254,7 +262,7 @@ async function publish() {
     } else {
       const f = sceneFaults.value;
       r = await post('/api/teach/assignments', { ...form, kind: undefined, brief_md: undefined, max_subs: form.max_subs || null, faults: faultSel.value.map((i) => f[i]),
-        start_faults: startSel.value.map((i) => f[i]) });
+        start_faults: startSel.value.map((i) => f[i]), requires: reqBody(req) || undefined });
     }
     ElMessage.success($t('publishWizard.published'));
     emit('done', r.id);

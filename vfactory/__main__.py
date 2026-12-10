@@ -5,6 +5,8 @@
     python -m vfactory test   剧本.json --config plants/foundry-housing.yaml --junit out.xml   # 无界面跑测试剧本，输出 JUnit（见 vfactory/testing/cli.py）
     python -m vfactory desktop [--port 0] [--home DIR] [--server URL] [--protocols]   # 桌面模式（Windows 客户端，见 vfactory/desktop.py）
     python -m vfactory create-admin [--username U --password P --name N]   # production: first administrator (VF_DEMO=1 = demo accounts)
+    python -m vfactory devio conformance --cmd "python my_adapter.py"     # 适配器一致性测试（docs/adapter-protocol.md）
+    python -m vfactory edge --server https://… --token T                  # 边缘代理：把本机的内置驱动作为适配器拨到服务器（vfactory/edge.py）
 
 所有可写数据的位置见 vfactory/paths.py：默认在程序目录；VF_HOME 环境变量或 --home 挪到别处。
 """
@@ -54,6 +56,20 @@ def main(argv=None):
     if argv and argv[0] == 'test':                 # 无界面跑测试剧本（CI）：python -m vfactory test <剧本.json> --junit out.xml
         from .testing.cli import main as test_main
         sys.exit(test_main(argv[1:]))
+    if argv and argv[0] not in ('serve', 'sim', 'desktop', 'create-admin', 'test', 'devio', 'edge') and not argv[0].startswith('-'):
+        from . import plugins                      # 扩展包的子命令（实训版：python -m vfactory bench …）
+        plugins.load()
+        if argv[0] in plugins.CLI:
+            sys.exit(plugins.CLI[argv[0]][0](argv[1:]))
+        if argv[0] == 'bench':
+            print(_tr('虚拟实训台是实训版（商业版）的功能，开源版没有。'), file=sys.stderr)
+            sys.exit(2)
+    if argv and argv[0] == 'devio':                # 设备接入工具：python -m vfactory devio conformance --adapter ws://… | --cmd "python my_adapter.py"
+        from .devio.tools import main as devio_main
+        sys.exit(devio_main(argv[1:]))
+    if argv and argv[0] == 'edge':                 # 边缘代理：python -m vfactory edge --server https://… --token T
+        from .edge import main as edge_main
+        sys.exit(edge_main(argv[1:]))
     ap = argparse.ArgumentParser(prog='vfactory')
     ap.add_argument('cmd', choices=['serve', 'sim', 'desktop', 'create-admin'])
     ap.add_argument('--config', default='plants/foundry-housing.yaml')

@@ -4,6 +4,7 @@
   {"value": …, "unit": …, "quality": "good"|"bad", "ts": …, "sim_ts": …, "wall_ts": …}
   ts 是对外时间（协议设置：仿真时间或墙钟），sim_ts / wall_ts 两个都给；都是带时区的 ISO 8601。
   只在值或质量变化时发（report by exception）；进入坏质量时每个点只发一次 quality=bad。
+  6.0 实体设备块的点照实带质量：good / uncertain / bad / stale（读不到，保持上次的值）/ sim（连接不在线，虚拟替身给的值）。
 写入：向 <点位主题>/set 发布 {"value": …, "id": "可选请求号"}、纯数值或 "true"/"false"。
   结果发到 <点位主题>/set/ack：{"ok": true/false, "value", "error", "code", "id", "ts"…}；失败同时发到 vfactory/<工厂>/_errors。
   带 retain 标志的 /set 消息不执行（防止 Broker 重启后把旧命令再执行一遍），回执里说明原因。
@@ -529,7 +530,7 @@ class MqttAdapter:
             if (gw is None and not go) or (gw is not None and go and gw == self.gws[st.id][0]):
                 return                                      # 动作点位在主主题上只按事件发（publish_events）；网关别名主题按周期发最新值
         val = comm.view(p, r, f'{st.id}/{tname}', tag.value if stamp is None else value, tag.dtype)
-        q = 'bad' if mode == 'bad' else 'good'
+        q = 'bad' if mode == 'bad' else (getattr(tag, 'quality', 'good') or 'good')     # 6.0 实体点：good / uncertain / bad / stale / sim
         if self.last.get(key) == (val, q):
             return
         self.last[key] = (val, q)

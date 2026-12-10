@@ -162,6 +162,8 @@ of a timed scenario or a test script, so MES and SCADA error handling can be tes
 The soft PLC of a control cell can be replaced by a real PLC: the cell then exposes its I/O as a Modbus server or
 client, over OPC UA or S7 (see [modeling.md](modeling.md#control-layer-and-soft-plc)).
 
+See also: [device-access.md](device-access.md) (real devices, hybrid lines), [hmi-scada.md](hmi-scada.md) (WinCC, MCGS).
+
 ## Checking the protocol servers
 
 With a server running:

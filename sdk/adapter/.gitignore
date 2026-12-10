@@ -1,0 +1,11 @@
+# Copyright 2026 蜂元科技（郑州）有限责任公司
+# SPDX-License-Identifier: Apache-2.0
+# 构建输出和本地数据，不进仓库
+bin/
+obj/
+node_modules/
+build/
+examples/sqlite/*.db
+# 厂商 SDK / DLL 一律不进仓库（客户自己提供）
+*.dll
+*.lib

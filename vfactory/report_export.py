@@ -37,7 +37,10 @@ from fastapi.responses import Response
 from . import analysis, history, report_charts as charts, store
 
 SECTIONS = {'layout': '布局图', 'kpi': '运行概况', 'bottleneck': '瓶颈与时间构成', 'flow': '物料流向', 'energy': '能耗与电费', 'experiments': '方案对比',
-            'conclusions': '结论与建议'}
+            'hybrid': '虚实对比', 'conclusions': '结论与建议'}
+OPTIONAL = {'hybrid'}            # 没点名要、又没有数据的章节：不列进"已跳过"（普通工厂没有实体设备，不用每次提示）
+REAL_KINDS = {'device': '实体设备', 'real_station': '实体工位', 'shadow': '实体镜像', 'handoff': '交接口'}
+MODE_CN = {'real': '实体', 'twin': '替身', 'hold': '保持最后值', 'none': '未接实体'}
 EXP_KPIS = ['good_per_h', 'good', 'scrap_rate', 'energy_total', 'kwh_per_good', 'lead_mean', 'wip_avg']
 CI_CHART_KPIS = [('good_per_h', False), ('wip_avg', False), ('scrap_rate', True)]
 from . import paths as _paths  # noqa: E402
@@ -163,18 +166,27 @@ def collect(rt, opts):
     exps = experiments_of(rt.pid, ids or None)
     objs = sorted([o for o in st['objects'] if not o['passive'] and o.get('parent') is None], key=lambda o: -(o['share'].get('run', 0)))[:14]
     concl = list(s.get('findings') or [])
+    try:
+        hy = hybrid_of(rt)
+    except Exception:
+        import logging
+        logging.getLogger('vfactory').exception('report: hybrid')
+        hy = None
     for e in exps:
         concl += [_tr('［{name}］{t}', name=e['name'], t=t) for t in (e['result'].get('text') or [])]
     d = {'title': opts.get('title') or _tr('{name} 方案报告', name=p.name), 'author': opts.get('author') or '', 'plant': p.name,
          'product': rt.cfg['plant'].get('product', ''), 'sim_time': p.clock_str()[:16], 'exported': bj_now(),
          'window': _tr('{v} — {to}（{hours:g} 小时，{warm_note}）', v=s['from'], to=s['to'], hours=s['hours'], warm_note=warm_note), 'from': s['from'], 'to': s['to'],
          'summary': s, 'stats': st, 'energy': en, 'sankey': sk, 'objects': objs, 'experiments': exps, 'conclusions': concl,
-         'bottleneck': s['bottleneck_analysis'], 'kwh': en['kwh'] if en else s['energy_total']}
-    want = [x for x in (opts.get('sections') or list(SECTIONS)) if x in SECTIONS]
+         'bottleneck': s['bottleneck_analysis'], 'kwh': en['kwh'] if en else s['energy_total'], 'hybrid': hy}
+    asked = opts.get('sections')
+    want = [x for x in (asked or list(SECTIONS)) if x in SECTIONS]
     d['sections'], d['skipped'] = [], []
     for k in want:
         why = empty_reason(k, d, opts)
         if why:
+            if k in OPTIONAL and not asked:
+                continue
             d['skipped'].append({'key': k, 'label': SECTIONS[k], 'reason': why})
         else:
             d['sections'].append(k)
@@ -196,7 +208,74 @@ def empty_reason(key, d, opts):
         return _tr('还没有已完成的实验')
     if key == 'conclusions' and not d['conclusions']:
         return _tr('统计区间太短，没有结论')
+    if key == 'hybrid' and not d.get('hybrid'):
+        return _tr('工厂里没有实体设备块，也没有监视模式的外接 PLC')
     return None
+
+
+def hybrid_of(rt):
+    """虚实对比章节的数据：实体类块（现在用实体还是替身、连接质量）+ 外接 PLC 监视模式（模式 A2）的每点偏差表。都没有 → None。"""
+    p = rt.plant
+    try:
+        from . import devio
+        pio = devio.of(p)
+    except Exception:
+        pio = None
+    site = getattr(pio, 'site', None) if pio is not None else None
+    devs, devi = [], []
+    for st in list(p.stations.values()):
+        k = getattr(st, 'kind', '')
+        if k in REAL_KINDS:
+            conns = []
+            for ch, cv in sorted((getattr(st, 'conn_view', None) or {}).items()):
+                c = site.get(cv.get('id')) if site is not None else None
+                cs = getattr(c, 'stats', None) or {}
+                conns.append({'channel': ch, 'id': cv.get('id'), 'state': cv.get('state'), 'polls': cs.get('polls'), 'errors': cs.get('errors'),
+                              'p95_ms': cs.get('p95_ms')})
+            mode = getattr(st, 'mode', '') or 'none'
+            devs.append({'id': st.id, 'name': getattr(st, 'name', '') or st.id, 'kind': k, 'kind_cn': label(REAL_KINDS[k]),
+                         'template': getattr(st, 'tpl_id', '') or '', 'mode': mode, 'mode_cn': label(MODE_CN.get(mode, mode)),
+                         'switches': getattr(st, 'switches', 0) or 0, 'why': getattr(st, 'why', '') or '', 'conns': conns})
+        ext = getattr(st, 'plc', None)
+        dv = getattr(ext, 'deviation', None)
+        if dv is not None:
+            es = getattr(ext, 'status', None) or {}
+            try:
+                ep = ext.endpoint()
+            except Exception:
+                ep = ''
+            devi.append({'id': st.id, 'name': getattr(st, 'name', '') or st.id, 'endpoint': ep, 'connected': bool(es.get('connected')),
+                         'polls': es.get('polls'), 'errors': es.get('errors'), 'p95_ms': es.get('p95_ms'), 'points': dv.view()})
+    if not devs and not devi:
+        return None
+    return {'devices': devs, 'deviation': devi}
+
+
+def device_rows(hy):
+    head = [_tr('块'), _tr('类型'), _tr('模板'), _tr('现在用'), _tr('连接'), _tr('轮询 / 错误'), _tr('P95 延迟'), _tr('实体⇄替身切换')]
+    rows = []
+    for dv in hy['devices']:
+        cs = dv['conns']
+        conn = _tr('；').join(f"{c['channel']}: {c['id']} {c['state'] or ''}".strip() for c in cs) or '—'
+        polls = sum(c['polls'] or 0 for c in cs)
+        errs = sum(c['errors'] or 0 for c in cs)
+        p95 = max([c['p95_ms'] or 0 for c in cs] or [0])
+        rows.append([dv['name'], dv['kind_cn'], dv['template'] or '—', dv['mode_cn'], conn, f'{polls} / {errs}' if cs else '—',
+                     f'{_num(float(p95), 1)} ms' if cs else '—', dv['switches']])
+    return head, rows
+
+
+def deviation_rows(g):
+    head = [_tr('点'), _tr('虚拟边沿'), _tr('实体边沿'), _tr('对上'), _tr('平均时差 ms'), _tr('最大时差 ms'), _tr('最近一次 ms'), _tr('未对上'),
+            _tr('不一致时长 s')]
+    rows = [[x['name'], x['edges_virtual'], x['edges_real'], x['matched'], _num(x['mean_ms']), _num(x['max_ms']), _num(x['last_ms']), x['unmatched'],
+             _num(x['diff_s'])] for x in g['points']]
+    return head, rows
+
+
+def deviation_note():
+    return _tr('时差 = 实体侧边沿时间 − 虚拟侧边沿时间，正数表示实体比虚拟晚；同向边沿相差 2 秒以内才算对上，对不上的记"未对上"；'
+               '不一致时长 = 两边值不同的累计秒数。监视模式下实体 PLC 只读，不写任何点。')
 
 
 def self_check(d):
@@ -658,6 +737,24 @@ def build_docx(d, image, template=None):
                 picture(pics.get(f"exp{e['id']}_pareto"), 0.92)
                 for tx in text:
                     para(tx, 'List Bullet')
+        elif key == 'hybrid':
+            hy = d['hybrid']
+            heading(_tr('{n}. 虚实对比', n=n), 1)
+            if hy['devices']:
+                para(_tr('实体类块（导出时的状态）：'))
+                head, rows = device_rows(hy)
+                table(head, rows)
+                why = [_tr('{k}：{v}', k=x['name'], v=x['why']) for x in hy['devices'] if x['why']]
+                if why:
+                    note(_tr('说明：') + _tr('；').join(why))
+            for g in hy['deviation']:
+                heading(_tr('{name}：虚实偏差（监视模式）', name=g['name']), 2)
+                para(_tr('外接 PLC {endpoint}，{state}；轮询 {polls} 次，错误 {errors} 次。', endpoint=g['endpoint'] or '—',
+                         state=_tr('已连接') if g['connected'] else _tr('未连接'), polls=g['polls'] or 0, errors=g['errors'] or 0), size=9.5)
+                head, rows = deviation_rows(g)
+                table(head, rows)
+            if hy['deviation']:
+                note(deviation_note())
         elif key == 'conclusions':
             heading(_tr('{n}. 结论与建议', n=n), 1)
             for tx in d['conclusions']:
@@ -903,6 +1000,17 @@ def build_pptx(d, image, template=None):
                     hh = Y(5.7) / len(cis)
                     for i, png in enumerate(cis):
                         picture(s, png, X(0.8), TOP + int(hh * i), X(11.7), hh - Y(0.05))
+        elif key == 'hybrid':
+            hy = d['hybrid']
+            if hy['devices']:
+                s = page(_tr('虚实对比：实体设备'))
+                head, rows = device_rows(hy)
+                table(s, head, rows[:12], X(0.4), TOP, X(12.5), 0.42, 10)
+            for g in hy['deviation']:
+                s = page(_tr('虚实偏差：{name}', name=g['name']))
+                head, rows = deviation_rows(g)
+                table(s, head, rows[:14], X(0.4), TOP, X(12.5), 0.34, 10)
+                txt(s, X(0.5), H - Y(0.95), X(12.3), Y(0.6), deviation_note(), 10, color=GREY)
         elif key == 'conclusions':
             s = page(_tr('结论与建议'))
             lines = [f'{i + 1}. {t}' for i, t in enumerate(d['conclusions'][:10])]

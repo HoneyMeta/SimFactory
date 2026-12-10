@@ -36,7 +36,8 @@ create table if not exists notices(id integer primary key, class_id integer, ass
 COLUMNS = {'assignments': [('course', 'text'), ('lesson', 'text'), ('kind', 'text'), ('seq', 'integer'), ('start_at', 'text'), ('max_subs', 'integer'),
                            ('allow_late', 'integer default 1'), ('show_details', 'integer default 1'),
                            ('spec', 'text'),           # 4.4 提交工厂作业：要求（markdown）+ 自动检查项，JSON
-                           ('reveal', "text default 'submit'")],   # 4.6.2 作答题的正确答案和解析：submit 提交后显示 / due 截止后显示 / never 不显示
+                           ('reveal', "text default 'submit'"),   # 4.6.2 作答题的正确答案和解析：submit 提交后显示 / due 截止后显示 / never 不显示
+                           ('requires', 'text')],                 # 6.0 要实体设备：{template, gate: virtual_pass, pass}（实训版 simfactory_pro/classroom.py 用）   # 4.6.2 作答题的正确答案和解析：submit 提交后显示 / due 截止后显示 / never 不显示
            'submissions': [('rule_comments', 'text'), ('trial', 'integer default 0'), ('source', "text default 'sandbox'"), ('package', 'text')]}
 REVEAL = ('submit', 'due', 'never')       # 作答题的正确答案什么时候给学生看
 _ready = False
@@ -89,6 +90,7 @@ def assignment(aid):
         a['show_details'] = a.get('show_details') is None or bool(a['show_details'])
         a['spec'] = jl(a.get('spec'), None)
         a['reveal'] = a.get('reveal') if a.get('reveal') in REVEAL else 'submit'
+        a['requires'] = jl(a.get('requires'), None)
     return a
 
 

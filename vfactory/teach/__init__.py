@@ -26,6 +26,9 @@ OPEN_POST = ('/api/expr/check', '/api/me/password')
 SELF_WRITE = ('/api/me/', '/api/progress/', '/api/ai/proxy/')
 # 5.0：单位管理员（orgadmin）还能写的：单位管理、账号
 ORG_WRITE = ('/api/org', '/api/admin/users')
+DEVIO_WRITE = ('/api/devio/',)                  # 6.0 设备接入：老师建连接、开报文（接口里再按角色挡学生）
+_DEVIO_P = re.compile(r'^/api/p/[^/]+/devio/')  # 工厂级设备接入：写许可、报文（老师）
+_DEVIO_STOP = re.compile(r'^/api/p/[^/]+/devio/stop$')     # 一键停写：任何登录用户、任何工厂都能按（安全）
 _owner_cache: dict = {}
 _kind_cache: dict = {}
 # 学生本人最近一次访问自己沙箱的时间（老师查看、旁观不算），教师控制台的"进行中"按这个判断
@@ -104,6 +107,8 @@ def _cell_lesson_block(pid, method, path):
 def guard(u, method, path):
     """HTTP 中间件和 WebSocket 调用：返回拒绝原因（字符串）或 None（放行）。不改变 admin/engineer/viewer 原有权限。"""
     role = u.get('role')
+    if method == 'POST' and _DEVIO_STOP.match(path):
+        return None
     m = _PID.match(path)
     pid = unquote(m.group(1)) if m else None
     if pid and pid.startswith(REVIEW_PREFIX):
@@ -131,6 +136,8 @@ def guard(u, method, path):
             if own and own[0] == u['username']:                    # 老师自己的试做沙箱
                 return _cell_lesson_block(pid, method, path)
             if own and own[2] is not None and db.teaches(u, own[2]):
+                if method in WRITE and _DEVIO_P.match(path):            # 给学生沙箱发写许可、看报文不用接管
+                    return None
                 if method in WRITE:
                     t = takeovers.get(pid)
                     if not t or t['teacher'] != u['username']:
@@ -150,6 +157,11 @@ def guard(u, method, path):
         if path.startswith(TEACH_PATHS) or path in OPEN_POST or path.startswith(SELF_WRITE):
             return None
         if role == 'orgadmin' and path.startswith(ORG_WRITE):
+            return None
+        if role == 'teacher' and (path.startswith(DEVIO_WRITE) or _DEVIO_P.match(path)):
+            return None
+        from .. import plugins
+        if plugins.ROLE_PATHS and path.startswith(tuple(plugins.ROLE_PATHS)):     # 扩展包自己查角色的接口（实训版激活）
             return None
         return (_tr('单位管理员') if role == 'orgadmin' else _tr('教师')) + _tr('账号不能修改工厂（可以管理班级、任务和学生沙箱）')
     return None

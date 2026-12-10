@@ -1722,6 +1722,42 @@
    "text": "完成",
    "kind": "hard-coded",
    "reason": "matches Chinese input/stored values (keywords, regex, comparisons, dict keys) or a data contract"
+  },
+  {
+   "file": "vfactory/devio/api.py",
+   "text": "是",
+   "kind": "hard-coded",
+   "reason": "Excel import: \"yes\" value accepted in flag columns (matches Chinese input cells)"
+  },
+  {
+   "file": "vfactory/devio/api.py",
+   "text": "名称",
+   "kind": "hard-coded",
+   "reason": "Excel import: Chinese column-header alias accepted on import (matches Chinese input)"
+  },
+  {
+   "file": "vfactory/devio/api.py",
+   "text": "变量名",
+   "kind": "hard-coded",
+   "reason": "Excel import: Chinese column-header alias accepted on import (matches Chinese input)"
+  },
+  {
+   "file": "vfactory/devio/api.py",
+   "text": "数据类型",
+   "kind": "hard-coded",
+   "reason": "Excel import: Chinese column-header alias accepted on import (matches Chinese input)"
+  },
+  {
+   "file": "vfactory/devio/api.py",
+   "text": "注释",
+   "kind": "hard-coded",
+   "reason": "Excel import: Chinese column-header alias accepted on import (matches Chinese input)"
+  },
+  {
+   "file": "vfactory/devio/api.py",
+   "text": "描述",
+   "kind": "hard-coded",
+   "reason": "Excel import: Chinese column-header alias accepted on import (matches Chinese input)"
   }
  ]
 }

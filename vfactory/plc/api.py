@@ -370,6 +370,24 @@ def _coach(mgr, pid, what, **kw):
     coach.hook(mgr, pid, what, **kw)
 
 
+def ext_address_problem(cfg) -> str:
+    """外接 PLC 的地址检查（6.0）：软件主动去连的协议，地址要在白名单（VF_DEVIO_ALLOW，默认只许内网）里；
+    禁用进程内驱动（VF_DEVIO_INPROC=0）时老的客户端驱动也不能用（devio 协议在驱动里另查，可以走适配器）。"""
+    from ..devio import hub
+    from .external import CLIENT_PROTOCOLS
+    proto = cfg.get('protocol') or 'modbus_server'
+    if proto not in CLIENT_PROTOCOLS or proto == 'devio':
+        return ''
+    if not hub.inproc_allowed():
+        return _tr('这台服务器禁用了进程内驱动（VF_DEVIO_INPROC=0），外接 PLC 请改用设备接入（devio）经适配器接入')
+    host = str(cfg.get('host') or '')
+    ep = str(cfg.get('endpoint') or '')
+    if not host and ep:
+        from urllib.parse import urlparse
+        host = urlparse(ep if '://' in ep else 'tcp://' + ep).hostname or ''
+    return hub.host_allowed(host) if host else ''
+
+
 def register(app, mgr):
     svc = PlcService(mgr)
     app.state.plc = svc
@@ -701,6 +719,31 @@ def register(app, mgr):
         fn = f'{pid}-{st.id}-plc.xml'
         return Response(xml, media_type='application/xml', headers={'Content-Disposition': f'attachment; filename="{fn}"'})
 
+    # ------------------------------------------------ S7 服务端（6.0 模式 E：组态软件连软 PLC）
+    @app.get(C + '/plc/s7server')
+    async def s7server_(pid: str, bid: str):
+        from . import s7server
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        prog = getattr(p, 'prog', None) if isinstance(p, PlcRuntime) else None
+        cfg = s7server.config_of(st) if hasattr(st, 'cfg') else None
+        srv = s7server.of(st) if hasattr(st, 'plant') else None
+        return {'config': dict(zip(('port', 'rack', 'slot', 'host'), cfg)) if cfg else None, 'internal': isinstance(p, PlcRuntime),
+                'status': srv.view() if srv is not None else None,
+                'layout': [e.row() for e in s7server.layout(prog)] if prog is not None else []}
+
+    @app.get(C + '/plc/s7server/layout.csv')
+    async def s7server_csv(pid: str, bid: str):
+        from . import s7server
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        prog = getattr(p, 'prog', None) if isinstance(p, PlcRuntime) else None
+        if prog is None:
+            raise HTTPException(409, _tr('这台 PLC 还没有下载程序（或是外接 PLC），没有变量可排'))
+        fn = f'{pid}-{st.id}-s7.csv'
+        return Response(s7server.layout_csv(prog).encode('utf-8'), media_type='text/csv; charset=utf-8',
+                        headers={'Content-Disposition': f'attachment; filename="{fn}"'})
+
     # ------------------------------------------------ 外接 PLC
     @app.get(C + '/plc/external')
     async def get_ext(pid: str, bid: str, protocol: str = ''):
@@ -715,7 +758,11 @@ def register(app, mgr):
                 'status': p.online()['external'] if isinstance(p, ExternalPlc) else None}
 
     @app.put(C + '/plc/external')
-    async def put_ext(pid: str, bid: str, body: dict = Body(...)):
+    async def put_ext(pid: str, bid: str, request: Request, body: dict = Body(...)):
+        # 6.0：外接配置能让服务器去连任意地址、在任意端口上监听——只给老师、工程师、管理员（学生沙箱里也一样）
+        u = getattr(request.state, 'user', None) or {}
+        if u and u.get('role') not in ('admin', 'engineer', 'teacher'):
+            raise HTTPException(403, _tr('外接 PLC 的配置只有老师和管理员能改'))
         st, cd = svc.cell(pid, bid)
         if bid == SANDBOX:
             raise HTTPException(400, _tr('练习 PLC 不能接外部 PLC'))
@@ -723,6 +770,14 @@ def register(app, mgr):
         cfg = {k: v for k, v in body.items() if k != 'mode'}
         if cfg.get('protocol') and cfg['protocol'] not in PROTOCOLS:
             raise HTTPException(400, _tr('不支持的协议 {protocol}', protocol=cfg["protocol"]))
+        if mode == 'external' and cfg.get('protocol') == 'devio' and u:
+            from ..devio.api import _licensed                 # 经设备接入层的外接 PLC：和"设备接入"同一个授权功能
+            if not _licensed(u):
+                raise HTTPException(403, _tr('授权文件没有开通"设备接入"功能'))
+        if mode == 'external':
+            why = ext_address_problem(cfg)
+            if why:
+                raise HTTPException(400, why)
         rt = svc.rt(pid)
         old = getattr(st, 'plc', None)
         if isinstance(old, ExternalPlc):

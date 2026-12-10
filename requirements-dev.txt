@@ -1,0 +1,4 @@
+# 只用于测试的独立实现（交叉验证我们的协议面孔和驱动），不随产品分发
+-r requirements.txt
+python-snap7>=3.0      # MIT：独立的 S7 客户端
+pymcprotocol>=0.3      # MIT：独立的 SLMP / MC 协议客户端

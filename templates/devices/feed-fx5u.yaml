@@ -1,0 +1,30 @@
+# 供料小台（三菱 FX5U 风格）——SimFactory 自定的通用布局，不对应任何厂家的产品。
+# 实体台的接法：X 是现场输入（软件只读）；软件的命令写 M0–M4，PLC 里的直通程序按 心跳（M100）正常 AND 未急停 抄到 Y0–Y4。
+# GX Works3：以太网配置里加"SLMP 连接设备"（TCP），端口和这里一致；FX5U 的 X / Y 编号是八进制。
+id: feed-fx5u
+label: 供料小台（三菱 FX5U 风格）
+desc: 定时放料 + 输送线 + 工位挡停，按钮、急停、两个指示灯；对应控制单元场景 s08_timed_feed。
+version: 1
+channels:
+  - id: main
+    driver: slmp
+    label: PLC（SLMP 3E）
+    defaults: {port: 5007, xy_octal: true, poll_ms: 20, timeout_ms: 1000}
+    tags:
+      - {name: S1, label: 工位光电, address: X0, dtype: BOOL, access: r}
+      - {name: START, label: 启动按钮, address: X1, dtype: BOOL, access: r}
+      - {name: STOP, label: 停止按钮（常闭）, address: X2, dtype: BOOL, access: r}
+      - {name: ESTOP, label: 急停（常闭，真 = 正常）, address: X3, dtype: BOOL, access: r, role: estop_nc}
+      - {name: E1_RELEASE, label: 放料, address: M0, dtype: BOOL, access: w, risk: motion}
+      - {name: C1_FWD, label: 输送线正转, address: M1, dtype: BOOL, access: w, risk: motion}
+      - {name: ST1_RAISE, label: 挡停升起, address: M2, dtype: BOOL, access: w, risk: motion}
+      - {name: LAMP_RUN, label: 运行指示灯, address: M3, dtype: BOOL, access: w}
+      - {name: LAMP_WORK, label: 加工指示灯, address: M4, dtype: BOOL, access: w}
+      - {name: HB, label: 心跳（主程序翻转）, address: M100, dtype: BOOL, access: w, internal: true}
+      - {name: CYCLES, label: 放料计数（D0）, address: D0, dtype: INT, access: r, internal: true}
+watchdog: {tag: HB, period_ms: 200, timeout_ms: 1000}
+twin: {cell: s08_timed_feed}
+bench:
+  faces:
+    - {channel: main, offset: 1}
+  model: {cell: s08_timed_feed}

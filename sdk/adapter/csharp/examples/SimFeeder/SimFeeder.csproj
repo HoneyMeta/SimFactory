@@ -1,0 +1,31 @@
+<!--
+Copyright 2026 蜂元科技（郑州）有限责任公司
+SPDX-License-Identifier: Apache-2.0
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- net8.0：普通用法；net48：32 位进程，给只有 32 位 DLL 的厂商库用 -->
+    <TargetFrameworks>net8.0;net48</TargetFrameworks>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>SimFeeder</AssemblyName>
+    <RootNamespace>SimFeederExample</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SimFactory.Adapter\SimFactory.Adapter.csproj" />
+  </ItemGroup>
+
+  <!-- 没装 .NET Framework 4.8 目标包的机器也能编 net48 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

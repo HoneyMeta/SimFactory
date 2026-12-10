@@ -32,6 +32,7 @@
             <el-button size="small" :disabled="!edit || !!ed.replay" @click="fault('clear')">{{ $t('common.clearFailure') }}</el-button>
             <el-button size="small" :disabled="!edit || !!ed.replay" @click="enable(!d.enabled)">{{ d.enabled ? $t('livePanel.disableEquipment') : $t('livePanel.enableEquipment') }}</el-button></div>
         </el-tab-pane>
+        <el-tab-pane v-if="d.device" :label="$t('devio.realTab')" name="dev"><DevicePane :pid="ed.pid" :d="d" @changed="load()" /></el-tab-pane>
         <el-tab-pane :label="$t('livePanel.system')" name="par">
           <div v-for="[k, t] in writable" :key="k" class="ctl"><label>{{ t.d || k }} <small class="muted">{{ t.u }}{{ t.lo != null ? ` · ${t.lo}–${t.hi}` : '' }}</small></label>
             <div class="row"><el-switch v-if="typeof t.v === 'boolean'" v-model="wv[k]" /><el-input-number v-else v-model="wv[k]" size="small" :min="t.lo ?? undefined" :max="t.hi ?? undefined" :step="0.1" :controls="false" style="flex:1" />
@@ -66,6 +67,7 @@ import { canEdit, fmt, get, P, pct, post, session } from '../api';
 import { askAssistant } from '../assistant';
 import Chart from '../components/Chart.vue';
 import ChartFloat from './shell/ChartFloat.vue';
+import DevicePane from './DevicePane.vue';
 import { ed, openFloat, select, STATE_CN, STATE_COLOR, viewState } from './store';
 
 const edit = canEdit();
@@ -102,6 +104,8 @@ async function load(first = false) {
   if (!r) { d.value = null; missing.value = true; return; }
   d.value = r; missing.value = false;
   if (first) {
+    if (r.device && tab.value === 'ov') tab.value = 'dev';           // real-type blocks open on their device tab
+    else if (!r.device && tab.value === 'dev') tab.value = 'ov';
     for (const [k, t] of Object.entries(r.tags) as any) if (t.w) wv[k] = t.v;
     if (!trKey.value || !r.tags[trKey.value]) trKey.value = Object.keys(r.history || {})[0] || Object.keys(r.tags).find((k) => typeof r.tags[k].v === 'number' && !k.startsWith('Setpoint')) || '';
     trend.value = null; if (tab.value === 'tr') loadTrend();

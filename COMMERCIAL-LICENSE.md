@@ -20,6 +20,11 @@ You do not need a commercial license if you can comply with the AGPL. In practic
   (AGPL section 13), under the AGPL;
 - evaluation, teaching and research, including courses where students use a SimFactory server.
 
+- connecting your own or vendor-specific equipment through a **device adapter**: an adapter that runs as a separate
+  process and talks to SimFactory only through the Device Adapter Protocol (or the HTTP/WebSocket API, or OPC UA /
+  Modbus / MQTT / S7) can stay proprietary and may use vendor SDKs under their own licenses — see
+  [ADDITIONAL-PERMISSION.md](ADDITIONAL-PERMISSION.md). The adapter SDK in `sdk/adapter/` is Apache-2.0.
+
 This page is a summary, not legal advice. The license text decides.
 
 ## When you need a commercial license
@@ -31,8 +36,8 @@ You need a commercial license if you want to do any of the following without the
   work under the AGPL;
 - offer SimFactory or a modified version as a hosted service (SaaS, an online teaching platform, a hosted virtual
   commissioning service) without offering the corresponding source code to its users;
-- keep modifications or integrations (for example device models, plant templates, course packs, connectors) proprietary
-  while they are combined with SimFactory;
+- keep modifications or in-process integrations (for example device models, plant templates, course packs, or driver
+  plugins loaded into the SimFactory process) proprietary while they are combined with SimFactory;
 - use SimFactory in an organisation whose policy does not allow AGPL software.
 
 ## What the commercial license includes

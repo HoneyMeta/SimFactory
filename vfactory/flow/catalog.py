@@ -131,6 +131,64 @@ BLOCK_TYPES = {
         **FAIL, 'idle_kw': {'label': '待机功率', 't': 'num', 'unit': 'kW', 'default': 0.5, 'group': '能耗'}},
         size=(8, 4), needs_in=False, needs_out=False,
         help='设备级控制单元：内部有传感器、执行器和零件的真实运动，由内置软 PLC 或外接 PLC 控制；单元入口接上游、单元出口接下游'),
+    # ---------------- 6.0 实体设备（设备接入，vfactory/devio） ----------------
+    'device': T('实体设备', '控制单元', 'Link', '#c2410c', [], [], {
+        'template': {'label': '设备模板', 't': 'text', 'pick': 'devtpl', 'default': '', 'group': '设备',
+                     'help': '设备模板编号（templates/devices 或 数据目录/devices 里的 YAML），决定点表；PLC 用信号线接它的点'},
+        'slot': {'label': '工位', 't': 'text', 'default': 'auto', 'group': '设备',
+                 'help': 'auto = 按教学层给学生分的工位；也可以直接写工位编号（工位表在"设备接入"里维护）'},
+        'conns': {'label': '连接', 't': 'json', 'default': {}, 'group': '设备', 'help': '{通道: 连接编号}，覆盖工位表；单通道模板也可以只填下面的"连接"'},
+        'conn': {'label': '连接（主通道）', 't': 'text', 'pick': 'devconn', 'default': '', 'group': '设备'},
+        'fallback': {'label': '没连上时', 't': 'enum', 'default': 'twin', 'group': '设备',
+                     'options': {'twin': '用虚拟替身（模板指定的控制单元场景）', 'hold': '保持最后的值并报警'}},
+        'twin': {'label': '替身场景', 't': 'text', 'default': '', 'group': '设备', 'help': '不填用模板里的 twin.cell'},
+        'substep_ms': {'label': '替身子步长', 't': 'num', 'unit': 'ms', 'default': 20, 'group': '行为'},
+        'follow_shifts': {'label': '跟随班次', 't': 'bool', 'default': False, 'group': '行为'},
+        'idle_kw': {'label': '待机功率', 't': 'num', 'unit': 'kW', 'default': 0, 'group': '能耗'}},
+        size=(3, 2), needs_in=False, needs_out=False,
+        help='一台实体设备或实训台：点表来自设备模板，经"设备接入"里的连接读写；软 PLC 用信号线控制它。连接不在线时自动换成虚拟替身。'
+             '写实体设备要老师发写许可，所有写入经安全闸（限幅、联锁、急停、看门狗）'),
+    'shadow': T('实体镜像', '控制单元', 'View', '#b45309', ['in'], ['out'], {
+        'template': {'label': '设备模板', 't': 'text', 'pick': 'devtpl', 'default': '', 'group': '设备', 'help': '可以不填：直接用"连接"里的点名'},
+        'slot': {'label': '工位', 't': 'text', 'default': '', 'group': '设备'},
+        'conns': {'label': '连接', 't': 'json', 'default': {}, 'group': '设备', 'help': '{通道: 连接编号}'},
+        'conn': {'label': '连接（主通道）', 't': 'text', 'pick': 'devconn', 'default': '', 'group': '设备'},
+        'points': {'label': '镜像哪些点', 't': 'json', 'default': {'running': 'RUNNING', 'fault': 'FAULT', 'count': 'COUNT'}, 'group': '设备',
+                   'help': 'running 运行中、fault 故障、count 完成计数（计数每加 1，上游一件流到下游）'},
+        'follow_shifts': {'label': '跟随班次', 't': 'bool', 'default': False, 'group': '行为'},
+        'idle_kw': {'label': '待机功率', 't': 'num', 'unit': 'kW', 'default': 0, 'group': '能耗'}},
+        size=(3, 2), needs_in=False, needs_out=False,
+        help='把一台实体设备的运行、故障、计数镜像成产线里的一台设备（只读，不写设备）：实体产线进统计、甘特、MES 报文'),
+    'real_station': T('实体工位', '控制单元', 'Operation', '#9a3412', ['in'], ['out', 'ng'], {
+        'template': {'label': '设备模板', 't': 'text', 'pick': 'devtpl', 'default': 'station-id', 'group': '设备', 'help': '握手信号的点表；不填直接用"连接"里的点名'},
+        'slot': {'label': '工位', 't': 'text', 'default': '', 'group': '设备'},
+        'conns': {'label': '连接', 't': 'json', 'default': {}, 'group': '设备', 'help': '{通道: 连接编号}'},
+        'conn': {'label': '连接（主通道）', 't': 'text', 'pick': 'devconn', 'default': '', 'group': '设备'},
+        'timeout_s': {'label': '握手超时', 't': 'num', 'unit': 's', 'default': 30, 'group': '握手', 'help': '每一步等信号的最长时间；超时报警，等人确认或放弃此件'},
+        'handshake': {'label': '握手信号', 't': 'json', 'default': {}, 'group': '握手',
+                    'help': '不填按模板 station-id：arrived 件到位、part_no 件号、start 开始、ack 已读、ready 就绪、busy 加工中、done 完成、ok 合格、ng 不合格、alarm 报警、rfid 标签号'},
+        'min_low_s': {'label': '件到位最短低电平', 't': 'num', 'unit': 's', 'default': 0.3, 'group': '握手', 'help': '两件之间"件到位"至少保持 0 这么久，实体工位才认得出新件'},
+        'fallback': {'label': '实体不在线时', 't': 'enum', 'default': 'virtual', 'group': '设备', 'options': {'virtual': '按虚拟工位加工', 'stop': '停着等'}},
+        'cycle': {'label': '虚拟节拍', 't': 'expr', 'unit': 's', 'default': '10', 'group': '节拍'},
+        'ng_rate': {'label': '虚拟不合格率', 't': 'num', 'default': 0, 'group': '质量'},
+        'follow_shifts': {'label': '跟随班次', 't': 'bool', 'default': False, 'group': '行为'},
+        'idle_kw': {'label': '待机功率', 't': 'num', 'unit': 'kW', 'default': 0, 'group': '能耗'}},
+        size=(3, 2), needs_in=True, needs_out=False,
+        help='虚拟产线上的一台实体工位：件到这里交给实体设备加工（握手信号），做完按合格 / 不合格回到虚拟产线；超时可手动确认或放弃此件'),
+    'handoff': T('交接口', '控制单元', 'Switch', '#9a3412', ['in'], ['out'], {
+        'template': {'label': '设备模板', 't': 'text', 'pick': 'devtpl', 'default': '', 'group': '设备', 'help': '可以不填：直接用"连接"里的点名'},
+        'slot': {'label': '工位', 't': 'text', 'default': '', 'group': '设备'},
+        'conns': {'label': '连接', 't': 'json', 'default': {}, 'group': '设备', 'help': '{通道: 连接编号}'},
+        'conn': {'label': '连接（主通道）', 't': 'text', 'pick': 'devconn', 'default': '', 'group': '设备'},
+        'timeout_s': {'label': '握手超时', 't': 'num', 'unit': 's', 'default': 30, 'group': '握手', 'help': '每一步等信号的最长时间；超时报警，等人确认或放弃此件'},
+        'dir': {'label': '方向', 't': 'enum', 'default': 'v2r', 'group': '握手', 'options': {'v2r': '虚拟 → 实体', 'r2v': '实体 → 虚拟'}},
+        'handshake': {'label': '信号', 't': 'json', 'default': {'request': 'REQUEST', 'arrived': 'ARRIVED'}, 'group': '握手',
+                    'help': 'request 要料 / 放行（写），arrived 实体侧到位（读，上升沿算一件）'},
+        'pair': {'label': '配对的交接口', 't': 'text', 'default': '', 'group': '握手', 'help': '实体 → 虚拟时填对应的"虚拟 → 实体"交接口编号：按先进先出取回同一件'},
+        'min_low_s': {'label': '要料最短低电平', 't': 'num', 'unit': 's', 'default': 0.3, 'group': '握手'},
+        'transit_s': {'label': '实体不在线时的在途时间', 't': 'num', 'unit': 's', 'default': 10, 'group': '节拍'}},
+        size=(2, 2), needs_in=False, needs_out=False,
+        help='虚拟和实体之间的交接点：虚拟件交给实体侧，或实体侧到位信号在这里生成虚拟件'),
     # ---------------- 高级模型（铸造 + 机加示范线） ----------------
     'induction_furnace': T('中频炉', '高级·铸造', 'HotWater', '#c0392b', [], ['melt'], {
         'capacity_kg': {'label': '容量', 't': 'num', 'unit': 'kg', 'default': 3000, 'group': '行为'},
@@ -188,7 +246,10 @@ BLOCK_TYPES = {
         'scan_ms': {'label': '扫描周期', 't': 'num', 'unit': 'ms', 'default': 20, 'group': '运行'},
         'mode': {'label': '控制方式', 't': 'enum', 'default': 'internal', 'group': '运行', 'options': {'internal': '内置软 PLC', 'external': '外接真实 PLC'}},
         'program': {'label': 'PLC 程序', 't': 'json', 'default': None, 'group': '程序', 'hidden': True},
-        'ip': {'label': 'IP 地址', 't': 'text', 'default': '', 'group': '网络'}},
+        'ip': {'label': 'IP 地址', 't': 'text', 'default': '', 'group': '网络'},
+        's7_server': {'label': 'S7 服务端', 't': 'json', 'default': None, 'group': '网络',
+                      'help': '让组态软件（WinCC、MCGS、触摸屏）按 S7-300/400 连这台软 PLC：{"port": 102, "rack": 0, "slot": 1}；空 = 不开。'
+                              '变量按 %I/%Q/%M 地址访问，全部变量另排在 DB1，排法在 PLC 编程窗口下载 layout.csv（只对内置软 PLC 生效；Linux 上 102 端口要 root，可换 1102 等）'}},
         size=(1.2, 0.6), needs_in=False, needs_out=False, help='可编程控制器：通过信号线读设备的状态和传感器、输出命令控制设备；一台 PLC 可以控制多台设备'),
     'hmi': T('HMI 触摸屏', '控制与网络', 'Monitor', '#e07a20', [], [], {
         'screen': {'label': '画面', 't': 'text', 'default': '', 'group': '基本'}, 'ip': {'label': 'IP 地址', 't': 'text', 'default': '', 'group': '网络'}},
@@ -268,7 +329,7 @@ _CONTROL = {
     'warehouse': {'in': [_cp('Stock', '库存件数', 'INT', 'Stock/Count', '件')], 'count': 'Stock/Count'},
     'agv_fleet': {'in': [_cp('Queue', '待执行任务', 'INT', 'Fleet/Queue')], 'count': 'Fleet/TasksDone', 'partin': 'Fleet/Queue'},
 }
-for _k in ('operators', 'transporter', 'worker_crew', 'submodel', 'plc', 'hmi', 'gateway', 'switch', 'scada', 'mes'):
+for _k in ('operators', 'transporter', 'worker_crew', 'submodel', 'plc', 'hmi', 'gateway', 'switch', 'scada', 'mes', 'device', 'shadow', 'real_station', 'handoff'):
     _CONTROL[_k] = {'none': True}
 for _k, _v in _CONTROL.items():
     if _k in BLOCK_TYPES:
@@ -278,7 +339,8 @@ CATS = ['出入口', '加工', '物流', '质量', '人员', '子模型', '控�
 ID_PREFIX = {'source': 'SRC', 'processor': 'M', 'batch': 'BAT', 'buffer': 'B', 'conveyor': 'CV', 'inspect': 'QC', 'rework': 'RW', 'assembly': 'ASM', 'split': 'SPL',
              'sink': 'OUT', 'storage': 'WH', 'operators': 'OP', 'transporter': 'TR', 'submodel': 'SUB', 'cell': 'CELL', 'induction_furnace': 'FUR', 'treatment': 'TRT', 'sand_system': 'SAND',
              'molding_line': 'MOLD', 'cooling_line': 'COOL', 'shot_blast': 'SHOT', 'receiving': 'RCV', 'cnc': 'CNC', 'deburr_cell': 'DEB', 'inspection': 'INS',
-             'warehouse': 'ASRS', 'agv_fleet': 'AGV', 'worker_crew': 'CREW', 'plc': 'PLC', 'hmi': 'HMI', 'gateway': 'GW', 'switch': 'SW', 'scada': 'SCADA', 'mes': 'MES'}
+             'warehouse': 'ASRS', 'agv_fleet': 'AGV', 'worker_crew': 'CREW', 'plc': 'PLC', 'hmi': 'HMI', 'gateway': 'GW', 'switch': 'SW', 'scada': 'SCADA', 'mes': 'MES',
+             'device': 'DEV', 'shadow': 'SHD', 'real_station': 'RST', 'handoff': 'HO'}
 SIGNAL_HELP = '自定义点位：name 点位名（如 Mold/Temp），unit 单位，desc 说明，expr 公式（如 lag(power*0.8+25, 300) + noise(0.3)）；writable 可写时 expr 只是初值'
 
 

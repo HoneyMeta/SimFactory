@@ -46,6 +46,7 @@
                  @click="l.state !== 'locked' && open(l.aid)" :title="l.state === 'locked' ? (l.prereq?.length ? $t('taskPanel.completePrerequisiteLesson0To', [l.prereq.join($t('common.k360'))]) : $t('taskPanel.completeThePreviousLessonWith')) : ''">
               <el-icon class="st"><Lock v-if="l.state === 'locked'" /><CircleCheckFilled v-else-if="l.state === 'done'" /><VideoPlay v-else /></el-icon>
               <span class="lt vp-grow">{{ l.title }}</span>
+              <span v-if="l.requires" class="kind real" :title="$t('benches.needsDeviceHint')">{{ $t('benches.realShort') }}</span>
               <span class="kind" :class="l.kind">{{ KIND_CN[l.kind] || l.kind }}</span>
               <span class="sc" :class="scoreCls(l.best)">{{ l.best ?? '' }}</span>
             </div>
@@ -55,7 +56,7 @@
           <div class="vp-sec" style="margin-top: 10px"><div class="lbl">{{ focus ? $t('common.schoolAssignments') : $t('taskPanel.standaloneTasksAssignments') }}</div></div>
           <div class="vp-list">
             <div v-for="a in map.tasks" :key="a.id" class="vp-item task-card" :class="{ sel: a.id === cur?.assignment?.id }" :data-aid="a.id" :data-kind="a.kind" @click="open(a.id)">
-              <div class="vp-row sp"><span class="t"><span class="kind" :class="a.kind">{{ KIND_CN[a.kind] || 'PLC' }}</span> {{ a.title }}</span>
+              <div class="vp-row sp"><span class="t"><span class="kind" :class="a.kind">{{ KIND_CN[a.kind] || 'PLC' }}</span> <span v-if="a.requires" class="kind real" data-k="task-requires">{{ $t('benches.needsDevice') }}</span> {{ a.title }}</span>
                 <el-tag v-if="a.best !== null && a.best !== undefined" size="small" :type="a.best >= 99.5 ? 'success' : a.best >= 60 ? 'warning' : 'danger'">{{ $t('common.n0Min', [a.best]) }}</el-tag>
                 <el-tag v-else size="small" type="info">{{ a.submissions ? $t('courseHome.awaitingGrading') : $t('courseHome.notSubmitted') }}</el-tag></div>
               <div class="vp-small vp-muted" style="margin-top: 4px">{{ a.class_name }}<template v-if="a.kind !== 'factory'"> · {{ a.scene_name }}</template>{{ a.due ? $t('schoolWork.due') + a.due : '' }}</div>
@@ -72,6 +73,7 @@
       <div v-if="cur" class="tp-detail" data-k="lesson-detail">
         <div v-if="splitOn" class="vp-head dtl-head">
           <span class="kind big" :class="cur.kind">{{ KIND_CN[cur.kind] || cur.kind }}</span>
+          <span v-if="cur.scene?.requires" class="kind big real" data-k="lesson-requires">{{ $t('benches.needsDevice') }}</span>
           <span class="ttl">{{ cur.assignment.title }}</span>
           <span v-if="cur.course" class="vp-small vp-muted">{{ cur.course.name }}</span>
         </div>
@@ -148,8 +150,11 @@
             <el-icon><Opportunity /></el-icon>{{ $t('taskPanel.showNextStep') }}</el-button>
           <el-button v-if="cur.assignment.tutor" size="small" text @click="openTutor" :title="$t('taskPanel.openTheAiTutorIn')"><el-icon><ChatDotRound /></el-icon>{{ $t('taskPanel.askAiTutor') }}</el-button>
           <span class="vp-grow" />
-          <span v-if="!noSandbox" class="vp-small vp-muted" data-k="lesson-status"><span class="vp-dot" :class="{ on: live.running }" /> {{ SANDBOX_CN[cur.sandbox] }}<template v-if="live.plc"> · <span data-k="plc-block" :title="plcTitle">{{ live.plc_block?.name || 'PLC' }}</span> {{ plcText }}</template></span>
+          <span v-if="!noSandbox" class="vp-small vp-muted" data-k="lesson-status"><span class="vp-dot" :class="{ on: live.running }" /> {{ SANDBOX_CN[cur.sandbox] }}<template v-if="live.plc"> · <span data-k="plc-block" :title="plcTitle">{{ live.plc_block?.name || 'PLC' }}</span> {{ plcText }}</template>
+            <template v-if="live.env"> · <b data-k="lesson-env" :data-mode="live.env.mode" :style="{ color: ENV_COLOR[live.env.mode] }" :title="envTitle(live.env)">{{ $t('benches.envNow', [envText(live.env)]) }}</b></template></span>
         </div>
+        <!-- 6.0 task needs a real classroom bench: queue / bench / time left / write permit -->
+        <AddonSlot v-if="cur.scene?.requires && !watching && !isFactory" :key="'bench' + cur.assignment.id" name="task.status" :aid="cur.assignment.id" :requires="cur.scene.requires" :sandbox="cur.sandbox" />
         <div v-if="busy === 'submit'" class="banner run">{{ $t('taskPanel.runningAgainst01S', [isFactory ? $t('taskPanel.teacherSAutomatedChecks') : $t('taskPanel.gradingCriteria'), elapsed, isFactory ? $t('taskPanel.runYourFactoryLocallyWith') : isPlant ? $t('taskPanel.theServerRunsYourFactory') : $t('taskPanel.testStartStopEStop')]) }}</div>
         <div v-if="busy === 'school'" class="banner run">{{ $t('taskPanel.submittingToTheTeacher0', [elapsed, isFactory ? $t('taskPanel.checkYourFactory') : $t('taskPanel.grading')]) }}</div>
         <div v-if="cur.course && !splitOn" class="crumb vp-small vp-muted">{{ cur.course.name }} · {{ cur.scene.kind_cn }}<template v-if="cur.best !== null && cur.best !== undefined"> {{ $t('taskPanel.best') }} <b>{{ cur.best }}</b> {{ $t('courseEditor.points') }}</template>
@@ -330,7 +335,8 @@
                   <div class="vp-row sp">
                     <span v-if="s.status === 'submitted'" class="vp-score wait">{{ $t('courseHome.awaitingGrading') }}</span>
                     <span v-else class="vp-score" :class="s.score >= 60 ? 'vp-pass' : 'vp-fail'">{{ s.score ?? '—' }}<small> / {{ s.max || 100 }}</small></span>
-                    <span class="vp-small vp-muted">{{ cur.desktop ? $t('taskPanel.localEstimatedScore') : $t('taskPanel.submittedOn') }}{{ s.created }}<template v-if="s.late"> {{ $t('taskPanel.late') }}</template><template v-if="s.trial"> {{ $t('taskPanel.practice') }}</template></span>
+                    <span class="vp-small vp-muted">{{ cur.desktop ? $t('taskPanel.localEstimatedScore') : $t('taskPanel.submittedOn') }}{{ s.created }}<template v-if="s.late"> {{ $t('taskPanel.late') }}</template><template v-if="s.trial"> {{ $t('taskPanel.practice') }}</template>
+                      <el-tag v-if="s.env" size="small" :type="ENV_TAG[s.env.mode] || 'info'" effect="plain" style="margin-left: 4px" data-k="sub-env" :title="$t('benches.envAtSubmit', [envText(s.env)])">{{ envText(s.env) }}</el-tag></span>
                   </div>
                   <div v-if="s.error" class="vp-fail vp-small">{{ s.error }}</div>
                   <div v-if="s.override_score !== null && s.override_score !== undefined" class="vp-small">{{ $t('taskPanel.teacher01', [s.auto_score === null || s.auto_score === undefined ? $t('taskPanel.grade') : $t('taskPanel.changeGrade'), s.override_score]) }}<template v-if="s.auto_score !== null && s.auto_score !== undefined">{{ $t('taskPanel.automatic0', [s.auto_score]) }}</template></div>
@@ -383,6 +389,8 @@ import RunLog from './RunLog.vue';
 import { hasActiveTour, startTour, tour as guide } from './tour/tour';
 import SchoolWork from './SchoolWork.vue';
 import QuizReveal from './QuizReveal.vue';
+import AddonSlot from '../../addons/AddonSlot.vue';
+import { ENV_COLOR, ENV_TAG, envText } from './env';
 import './panel.css';
 
 /** split: wide teaching home layout—course map on the left, current lesson on the right; the narrow Workbench sidebar still shows one view at a time. */
@@ -436,7 +444,9 @@ const tab = ref('task');
 const loading = ref(false);
 const busy = ref('');
 const showAll = ref(false);
-const live = reactive<any>({ running: false, io: null, plc: null, plc_block: null, progress: null, has_program: false, takeover: null, faults_active: 0, diagnose: null, hint: '' });
+const live = reactive<any>({ running: false, io: null, plc: null, plc_block: null, progress: null, has_program: false, takeover: null, faults_active: 0, diagnose: null, hint: '', env: null });
+/** 6.0 device blocks: which ones run on the real bench and which on the twin. */
+const envTitle = (env: any) => (env?.devices || []).map((d: any) => `${d.name || d.id}: ${envText(d.mode) || d.mode}${d.why ? ' (' + d.why + ')' : ''}`).join('\n');
 const answers = reactive<Record<string, any>>({});
 const picking = ref('');
 const elapsed = ref(0);
@@ -591,7 +601,7 @@ async function open(aid: number, username = '') {
     Object.assign(answers, cur.value.answers || {});
     if (!watching.value) try { localStorage.setItem('vf_teach_aid', String(aid)); } catch { /* */ }
     if (!same) { schoolRes.value = null; school.submissions = []; school.offline = false; }
-    live.progress = null; live.io = null; live.plc = null; live.plc_block = null; live.faults_active = 0; live.hint = ''; dg.msg = '';
+    live.progress = null; live.io = null; live.plc = null; live.plc_block = null; live.faults_active = 0; live.hint = ''; live.env = null; dg.msg = '';
     if (!['task', 'goals', 'score', 'io'].includes(tab.value) || (tab.value === 'io' && (isPlant.value || isFactory.value)) || !same) tab.value = 'task';
     // The shell sets canvas editability by lesson type (read-only for PLC lessons, editable for line lessons)
     if (inSandbox.value) ed.teach = { ...(ed.teach || {}), assignment: aid, kind: cur.value.kind, pid: cur.value.pid, role: watching.value ? 'teacher' : session.user?.role };
@@ -610,7 +620,7 @@ function startLive() {
     const r = await get(`/api/teach/assignments/${cur.value.assignment.id}/live`, true);
     const was = live.faults_active;
     Object.assign(live, { running: r.running, io: r.io || null, plc: r.plc || null, plc_block: r.plc_block || null, progress: r.progress || null, has_program: !!r.has_program,
-      takeover: r.takeover || null, faults_active: r.faults_active || 0, diagnose: r.diagnose || null, hint: r.hint || '' });
+      takeover: r.takeover || null, faults_active: r.faults_active || 0, diagnose: r.diagnose || null, hint: r.hint || '', env: r.env || null });
     if (!was && live.faults_active && cur.value.viewer !== 'trial') ElNotification({ title: $t('taskPanel.equipmentFailure2'), message: $t('taskPanel.yourTeacherHasInjectedA'), type: 'warning' });
     cur.value.sandbox = r.sandbox;
   }, 2000);
@@ -901,6 +911,7 @@ onBeforeUnmount(() => { stopLive?.(); cancelPick(); clearInterval(timer); ro?.di
 .kind.diagnose { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
 .kind.plant { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
 .kind.factory { background: var(--el-color-success-light-9); color: var(--el-color-success); }
+.kind.real { background: var(--el-color-warning-light-9); color: var(--el-color-warning-dark-2, var(--el-color-warning)); }
 .lesson .sc { width: 28px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; flex: none; }
 .goal { margin-bottom: 8px; padding: 8px 10px; }
 .goal .gl { display: flex; align-items: center; gap: 4px; font-weight: 500; }

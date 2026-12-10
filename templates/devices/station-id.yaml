@@ -1,0 +1,78 @@
+# 带标识和检测的工位——SimFactory 自定的通用布局，不对应任何厂家的产品。
+# 用途：实体工位 / 交接口（real_station、handoff 块）的握手对端；顺带一套"杂牌设备"练习：RFID（Modbus RTU）、扫码枪和称重仪表（串口文本）、
+# 视觉检测（HTTP JSON）、温湿度（MQTT）。
+# 握手（主控 = SimFactory，工位 = 设备）：
+#   件到工位：主控写 PART_NO、置 ARRIVED → 工位 READY 时主控置 START → 工位 BUSY … → DONE + OK / NG → 主控读结果后置 ACK（或清 START）→ 工位清 DONE
+#   件离开：主控清 ARRIVED。超时、ALARM 由主控处理（报警、等人工确认或放弃）。
+id: station-id
+label: 带标识和检测的工位
+desc: 一个加工 / 检测工位：握手信号、RFID 读件号、扫码、称重、视觉检测结果、环境温湿度。
+version: 1
+channels:
+  - id: main
+    driver: modbus_tcp
+    label: 工位控制器（Modbus TCP）
+    defaults: {port: 502, unit: 1, poll_ms: 50, timeout_ms: 1000}
+    tags:
+      - {name: READY, label: 就绪, address: DI0, dtype: BOOL, access: r}
+      - {name: BUSY, label: 加工中, address: DI1, dtype: BOOL, access: r}
+      - {name: DONE, label: 完成, address: DI2, dtype: BOOL, access: r}
+      - {name: OK, label: 合格, address: DI3, dtype: BOOL, access: r}
+      - {name: NG, label: 不合格, address: DI4, dtype: BOOL, access: r}
+      - {name: ALARM, label: 报警, address: DI5, dtype: BOOL, access: r}
+      - {name: RESULT_CODE, label: 结果代码（1 合格 / 2 不合格）, address: IR0, dtype: UINT, access: r}
+      - {name: CYCLE_MS, label: 节拍 (ms), address: IR1, dtype: UINT, access: r, unit: ms}
+      - {name: ARRIVED, label: 件到位（主控写）, address: CO0, dtype: BOOL, access: w}
+      - {name: START, label: 开始（主控写）, address: CO1, dtype: BOOL, access: w, risk: motion}
+      - {name: ACK, label: 结果已读（主控写）, address: CO2, dtype: BOOL, access: w}
+      - {name: PART_NO, label: 件号（主控写）, address: HR0, dtype: DINT, access: w}
+      - {name: HB, label: 心跳（主控翻转）, address: CO15, dtype: BOOL, access: w, internal: true}
+  - id: rfid
+    driver: modbus_rtu
+    label: RFID 读写头（Modbus RTU）
+    defaults: {port: 4001, unit: 1, poll_ms: 100, timeout_ms: 1000, baudrate: 9600}
+    tags:
+      - {name: TAG_PRESENT, label: 有标签, address: DI0, dtype: BOOL, access: r}
+      - {name: TAG_UID, label: 标签号, address: IR0, dtype: UDINT, access: r}
+  - id: scanner
+    driver: serial_text
+    label: 扫码枪（串口）
+    defaults: {port: 4002, baudrate: 9600, eol: "\\r\\n", poll_ms: 100}
+    tags:
+      - {name: BARCODE, label: 条码, address: "CODE:(\\w+)", dtype: STRING, access: r}
+  - id: scale
+    driver: serial_text
+    label: 称重仪表（串口问答）
+    defaults: {port: 4003, baudrate: 9600, eol: "\\r\\n", poll_ms: 300}
+    tags:
+      - {name: WEIGHT, label: 重量, address: "W => ST,GS,([+-]?[\\d.]+)kg", dtype: REAL, access: r, unit: kg}
+  - id: vision
+    driver: http
+    label: 视觉检测（HTTP）
+    defaults: {url: "http://127.0.0.1:8080/values", poll_ms: 300}
+    tags:
+      - {name: VIS_OK, label: 检测合格, address: result.ok, dtype: BOOL, access: r}
+      - {name: VIS_CODE, label: 检测代码, address: result.code, dtype: STRING, access: r}
+      - {name: VIS_SCORE, label: 置信度, address: result.score, dtype: REAL, access: r}
+      - {name: VIS_COUNT, label: 检测次数, address: count, dtype: DINT, access: r}
+  - id: env
+    driver: mqtt
+    label: 温湿度（MQTT）
+    defaults: {port: 1883}
+    tags:
+      - {name: TEMP, label: 温度, address: station/env#temp, dtype: REAL, access: r, unit: ℃, deadband: 0.1}
+      - {name: HUMIDITY, label: 湿度, address: station/env#humidity, dtype: REAL, access: r, unit: "%"}
+watchdog: {tag: HB, period_ms: 200, timeout_ms: 1000}
+bench:
+  faces:
+    - {channel: main, offset: 1}
+    - {channel: rfid, offset: 2}
+    - {channel: scanner, offset: 3}
+    - {channel: scale, offset: 4}
+    - {channel: vision, offset: 5}
+    - {channel: env, offset: 6}
+  gadgets:
+    - {type: station, arrived: ARRIVED, start: START, ack: ACK, part_no: PART_NO, ready: READY, busy: BUSY, done: DONE, ok: OK, ng: NG,
+       alarm: ALARM, result: RESULT_CODE, cycle: CYCLE_MS, rfid_present: TAG_PRESENT, rfid_uid: TAG_UID, scanner_code: BARCODE,
+       scale_kg: WEIGHT, vis_ok: VIS_OK, vis_code: VIS_CODE, vis_score: VIS_SCORE, vis_count: VIS_COUNT, temp: TEMP, humidity: HUMIDITY,
+       process_s: 2.0, ng_every: 5, nominal_kg: 12.3, interval_s: 6}

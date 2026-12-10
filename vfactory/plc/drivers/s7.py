@@ -249,7 +249,7 @@ class S7Driver(PollingDriver):
                 items.append((a, db, byte, bit, b'\x01' if v else b'\x00'))
             else:
                 items.append((a, db, byte, None, encode(t, size, v)))
-        if items:
+        if items and not ext.monitor:
             await self.client.write_multi(items)
         if self.read_blocks:
             data = await self.client.read_multi(self.read_blocks)

@@ -7,8 +7,12 @@ ExternalPlc 和 PlcRuntime 接口相同（scan(inputs, dt) -> outputs），控�
   opcua_server   在智能仿真工厂自己的 OPC UA 服务器上发布本单元 I/O：Inputs 只读、Outputs 可写，外部 PLC 用 OPC UA 客户端读写
   opcua          智能仿真工厂当 OPC UA 客户端，按节点号读写外部服务器（CODESYS、TIA PLCSIM Advanced 的 OPC UA）
   s7             智能仿真工厂当 S7 客户端（自带 S7comm 实现），读写 S7-1200/1500 或 PLCSIM Advanced 的 I/Q/M/DB 区
-信号映射表 mapping：[{name: I/O 名, addr: 外部地址}]，没写的按默认规则自动分配（default_mapping）。
-实时模式（realtime，默认开）：外接 PLC 连上后把工厂仿真速度限制为 1×，否则外部 PLC 的扫描跟不上仿真时间。
+  devio          6.0：经设备接入层（vfactory/devio）的任何驱动——内置 S7 / Modbus TCP·RTU / OPC UA / SLMP / FINS / MQTT / HTTP / 串口文本、
+                 插件、在线适配器。配置 {driver, config: {host, port, …}, template?, channel?} 或 {conn: 现场连接编号}（vfactory/plc/drivers/devio.py）
+信号映射表 mapping：[{name: I/O 名, addr: 外部地址}]，没写的按默认规则自动分配（default_mapping）；devio 用模板 / 现场连接时 addr 是点名（默认同名）。
+实时模式（realtime，默认开）：外接 PLC 连上后登记实时锁（工厂固定 1×、不追赶墙钟，见 vfactory/devio/plantio.py）。
+stretch_ms（默认 2 × 交换周期）：传感器的短脉冲至少保持这么久再给 PLC，比交换周期短的脉冲不会丢；展宽过的次数记在状态里。
+monitor（模式 A2，只读镜像）：不写外部 PLC，只读它的输出驱动虚拟执行器；devio 时还读它的输入，和虚拟传感器逐点比较（虚实偏差表）。
 """
 from ..i18n import _tr
 import asyncio
@@ -21,7 +25,9 @@ from .st import norm_addr
 
 log = logging.getLogger('vfactory.plc')
 PROTOCOLS = {'modbus_server': 'Modbus TCP（智能仿真工厂做服务器）', 'modbus': 'Modbus TCP（智能仿真工厂做客户端）',
-             'opcua_server': 'OPC UA（发布到智能仿真工厂的服务器）', 'opcua': 'OPC UA（智能仿真工厂做客户端）', 's7': '西门子 S7（S7-1200/1500、PLCSIM Advanced）'}
+             'opcua_server': 'OPC UA（发布到智能仿真工厂的服务器）', 'opcua': 'OPC UA（智能仿真工厂做客户端）', 's7': '西门子 S7（S7-1200/1500、PLCSIM Advanced）',
+             'devio': '设备接入驱动（S7 / Modbus / OPC UA / SLMP / FINS / 适配器…）'}
+CLIENT_PROTOCOLS = ('modbus', 'opcua', 's7', 'devio')          # 软件主动去连的：地址要过白名单（VF_DEVIO_ALLOW）
 
 
 def _is_bool(ent):
@@ -59,6 +65,8 @@ def default_mapping(io, protocol, cfg=None):
             addr = f"{'Inputs' if d == 'in' else 'Outputs'}/{nm}"
         elif protocol == 'opcua':
             addr = f"ns=2;s={cfg.get('node_prefix', '')}{nm}"
+        elif protocol == 'devio':
+            addr = nm if (cfg.get('template') or cfg.get('conn')) else ''      # 模板 / 现场连接：按点名对；直接配驱动时要逐点填设备地址
         elif protocol == 's7':
             na = norm_addr(ent.get('addr') or '')
             if na and na[1] in ('I', 'Q'):
@@ -109,6 +117,17 @@ class ExternalPlc:
         from .trace import Tracer
         self.tracer = Tracer([e.get('name') for e in self.io if e.get('name')])
         self._clock = 0.0
+        self.monitor = bool(self.cfg.get('monitor'))
+        try:
+            per = float(self.cfg.get('poll_ms') or self.scan_ms)
+            self.stretch = max(0.0, float(self.cfg['stretch_ms'] if self.cfg.get('stretch_ms') is not None else 2 * per)) / 1000
+        except (TypeError, ValueError):
+            self.stretch = 0.04
+        self._bools_in = [e['name'] for e in self.io if e.get('dir') == 'in' and _is_bool(e)]
+        self._raw_in: dict = {}
+        self._rise: dict = {}
+        self.status['stretched'] = 0
+        self.deviation = None             # 模式 A2：Deviation（devio 驱动在监视模式下建）
 
     @property
     def state(self):
@@ -126,6 +145,23 @@ class ExternalPlc:
         d['_drv'] = None
         return d
 
+    def realtime_lock(self, ctx, on):
+        """连上 / 有客户端连入 → 登记实时锁（devio.PlantIO）；没有 PlantIO（老的测试桩）时退回直接限速 1×。"""
+        rt = (ctx or {}).get('rt')
+        if rt is None or not self.cfg.get('realtime', True):
+            return
+        pio = getattr(rt, 'devio', None)
+        if pio is not None:
+            pio.lock(('extplc', str((ctx or {}).get('bid') or 'PLC')), bool(on))
+            return
+        p = getattr(rt, 'plant', None)
+        if on and p is not None and p.speed > 1:
+            p.speed = 1.0
+            try:
+                p.log((ctx or {}).get('bid', 'PLC'), 'info', _tr('外接 PLC 已连接：实时模式，仿真速度限制为 1×'))
+            except Exception:
+                pass
+
     # -- 与控制单元的接口
     def scan(self, inputs=None, dt=None):
         if inputs:
@@ -135,6 +171,18 @@ class ExternalPlc:
         for k, v in self.forces.items():
             if k in self.inputs:
                 self.inputs[k] = v
+        if self.stretch > 0:              # 短脉冲展宽：上升沿之后至少保持 stretch 秒
+            now = self._clock
+            for k in self._bools_in:
+                v = bool(self.inputs.get(k))
+                was = self._raw_in.get(k, False)
+                if v and not was:
+                    self._rise[k] = now
+                elif not v and was and now - self._rise.get(k, -1e9) < self.stretch:
+                    self.status['stretched'] += 1
+                self._raw_in[k] = v
+                if not v and now - self._rise.get(k, -1e9) < self.stretch:
+                    self.inputs[k] = True
         self.scan_count += 1
         drv = self._drv
         if drv is not None:
@@ -200,7 +248,8 @@ class ExternalPlc:
             io.append({'name': nm, 'addr': e.get('addr'), 'dir': e.get('dir'), 'type': e.get('type') or 'BOOL', 'value': v,
                        'forced': nm in self.forces, 'ext': maddr.get(nm, ''), 'comment': e.get('comment') or e.get('desc') or ''})
         return {'state': 'EXTERNAL', 'state_cn': _tr('外接 PLC') + (_tr('（已连接）') if self.status.get('connected') else _tr('（未连接）')), 'external': {'protocol': self.protocol, 'protocol_cn': PROTOCOLS.get(self.protocol, ''),
-                                                                             'endpoint': self.endpoint(), **self.status},
+                                                                             'endpoint': self.endpoint(), 'monitor': self.monitor, **self.status,
+                                                                             'deviation': self.deviation.view() if self.deviation is not None else None},
                 'vars': {**self.inputs, **self.outputs}, 'forced': dict(self.forces), 'io': io, 'scan': {'count': self.scan_count, 'cycle_ms': self.scan_ms},
                 'ld': {}, 'rungs': [], 'bps': []}
 
@@ -213,6 +262,11 @@ class ExternalPlc:
             return _tr('0.0.0.0:{get}（Unit {get2}）', get=c.get('port', 1502), get2=c.get('unit', 1))
         if self.protocol == 'opcua_server':
             return _tr('智能仿真工厂 OPC UA 服务器')
+        if self.protocol == 'devio':
+            if c.get('conn'):
+                return _tr('现场连接 {c}', c=c['conn'])
+            cc = c.get('config') or {}
+            return f"{c.get('driver') or '?'} {cc.get('host') or cc.get('url') or cc.get('device') or ''}{':' + str(cc['port']) if cc.get('port') else ''}"
         return str(c.get('endpoint') or c.get('host') or '')
 
     # -- 驱动
@@ -229,6 +283,10 @@ class ExternalPlc:
                 await d.stop()
             except Exception:
                 log.exception(_tr('外接 PLC 驱动停止失败'))
+            try:
+                self.realtime_lock(getattr(d, 'ctx', None), False)
+            except Exception:                       # noqa: BLE001
+                pass
         self.status['connected'] = False
 
 
@@ -264,15 +322,7 @@ class PollingDriver:
         pass
 
     def realtime(self):
-        rt = self.ctx.get('rt')
-        if rt is not None and self.ext.cfg.get('realtime', True) and self.ext.status['connected']:
-            p = rt.plant
-            if p.speed > 1:
-                p.speed = 1.0
-                try:
-                    p.log(self.ctx.get('bid', 'PLC'), 'info', _tr('外接 PLC 已连接：实时模式，仿真速度限制为 1×'))
-                except Exception:
-                    pass
+        self.ext.realtime_lock(self.ctx, self.ext.status['connected'])
 
     async def _loop(self):
         st = self.ext.status
@@ -295,8 +345,64 @@ class PollingDriver:
                 st['errors'] += 1
                 st['error'] = f'{type(e).__name__}: {e}' if str(e) else type(e).__name__
                 st['connected'] = False
+                self.realtime()
                 try:
                     await self.close()
                 except Exception:
                     pass
                 await asyncio.sleep(2.0)
+
+
+class Deviation:
+    """虚实偏差表（模式 A2）：同一个点在虚拟侧（虚拟传感器）和实体侧（实体 PLC 读到的输入）的值。
+    开关量按边沿配对（同向边沿、相差不超过 WINDOW 秒）算时差：正数 = 实体比虚拟晚；配不上的边沿记"未对上"；
+    另外累计两边值不一样的时间。"""
+    WINDOW = 2.0
+
+    def __init__(self, names):
+        self.pts = {n: {'v': None, 'r': None, 'pv': [], 'pr': [], 'n': 0, 'sum': 0.0, 'max': 0.0, 'unmatched': 0, 'diff_s': 0.0, 'ev': 0, 'er': 0}
+                    for n in names}
+        self.t = None
+
+    def _edges(self, p, side, val, t):
+        other = 'pr' if side == 'pv' else 'pv'
+        for i, (t0, v0) in enumerate(p[other]):
+            if v0 == val and abs(t - t0) <= self.WINDOW:
+                d = (t - t0) if side == 'pr' else (t0 - t)          # 实体晚为正
+                p['n'] += 1
+                p['sum'] += abs(d)
+                p['max'] = max(p['max'], abs(d))
+                p['last_ms'] = round(d * 1000)
+                del p[other][i]
+                return
+        p[side].append((t, val))
+
+    def update(self, virt: dict, real: dict, t):
+        dt = 0.0 if self.t is None else max(0.0, t - self.t)
+        self.t = t
+        for n, p in self.pts.items():
+            v, r = virt.get(n), real.get(n)
+            if p['v'] is not None and v != p['v']:
+                p['ev'] += 1
+                self._edges(p, 'pv', v, t)
+            if p['r'] is not None and r is not None and r != p['r']:
+                p['er'] += 1
+                self._edges(p, 'pr', r, t)
+            if p['v'] is not None and p['r'] is not None and p['v'] != p['r']:
+                p['diff_s'] += dt
+            p['v'] = v
+            if r is not None:
+                p['r'] = r
+            for side in ('pv', 'pr'):
+                old = [x for x in p[side] if t - x[0] > self.WINDOW]
+                if old:
+                    p['unmatched'] += len(old)
+                    p[side] = [x for x in p[side] if t - x[0] <= self.WINDOW]
+
+    def view(self):
+        out = []
+        for n, p in self.pts.items():
+            out.append({'name': n, 'virtual': p['v'], 'real': p['r'], 'edges_virtual': p['ev'], 'edges_real': p['er'], 'matched': p['n'],
+                        'mean_ms': round(p['sum'] / p['n'] * 1000) if p['n'] else None, 'max_ms': round(p['max'] * 1000) if p['n'] else None,
+                        'last_ms': p.get('last_ms'), 'unmatched': p['unmatched'], 'diff_s': round(p['diff_s'], 2)})
+        return out

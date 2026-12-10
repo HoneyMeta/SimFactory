@@ -209,7 +209,7 @@ def register(app, mgr):
         # 不传 scope：和旧版一样继承创建者权限（已有的对接脚本照常工作）；界面上新建令牌总是明确选一个范围
         scope = body.get('scope') or None
         if scope is not None and scope not in store.SCOPES:
-            raise HTTPException(400, _tr('令牌范围只能是 read / write / control / admin'))
+            raise HTTPException(400, _tr('令牌范围只能是 read / write / control / admin / adapter'))
         if scope == 'admin' and u['role'] != 'admin':
             raise HTTPException(403, _tr('只有管理员能创建 admin 范围的令牌'))
         plants = [str(x) for x in (body.get('plants') or []) if str(x)]

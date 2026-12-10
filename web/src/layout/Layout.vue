@@ -41,7 +41,7 @@
           </template>
           <div v-if="!collapsed" class="grp"><span>{{ $t('layout.system') }}</span></div>
           <template v-for="m in SYS_MENU" :key="m[0]">
-            <el-menu-item v-if="(!m[3] || session.user?.role === m[3] || (m[3] === 'admin' && session.user?.role === 'orgadmin')) && (!stu || m[0] === '/help') && (desk.mode !== 'standalone' || !SERVER_ONLY.includes(m[0])) && !(saasSrv && m[0] === '/tokens')" :index="m[0]"><el-icon><component :is="m[2]" /></el-icon><template #title>{{ m[1] }}</template></el-menu-item>
+            <el-menu-item v-if="(!m[3] || session.user?.role === m[3] || (m[3] === 'admin' && session.user?.role === 'orgadmin') || (m[3] === 'manage' && ['admin', 'engineer', 'teacher'].includes(session.user?.role))) && (!stu || m[0] === '/help') && (desk.mode !== 'standalone' || !SERVER_ONLY.includes(m[0])) && !(saasSrv && m[0] === '/tokens')" :index="m[0]"><el-icon><component :is="m[2]" /></el-icon><template #title>{{ m[1] }}</template></el-menu-item>
           </template>
           <el-menu-item v-if="desk.on" index="/settings"><el-icon><Setting /></el-icon><template #title>{{ $t('common.settings') }}</template></el-menu-item>
           <el-menu-item v-if="!stu" index="docs"><el-icon><Document /></el-icon><template #title>{{ $t('common.apiDocumentation') }}</template></el-menu-item>
@@ -93,6 +93,7 @@
             <el-dropdown-menu v-else>
               <el-dropdown-item command="pw"><el-icon><Key /></el-icon>{{ $t('passwordDialog.changePassword') }}</el-dropdown-item>
               <el-dropdown-item v-if="!saasSrv" command="tokens"><el-icon><Ticket /></el-icon>{{ $t('common.apiTokens') }}</el-dropdown-item>
+              <AddonSlot v-if="!saasSrv" name="user.menu" />
               <el-dropdown-item command="help"><el-icon><QuestionFilled /></el-icon>{{ $t('common.helpCenter') }}</el-dropdown-item>
               <!-- 4.7 No settings page on the web: change layout here (under "Settings" in the desktop client) -->
               <el-dropdown-item v-for="p in (['auto', 'on', 'off'] as const)" :key="p" :command="'density:' + p" :divided="p === 'auto'" :data-k="'density-' + p">
@@ -119,6 +120,7 @@
 
 <script setup lang="ts">
 import { $t } from '../i18n';
+import AddonSlot from '../addons/AddonSlot.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { desk, post, refreshDesk, saasServer, session, get } from '../api';

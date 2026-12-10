@@ -1,0 +1,35 @@
+# 通用分拣台（S7-1200 风格）——SimFactory 自定的通用布局，不对应任何厂家的产品。
+# 实体台的接法（推荐）：PLC 里放"直通程序"（docs/bench.md 有 SCL 示例）：
+#   DB100 = 传感器和按钮（PLC 把 %I 抄进来，软件只读），DB101 = 软件的命令（PLC 按 心跳正常 AND 未急停 AND 联锁 抄到 %Q）。
+# 博途：DB100 / DB101 取消"优化的块访问"，CPU 属性里打开"允许来自远程对象的 PUT/GET 通信访问"。
+id: sort-s7
+label: 通用分拣台（S7-1200 风格）
+desc: 输送线 + 视觉识别颜色 + 推料气缸分拣，按钮、急停、指示灯；对应控制单元场景 s04_sort_color。
+version: 1
+channels:
+  - id: main
+    driver: s7
+    label: PLC（S7）
+    defaults: {port: 102, rack: 0, slot: 1, poll_ms: 20, timeout_ms: 1000}
+    tags:
+      - {name: V1_DETECT, label: 视觉检测到工件, address: DB100.DBX0.0, dtype: BOOL, access: r}
+      - {name: S1, label: 推料位光电, address: DB100.DBX0.1, dtype: BOOL, access: r}
+      - {name: P1_FRONT, label: 气缸伸出到位, address: DB100.DBX0.2, dtype: BOOL, access: r}
+      - {name: P1_BACK, label: 气缸缩回到位, address: DB100.DBX0.3, dtype: BOOL, access: r}
+      - {name: START, label: 启动按钮, address: DB100.DBX0.4, dtype: BOOL, access: r}
+      - {name: STOP, label: 停止按钮（常闭）, address: DB100.DBX0.5, dtype: BOOL, access: r}
+      - {name: ESTOP, label: 急停（常闭，真 = 正常）, address: DB100.DBX0.6, dtype: BOOL, access: r, role: estop_nc}
+      - {name: V1_CODE, label: 颜色代码, address: DB100.DBW2, dtype: INT, access: r}
+      - {name: C1_FWD, label: 输送线正转, address: DB101.DBX0.0, dtype: BOOL, access: w, risk: motion}
+      - {name: P1_EXTEND, label: 推料气缸伸出, address: DB101.DBX0.1, dtype: BOOL, access: w, risk: motion, limits: {max_per_s: 10}}
+      - {name: LAMP_RUN, label: 运行指示灯, address: DB101.DBX0.2, dtype: BOOL, access: w}
+      - {name: HB, label: 心跳（主程序翻转）, address: DB101.DBX1.0, dtype: BOOL, access: w, internal: true}
+watchdog: {tag: HB, period_ms: 200, timeout_ms: 1000}
+interlocks:
+  - {write: P1_EXTEND, allow_if: "ESTOP"}
+twin: {cell: s04_sort_color}
+bench:
+  faces:
+    - {channel: main, offset: 1}                         # S7（ISO-on-TCP）
+    - {channel: main, proto: opcua, offset: 2}           # 同一份点表的 OPC UA 镜像：ns=2;s=Bench/<点名>
+  model: {cell: s04_sort_color}

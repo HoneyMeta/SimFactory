@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simfactory-adapter"
+version = "1.0.0"
+description = "SimFactory device adapter SDK (SDAP v1)"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.8"
+optional-dependencies = {ws = ["websockets>=10"]}
+
+[tool.setuptools]
+py-modules = ["simfactory_adapter"]

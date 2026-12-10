@@ -3,7 +3,7 @@
 文件格式（JSON）：
   {"format": "vf-license", "version": 1, "key_id": "…", "alg": "ed25519",
    "payload": {"license_id", "org_name", "org_code", "seats": {"teachers": 20, "students": 600},
-               "starts": "2026-09-01", "expires": "2027-08-31", "features": {"courses": "all"|[课程编号], "plc": true, "ai": true, "client": true},
+               "starts": "2026-09-01", "expires": "2027-08-31", "features": {"courses": "all"|[课程编号], "plc": true, "ai": true, "client": true, "devio": true},
                "ai_quota": 2000000, "issued": "2026-08-20", "note": "…"},
    "sig": "base64(Ed25519(规范化的 payload))"}
 规范化 = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')。

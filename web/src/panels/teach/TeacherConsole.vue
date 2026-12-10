@@ -26,6 +26,7 @@
           <el-dropdown-item command="delete" divided>{{ $t('teacherConsole.deleteTask') }}</el-dropdown-item>
         </el-dropdown-menu></template>
       </el-dropdown>
+      <el-tag v-if="prog?.assignment?.requires" size="small" type="warning" effect="plain" data-k="tc-requires" :title="reqText(prog.assignment.requires)">{{ $t('benches.needsDevice') }}</el-tag>
       <el-button v-if="prog" size="small" :loading="!!aiJob?.running" data-k="ai-all" :title="$t('teacherConsole.aiReviewsEachStudentS')" @click="aiAll">
         <el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.generateAiSuggestionsForClass') }}</el-button>
       <span class="vp-grow" />
@@ -194,7 +195,9 @@
                 <div class="vp-row sp" style="cursor: pointer" @click="s._open = !s._open">
                   <span><span class="vp-score" :class="s.score >= 60 ? 'vp-pass' : 'vp-fail'" style="font-size: 18px">{{ s.score ?? '—' }}</span>
                     <span class="vp-small vp-muted"> {{ $t('teacherConsole.iteration0', [subs.length - i]) }}</span>
-                    <el-tag size="small" :type="SRC_TAG[s.source] || 'info'" effect="plain" style="margin-left: 6px" :title="SRC_TIP[s.source]">{{ SRC_CN[s.source] || $t('teacherConsole.sandbox') }}</el-tag></span>
+                    <el-tag size="small" :type="SRC_TAG[s.source] || 'info'" effect="plain" style="margin-left: 6px" :title="SRC_TIP[s.source]">{{ SRC_CN[s.source] || $t('teacherConsole.sandbox') }}</el-tag>
+                    <el-tag v-if="s.env" size="small" :type="ENV_TAG[s.env.mode] || 'info'" effect="plain" style="margin-left: 4px" data-k="sub-env"
+                            :title="$t('benches.envAtSubmit', [envText(s.env)]) + (s.env.bench ? ' · ' + s.env.bench : '')">{{ envText(s.env) }}</el-tag></span>
                   <span class="vp-small vp-muted">{{ $t('teacherConsole.submittedAt01', [s.created, s.late ? $t('teacherConsole.late') : '']) }} <el-icon><ArrowDown v-if="!s._open" /><ArrowUp v-else /></el-icon></span>
                 </div>
                 <div class="vp-small vp-muted">{{ $t('teacherConsole.automatic0', [s.auto_score ?? '—']) }}<template v-if="s.override_score !== null && s.override_score !== undefined"> {{ $t('teacherConsole.changedTo01', [s.override_score, s.reviewed_by]) }}</template>
@@ -272,6 +275,7 @@
           <el-select v-model="editForm.reveal" style="width: 150px" data-k="edit-reveal"><el-option v-for="o in REVEAL_OPTS" :key="o.v" :value="o.v" :label="o.l" /></el-select>
           <span class="vp-small vp-muted" style="margin-left: 8px">{{ revealHint(editForm.reveal, editForm.due) }}</span>
         </el-form-item>
+        <el-form-item v-if="!isFactory && hasSlot('task.requires')" :label="$t('benches.device')"><AddonSlot name="task.requires" :m="editReq" /></el-form-item>
       </el-form>
       <template #footer><el-button size="small" @click="editOpen = false">{{ $t('common.cancel') }}</el-button><el-button size="small" type="primary" @click="saveEdit">{{ $t('common.save') }}</el-button></template>
     </el-dialog>
@@ -305,7 +309,7 @@
 <script setup lang="ts">
 import { $t, matches } from '../../i18n';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
-import { computed, onBeforeUnmount, onMounted, ref, watch as vwatch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch as vwatch } from 'vue';
 import { del, desk, get, patch, post, saasServer, session } from '../../api';
 import { ed } from '../../editor/store';
 import CourseProgress from './CourseProgress.vue';
@@ -315,6 +319,10 @@ import QuizReveal from './QuizReveal.vue';
 import GuideButton from '../../components/GuideButton.vue';
 import PublishWizard from './PublishWizard.vue';
 import { faultLabel, fmtNum, metricRows, fmtVal, humanRule, humanValue, lineDiff, PLC_CN, poll, programText, REVEAL_OPTS, revealHint, saveFile, STU_STATE_COLOR, stuState, stuStateLabel, teachBus } from './util';
+import { ENV_TAG, envText } from './env';
+import { reqBody, reqModel, reqText, type ReqModel } from './requires';
+import AddonSlot from '../../addons/AddonSlot.vue';
+import { hasSlot } from '../../addons';
 import './panel.css';
 
 defineProps<{ pid?: string }>();
@@ -335,6 +343,7 @@ const coursePub = ref(false);
 const lessonWiz = ref(false);
 const editOpen = ref(false);
 const editForm = ref<any>(null);
+const editReq = reactive<ReqModel>(reqModel(null));       // 6.0 requires (needs a real device)
 const anaOpen = ref(false);
 const ana = ref<any>(null);
 const takeover = ref<any>(null);
@@ -540,6 +549,7 @@ async function assignCmd(cmd: string) {
   if (cmd === 'edit') {
     editForm.value = { title: a.title, descr: a.descr || '', due: a.due, start_at: a.start_at, allow_late: a.allow_late !== false, max_subs: a.max_subs || 0,
       show_details: a.show_details !== false, reveal: a.reveal || 'submit' };
+    Object.assign(editReq, reqModel(a.requires));
     editOpen.value = true;
     return;
   }
@@ -560,7 +570,10 @@ async function assignCmd(cmd: string) {
   await refresh();
 }
 async function saveEdit() {
-  await patch(`/api/teach/assignments/${aid.value}`, { ...editForm.value, max_subs: editForm.value.max_subs || null });
+  if (!isFactory.value && editReq.on && !editReq.template) { ElMessage.warning($t('benches.pickTemplate')); return; }
+  const req = reqBody(editReq);              // send only when changed (lesson-level requires stay untouched otherwise)
+  const reqChanged = !isFactory.value && JSON.stringify(req) !== JSON.stringify(reqBody(reqModel(prog.value?.assignment?.requires)));
+  await patch(`/api/teach/assignments/${aid.value}`, { ...editForm.value, max_subs: editForm.value.max_subs || null, ...(reqChanged ? { requires: req } : {}) });
   editOpen.value = false;
   ElMessage.success($t('common.saved'));
   await refresh();

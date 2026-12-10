@@ -20,6 +20,13 @@ export const plcApi = {
   exportUrl: (pid: string, bid: string) => C(pid, bid) + '/program/export.xml',
   external: (pid: string, bid: string, protocol = '') => get(C(pid, bid) + '/plc/external' + (protocol ? '?protocol=' + protocol : '')),
   setExternal: (pid: string, bid: string, body: any) => put(C(pid, bid) + '/plc/external', body),
+  /** 6.0 mode E: S7 server of the soft PLC {config, internal, status, layout} (config/status null when off). */
+  s7server: (pid: string, bid: string) => get(C(pid, bid) + '/plc/s7server', true),
+  s7CsvUrl: (pid: string, bid: string) => C(pid, bid) + '/plc/s7server/layout.csv',
+  /** 6.0 device access (for devio external PLCs): drivers, device templates, site connections. */
+  devioDrivers: () => get('/api/devio/drivers', true),
+  devioTemplates: () => get('/api/devio/templates', true),
+  devioConns: () => get('/api/devio/sites/default/connections', true),
   hmiList: (pid: string) => get(`${P(pid)}/hmi`),
   hmiGet: (pid: string, id: string) => get(`${P(pid)}/hmi/${encodeURIComponent(id)}`),
   hmiPut: (pid: string, id: string, d: any) => put(`${P(pid)}/hmi/${encodeURIComponent(id)}`, d),

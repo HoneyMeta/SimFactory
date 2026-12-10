@@ -15,10 +15,10 @@ const MP = (n: string) => () => import(`./mes/pages/${n}.vue`);
 export const PLANT_MENU: [string, string, string][] = [
   ['workbench', $t('common.home'), 'Monitor'], ['plan', $t('common.productionPlan'), 'Calendar'], ['scenarios', $t('common.scenario'), 'VideoPlay'], ['experiments', $t('common.experimentsOptimization'), 'DataAnalysis'],
   ['reports', $t('common.runReports'), 'Histogram'], ['signals', $t('common.signals'), 'Connection'], ['dataset', $t('common.dataset'), 'Files'],
-  ['tables', $t('common.dataSubmodels'), 'Grid'],
+  ['tables', $t('common.dataSubmodels'), 'Grid'], ['devices', $t('devio.deviceAccess'), 'Cpu'],
 ];
 export const SYS_MENU: [string, string, string, string?][] = [
-  ['/tokens', $t('common.apiTokens'), 'Key'], ['/users', $t('common.usersRoles'), 'User', 'admin'], ['/audit', $t('common.auditLog'), 'Document', 'admin'], ['/help', $t('common.helpCenter'), 'QuestionFilled'],
+  ['/devices', $t('devio.deviceAccess'), 'Cpu', 'manage'], ['/tokens', $t('common.apiTokens'), 'Key'], ['/users', $t('common.usersRoles'), 'User', 'admin'], ['/audit', $t('common.auditLog'), 'Document', 'admin'], ['/help', $t('common.helpCenter'), 'QuestionFilled'],
 ];
 
 export const router = createRouter({
@@ -31,7 +31,7 @@ export const router = createRouter({
     { path: '/p/:pid/workbench', component: () => import('./editor/Workbench.vue'), props: true },
     ...['/p/:pid', '/p/:pid/cockpit', '/p/:pid/editor', '/p/:pid/check'].map((path) => ({ path, redirect: (to: any) => `/p/${to.params.pid}/workbench` })),
     {
-      path: '/', component: Layout, children: [
+      path: '/', name: 'layout', component: Layout, children: [     // name: add-on pages are added here (addons/index.ts)
         { path: '', component: P('Plants') },
         { path: 'welcome', component: P('Welcome') },            // Start page (4.5): first page after login / on launch (can be disabled on the page)
         { path: 'p/:pid/plan', component: P('Plan'), props: true },
@@ -41,6 +41,8 @@ export const router = createRouter({
         { path: 'p/:pid/signals', component: P('Signals'), props: true },
         { path: 'p/:pid/dataset', component: P('Dataset'), props: true },
         { path: 'p/:pid/tables', component: P('Tables'), props: true },
+        { path: 'p/:pid/devices', component: P('PlantDevices'), props: true },   // 6.0 device access for one running factory
+        { path: 'devices', component: P('Devices') },                           // 6.0 device access (site: connections, adapters, traces)
         { path: 'tokens', component: P('Tokens') },
         { path: 'users', component: P('Users') },
         { path: 'audit', component: P('Audit') },

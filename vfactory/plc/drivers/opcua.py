@@ -154,7 +154,7 @@ class OpcUaClientDriver(PollingDriver):
 
     async def exchange(self):
         ext = self.ext
-        if self.w_nodes:
+        if self.w_nodes and not ext.monitor:
             vals = [ua.DataValue(ua.Variant(_cast(t, ext.inputs.get(name)) if vt != ua.VariantType.Float else float(ext.inputs.get(name) or 0), vt))
                     for (name, t), vt in zip(self.w_meta, self.w_vt)]
             await self.client.write_values(self.w_nodes, vals)

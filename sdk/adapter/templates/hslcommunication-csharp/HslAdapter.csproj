@@ -1,0 +1,27 @@
+<!--
+Copyright 2026 蜂元科技（郑州）有限责任公司
+SPDX-License-Identifier: Apache-2.0
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>HslAdapter</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\csharp\SimFactory.Adapter\SimFactory.Adapter.csproj" />
+  </ItemGroup>
+
+  <!-- 客户提供的 HslCommunication.dll 放在 lib\ 里（不进仓库）。客户用的是 NuGet 授权的话，改成对应的 PackageReference。 -->
+  <ItemGroup>
+    <Reference Include="HslCommunication">
+      <HintPath>lib\HslCommunication.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

@@ -36,6 +36,55 @@ from . import catalog, scenes, scoring, validate_cell
 log = logging.getLogger('vfactory.control')
 
 
+def pump_rts(rts, el):
+    """实时泵的一拍（control/api.py 的泵循环和测试都用）：每台工厂的 PlantIO 看门狗（暂停、卡顿 → 安全值；急停边沿），
+    再按墙钟推进所有带 pump 的设备（控制单元、实体设备块）。→ 有没有工厂在实时锁里（泵周期要 20 ms）。"""
+    fast = False
+    for rt in rts:
+        p = getattr(rt, 'plant', None)
+        pio = getattr(rt, 'devio', None)
+        if pio is not None and p is not None:
+            try:
+                pio.tick()
+            except Exception:
+                log.exception('devio tick')
+            fast = fast or pio.locked
+        if p is None or p.paused or getattr(rt, 'asleep', False):
+            continue
+        if p.speed > 20:                 # 高倍速时不逐帧推进（整厂步里一次补齐）
+            continue
+        for st in list(p.stations.values()):
+            f = getattr(st, 'pump', None)
+            if f is None:
+                continue
+            try:
+                f(el * p.speed)
+            except Exception:
+                log.exception(_tr('控制单元实时推进出错'))
+    return fast
+
+
+class _Timer1ms:
+    """Windows 的 asyncio 定时粒度约 15.6 ms：有实体设备在线时用 timeBeginPeriod(1) 调到 1 ms，没有时还原（别的系统什么也不做）。"""
+
+    def __init__(self):
+        self.on = False
+
+    def set(self, on):
+        on = bool(on)
+        if on == self.on:
+            return
+        self.on = on
+        try:
+            import ctypes
+            import sys
+            if sys.platform == 'win32':
+                f = ctypes.windll.winmm.timeBeginPeriod if on else ctypes.windll.winmm.timeEndPeriod
+                f(1)
+        except Exception:                        # noqa: BLE001
+            pass
+
+
 def _coach(mgr, pid, what, **kw):
     """4.5 运行日志（vfactory/teach/coach.py）：有人在看日志时记一笔。"""
     try:
@@ -378,24 +427,20 @@ def register(app, mgr):
     state = {'task': None}
 
     async def pump_loop():
+        """6.0：有实体设备在线（实时锁）时周期 20 ms，并把 Windows 定时器精度调到 1 ms。"""
         last = time.perf_counter()
-        while True:
-            await asyncio.sleep(0.04)
-            now = time.perf_counter()
-            el, last = min(0.25, now - last), now
-            rts = list(getattr(mgr, 'rts', {}).values()) + list((getattr(mgr, 'sandboxes', None) or {}).values())
-            for rt in rts:
-                p = getattr(rt, 'plant', None)
-                if p is None or p.paused or getattr(rt, 'asleep', False):
-                    continue
-                if p.speed > 20:                 # 高倍速时不逐帧推进（整厂步里一次补齐）
-                    continue
-                for st in list(p.stations.values()):
-                    if getattr(st, 'kind', '') == 'cell':
-                        try:
-                            st.pump(el * p.speed)
-                        except Exception:
-                            log.exception(_tr('控制单元实时推进出错'))
+        fast = False
+        timer = _Timer1ms()
+        try:
+            while True:
+                await asyncio.sleep(0.02 if fast else 0.04)
+                now = time.perf_counter()
+                el, last = min(0.25, now - last), now
+                rts = list(getattr(mgr, 'rts', {}).values()) + list((getattr(mgr, 'sandboxes', None) or {}).values())
+                fast = pump_rts(rts, el)
+                timer.set(fast)
+        finally:
+            timer.set(False)
 
     def start_pump():
         if state['task'] is None or state['task'].done():

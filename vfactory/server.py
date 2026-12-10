@@ -225,6 +225,17 @@ def set_sim(pid, plant, speed=None, clock=None):
     """Change speed / clock mode and keep them for the next run. A speed means the free clock; realtime means 1x."""
     if clock is not None and clock not in ('realtime', 'free'):
         raise HTTPException(400, _tr('时钟只能是 realtime（跟随现实时间）或 free（按倍速）'))
+    from . import devio
+    pio = devio.of(plant)
+    if pio is not None and pio.locked:            # 6.0 实时锁：有实体设备在线时固定 1×、跟随墙钟
+        try:
+            one = speed is None or float(speed) == 1.0
+        except (TypeError, ValueError):
+            one = False
+        if not one or clock not in (None, 'realtime'):
+            raise HTTPException(400, _tr('有实体设备在线，只能实时运行（1×）；先断开实体设备再调速'))
+        plant.clock, plant.speed = 'realtime', 1.0
+        return
     if speed is not None:
         try:
             plant.speed = max(SPEED_MIN, min(SPEED_MAX, float(speed)))
@@ -321,6 +332,12 @@ class PlantRuntime:
                 log.warning(_tr('预热状态无法缓存，重置时会重新预热'), exc_info=True)
         self.plant.reanchor()                     # start: now: the clock is the current time, also for a copy of an older warm-up
         self.plant.run_id = run
+        try:                                      # 6.0 设备接入：这台运行中的工厂的 PlantIO（副本、实验、预热缓存里的工厂没有）
+            from . import devio
+            devio.attach(self)
+        except Exception:                         # noqa: BLE001
+            log.exception('devio attach failed')
+            self.devio = None
         if not self.sandbox:
             load_sim(self.pid, self.plant)        # speed and clock mode chosen on the page survive a reset and a server restart
         from . import comm as _comm
@@ -362,6 +379,11 @@ class PlantRuntime:
                  else f"Modbus :{self.cfg['plant']['modbus_port']}")
 
     async def stop(self):
+        try:                                      # 先放开实体连接（有写许可的写安全值）
+            from . import devio
+            devio.detach(self)
+        except Exception:                         # noqa: BLE001
+            log.exception('devio detach failed')
         self.rec.stop()
         self.rec.stop_replay()
         for t in self.tasks:
@@ -415,11 +437,19 @@ class PlantRuntime:
             await asyncio.sleep(0.01 if behind else 0.05)     # 跟不上设定速度时少睡一点（4.3：高倍速）
             now = time.perf_counter()
             el, last = now - last, now
+            pio = getattr(self, 'devio', None)
+            locked = pio is not None and pio.locked
             if p.paused:
+                if locked:                        # 6.0：实体设备在线时暂停 = 实时失步（恢复后不追赶）
+                    pio.slip_s += el
                 continue
             if p.clock == 'realtime':             # 5.3: 1x; a start: now plant that fell behind (pause, slow machine) catches up with the wall clock
                 acc += el
-                if p.anchored:
+                if locked:                        # 6.0 实时锁：不追赶墙钟（否则虚拟件会瞬移），落下的时间记为失步
+                    if acc > p.dt + 0.25:
+                        pio.slip_s += acc - p.dt
+                        acc = p.dt
+                elif p.anchored:
                     acc = max(acc, (datetime.now() - p.now()).total_seconds())
             else:
                 acc += el * p.speed
@@ -765,6 +795,12 @@ class Manager:
             self.protocols, self.seed_showcase = False, False
             log.info(_tr('SaaS 模式：不启动工厂和协议服务'))
             return
+        if os.environ.get('VF_DEVIO', '1') != '0':
+            try:                                  # 6.0 设备接入：现场连接（默认只读；没有配置时什么也不做）
+                from . import devio
+                await devio.site().start()
+            except Exception:                     # noqa: BLE001
+                log.exception('devio site start failed')
         if self.protocols:
             self.opcua = OpcUaHub(self.args.opcua)
             await self.opcua.start()
@@ -954,6 +990,7 @@ def build_app(mgr: Manager) -> FastAPI:
     from .teach import guard as teach_guard      # 教师/学生角色的访问范围（学生只能进自己的沙箱）
     from .teach.myplants import own_context      # 客户端"我的工厂"（学生自己的本机工厂）
 
+    from . import plugins as _plugins             # 6.0 扩展包自己验证的接口（实训版续期，见 vfactory/plugins.py）
     from .tenancy import policy as tenant_policy   # 5.0 单位隔离、SaaS 不跑工厂（vfactory/tenancy/policy.py）
 
     @app.middleware('http')
@@ -961,7 +998,7 @@ def build_app(mgr: Manager) -> FastAPI:
         path = request.url.path
         u = None
         # /api/ops/…：平台运维后台，自己的账号和 Cookie 会话（tenancy/ops.py），不走单位账号的令牌
-        if path.startswith('/api/') and path not in OPEN and not path.startswith(OPEN_PREFIXES) and not path.startswith('/api/ops/'):
+        if path.startswith('/api/') and path not in OPEN and path not in _plugins.OPEN and not path.startswith(OPEN_PREFIXES) and not path.startswith('/api/ops/'):
             tok = request.headers.get('authorization', '').removeprefix('Bearer ').strip() or request.query_params.get('token', '')
             u, why = store.check_token(tok, request.client.host if request.client else '')
             if not u:
@@ -1045,10 +1082,13 @@ def build_app(mgr: Manager) -> FastAPI:
     report_export.register(app, mgr)             # 设计：方案报告 Word/PPT 导出、SOP 漫游
     from . import testing
     testing.register(app, mgr)                   # 联调：测试剧本、报文监视
+    from .devio import adapter as devio_adapter; devio_adapter.register(app, mgr)   # 6.0 设备适配器拨入 /api/adapter/v1（SDAP v1）
+    from .devio import api as devio_api; devio_api.register(app, mgr)               # 6.0 设备接入：连接、点表、报文、写许可、一键停写、审计
     from .plc import api as plc_api; plc_api.register(app, mgr)   # PLC：程序、编译下载、在线监视、外接 PLC、HMI
     from .control import api as control_api; control_api.register(app, mgr)   # 控制层：控制单元定义、I/O、强制、面板、故障、统计、场景库
     from . import delivery; delivery.register(app, mgr)   # 5.0 标准交付包（点表 / DXF / GLB / README）、原始现场模式、动作级信号
     from . import tenancy; tenancy.register(app, mgr)     # 5.0 单位、席位、授权、运维后台 /api/ops、单位管理 /api/org、进度上报、AI 代理
+    from . import plugins; plugins.register(app, mgr)     # 6.0 扩展包（实训版 simfactory_pro 等）：路由 + GET /api/ext
 
     @app.get('/api/plants')
     async def plants(request: Request):

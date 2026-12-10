@@ -48,6 +48,8 @@
       <el-tab-pane :label="$t('common.teacherConsole')" name="console"><div class="tp-box"><TeacherConsole /></div></el-tab-pane>
       <el-tab-pane :label="$t('common.classesRosters')" name="classes"><div class="tp-box"><ClassManager /></div></el-tab-pane>
       <el-tab-pane :label="$t('teach.individualAssignments')" name="publish"><div class="tp-box narrow pad"><PublishWizard @done="tab = 'console'" @cancel="tab = 'console'" /></div></el-tab-pane>
+      <!-- 6.0 add-on tabs (Training Edition: classroom benches — who is on which real bench, queue, write permits, stop all writes) -->
+      <AddonSlot v-if="!saasServer()" name="teach.tabs" :tab="tab" />
     </el-tabs>
     </template>
   </div>
@@ -64,6 +66,8 @@ import { handleTeachOpen, isStudent } from '../editor/shell/teach';
 import { desk, get, post, saasServer } from '../api';
 import PasswordDialog from '../components/PasswordDialog.vue';
 import ClientLink from '../components/ClientLink.vue';
+import AddonSlot from '../addons/AddonSlot.vue';
+import { slotItems } from '../addons';
 
 const TaskPanel = defineAsyncComponent(() => import('../panels/teach/TaskPanel.vue'));
 const PackageOpen = defineAsyncComponent(() => import('../panels/teach/PackageOpen.vue'));
@@ -78,7 +82,8 @@ const CourseEditor = defineAsyncComponent(() => import('../panels/teach/CourseEd
 const learner = isStudent() || desk.mode === 'standalone';
 const route = useRoute();
 const area = computed(() => (route.path === '/courses' ? 'courses' : 'teach'));
-const tab = ref(learner ? 'task' : (['console', 'classes', 'publish'].includes(String(route.query.tab)) ? String(route.query.tab) : 'console'));
+const TABS = ['console', 'classes', 'publish', ...slotItems('teach.tabs').map((t) => t.key)];
+const tab = ref(learner ? 'task' : (TABS.includes(String(route.query.tab)) ? String(route.query.tab) : 'console'));
 const stop = handleTeachOpen(() => '');
 watch(() => teachBus.review?.n, () => { if (teachBus.review) tab.value = 'console'; });   // Click a score in the gradebook → return to review in the console
 

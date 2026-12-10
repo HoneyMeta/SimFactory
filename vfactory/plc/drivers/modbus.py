@@ -89,14 +89,7 @@ class ModbusServerDriver:
         if n != self.clients:
             self.clients = n
             self.ext.status['peer'] = _tr('{n} 个客户端', n=n)
-        if n:
-            rt = self.ctx.get('rt')
-            if rt is not None and self.ext.cfg.get('realtime', True) and rt.plant.speed > 1:
-                rt.plant.speed = 1.0
-                try:
-                    rt.plant.log(self.ctx.get('bid', 'PLC'), 'info', _tr('外接 PLC 已连接：实时模式，仿真速度限制为 1×'))
-                except Exception:
-                    pass
+        self.ext.realtime_lock(self.ctx, n > 0)            # 有客户端连入 → 实时锁；都断开 → 放开
 
     async def start(self):
         import asyncio
@@ -181,8 +174,8 @@ class ModbusClientDriver(PollingDriver):
 
     async def exchange(self):
         c, ext, u = self.client, self.ext, self.unit
-        # 写传感器：按区合并
-        for area, start, n in _spans(self.writes):
+        # 写传感器：按区合并（监视模式不写）
+        for area, start, n in (_spans(self.writes) if not ext.monitor else []):
             if area == 'CO':
                 vals = [False] * n
                 for name, t, ar, a in self.writes:

@@ -40,3 +40,6 @@ desktop/npmi.log
 .idea/
 .DS_Store
 Thumbs.db
+
+# 6.0 add-on web sources copied in for a Training Edition build (they live in the Training Edition repository)
+web/src/addons/*/

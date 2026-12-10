@@ -55,10 +55,16 @@
           </div>
         </el-popover>
       </el-button-group>
-      <el-select v-model="speed" size="small" class="ed-speed" data-tour="wb-speed" :disabled="!canEdit()" @change="setSpeed">
+      <el-select v-model="speed" size="small" class="ed-speed" data-tour="wb-speed" :disabled="!canEdit() || !!ed.runtime?.devio?.locked" @change="setSpeed">
         <el-option :value="0" :label="$t('simClock.realtime')" :title="$t('simClock.realtimeTip')" data-test="speed-realtime" />
         <el-option v-for="v in SPEEDS" :key="v" :value="v" :label="v === 3600 ? $t('workbench.max3600') : v + '×'" />
       </el-select>
+      <!-- 6.0 device access: real-time lock while real equipment is online; one-click stop of all writes to real equipment -->
+      <template v-if="ed.runtime?.devio">
+        <el-tooltip :content="(ed.runtime.devio.locked ? $t('devio.lockedTip') + ' ' : '') + $t('devio.devChipTip', [ed.runtime.devio.online, ed.runtime.devio.conns, ed.runtime.devio.permits])">
+          <a class="ed-devchip" :class="{ estop: ed.runtime.devio.estop, locked: ed.runtime.devio.locked }" data-k="wb-dev" @click="router.push(`/p/${pid}/devices`)"><el-icon v-if="ed.runtime.devio.locked" data-k="wb-lock"><Lock /></el-icon>{{ $t('devio.devChip', [ed.runtime.devio.online, ed.runtime.devio.conns]) }}</a></el-tooltip>
+        <el-button size="small" type="danger" class="ed-stopw" data-k="wb-stop-writes" :title="$t('devio.stopWritesTip')" @click="stopWrites"><el-icon><SwitchButton /></el-icon>{{ $t('devio.stopWrites') }}</el-button>
+      </template>
       <el-tooltip v-if="running && actual && actual < speed * 0.8" :content="$t('workbench.largeModelsOrSlowerComputers')">
         <span class="ed-actual">{{ $t('workbench.actual0', [actual >= 10 ? Math.round(actual) : actual.toFixed(1)]) }}</span></el-tooltip>
       <div class="ed-clock" :title="$t('workbench.simulationTimeNotTheCurrent')"><b class="mono"><small class="ed-simlbl">{{ ed.replay ? $t('common.replay') : $t('workbench.simulation') }}</small>{{ ed.replay?.time || ed.runtime?.time || '--' }}</b>
@@ -283,6 +289,11 @@ const vs = viewState;
 const alarms = computed(() => (vs.value?.stations || []).filter((s: any) => s.alarm).length);
 const speed = ref(10), busyCtl = ref(false), forkOpen = ref(false), deliveryRef = ref<any>(null);
 const rt = reactive({ hours: 4, at: '', id: '', state: 'Stopped' });
+// 6.0: stop all writes to real equipment of this factory (any signed-in user; outputs go to their safe values)
+async function stopWrites() {
+  const r = await post(`/api/p/${encodeURIComponent(pid.value)}/devio/stop`, { reason: $t('devio.stopAllReason') });
+  ElMessage.warning($t('devio.stoppedN', [(r.stopped || []).length]));
+}
 
 // ---------- Shell: workspaces, activity bar, sidebars, floating windows ----------
 // Activity bar: shared panels stay at the top in fixed positions across workspaces; workspace-specific panels go below the divider. Floating copies have no separate icon (use "Pop Out" in the sidebar header).

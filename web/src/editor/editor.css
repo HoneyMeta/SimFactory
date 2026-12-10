@@ -734,3 +734,15 @@ html.compact .ed-status .muted.click:last-child { overflow: hidden; text-overflo
   .dt .grid2 .f > label { width: 72px; }
   .dt .f > label { width: 72px; }
 }
+
+/* 6.0 real-type blocks (device / real station / shadow / handoff): real / twin / offline badge on the graph card */
+.bn .bn-dev { position: absolute; top: -9px; right: 10px; font-size: 10px; line-height: 16px; padding: 0 7px; border-radius: 8px; color: #fff; background: #9ca3af; z-index: 2; }
+.bn .bn-dev.dm-real, .bn .bn-dev.dm-shadow { background: #16a34a; }
+.bn .bn-dev.dm-twin, .bn .bn-dev.dm-virtual { background: #2563eb; }
+.bn .bn-dev.dm-hold, .bn .bn-dev.dm-stop { background: #d97706; }
+/* 6.0 device access in the workbench top bar */
+.ed-devlock { font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--el-color-warning-light-8); color: var(--el-color-warning-dark-2); white-space: nowrap; }
+.ed-devchip { font-size: 12px; cursor: pointer; color: var(--el-color-success); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 10px; }
+.ed-devchip.locked { background: var(--el-color-warning-light-8); }
+.ed-devchip.estop { color: var(--el-color-danger); font-weight: 600; }
+.ed-stopw { margin-left: 2px; }

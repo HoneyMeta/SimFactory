@@ -51,14 +51,15 @@ From `requirements.txt`; the teaching MES additionally needs `tools/client/mes-r
 | Uvicorn (`uvicorn[standard]`, with websockets, httptools, watchfiles) | ASGI server, WebSocket | BSD-3-Clause (websockets BSD-3-Clause, httptools MIT, watchfiles MIT) |
 | NumPy | numerics (statistics, experiments, optimisation) | BSD-3-Clause; the wheels bundle OpenBLAS (BSD-3-Clause) and the GCC runtime (GPL-3.0 with the GCC Runtime Library Exception) |
 | PyYAML | plant and template files | MIT |
-| asyncua (opcua-asyncio) | OPC UA server, external-PLC OPC UA driver, protocol checks | LGPL-3.0-or-later |
-| pymodbus | Modbus TCP servers and clients | BSD-3-Clause |
-| amqtt | embedded MQTT broker and MQTT client | MIT |
+| asyncua (opcua-asyncio) | OPC UA server, external-PLC OPC UA driver, device-access OPC UA driver, protocol checks | LGPL-3.0-or-later |
+| pymodbus | Modbus TCP servers and clients, device-access Modbus TCP / RTU drivers | BSD-3-Clause |
+| amqtt | embedded MQTT broker and MQTT client, device-access MQTT driver | MIT |
 | openpyxl | Excel import/export (point tables, rosters, reports) | MIT |
 | python-docx | Word reports | MIT |
 | python-pptx | PowerPoint reports | MIT |
 | Pillow | server-side charts and images | MIT-CMU (HPND) |
 | cryptography | Ed25519 signatures for licence files and course packages | Apache-2.0 OR BSD-3-Clause |
+| pySerial | device-access Modbus RTU and serial-text drivers | BSD-3-Clause |
 | SQLAlchemy (teaching MES only) | database access of `vfmes/` | MIT |
 
 asyncua is used unmodified as a separately installed library, as the LGPL permits. If you distribute SimFactory,
@@ -88,6 +89,25 @@ From `web/package.json`; bundled into `web/dist` by the build.
 
 Build tools (not part of the shipped UI): Vite (MIT), @vitejs/plugin-vue (MIT), TypeScript (Apache-2.0), vue-tsc
 (MIT).
+
+Test-only dependencies (`requirements-dev.txt`, not distributed with SimFactory): python-snap7 (MIT) and pymcprotocol
+(MIT), used as independent clients to cross-check the S7 and SLMP implementations.
+
+## Device adapter SDKs (`sdk/adapter/`)
+
+The adapter SDKs and examples are SimFactory's own code under Apache-2.0 (`sdk/adapter/LICENSE`), so adapters built
+with them may be closed source; see also [ADDITIONAL-PERMISSION.md](ADDITIONAL-PERMISSION.md). Their dependencies:
+
+| SDK | Depends on | License |
+|---|---|---|
+| Python | standard library; `websockets` for the WebSocket transport (optional extra `ws`) | BSD-3-Clause |
+| Node.js | none (Node.js 18 or later) | — |
+| C# (.NET Standard 2.0) | System.Text.Json 8.0 | MIT |
+| C++ | standard library and threads only | — |
+
+The templates under `sdk/adapter/templates/` (EtherNet/IP, FANUC FOCAS and others) contain no vendor code. A vendor
+SDK or DLL that an adapter loads is licensed by its vendor and is not part of SimFactory; check its terms before you
+distribute an adapter with it.
 
 ## Files bundled in this repository
 

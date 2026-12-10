@@ -164,7 +164,8 @@ def plant_cfg(s, title=''):
 # ---------------- 运行中的控制单元 ----------------
 def cells(rt):
     """工厂里的控制单元块（Station 对象）列表。"""
-    return [st for st in list(rt.plant.stations.values()) if st.cfg.get('type') == 'cell' or st.kind == 'cell']
+    return [st for st in list(rt.plant.stations.values()) if st.cfg.get('type') == 'cell' or st.kind == 'cell'
+            or (getattr(st, 'kind', '') == 'device' and getattr(st, 'twin', None) is not None)]     # 6.0 实体设备块（带虚拟替身）
 
 
 def cell(rt, bid=None):
@@ -240,6 +241,11 @@ def plc_info(rt, bid=None):
 def io_values(rt, bid=None):
     """当前 I/O：{name: value}（输入 + 输出）。"""
     st = cell(rt, bid)
+    if st is not None and getattr(st, 'kind', '') == 'device':         # 实体 / 替身都写在 IO/<点名> 上
+        try:
+            return {n: st.tags['IO/' + n].value for n in st.points if 'IO/' + n in st.tags}
+        except Exception:
+            return {}
     sim = _sim(st) if st else None
     if sim is None:
         return {}
@@ -353,7 +359,7 @@ def plc_id_of_cfg(cfg):
     """工厂模型（还没建厂）里第一个控制单元的 PLC 块编号（信号线另一头的 plc 块）；没有返回 None。"""
     blocks = {b.get('id'): b for b in (cfg or {}).get('blocks') or []}
     for b in blocks.values():
-        if b.get('type') != 'cell':
+        if b.get('type') not in ('cell', 'device'):
             continue
         for l in (cfg or {}).get('links') or []:
             if l.get('kind') == 'signal' and b['id'] in (l.get('from'), l.get('to')):

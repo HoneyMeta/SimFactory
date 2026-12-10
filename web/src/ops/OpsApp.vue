@@ -180,10 +180,12 @@
           <el-form-item :label="$t('opsApp.featurePackage')">
             <el-checkbox v-model="of.features.plc">{{ $t('common.plcLab') }}</el-checkbox><el-checkbox v-model="of.features.ai">{{ $t('opsApp.aiTutorAssistant') }}</el-checkbox><el-checkbox v-model="of.features.client">{{ $t('common.desktopClient') }}</el-checkbox>
           </el-form-item>
+          <AddonSlot name="ops.org.features" :features="of.features" />
           <el-form-item :label="$t('opsApp.coursePackage')"><el-input v-model="of.courses" :placeholder="$t('opsApp.allAllCoursesOrComma')" /></el-form-item>
         </template>
         <el-form-item v-if="!of.edit" :label="$t('opsApp.orgAdmin')"><el-input v-model="of.admin_username" :placeholder="$t('opsApp.usernameEGZzuAdmin')" data-k="ops-org-admin" style="width:45%" />
           <el-input v-model="of.admin_name" :placeholder="$t('common.name2')" style="width:45%;margin-left:4%" /></el-form-item>
+        <AddonSlot v-if="of.edit" name="ops.org" :org="of" :ops="ops" />
         <el-form-item :label="$t('opsApp.contactNotes')"><el-input v-model="of.contact" :placeholder="$t('opsApp.contact')" style="width:45%" /><el-input v-model="of.notes" :placeholder="$t('opsApp.notes')" style="width:45%;margin-left:4%" /></el-form-item>
       </el-form>
       <template #footer><el-button type="primary" data-k="ops-org-save" @click="run(saveOrg, $event)">{{ of.edit ? $t('common.save') : $t('opsApp.createAccount') }}</el-button></template>
@@ -201,6 +203,7 @@
 
 <script setup lang="ts">
 import LangSwitch from '../components/LangSwitch.vue';
+import AddonSlot from '../addons/AddonSlot.vue';
 import { $t } from '../i18n';
 /** Button action: api already shows errors (including cancellation); do not rethrow as a page script error. */
 const run = (fn: (...a: any[]) => any, ...a: any[]) => Promise.resolve().then(() => fn(...a)).catch(() => null);
@@ -299,7 +302,7 @@ function openOrg(row?: any) {
   const f = row?.features || { courses: 'all', plc: true, ai: true, client: true };
   Object.assign(of, { edit: !!row, trial: false, id: '', name: '', kind: 'school', plan: '', contract_no: '', start_date: '', expires: '', seats_teachers: 10,
     seats_students: 200, ai_quota: 1000000, admin_username: '', admin_name: '', contact: '', notes: '' }, row ? { ...row } : {},
-  { features: { plc: !!f.plc, ai: !!f.ai, client: !!f.client }, courses: Array.isArray(f.courses) ? f.courses.join(',') : (f.courses || 'all'), _orig: row });
+  { features: { ...Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'courses')), plc: !!f.plc, ai: !!f.ai, client: !!f.client }, courses: Array.isArray(f.courses) ? f.courses.join(',') : (f.courses || 'all'), _orig: row });
   orgOpen.value = true;
 }
 function openTrial() { openOrg(); of.trial = true; }

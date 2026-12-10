@@ -39,15 +39,17 @@ MODES = {'freeze': '数据冻结', 'bad': '坏质量', 'disconnect': '断开', '
          'stuck': '卡死在某值', 'drift': '漂移'}
 SUPPORTED = {'opcua': ['freeze', 'bad', 'disconnect', 'stuck', 'drift', 'drop'],
              'modbus': ['freeze', 'bad', 'disconnect', 'latency', 'jitter', 'drop', 'stuck', 'drift'],
-             'mqtt': ['freeze', 'bad', 'disconnect', 'latency', 'jitter', 'drop', 'stuck', 'drift']}
-PROTO_CN = {'opcua': 'OPC UA', 'modbus': 'Modbus', 'mqtt': 'MQTT'}
+             'mqtt': ['freeze', 'bad', 'disconnect', 'latency', 'jitter', 'drop', 'stuck', 'drift'],
+             'devio': ['freeze', 'bad', 'disconnect', 'stuck', 'drift', 'drop']}       # 6.0 南向：实体设备读进来的值（只改仿真侧看到的，从不写设备）
+PROTO_CN = {'opcua': 'OPC UA', 'modbus': 'Modbus', 'mqtt': 'MQTT', 'devio': '设备接入'}
 MODE_HELP = {
     'freeze': '连接正常，值停在故障开始时',
-    'bad': 'OPC UA 质量位 Bad、MQTT quality=bad（只发一次）、Modbus 返回异常码 04',
-    'disconnect': 'Modbus 关端口（设备级：该从站返回 0B）；MQTT 停发并踢掉本厂订阅者；OPC UA 关闭访问本厂节点的会话',
+    'bad': 'OPC UA 质量位 Bad、MQTT quality=bad（只发一次）、Modbus 返回异常码 04；设备接入：点质量坏，仿真侧保持最后的好值',
+    'disconnect': 'Modbus 关端口（设备级：该从站返回 0B）；MQTT 停发并踢掉本厂订阅者；OPC UA 关闭访问本厂节点的会话；'
+                  '设备接入：仿真侧当作断线（设备块切替身或保持最后值），实体设备写安全值',
     'latency': 'MQTT 发布 / Modbus 应答推迟固定秒数',
     'jitter': 'MQTT 发布 / Modbus 应答随机推迟 0–N 秒',
-    'drop': '按百分比丢掉报文、数值更新或应答',
+    'drop': '按百分比丢掉报文、数值更新或应答（设备接入：按百分比丢掉读到的新值，保持上一个）',
     'stuck': '值固定为给定值（空 = 故障开始时的值），质量仍为好',
     'drift': '数值每分钟（仿真时间）偏移给定量，质量仍为好',
 }
@@ -318,7 +320,7 @@ def set_fault(rt, proto, mode, latency=5.0, minutes=0.0, station=None, tag=None,
     """新增（或替换同一对象上的）故障规则；mode 为空 = 恢复该对象。返回规则或 None。"""
     p = rt.plant
     if proto not in SUPPORTED:
-        raise ValueError(_tr('协议只能是 opcua / modbus / mqtt'))
+        raise ValueError(_tr('协议只能是 opcua / modbus / mqtt / devio'))
     station = (station or '').strip() or None
     tag = (tag or '').strip() or None
     if tag and not station:
@@ -524,8 +526,12 @@ def clients(mgr, rt):
     return out
 
 
+REAL_KINDS = ('device', 'real_station', 'shadow', 'handoff')
+
+
 class Recorder:
-    """录制：每 2 秒（仿真时间）把变化的点位值写进 gz 文件；回放：暂停仿真，把录下的值按时间顺序写回点位，三种协议照常发布。"""
+    """录制：每 2 秒（仿真时间）把变化的点位值写进 gz 文件；实体类块（实体设备 / 工位 / 镜像 / 交接口）每一拍都录，实体信号可能很短。
+    回放：暂停仿真（暂停时实体连接自动写安全值，回放不驱动实体设备），把录下的值按时间顺序写回点位，三种协议照常发布。"""
 
     def __init__(self, rt):
         self.rt = rt
@@ -545,7 +551,8 @@ class Recorder:
         name = f"{self.rt.pid}-{p.now():%Y%m%d-%H%M%S}.jsonl.gz"
         self.path = os.path.join(REC_DIR, name)
         self.file = gzip.open(self.path, 'wt', encoding='utf-8')
-        self.file.write(json.dumps({'meta': {'plant': self.rt.pid, 'name': p.name, 'start': p.clock_str(), 't0': p.t}}, ensure_ascii=False) + '\n')
+        real = [st.id for st in p.stations.values() if getattr(st, 'kind', '') in REAL_KINDS]
+        self.file.write(json.dumps({'meta': {'plant': self.rt.pid, 'name': p.name, 'start': p.clock_str(), 't0': p.t, 'real': real}}, ensure_ascii=False) + '\n')
         self.last, self.n, self.t_start = {}, 0, p.t
         p.step_hooks.append(self.tick)
         p.log('SIGNAL', 'record', _tr('开始录制 {name}', name=name))
@@ -553,10 +560,11 @@ class Recorder:
 
     def tick(self):
         p = self.rt.plant
-        if int(p.t) % 2:
-            return
+        full = not int(p.t) % 2
         ch = []
         for st in p.stations.values():
+            if not full and getattr(st, 'kind', '') not in REAL_KINDS:
+                continue
             for k, tg in st.tags.items():
                 key = f'{st.id}/{k}'
                 v = tg.value

@@ -5,6 +5,8 @@ programming on simulated machines, troubleshooting, production-line operation an
 Teachers and students use the same web UI (or the desktop client); students see a reduced interface with the
 teaching workspace and the panels their lesson needs.
 
+See also: classroom benches with real equipment (Training Edition) in
+[device-access.md](device-access.md#classroom-benches-training-edition).
 
 ## Roles and pages
 

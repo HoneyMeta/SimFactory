@@ -37,6 +37,8 @@ class Tag:
     mqtt: bool = True
     history: deque = field(default_factory=lambda: deque(maxlen=600))
     event: bool = False            # 5.0 动作级信号：协议层按事件（精确时间戳）发，不靠轮询比对，见 vfactory/actions.py
+    quality: str = 'good'          # 6.0 实体点的质量：good / uncertain / bad / stale / sim（虚拟替身给的值）；北向协议照实反映
+    ts: float | None = None        # 6.0 实体点的设备时间戳（墙钟秒），没有时为 None
 
 
 # 统计口径：每一步把设备归到一个时间类别（专业仿真软件的"时间构成"）
@@ -662,7 +664,18 @@ class Plant:
                     'scrap_rate': round(self.kpi['scrap'] / max(1, self.kpi['castings']), 4),
                     'buffers': {k: len(b) for k, b in self.buffers.items()}},
             'stations': [s.snapshot() for s in self.stations.values()],
+            'devio': _devio_brief(self),
         }
+
+
+def _devio_brief(plant):
+    """6.0 设备接入：界面顶栏用的一行状态（实时锁、用到几条连接、写许可、已停写）；没有接入层或没用到连接时为 None。"""
+    try:
+        from . import devio
+        pio = devio.of(plant)
+        return pio.brief() if pio is not None else None
+    except Exception:                                # noqa: BLE001
+        return None
 
 
 # Station 默认：没有需要画历史曲线的点位；子类覆盖

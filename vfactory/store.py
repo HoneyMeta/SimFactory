@@ -255,8 +255,9 @@ def check_token(tok: str, ip: str = '', mark: bool = True):
 
 # ---------------------------------------------------------------- API 令牌：范围、工厂、有效期、IP 白名单
 TOKEN_COLS = (('scope', 'text'), ('plants', 'text'), ('expires', 'text'), ('ips', 'text'), ('uses', 'integer default 0'), ('last_ip', 'text'))
-SCOPES = {'read': '只读', 'write': '读 + 写点位', 'control': '读写 + 仿真控制/故障/剧本', 'admin': '等同创建者'}
-SCOPE_LEVEL = {'read': 0, 'write': 1, 'control': 2, 'admin': 3}
+SCOPES = {'read': '只读', 'write': '读 + 写点位', 'control': '读写 + 仿真控制/故障/剧本', 'admin': '等同创建者',
+          'adapter': '设备适配器（只能拨入 /api/adapter/v1）'}
+SCOPE_LEVEL = {'read': 0, 'write': 1, 'control': 2, 'admin': 3, 'adapter': 2}
 _used: dict = {}
 
 
@@ -318,6 +319,8 @@ def token_deny(u, method, path):
     sc = t.get('scope')
     if not sc or sc == 'admin':
         return ''
+    if sc == 'adapter':                                  # 6.0：适配器令牌只能拨入适配器接口（WebSocket，见 devio/adapter.py）
+        return '' if path == '/api/adapter/v1' else _tr('适配器令牌只能用于设备适配器拨入（/api/adapter/v1）')
     if path.startswith('/api/admin/') or path.startswith('/api/tokens') or path.startswith('/api/settings/') or path == '/api/me/password':
         return _tr('令牌范围「{v}」不能管理账号、令牌和全局设置', v=SCOPES[sc])
     if method in ('GET', 'HEAD', 'OPTIONS'):

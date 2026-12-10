@@ -1,5 +1,89 @@
 # Changelog
 
+## 6.0.0 (2026-12-09)
+
+### Device access and hybrid lines
+
+SimFactory can now talk to real equipment: read and write points of PLCs, controllers and devices, mix real and virtual
+stations in one line, and let customers connect protocols that are not built in. Everything in this release was
+verified against protocol simulators and a virtual training bench only, **not on real equipment**. SimFactory is
+not a safety system: hardware E-stops and interlocks must stay wired independently. See
+[docs/device-access.md](docs/device-access.md), [docs/safety.md](docs/safety.md) and
+[docs/首次真机联调清单.md](docs/首次真机联调清单.md) (first connection to a real device, checklist).
+
+- **Connections and points.** A site keeps connections to devices (**Device access** page, `/devices`). A connection
+  uses a built-in driver or a device template (`templates/devices/*.yaml`: channels, point table, defaults). Points have
+  data type, scaling, deadband, quality (`good`, `uncertain`, `bad`, `stale`, `sim`) and timestamps. Point tables can be
+  edited in the UI, exported and imported as Excel, and picked from an OPC UA server by browsing. Test-connect reads
+  every point once and writes nothing.
+- **Built-in drivers:** Siemens S7 (PUT/GET), Modbus TCP and RTU, OPC UA, MQTT, Mitsubishi SLMP (MC 3E binary), Omron FINS
+  (TCP and UDP), HTTP/JSON and serial text. The driver settings form is generated from each driver's schema.
+- **Device adapters (SDAP v1).** Devices that need a vendor SDK, a DLL or a private protocol are connected through an
+  adapter: a small separate program that speaks JSON over stdio (started by SimFactory) or WebSocket
+  (`/api/adapter/v1`, dials in with an API token of the new scope `adapter`). SDKs for Python, Node.js, C# and C++
+  (Apache-2.0) and examples are in `sdk/adapter/`; skeletons for EtherNet/IP, FANUC FOCAS and others contain no vendor
+  code and are unverified. `python -m vfactory devio conformance` checks an adapter against the protocol. The adapter
+  boundary is covered by an additional permission to the AGPL ([ADDITIONAL-PERMISSION.md](ADDITIONAL-PERMISSION.md)).
+  Specification: [docs/adapter-protocol.md](docs/adapter-protocol.md).
+- **Edge agent.** `python -m vfactory edge` runs the built-in drivers on a workshop PC and dials out to the server as an
+  adapter, for devices the server cannot reach directly.
+- **Hybrid lines.** Four new blocks: `device` (a real device in the flow, with a virtual stand-in that takes over when
+  the device is offline), `shadow` (mirrors a real station's counters into the virtual line), `real_station` (a real
+  station in a virtual line, with a part handshake) and `handoff` (passes parts between virtual and real segments).
+  An external PLC can now be any device-access connection (`protocol: devio`), also in read-only monitor mode, which
+  mirrors the real controller's outputs into the virtual line and builds a real-vs-virtual deviation table; short
+  pulses are stretched so they are not lost between polls. The soft PLC can serve its I/O as an S7 server (classic
+  S7comm, absolute addressing), so HMI and SCADA software can connect to the virtual line over S7.
+- **Real-time lock.** While real equipment is connected to a plant, the plant runs at 1× and cannot be sped up; after a
+  pause it does not catch up. The workbench shows the lock and the number of devices online.
+- **Editions.** Three features of this release belong to **SimFactory Training Edition** (智能仿真工厂 实训版),
+  HoneyMeta's commercial add-on for vocational training, activated with a HoneyMeta Cloud account: the virtual training
+  bench (`python -m vfactory bench`: a zero-hardware protocol simulator of a training bench with a physical model and a
+  panel page), classroom benches (below) and the wiring check. The core has extension points for add-ons
+  (`vfactory/plugins.py`, `GET /api/ext`, web slots in `web/src/addons/`); without an add-on these features are simply
+  absent. The open test suite uses a device test rig (`tests/devrig.py`: protocol ports and a point memory, no physics).
+- **Safety.** Connections are read-only by default. Writing needs a write permit (who, which points, how long), granted
+  by a teacher, engineer or administrator and bound to the PLC program it was granted for; it lapses when the program
+  changes or the connection reconnects. Limits, rate limits, interlocks, a watchdog, safe values on connect, pause or stop,
+  an address allow-list (`VF_DEVIO_ALLOW`), an audit log of every write and permit, and **Stop all writes** (workbench,
+  plant device page, teaching board; any logged-in user may press it).
+- **Teaching (Training Edition).** Classroom benches: a bench table, assignment of students to benches, a queue, time limits, and a
+  teacher board. A task can require real equipment (`requires: {template, gate, pass}`); with `gate: virtual_pass` a
+  student goes to the real bench only after the same program passed on the virtual stand-in. Students without a free
+  bench work on the stand-in. Submissions record whether they ran on real or virtual equipment. A wiring check walks
+  through the points and reports swapped or dead wires.
+- **Diagnosis.** Packet trace per connection (decoded text, CSV and pcap export for S7, Modbus, FINS, SLMP; raw bytes for
+  other protocols), connection log, and southbound fault injection (freeze, bad quality, disconnect, stuck, drift,
+  dropped writes) in the signal centre.
+- **Reports and recordings.** Run reports have an optional **Real vs. virtual** section (devices, deviation statistics
+  per point). Recordings include the values of real points, and replay never writes to equipment.
+- **API.** `/api/devio/...` (drivers, templates, adapters, connections, test, browse, point tables, trace) and
+  `/api/p/<plant>/devio/...` (status, permit, stop, audit, faults, trace, wiring). The licence file has a new feature
+  `devio`.
+- **Web UI.** New pages **Device access** (site) and **Devices** (per plant), a device tab in the live panel, a device
+  badge on flow blocks, the real-time lock and **Stop all writes** in the workbench top bar, the external PLC panel
+  with connection picker, monitor switch, deviation table and S7 server card, source and quality columns in the PLC I/O
+  table, and the training-bench board in Teaching.
+
+### Changed
+
+- An external PLC now puts the plant under the real-time lock while it is connected (no speed change, no catching up
+  after a pause).
+- `PUT /api/p/<plant>/cells/<cell>/plc/external` is limited to teachers, engineers and administrators and checks the
+  address allow-list.
+- Points from real devices carry their quality into the plant: the OPC UA server reports it as the status code
+  (`Good`, `Uncertain`, `Bad`), and MQTT messages carry it in `quality`.
+- `GET /api/teach/my` and `/api/teach/my/courses` include each task's `requires`.
+
+### Notes
+
+- New checks: `devio_core`, `devio_drivers`, `devio_safety`, `devio_fault_trace`, `devio_api`, `faces_cross`,
+  `bench_check`, `adapter_conformance`, `edge_agent`, `plc_s7server`, `hybrid_ab`, `hybrid_c`, `hybrid_d`,
+  `teach_bench`, and the end-to-end demo `tests/e2e_hybrid_demo.py`; browser walk-through `tests/devio_ui.py`.
+- Known limitation: in monitor mode, sensors that depend on the part flow (part present, photo-eyes) are not in step
+  between the real and the virtual part flow (0.5–1 s); actuator feedback such as cylinder end positions follows within
+  100 ms.
+
 ## 5.3.0 (2026-12-08)
 
 ### Reset and the simulation clock

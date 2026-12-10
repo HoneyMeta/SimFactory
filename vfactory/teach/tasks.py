@@ -22,18 +22,23 @@ from . import scenes
 class CellTask:
     kind = 'cell'
 
-    def __init__(self, scene, lesson=None):
+    def __init__(self, scene, lesson=None, requires=None):
         self.scene = scene
         self.lesson = lesson
         self.id = scene['id']
         self.name = (lesson or {}).get('title') or scenes.name_of(scene)
+        r = requires or (lesson or {}).get('requires')
+        self.requires = dict(r) if isinstance(r, dict) and r.get('template') else None
 
     def plant_cfg(self, title=''):
-        return scenes.plant_cfg(self.scene, title)
+        cfg = scenes.plant_cfg(self.scene, title)
+        if self.requires:
+            cfg = to_device(cfg, self.requires, self.id)
+        return cfg
 
     def public(self, hints=True):
         d = scenes.public_scene(self.scene, hints)
-        d.update(kind='cell', kind_cn=_tr('PLC 控制'), brief_md=self.plc_note() + d.get('task_md', ''), plc=self.plc_id())
+        d.update(kind='cell', kind_cn=_tr('PLC 控制'), brief_md=self.plc_note() + d.get('task_md', ''), plc=self.plc_id(), requires=self.requires)
         return d
 
     def plc_id(self):
@@ -89,6 +94,22 @@ class CellTask:
 
     def reference(self):
         return scenes.reference_of(self.scene)
+
+
+def to_device(cfg, req, twin_scene):
+    """6.0 要实体设备的 PLC 课：场景里的控制单元换成"实体设备"块（模板 req.template，工位 auto：分到工位用实体，
+    没分到用虚拟替身 = 原来的场景单元，点名相同，学生的程序不用改）。只留设备块、PLC 块和信号线。"""
+    cfg = copy.deepcopy(cfg)
+    blocks = cfg.get('blocks') or []
+    cell = next((b for b in blocks if b.get('type') == 'cell'), None)
+    if cell is None:
+        return cfg
+    cell['type'] = 'device'
+    cell['params'] = {'template': req['template'], 'slot': 'auto', 'fallback': 'twin', 'twin': twin_scene}
+    keep = {cell['id']} | {b['id'] for b in blocks if b.get('type') == 'plc'}
+    cfg['blocks'] = [b for b in blocks if b['id'] in keep]
+    cfg['links'] = [l for l in cfg.get('links') or [] if l.get('kind') == 'signal']
+    return cfg
 
 
 def _num(v):
@@ -334,7 +355,7 @@ def task_of(a):
             s = scenes.load_scene(l['scene'])
             if not s:
                 raise HTTPException(404, _tr('场景库里没有 {scene}', scene=l['scene']))
-            return CellTask(scenes.overlay_scene(s, l), l)
+            return CellTask(scenes.overlay_scene(s, l), l, requires=a.get('requires'))
         if l.get('kind') == 'quiz':
             return QuizTask(c, l)
         if l.get('kind') == 'mes':
@@ -343,4 +364,4 @@ def task_of(a):
     s = scenes.load_scene(a.get('scene'))
     if not s:
         raise HTTPException(404, _tr('场景库里没有 {get}', get=a.get('scene')))
-    return CellTask(s)
+    return CellTask(s, requires=a.get('requires'))
