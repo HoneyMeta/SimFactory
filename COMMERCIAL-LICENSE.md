@@ -11,6 +11,11 @@ SimFactory is dual-licensed:
 Both cover the same code in this repository, including the modeling workbench, the protocol servers, the soft PLC,
 the teaching features, the AI features, the teaching MES (`vfmes/`) and the Windows desktop client.
 
+**SimFactory Training Edition** (智能仿真工厂 实训版) is a separate, closed-source add-on from HoneyMeta for vocational
+training: the virtual training bench, classroom benches (bench table, queue, teacher board, virtual-first gate) and
+the wiring check. It is not in this repository, plugs into the extension points of the open core
+(`vfactory/plugins.py`) and is activated with a HoneyMeta Cloud account. Ask us for a quote.
+
 ## When the AGPL is enough
 
 You do not need a commercial license if you can comply with the AGPL. In practice that covers, for example:

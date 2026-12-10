@@ -63,7 +63,7 @@ not a safety system: hardware E-stops and interlocks must stay wired independent
 - **Web UI.** New pages **Device access** (site) and **Devices** (per plant), a device tab in the live panel, a device
   badge on flow blocks, the real-time lock and **Stop all writes** in the workbench top bar, the external PLC panel
   with connection picker, monitor switch, deviation table and S7 server card, source and quality columns in the PLC I/O
-  table, and the training-bench board in Teaching.
+  table, and (Training Edition) the training-bench board in Teaching.
 
 ### Changed
 
@@ -78,8 +78,9 @@ not a safety system: hardware E-stops and interlocks must stay wired independent
 ### Notes
 
 - New checks: `devio_core`, `devio_drivers`, `devio_safety`, `devio_fault_trace`, `devio_api`, `faces_cross`,
-  `bench_check`, `adapter_conformance`, `edge_agent`, `plc_s7server`, `hybrid_ab`, `hybrid_c`, `hybrid_d`,
-  `teach_bench`, and the end-to-end demo `tests/e2e_hybrid_demo.py`; browser walk-through `tests/devio_ui.py`.
+  `adapter_conformance`, `edge_agent`, `plc_s7server`, and the browser walk-through `tests/devio_ui.py`, against the
+  device test rig `tests/devrig.py`. The checks of the virtual bench, the hybrid modes with bench physics, classroom
+  benches and the end-to-end demo are in the Training Edition.
 - Known limitation: in monitor mode, sensors that depend on the part flow (part present, photo-eyes) are not in step
   between the real and the virtual part flow (0.5–1 s); actuator feedback such as cylinder end positions follows within
   100 ms.

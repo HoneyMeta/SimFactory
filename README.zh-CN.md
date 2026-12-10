@@ -27,7 +27,7 @@ SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔
 每个点位都通过真实的 OPC UA、Modbus TCP、MQTT 服务对外发布，MES、SCADA、数据平台和 AI 算法可以像接真实工厂一样
 拿它来开发和测试。浏览器里的工作台可以在三维、平面图、流程图和控制/网络架构图里编辑工厂；内置的软 PLC（梯形图和
 结构化文本）和 HMI 编辑器运行控制层。课程、班级、每个学生一份的沙箱和自动评分，让它也是一套 PLC 编程和生产运营的
-实训系统。后端是 Python（FastAPI、asyncua、pymodbus、amqtt），前端是 Vue 3 + three.js。仓库自带一座示范工厂
+实训系统。6.0 起还能接实体 PLC 和设备，让实体工位和虚拟工位在同一条产线里运行。后端是 Python（FastAPI、asyncua、pymodbus、amqtt），前端是 Vue 3 + three.js。仓库自带一座示范工厂
 （虚构的球墨铸铁铸造 + 机加工厂），开箱即运行。
 
 这些数据为什么适合做测试：
@@ -167,6 +167,20 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
   一致；**原始现场模式**把点位改成集成商现场那样的名字（`S7.PLC2.DB10.DBD4`），配有标准答案，用来测 AI 辅助的点位映射。
 - 测试剧本（步骤表，经 REST、OPC UA、MQTT 断言），在界面里运行，或无界面运行并输出 JUnit，接进 CI。
 - API 令牌可设范围、限定工厂、有效期、IP 白名单；OpenAPI 文档在 `/docs` 和 `/redoc`。
+
+### 实体设备与虚实混编
+
+- **设备接入：**通过西门子 S7、Modbus TCP/RTU、OPC UA、MQTT、三菱 SLMP、欧姆龙 FINS、HTTP/JSON、串口文本读写实体
+  PLC、控制器和设备的点位；点表可来自设备模板、Excel 或 OPC UA 浏览。
+- **虚实混编：**实体设备、实体工位接进虚拟产线（`device`、`shadow`、`real_station`、`handoff` 块），设备离线时由虚拟
+  替身接管；外接 PLC 可只监视，并生成虚实偏差表；软 PLC 可作为 S7 服务端，供 HMI、SCADA 软件连接。
+- **自定义协议：**设备适配器（SDAP v1，经 stdio 或 WebSocket 收发 JSON），提供 Python、Node.js、C#、C++ SDK
+  （Apache-2.0）和一致性检查；边缘代理用于服务器直连不到的设备。
+- **安全：**默认只读；写入要有限时的写许可，并绑定当时的 PLC 程序；另有限值、联锁、看门狗、安全值、审计日志和
+  **一键停写**。硬件急停必须独立接线。以上只在协议仿真器上测过，还没有在实体设备上验证。见
+  [docs/device-access.md](docs/device-access.md)、[docs/safety.md](docs/safety.md)、
+  [docs/首次真机联调清单.md](docs/首次真机联调清单.md)。
+- 虚拟实训台、实训工位管理和接线检查属于商业版**智能仿真工厂 实训版**（面向职业技能实训），不在本仓库中。
 
 ### 分析与设计
 

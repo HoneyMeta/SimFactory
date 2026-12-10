@@ -106,9 +106,10 @@ A permit ends when it expires, when the connection reconnects (new epoch), when 
 next write), safe values are written.
 
 Who grants: admins, engineers and teachers (`POST /api/p/<plant>/devio/permit`; UI: plant **Devices** page →
-**Grant write permit**, or the teacher's bench board). For a classroom task with `gate: virtual_pass`, the permit is
-refused (409) until the same program has passed on the virtual stand-in; an admin can override with `force`
-([device-access.md](device-access.md#classroom-benches)).
+**Grant write permit**, or the teacher's bench board in the Training Edition). For a classroom task with
+`gate: virtual_pass` (Training Edition), the permit is refused (409) until the same program has passed on the virtual
+stand-in; an admin can override with `force`
+([device-access.md](device-access.md#classroom-benches-training-edition)).
 
 ## Safe values
 
@@ -124,7 +125,7 @@ Safe values are written at the front of the write queue:
 | **Stop all writes** | all used by the plant | all writable |
 | The plant releases the connection (block removed, plant stopped) | with a permit | all writable |
 | A simulated disconnect (southbound fault) starts | with a permit | all writable |
-| Bench time is up (classroom benches) | with a permit | all writable |
+| Bench time is up (classroom benches, Training Edition) | with a permit | all writable |
 | Adapter or edge agent: no message from the server for `watchdog_ms` | all on that adapter | the `safe` list |
 
 Which value: the point's `safe` if set; otherwise `false` for BOOL outputs; numeric points without `safe` are not
@@ -153,12 +154,12 @@ Adapters and the edge agent have their own watchdog in the other direction (`wat
 
 ## Stop all writes
 
-- Buttons: **Stop writes** in the workbench top bar, **Stop all writes** on the plant **Devices** page, and **Stop
-  all writes** on the teacher's bench board (all benches).
+- Buttons: **Stop writes** in the workbench top bar, **Stop all writes** on the plant **Devices** page, and, in the
+  Training Edition, **Stop all writes** on the teacher's bench board (all benches).
 - Effect: for every connection the plant uses, the permit is removed, the connection is marked stopped, and safe
   values are written. Further writes are shadowed (soft PLC) or denied until a new permit is granted.
 - Any logged-in user may press it, including students, and also when the licence feature `devio` is off
-  (`POST /api/p/<plant>/devio/stop`). The bench board's button (`POST /api/teach/benches/stop`) is for teachers,
+  (`POST /api/p/<plant>/devio/stop`). The bench board's button (Training Edition, `POST /api/teach/benches/stop`) is for teachers,
   engineers and admins.
 
 ## What the gate does not cover
@@ -192,7 +193,8 @@ Adapters and the edge agent have their own watchdog in the other direction (`wat
 
 `data/devio/audit-YYYYMMDD.jsonl`, one JSON object per line, also on the plant **Devices** page → **Write audit**
 (`GET /api/p/<plant>/devio/audit?limit=&days=`). Events: `write` (queued), `deny`, `permit`, `revoke`, `stop_all`,
-`estop`, `safe`, `conn_put`, `conn_delete`, and `bench_*` (bench table, assignments, applications). Shadowed writes
+`estop`, `safe`, `conn_put`, `conn_delete`, and with the Training Edition `bench_*` (bench table, assignments,
+applications). Shadowed writes
 are not written to the file.
 
 ## On-site checklist (short)

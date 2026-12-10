@@ -5,8 +5,7 @@ it were a real plant. Nothing on the SimFactory side is specific to one product;
 endpoints below.
 
 > **Not verified in WinCC or MCGS.** The endpoints were tested with independent client libraries only: asyncua (OPC
-> UA), pymodbus (Modbus TCP) and python-snap7 (S7). The end-to-end demo `tests/e2e_hybrid_demo.py` uses these
-> clients in place of MCGS and WinCC. The step lists below were written from the products' documentation and have not
+> UA), pymodbus (Modbus TCP) and python-snap7 (S7), in the checks listed at the end, in place of MCGS and WinCC. The step lists below were written from the products' documentation and have not
 > been tried in the products. Menu names differ between versions.
 
 ## Endpoints
@@ -123,5 +122,7 @@ server as to an S7-300: rack 0, slot 1, port 102, addresses from the layout CSV.
 ## Checks
 
 `tests/plc_s7server.py` (python-snap7 client against the S7 server: %Q matches the online view, writing an %M start
-bit sets the motor output, DB1 matches the layout CSV, a connected client takes the real-time lock) and
-`tests/e2e_hybrid_demo.py` (pymodbus and asyncua clients as stand-ins for MCGS and WinCC).
+bit sets the motor output, DB1 matches the layout CSV, a connected client takes the real-time lock), and the protocol
+checks `tests/check_protocols.py`, `tests/protocol_check2.py` and `tests/protocol_check3.py` (asyncua and pymodbus
+clients). The Training Edition's end-to-end demo also drives these endpoints with pymodbus and asyncua as stand-ins for
+MCGS and WinCC.

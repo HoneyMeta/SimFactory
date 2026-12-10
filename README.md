@@ -29,6 +29,7 @@ so MES, SCADA, data platforms and AI algorithms can be developed and tested agai
 browser workbench edits the plant in 3D, on a floor plan, as a flow chart and as a control and network architecture;
 a built-in soft PLC (ladder diagram and Structured Text) and HMI editor run the control layer. Courses, classes,
 per-student sandboxes and automatic grading make it a training system for PLC programming and production operations.
+Since 6.0 it also connects to real PLCs and devices and runs real and virtual stations in one line.
 The backend is Python (FastAPI, asyncua, pymodbus, amqtt), the web UI is Vue 3 with three.js. A demo plant, a
 fictional ductile-iron foundry with machining, runs out of the box.
 
@@ -180,6 +181,23 @@ Demo plant: a fictional ductile-iron foundry with machining.
   (`S7.PLC2.DB10.DBD4`) to test AI-assisted tag mapping against an answer key.
 - Test scripts (step tables with assertions over REST, OPC UA and MQTT) in the UI or headless with JUnit output for CI.
 - API tokens with scopes, plant restriction, expiry and IP allow-list; OpenAPI documentation at `/docs` and `/redoc`.
+
+### Real equipment and hybrid lines
+
+- **Device access:** read and write points of real PLCs, controllers and devices over Siemens S7, Modbus TCP and RTU,
+  OPC UA, MQTT, Mitsubishi SLMP, Omron FINS, HTTP/JSON and serial text; point tables from device templates, Excel or
+  OPC UA browsing.
+- **Hybrid lines:** real devices and real stations in a virtual line (`device`, `shadow`, `real_station` and `handoff`
+  blocks) with a virtual stand-in that takes over when a device is offline; an external PLC in monitor mode with a
+  real-vs-virtual deviation table; the soft PLC served as an S7 server for HMI and SCADA software.
+- **Your own protocols:** device adapters (SDAP v1, JSON over stdio or WebSocket) with SDKs for Python, Node.js, C# and
+  C++ (Apache-2.0) and a conformance check; an edge agent for devices the server cannot reach.
+- **Safety:** read-only by default; writing needs a time-limited write permit bound to the PLC program, plus limits,
+  interlocks, a watchdog, safe values, an audit log and **Stop all writes**. Hardware E-stops must stay wired
+  independently. Tested against protocol simulators only, not yet on real equipment. See
+  [docs/device-access.md](docs/device-access.md) and [docs/safety.md](docs/safety.md).
+- The virtual training bench, classroom benches and the wiring check are part of **SimFactory Training Edition**
+  (智能仿真工厂 实训版), HoneyMeta's commercial add-on for vocational training; it is not in this repository.
 
 ### Analysis and design
 
