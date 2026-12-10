@@ -1319,8 +1319,9 @@ def serve(cfg_unused, args):
 
     async def main():
         await mgr.start()
-        server = uvicorn.Server(uvicorn.Config(app, host='0.0.0.0', port=args.http, log_level='warning'))
-        log.info(_tr('Web/API http://0.0.0.0:%s  OPC UA :%s  MQTT :%s  工厂：%s'), args.http, args.opcua, args.mqtt,
+        bind = os.environ.get('VF_BIND', '').strip() or '0.0.0.0'      # 6.0：只听本机（反向代理在同一台）时设 127.0.0.1
+        server = uvicorn.Server(uvicorn.Config(app, host=bind, port=args.http, log_level='warning'))
+        log.info(_tr('Web/API http://%s:%s  OPC UA :%s  MQTT :%s  工厂：%s'), bind, args.http, args.opcua, args.mqtt,
                  ', '.join(f"{p}(Modbus :{r.cfg['plant']['modbus_port']})" for p, r in mgr.rts.items()))
         await server.serve()
 

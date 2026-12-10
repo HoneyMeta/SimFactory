@@ -1,5 +1,5 @@
 // Add-ons (6.0): features that are not part of the open-source core plug into named slots of the core pages.
-// The Training Edition (智能仿真工厂 实训版) copies its web sources into web/src/addons/pro/ before the build; the open-source
+// The Training Edition copies its web sources into web/src/addons/pro/ before the build; the open-source
 // build has no add-ons, every slot renders nothing and the core pages work as they are. Server side: vfactory/plugins.py.
 //
 // An add-on is a folder web/src/addons/<name>/ whose index.ts default-exports an Addon:

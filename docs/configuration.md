@@ -37,6 +37,7 @@ Uvicorn's `FORWARDED_ALLOW_IPS` (default `127.0.0.1`) decides which reverse prox
 | `VF_HOME` | program directory | Data directory. Holds `data/` (SQLite database `vf.db`, drafts, versions, recordings, PLC programs, sandboxes, warm-up cache, report templates), `plants/`, `config/`, `logs/`. Must be set before the process starts. |
 | `VF_MODE` | `selfhost` | `selfhost` or `saas`. Also `mode` in `config/deploy.json`; the environment wins. |
 | `VF_HTTPS` | off | `1`: treat every request as HTTPS (Secure cookies, HSTS) when the proxy does not send `X-Forwarded-Proto`. |
+| `VF_BIND` | `0.0.0.0` | Address the web server listens on. `127.0.0.1` when the reverse proxy runs on the same host. The OPC UA, Modbus and MQTT servers of the plants are not affected. |
 | `TZ` | system | Time zone used for shifts, reports and timestamps. |
 
 ### AI

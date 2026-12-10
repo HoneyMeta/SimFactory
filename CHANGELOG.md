@@ -74,6 +74,8 @@ not a safety system: hardware E-stops and interlocks must stay wired independent
 - Points from real devices carry their quality into the plant: the OPC UA server reports it as the status code
   (`Good`, `Uncertain`, `Bad`), and MQTT messages carry it in `quality`.
 - `GET /api/teach/my` and `/api/teach/my/courses` include each task's `requires`.
+- New `VF_BIND`: the address the web server listens on (default `0.0.0.0`; `127.0.0.1` behind a reverse proxy on the
+  same host).
 
 ### Notes
 

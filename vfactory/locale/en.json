@@ -300,7 +300,7 @@
 "WHILE 循环缺少 END_WHILE": "WHILE loop is missing END_WHILE.",
 "WHILE 条件后面要写 DO": "The WHILE condition must be followed by DO.",
 "WHILE 条件应该是布尔量": "WHILE condition must be Boolean",
-"Web/API http://0.0.0.0:%s  OPC UA :%s  MQTT :%s  工厂：%s": "Web/API http://0.0.0.0:%s  OPC UA :%s  MQTT :%s  Factory: %s",
+"Web/API http://%s:%s  OPC UA :%s  MQTT :%s  工厂：%s": "Web/API http://%s:%s  OPC UA :%s  MQTT :%s  Factory: %s",
 "Weibull 形状参数：1 = 完全随机（指数分布），>1 = 越用越容易坏（磨损），<1 = 早期故障多": "Weibull shape parameter: 1 = completely random (exponential distribution), >1 = increasingly likely to fail with use (wear), <1 = more early failures",
 "X 坐标": "X Coordinate",
 "X 轴位置": "X axis position",
