@@ -1,5 +1,124 @@
 # Changelog
 
+## 6.1.0 (2026-12-12)
+
+The first part of the 7.0 work: Siemens-style PLC projects, electrical circuit simulation, troubleshooting work orders
+and new teacher tools. Plants, 6.0 PLC programs, courses and homework packages keep working unchanged.
+
+### Siemens-style PLC projects
+
+- **Projects with several blocks.** A PLC program can now be a project: OB1, OB100 (start-up) and OB30 (cyclic
+  interrupt), function blocks with instance DBs and multi-instances, functions, global DBs (optimized, or non-optimized
+  with absolute addresses), PLC data types and a tag table. Calls nest up to 16 deep; recursion is refused. I, Q, M and
+  non-optimized DBs live in a big-endian byte image shared with the S7 driver and the S7 server (MB10 is the high byte
+  of MW10, Real is single precision). A 6.0 program is a project with only OB1: it compiles, runs and hashes exactly as
+  before, and the `/program` routes keep acting on OB1.
+- **Device configuration.** CPU 1211C to 1215C, signal boards and eight signal modules with automatic addresses (CPU
+  I0.0 / IW64, board I4.0 / IW80, slot 2 from I8.0 / IW96), system and clock memory bytes. The download checks the
+  program against the configuration.
+- **Siemens dialect.** SCL in Siemens style (`#local`, `"global"`, REGION, GOTO, STRUCT, arrays, `=>` outputs) and LAD
+  with CALL boxes, SR/RS with Siemens priorities, P/N contacts with edge memory bits, CONV, NORM_X / SCALE_X and
+  JMP / JMPN / RET; new instructions TONR, SWAP, MOVE_BLK / FILL_BLK, ROUND / CEIL / FLOOR / TRUNC and a PID_Compact
+  subset (no auto-tuning). Warm restart (STOP → RUN runs OB100 and clears non-retentive data), memory reset, forcing of
+  peripheral I/O only (M and DB values change through Modify) and a diagnostic buffer. The IEC dialect is unchanged.
+- **Instruction behaviour recorded on PLCSIM Advanced.** A reference program (timers, counters, edges, rounding,
+  conversions, scaling, INT / DINT / REAL arithmetic with overflow and division by zero, shifts, comparisons) was run on
+  PLCSIM Advanced V21 (CPU 1511-1 PN) and recorded: 116 input vectors and 8 timer and counter scenarios in
+  `tests/gold/plcsim`, replayed against the soft PLC in CI. The Siemens dialect now follows the recording: half-way
+  values round to even, division by zero gives 0 or NaN without stopping the CPU, counter outputs are read as .QU / .QD,
+  and NORM_X, SCALE_X and LIMIT with crossed limits return VALUE or IN.
+- **Project view.** A project opens in a project view: project tree (device configuration, tags, blocks, DBs, data
+  types, watch and force tables, diagnostic buffer), tabbed editors, instruction tree, block interface tables, online
+  values per block and FB instance, the call stack at a breakpoint, and a download preview that compares online and
+  offline blocks. The simple 6.0 view still edits OB1 alone.
+- **Rule check.** 14 rules, among them double coils, stop button or E-stop wired as NO, missing forward/reverse and
+  star-delta interlocks, reused instances, written inputs, unused variables, global I/O inside an FB or FC, overlapping
+  addresses, reused edge memory bits, temp variables read before written and analog outputs without a limit. Each rule
+  can be switched off or given another severity per assignment; no shipped reference program has a finding above a
+  hint.
+- **Sequential function charts.** A model of steps and transitions (N/S/R actions, parallel branches and joins) is
+  converted to ladder by the set/reset method, as an FB with an instance DB or straight into OB1, in either dialect.
+- **SCL export and import.** A project exports as external source files (one per block, DB and data type, UTF-8 with
+  BOM), a tag table (xlsx), an I/O map and import steps for the Siemens programming software. All 31 reference programs
+  that ship with SimFactory were imported and compiled there without errors and exported again; CI imports those
+  re-exported files and compares their behaviour with the originals. Unchanged files import back exactly, edited files
+  are read as an SCL subset.
+- **PLCSIM Advanced connector.** The new external PLC protocol `plcsim` lets an S7-1500 instance in PLCSIM Advanced
+  control a cell over S7 (sensors write I, actuators read Q, analog values scaled to 0–27648), with a connection test
+  that writes nothing, a tag table download and a four-step wizard. Guide: [docs/plcsim-advanced.md](docs/plcsim-advanced.md).
+
+### Electrical circuits
+
+- **Circuit simulator** (`vfactory/circuit`): relay and contactor circuits solved by complex-phasor nodal analysis
+  (AC, DC and an ohmmeter network), stepped from event to event inside 20 ms ticks; the result does not depend on the
+  order of the devices. Devices: supplies, switches and breakers (with shunt trip), fuses, overload relays, contactors,
+  relays, timers, current and speed relays, buttons, limit switches, cam and selector switches, lamps, solenoids,
+  motors (star, delta, star-delta, two-speed), control transformers, rectifiers, connectors, terminal strips, PLC
+  terminals, and mechanical parts (shafts, axes, handles, clamps, brakes) for machine circuits. Netlists are YAML or
+  JSON.
+- **Faults and safety.** 14 fault kinds with symptoms and repair actions, fuses that blow on a short circuit, lockout
+  and tag, a 10 MΩ multimeter (AC V, DC V, Ω, continuity; a button can be held while measuring) and an event log with
+  safety events.
+- **Circuit panel.** Schematics drawn with our own GB/T 4728-style symbols (wire and terminal numbers, column zones, a
+  contact index under every coil), live wires in colour, the operating panel from the netlist, power, lockout, cabinet
+  door, the multimeter with two probes, component information and repairs.
+- **Wiring tasks.** Wires are removed from a drawing and students wire terminal to terminal; the result is checked for
+  network equivalence and by a powered functional test, so a wrong short blows the fuse.
+- **In a control cell.** A cell can contain a circuit part; the PLC terminals of the netlist become the cell's I/O.
+  Three open example circuits: start-stop, forward/reverse with double interlock, star-delta.
+
+### Troubleshooting work orders
+
+- **Work-order framework** (`vfactory/teach/workorder.py`): the trainee accepts a repair request, investigates the
+  running line, diagnoses, locks out (switch off, tag, test for dead), repairs, test-runs and writes the maintenance
+  record. Each trainee and attempt gets a fault variant, injected silently; every step is logged and scored, with
+  safety vetoes (★). Teachers see the class table and replay each run next to the standard path. Fault, checklist, diagnosis
+  and hint entries are left out of the run log while a work order is open.
+- **Food packaging line** (scene s16: filler, capper, labeler, vision check, reject) with a sample work order on its
+  labeler (five variants).
+- **Work-order editor.** Teachers write work orders in a form: the repair request, the test-run acceptance and up to 12
+  fault variants (a part, an I/O point or a program defect). An automatic check runs every variant headless, and the
+  generated standard path must score full marks before the work order can be saved.
+
+### Teacher tools
+
+- **Class board.** One card per student: current task, step, minutes on the step, score, faults, circuit power and
+  lockout. Stuck students (alarm, fault not cleared, safety veto, repeated wrong attempts, too long on one step) come
+  first, in red; a click opens the student's task and screen.
+- **Remote faults.** Set a fault for one student or the whole class, one random fault each (reproducible when
+  regrading); numbered fault switches for circuits.
+- **Class control.** Pause the class, broadcast the teacher's sandbox read-only, reset the class's sandboxes.
+- **Scoring.** Change the weight of each scoring item; scored submissions are regraded at once. Changing a score needs
+  a reason, and every change is logged and shown on the submission, in the grade book and on the score sheet.
+- **Paper score sheets.** A4 score sheets with items, points, deductions, the veto checklist and signature lines: blank,
+  per student or for the whole class.
+- **Publishing.** A course is published in three steps, with a choice of lessons.
+
+### For add-ons
+
+- Hooks `teach.guard`, `teach.card` and `teach.blind`, `student_path()` for an add-on's own student API, grouped
+  assignments (`spec.parent`), the web slot `task.group`, route meta `student` and `title`, and `shell.hideAssistant`.
+  SimFactory Training Edition uses them for exams and its question bank, which are not in this repository.
+
+### Changed
+
+- `POST /api/teach/submissions/{sub}/review`: changing an existing score by more than 0.05 needs a `reason`; restoring
+  the automatic score and a teacher's first grade of a factory task do not.
+- Remote fault injection no longer names the fault in the cell event log or the plant log.
+- The S7 protocol entry no longer mentions PLCSIM Advanced, which has its own protocol.
+- The checklist and run log poll every 10 s after the server refuses a read.
+- The ASRS reference program (s13) interlocks the two fork directions.
+- CI runs the new checks (projects, rule check, SFC, golden traces, PLCSIM Advanced recordings, SCL round trip,
+  circuits, wiring tasks, work orders, the work-order editor, class board, class control, scoring, lesson picking);
+  the circuit checks now fail the build when a check fails.
+
+### Fixed
+
+- SCL `GOTO` crashed the compiler.
+- The 3D view no longer builds a scene after a fast plant switch unmounted it.
+- English: run-log kinds no longer run into the message, scores read "90 pts" instead of "90 min", and the publish
+  dialog has a space after "Published to:".
+
 ## 6.0.0 (2026-12-09)
 
 ### Device access and hybrid lines

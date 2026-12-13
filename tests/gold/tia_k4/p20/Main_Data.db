@@ -1,0 +1,21 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;
+      H1 : Bool;
+      H2 : Bool;
+      W2_BUSY : Bool;   // 二号工位占用（含途中）
+      DONE1 : Bool;
+      W1_BUSY : Bool;   // 一号工位占用（含料仓到工位途中）
+      FEED : Bool;
+   END_VAR
+
+
+BEGIN
+   H1 := TRUE;
+   H2 := TRUE;
+
+END_DATA_BLOCK
+

@@ -4,7 +4,7 @@
 
 <h3>An open-source virtual factory that speaks real OPC UA, Modbus TCP and MQTT</h3>
 
-<p>Process-model simulation of a whole plant, a 3D / floor-plan / flow-chart workbench, a soft PLC with ladder diagram and Structured Text, and a teaching platform with automatic grading.<br/>Develop and test MES, SCADA and AI against it as if it were a real plant.</p>
+<p>Process-model simulation of a whole plant, a 3D / floor-plan / flow-chart workbench, a soft PLC with ladder diagram, Structured Text and Siemens-style projects, relay-circuit simulation, and a teaching platform with troubleshooting work orders and automatic grading.<br/>Develop and test MES, SCADA and AI against it as if it were a real plant.</p>
 
 [![Stars](https://img.shields.io/github/stars/HoneyMeta/SimFactory?style=flat-square&logo=github&color=yellow)](https://github.com/HoneyMeta/SimFactory/stargazers)
 [![Release](https://img.shields.io/github/v/release/HoneyMeta/SimFactory?style=flat-square&color=blue)](https://github.com/HoneyMeta/SimFactory/releases)
@@ -23,12 +23,20 @@
 
 > Formerly **HoneyFactory**: renamed to SimFactory; see [CHANGELOG.md](CHANGELOG.md) for what was kept for compatibility.
 
+> [!TIP]
+> **New in 6.1:** Siemens-style PLC projects (OB / FB / FC / DB, device configuration, SCL export for the Siemens
+> programming software, a PLCSIM Advanced connector), a relay and contactor circuit simulator with schematics and a
+> multimeter, troubleshooting work orders, and a class board and class control for teachers. See the
+> [changelog](CHANGELOG.md).
+
 SimFactory is an open-source virtual factory. It simulates a plant from process models (melting, moulding, machining,
 inspection, conveyors, robots, AGVs, people) and publishes every signal over real OPC UA, Modbus TCP and MQTT servers,
 so MES, SCADA, data platforms and AI algorithms can be developed and tested against it as if it were a real plant. A
 browser workbench edits the plant in 3D, on a floor plan, as a flow chart and as a control and network architecture;
-a built-in soft PLC (ladder diagram and Structured Text) and HMI editor run the control layer. Courses, classes,
-per-student sandboxes and automatic grading make it a training system for PLC programming and production operations.
+a built-in soft PLC (ladder diagram and Structured Text, from a single program to a Siemens-style project) and HMI
+editor run the control layer, and a circuit simulator runs relay and contactor circuits with a multimeter. Courses,
+classes, per-student sandboxes, troubleshooting work orders and automatic grading make it a training system for PLC
+programming, electrical maintenance and production operations.
 Since 6.0 it also connects to real PLCs and devices and runs real and virtual stations in one line.
 The backend is Python (FastAPI, asyncua, pymodbus, amqtt), the web UI is Vue 3 with three.js. A demo plant, a
 fictional ductile-iron foundry with machining, runs out of the box.
@@ -116,6 +124,10 @@ Demo plant: a fictional ductile-iron foundry with machining.
 | Soft PLC: ladder diagram of the sorting cell with online monitoring, next to the I/O monitor | Signals: OPC UA, Modbus TCP and MQTT endpoints, the tag browser, one tag's addresses and trend, connected clients |
 | ![Student sandbox with a graded PLC lesson](docs/images/teaching-sandbox.webp) | ![Run report with KPIs, conclusions, hourly throughput and bottleneck](docs/images/run-report.webp) |
 | Teaching: a student's sandbox for a PLC lesson, graded automatically, with the operator panel and run log | Run report: KPIs, generated conclusions, hourly throughput and bottleneck analysis |
+| ![PLC project view with the project tree, blocks and online values](docs/images/plc-project.webp) | ![Electrical circuit panel with the control circuit schematic and the multimeter](docs/images/circuit-multimeter.webp) |
+| PLC project view (Siemens style): device configuration with a CPU 1214C and an analog module, automatic I/O addresses, system and clock memory | Electrical circuit: forward/reverse control circuit with live wires, operating panel and multimeter |
+| ![Troubleshooting work order on the food packaging line](docs/images/work-order.webp) | ![Class board in the teacher console](docs/images/class-board.webp) |
+| Troubleshooting work order on the food packaging line: repair request, steps, lockout and tagout, run log | Class board: what each student is doing, on which step and for how long; stuck students first |
 
 ## 🧩 Features
 
@@ -151,11 +163,29 @@ Demo plant: a fictional ductile-iron foundry with machining.
 ### Control layer and soft PLC
 
 - 32 device-level component types (conveyors, sensors, cylinders, stoppers, turntables, lifts, pick-and-place, stacker
-  crane, operator panels) with I/O tables and component faults; 15 training scenes from a motor latch to a full line.
+  crane, operator panels) with I/O tables and component faults; 16 training scenes from a motor latch to a food packaging line.
 - PLC, HMI, switch, gateway, SCADA and MES as separate devices connected by signal wires and network links.
 - Soft PLC with its own compiler and virtual machine for ladder diagram and Structured Text: online monitoring,
   forcing, breakpoints, single step, download in run mode, PLCopen XML import/export, I/O timing diagram,
   cross-references. A real PLC can take over a cell over Modbus, OPC UA or S7.
+- **Siemens-style projects:** OB1, OB100 and OB30, function blocks with instance DBs, functions, global DBs, PLC data
+  types and tag tables; device configuration (CPU 1211C to 1215C, signal boards and modules, automatic addresses,
+  system and clock memory); a project view with project tree, block interfaces, watch and force tables, diagnostic
+  buffer and download preview. Instruction behaviour is checked in CI against recordings made on PLCSIM Advanced.
+  Details in [docs/plc-projects.md](docs/plc-projects.md).
+- Rule check (14 rules, such as missing interlocks or a stop button wired as NO), sequential function charts converted
+  to ladder, SCL export and import for the Siemens programming software, and a connector for PLCSIM Advanced
+  ([docs/plcsim-advanced.md](docs/plcsim-advanced.md)).
+
+### Electrical circuits
+
+- Relay and contactor circuit simulator (complex-phasor nodal analysis, AC and DC): breakers, fuses, overload relays,
+  contactors, timers, buttons, limit switches, motors, transformers, rectifiers and mechanical parts for machine
+  circuits; 14 fault kinds with repairs; lockout and tag.
+- Schematics with GB/T 4728-style symbols, live wires, an operating panel and a 10 MΩ multimeter with two probes.
+- Wiring tasks checked by network equivalence and a powered test. A circuit can be part of a control cell, with its PLC
+  terminals as the cell's I/O. Example circuits: start-stop, forward/reverse, star-delta. Details in
+  [docs/circuits.md](docs/circuits.md).
 
 ### Teaching
 
@@ -165,6 +195,12 @@ Demo plant: a fictional ductile-iron foundry with machining.
   "point at the device" and MES tasks; teachers build their own courses in a course editor.
 - Classes, roster import, assignments, one sandbox per student (sleeps when idle), automatic grading with anti-cheat
   checks, teacher review, fault injection for troubleshooting exercises, live class progress, grade book export.
+- Troubleshooting work orders: accept a repair request, investigate the running line, diagnose, lock out, repair,
+  test-run and write the maintenance record; scored with safety vetoes and replayed next to the standard path. A
+  form-based editor checks every fault variant automatically before a work order is saved.
+- Teacher tools: class board (who is stuck, on which step, for how long), faults for one student or the whole class,
+  pause / broadcast / reset the class, adjustable scoring weights with an audit trail of score changes, A4 score sheets
+  with signature lines.
 - AI tutor that gives hints, not answers (optional), and AI-assisted grading suggestions for the teacher.
 - A teaching MES (`vfmes/`: work orders, dispatch and reporting, OEE, quality, SPC, traceability, inventory) that the
   desktop client starts locally for MES lessons. Details in [docs/teaching.md](docs/teaching.md).
@@ -196,7 +232,8 @@ Demo plant: a fictional ductile-iron foundry with machining.
   interlocks, a watchdog, safe values, an audit log and **Stop all writes**. Hardware E-stops must stay wired
   independently. Tested against protocol simulators only, not yet on real equipment. See
   [docs/device-access.md](docs/device-access.md) and [docs/safety.md](docs/safety.md).
-- The virtual training bench, classroom benches and the wiring check are part of **SimFactory Training Edition**
+- The virtual training bench, classroom benches, the wiring check, exams with a question bank and mock papers, and the
+  machine-tool circuits are part of **SimFactory Training Edition**
   (智能仿真工厂 实训版), HoneyMeta's commercial add-on for vocational training; it is not in this repository.
 
 ### Analysis and design
@@ -238,11 +275,11 @@ The diagram at the top of this page shows the layers.
   process models; `vfactory/flow/`: block catalogue, model, edit commands, validation, expressions.
 - `vfactory/protocols/`, `vfactory/netmodel.py`, `vfactory/comm.py`: OPC UA, Modbus and MQTT adapters, gateways and
   network faults, communication faults.
-- `vfactory/control/`, `vfactory/plc/`: control layer, training scenes, soft PLC (compiler, runtime, PLCopen, external
-  PLC drivers).
+- `vfactory/control/`, `vfactory/plc/`: control layer, training scenes, soft PLC (compiler, runtime, projects, rule check,
+  SFC, SCL export and import, PLCopen, external PLC drivers); `vfactory/circuit/`: circuit simulator and wiring tasks.
 - `vfactory/server.py`, `editor_api.py`, `runctl.py`, `analysis.py`, `experiment.py`, `report_export.py`,
   `delivery.py`: plant manager and HTTP API, workbench, run control, analysis, experiments, reports, delivery package.
-- `vfactory/teach/`, `vfactory/courses/`, `vfactory/tutor.py`: teaching, courses, AI tutor;
+- `vfactory/teach/`, `vfactory/courses/`, `vfactory/tutor.py`: teaching (classes, work orders, class board and control), courses, AI tutor;
   `vfactory/assistant.py`, `copilot.py`: AI assistant; `vfactory/tenancy/`: organisations, seats, licences, SaaS,
   operations console.
 - `vfactory/locale/`, `vfactory/i18n.py`: backend translations; content maps in `*/i18n/*.en.json`.
@@ -297,10 +334,13 @@ configuration use the server's AI proxy (`/api/ai/proxy`), so the key stays on t
 
 Possible next steps, not commitments; discussion and contributions are welcome in the issues:
 
+- 7.0, in progress: variable-frequency drives with Siemens- and Mitsubishi-style parameter sets, HMI screens and alarm
+  tables, more scenes (constant-pressure water supply with PID, a sensor bench, a servo axis, a robot handshake), ten
+  motor-control circuits and PLC wiring diagrams generated from the I/O table;
 - more process models and plant templates (injection moulding, assembly, process industry);
 - more UI and content languages;
 - running the browser walk-throughs (Playwright) in CI;
-- a published container image and a Helm chart;
+- a Helm chart;
 - server-side re-scoring of homework submitted in SaaS mode;
 - desktop clients for Linux and macOS.
 

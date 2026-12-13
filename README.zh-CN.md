@@ -4,7 +4,7 @@
 
 <h3>开源虚拟工厂：用真实的 OPC UA、Modbus TCP、MQTT 对外发布数据</h3>
 
-<p>用工艺模型仿真整座工厂；三维 / 平面图 / 流程图工作台、梯形图和结构化文本软 PLC、自动评分的实训教学平台。<br/>MES、SCADA 和 AI 算法可以像连真实工厂一样，拿它来开发和测试。</p>
+<p>用工艺模型仿真整座工厂；三维 / 平面图 / 流程图工作台、梯形图和结构化文本软 PLC（支持西门子风格的项目）、继电接触器电路仿真、带排故工单和自动评分的实训教学平台。<br/>MES、SCADA 和 AI 算法可以像连真实工厂一样，拿它来开发和测试。</p>
 
 [![Stars](https://img.shields.io/github/stars/HoneyMeta/SimFactory?style=flat-square&logo=github&color=yellow)](https://github.com/HoneyMeta/SimFactory/stargazers)
 [![Release](https://img.shields.io/github/v/release/HoneyMeta/SimFactory?style=flat-square&color=blue)](https://github.com/HoneyMeta/SimFactory/releases)
@@ -23,11 +23,16 @@
 
 > 原名 **HoneyFactory（蜂元虚拟工厂）**，现改名为 SimFactory（智能仿真工厂）；为兼容保留的标识见 [CHANGELOG.md](CHANGELOG.md)。
 
+> [!TIP]
+> **6.1 新增：**西门子风格的 PLC 项目（OB / FB / FC / DB、设备组态、导出给西门子编程软件的 SCL 源文件、PLCSIM Advanced
+> 连接器）、带原理图和万用表的继电接触器电路仿真、排故工单，以及给老师的班级看板和课堂控制。详见
+> [更新日志](CHANGELOG.md)（英文）。
+
 SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔炼、造型、机加工、检测、输送线、机器人、AGV、人员），
 每个点位都通过真实的 OPC UA、Modbus TCP、MQTT 服务对外发布，MES、SCADA、数据平台和 AI 算法可以像接真实工厂一样
 拿它来开发和测试。浏览器里的工作台可以在三维、平面图、流程图和控制/网络架构图里编辑工厂；内置的软 PLC（梯形图和
-结构化文本）和 HMI 编辑器运行控制层。课程、班级、每个学生一份的沙箱和自动评分，让它也是一套 PLC 编程和生产运营的
-实训系统。6.0 起还能接实体 PLC 和设备，让实体工位和虚拟工位在同一条产线里运行。后端是 Python（FastAPI、asyncua、pymodbus、amqtt），前端是 Vue 3 + three.js。仓库自带一座示范工厂
+结构化文本，从单个程序到西门子风格的项目）和 HMI 编辑器运行控制层，电路仿真跑继电接触器电路，配万用表。课程、班级、
+每个学生一份的沙箱、排故工单和自动评分，让它也是一套 PLC 编程、电气维修和生产运营的实训系统。6.0 起还能接实体 PLC 和设备，让实体工位和虚拟工位在同一条产线里运行。后端是 Python（FastAPI、asyncua、pymodbus、amqtt），前端是 Vue 3 + three.js。仓库自带一座示范工厂
 （虚构的球墨铸铁铸造 + 机加工厂），开箱即运行。
 
 这些数据为什么适合做测试：
@@ -113,6 +118,10 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 | 软 PLC：分拣单元的梯形图，在线监视，左侧是 I/O 监视 | 信号：OPC UA、Modbus TCP、MQTT 接入地址，点位浏览，单个点位的各协议地址和趋势，已连接的客户端 |
 | ![学生沙箱里自动评分的 PLC 课](docs/images/teaching-sandbox.webp) | ![运行报表：指标、结论、小时产量和瓶颈](docs/images/run-report.webp) |
 | 教学：学生在自己的沙箱里做一节 PLC 课，自动评分，旁边是操作台和运行日志 | 运行报表：关键指标、自动生成的结论、小时产量和瓶颈分析 |
+| ![PLC 项目视图：项目树、块和在线值](docs/images/plc-project.webp) | ![电路面板：控制电路原理图和万用表](docs/images/circuit-multimeter.webp) |
+| PLC 项目视图（西门子风格）：设备组态（CPU 1214C 加模拟量模块）、自动分配的 I/O 地址、系统和时钟存储器 | 电路：正反转控制电路，通电线路着色，操作面板和万用表 |
+| ![饮料灌装包装线上的排故工单](docs/images/work-order.webp) | ![教学控制台里的班级看板](docs/images/class-board.webp) |
+| 排故工单（饮料灌装包装线）：报修单、步骤、断电挂牌、运行日志 | 班级看板：每个学员在做什么、在哪一步、用了多久，卡住的排在前面 |
 
 ## 🧩 功能
 
@@ -141,10 +150,23 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 ### 控制层与软 PLC
 
 - 32 种设备级部件（输送线、传感器、气缸、挡停、转台、升降台、取放机械手、堆垛机、操作面板），带 I/O 表和元件级
-  故障；15 个实训场景，从电机启停自锁到整条线。
+  故障；16 个实训场景，从电机启停自锁到饮料灌装包装线。
 - PLC、HMI、交换机、网关、SCADA、MES 都是独立设备，用信号线和网络线连接。
 - 软 PLC 的编译器和虚拟机都是自己写的，支持梯形图和结构化文本：在线监视、强制、断点、单步、运行中下载、
   PLCopen XML 导入导出、I/O 时序图、交叉引用。也可以让真实 PLC 通过 Modbus、OPC UA 或 S7 接管一个控制单元。
+- **西门子风格的项目：**OB1、OB100、OB30，带背景数据块的功能块、函数、全局数据块、PLC 数据类型和变量表；设备组态
+  （CPU 1211C～1215C、信号板和信号模块、自动分配地址、系统和时钟存储器）；项目视图有项目树、块接口、监控表和强制表、
+  诊断缓冲区、下载预览。指令行为在 CI 里和 PLCSIM Advanced 上录的数据比对。详见 [docs/plc-projects.md](docs/plc-projects.md)（英文）。
+- 规范检查（14 条，比如缺联锁、停止按钮接成常开）、顺控转梯形图、导出导入西门子编程软件用的 SCL 源文件、
+  PLCSIM Advanced 连接器（[docs/plcsim-advanced.md](docs/plcsim-advanced.md)）。
+
+### 电路
+
+- 继电接触器电路仿真（复数相量节点法，交流和直流）：断路器、熔断器、热继电器、接触器、时间继电器、按钮、行程开关、
+  电动机、变压器、整流器，以及机床电路用的机械原件；14 种故障，带维修处理；断电挂牌。
+- GB/T 4728 风格符号的原理图、通电线路着色、操作面板、10 MΩ 万用表（红黑两支表笔）。
+- 接线任务按网络等价和通电试车判定；电路可以放进控制单元，PLC 端子就是单元的 I/O。示例电路：启保停、正反转、星三角。
+  详见 [docs/circuits.md](docs/circuits.md)（英文）。
 
 ### 教学
 
@@ -154,6 +176,10 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
   课程编辑器里做自己的课。
 - 班级、名单导入、发布作业、每个学生一份沙箱（空闲自动休眠）、带防作弊检查的自动评分、老师复核、注入故障练排故、
   班级实时进度、成绩册导出。
+- 排故工单：接单、在运行的产线上排查、判断、断电挂牌、处理、试车、写维修记录；按步骤评分，带 ★ 安全否决项，可以和
+  标准路径对照回放。老师用表单编写工单，存入前自动试跑每个故障变体。
+- 老师工具：班级看板（谁卡住了、在哪一步、多久了）、给一个学员或全班设故障、全班暂停 / 广播 / 重置、可调的评分权重和
+  改分留痕、带签字栏的 A4 纸质评分表。
 - AI 助教只给提示、不给答案（可选）；给老师的 AI 辅助评分建议。
 - 教学 MES（`vfmes/`：工单、派工报工、OEE、质量、SPC、追溯、库存），MES 课时由桌面客户端在本机启动。
   详见 [docs/teaching.md](docs/teaching.md)（英文）。
@@ -180,7 +206,7 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
   **一键停写**。硬件急停必须独立接线。以上只在协议仿真器上测过，还没有在实体设备上验证。见
   [docs/device-access.md](docs/device-access.md)、[docs/safety.md](docs/safety.md)、
   [docs/首次真机联调清单.md](docs/首次真机联调清单.md)。
-- 虚拟实训台、实训工位管理和接线检查属于商业版**智能仿真工厂 实训版**（面向职业技能实训），不在本仓库中。
+- 虚拟实训台、实训工位管理、接线检查、考试和题库（含模拟卷）、机床电路属于商业版**智能仿真工厂 实训版**（面向职业技能实训），不在本仓库中。
 
 ### 分析与设计
 
@@ -217,10 +243,11 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 - `vfactory/core.py`、`vfactory/models/`：仿真内核（时钟、点位、零件档案、缓存、故障）和工艺模型；`vfactory/flow/`：
   块目录、模型、编辑命令、校验、表达式。
 - `vfactory/protocols/`、`vfactory/netmodel.py`、`vfactory/comm.py`：OPC UA、Modbus、MQTT 适配，网关和网络故障，通讯故障。
-- `vfactory/control/`、`vfactory/plc/`：控制层、实训场景、软 PLC（编译器、运行时、PLCopen、外接 PLC 驱动）。
+- `vfactory/control/`、`vfactory/plc/`：控制层、实训场景、软 PLC（编译器、运行时、项目、规范检查、顺控、SCL 导出导入、
+  PLCopen、外接 PLC 驱动）；`vfactory/circuit/`：电路仿真和接线任务。
 - `vfactory/server.py`、`editor_api.py`、`runctl.py`、`analysis.py`、`experiment.py`、`report_export.py`、`delivery.py`：
   多工厂管理和 HTTP 接口、工作台、运行控制、分析、实验、报告、交付包。
-- `vfactory/teach/`、`vfactory/courses/`、`vfactory/tutor.py`：教学、课程、AI 助教；`vfactory/assistant.py`、`copilot.py`：
+- `vfactory/teach/`、`vfactory/courses/`、`vfactory/tutor.py`：教学（班级、排故工单、班级看板和课堂控制）、课程、AI 助教；`vfactory/assistant.py`、`copilot.py`：
   AI 助手；`vfactory/tenancy/`：单位、席位、授权、SaaS、运维后台。
 - `vfactory/locale/`、`vfactory/i18n.py`：后端翻译；内容的英文映射在 `*/i18n/*.en.json`。
 - `vfmes/`：教学 MES；`desktop/`：Electron 外壳；`web/`：Vue 3 前端，构建到 `web/dist`，由后端提供。
@@ -266,10 +293,12 @@ SimFactory 不带任何默认的大模型地址、模型名和密钥，仓库里
 
 下面是可能的方向，不是承诺；欢迎在 issue 里讨论和贡献：
 
+- 7.0（进行中）：变频器（西门子和三菱习惯的参数表）、HMI 多画面和报警表、更多场景（恒压供水 PID、传感器台、伺服单轴、
+  机器人握手）、10 个电机控制电路、按 I/O 表自动生成 PLC 接线图；
 - 更多工艺模型和工厂模板（注塑、装配、流程工业）；
 - 更多界面和内容语言；
 - 在 CI 里跑浏览器走查（Playwright）；
-- 发布的容器镜像和 Helm chart；
+- Helm chart；
 - SaaS 模式下作业的服务器复评；
 - Linux 和 macOS 桌面客户端。
 

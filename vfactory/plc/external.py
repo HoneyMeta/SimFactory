@@ -7,6 +7,8 @@ ExternalPlc 和 PlcRuntime 接口相同（scan(inputs, dt) -> outputs），控�
   opcua_server   在智能仿真工厂自己的 OPC UA 服务器上发布本单元 I/O：Inputs 只读、Outputs 可写，外部 PLC 用 OPC UA 客户端读写
   opcua          智能仿真工厂当 OPC UA 客户端，按节点号读写外部服务器（CODESYS、TIA PLCSIM Advanced 的 OPC UA）
   s7             智能仿真工厂当 S7 客户端（自带 S7comm 实现），读写 S7-1200/1500 或 PLCSIM Advanced 的 I/Q/M/DB 区
+  plcsim         7.0：PLCSIM Advanced 的 S7-1500 实例（通讯方式 TCP/IP）。走 s7 驱动：传感器写 I、执行器读 Q，REAL 映射到字地址时按 27648 换算；
+                 前端有连接向导，接口有连接测试（POST .../plc/external/test）
   devio          6.0：经设备接入层（vfactory/devio）的任何驱动——内置 S7 / Modbus TCP·RTU / OPC UA / SLMP / FINS / MQTT / HTTP / 串口文本、
                  插件、在线适配器。配置 {driver, config: {host, port, …}, template?, channel?} 或 {conn: 现场连接编号}（vfactory/plc/drivers/devio.py）
 信号映射表 mapping：[{name: I/O 名, addr: 外部地址}]，没写的按默认规则自动分配（default_mapping）；devio 用模板 / 现场连接时 addr 是点名（默认同名）。
@@ -25,9 +27,11 @@ from .st import norm_addr
 
 log = logging.getLogger('vfactory.plc')
 PROTOCOLS = {'modbus_server': 'Modbus TCP（智能仿真工厂做服务器）', 'modbus': 'Modbus TCP（智能仿真工厂做客户端）',
-             'opcua_server': 'OPC UA（发布到智能仿真工厂的服务器）', 'opcua': 'OPC UA（智能仿真工厂做客户端）', 's7': '西门子 S7（S7-1200/1500、PLCSIM Advanced）',
+             'opcua_server': 'OPC UA（发布到智能仿真工厂的服务器）', 'opcua': 'OPC UA（智能仿真工厂做客户端）', 's7': '西门子 S7（S7-1200/1500）',
+             'plcsim': 'PLCSIM Advanced 仿真器（S7-1500，经 S7 通讯）',
              'devio': '设备接入驱动（S7 / Modbus / OPC UA / SLMP / FINS / 适配器…）'}
-CLIENT_PROTOCOLS = ('modbus', 'opcua', 's7', 'devio')          # 软件主动去连的：地址要过白名单（VF_DEVIO_ALLOW）
+CLIENT_PROTOCOLS = ('modbus', 'opcua', 's7', 'plcsim', 'devio')          # 软件主动去连的：地址要过白名单（VF_DEVIO_ALLOW）
+S7_PROTOCOLS = ('s7', 'plcsim')                                       # 走 S7 驱动的（连接测试、地址写法相同）
 
 
 def _is_bool(ent):
@@ -67,7 +71,7 @@ def default_mapping(io, protocol, cfg=None):
             addr = f"ns=2;s={cfg.get('node_prefix', '')}{nm}"
         elif protocol == 'devio':
             addr = nm if (cfg.get('template') or cfg.get('conn')) else ''      # 模板 / 现场连接：按点名对；直接配驱动时要逐点填设备地址
-        elif protocol == 's7':
+        elif protocol in S7_PROTOCOLS:
             na = norm_addr(ent.get('addr') or '')
             if na and na[1] in ('I', 'Q'):
                 area = na[1]
@@ -83,7 +87,10 @@ def default_mapping(io, protocol, cfg=None):
                 addr = f'{area}{a // 8}.{a % 8}' if b else f"{area}{'D' if width == 2 else 'W'}{a}"
         else:
             addr = ''
-        out.append({'name': nm, 'dir': d, 'type': typ, 'addr': addr})
+        row = {'name': nm, 'dir': d, 'type': typ, 'addr': addr}
+        if isinstance(ent.get('scale'), dict):
+            row['scale'] = ent['scale']                 # 模拟量换算（S7 驱动：REAL ↔ 字地址）
+        out.append(row)
     return out
 
 
@@ -95,6 +102,8 @@ def merged_mapping(io, protocol, cfg):
         u = user.get(m['name'])
         if u and str(u.get('addr') or '').strip():
             m = {**m, 'addr': str(u['addr']).strip()}
+        if u and isinstance(u.get('scale'), dict):
+            m = {**m, 'scale': u['scale']}
         out.append(m)
     return out
 

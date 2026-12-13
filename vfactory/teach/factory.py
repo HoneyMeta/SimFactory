@@ -158,13 +158,15 @@ def collect(rt, pid=None):
             if not rec and (b.get('params') or {}).get('migrated_from'):
                 rec = ps.load(pid, 'cells', b['params']['migrated_from'], {}) or {}
         got = None
+        from ..plc import project as P                    # 7.0：多块项目原样带走
         for k in ('downloaded', 'program'):
-            if isinstance(rec.get(k), dict) and rec[k].get('source') not in (None, '', {}):
-                got = rec[k]
+            x = P.record_get(rec, k)
+            if P.has_code(x):
+                got = x
                 break
         if got is None:
             v = (b.get('params') or {}).get('program')
-            got = v if isinstance(v, dict) and v.get('source') not in (None, '', {}) else None
+            got = v if P.has_code(v) else None
         if got is not None:
             programs[b['id']] = copy.deepcopy(got)
     info = summary(model, programs)

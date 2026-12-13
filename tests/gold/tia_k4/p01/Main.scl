@@ -1,0 +1,14 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启动按钮并联自锁触点，再串常闭的停止按钮和热继电器 *)
+	    "M1_RUN" := ("START" OR "M1_RUN") AND "STOP" AND "M1_OL_OK";
+	    "LAMP_RUN" := "M1_RUN";
+	
+END_ORGANIZATION_BLOCK
+

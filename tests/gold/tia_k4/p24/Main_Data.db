@@ -1,0 +1,18 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;   // 运行（上电即运行）
+      IS_NG : Bool;   // 视觉判定的缺陷件在途
+      PUSH : Bool;   // 推杆动作中
+      OK_FULL : Bool;   // 计数器满（不用）
+      vfEdge1 : Bool;
+   END_VAR
+
+
+BEGIN
+   RUN := TRUE;
+
+END_DATA_BLOCK
+

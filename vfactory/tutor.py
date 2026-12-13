@@ -52,6 +52,18 @@ def filter_answer(text):
 def program_text(prog):
     if not prog:
         return _tr('（学生还没有下载程序）')
+    from .plc import project as P
+    if P.is_project(prog):                     # 7.0 多块项目：每个块写一段
+        out = [_tr('PLC 项目（{d} 写法），{n} 个块', d=_tr('西门子') if prog.get('dialect') == 'siemens' else 'IEC', n=len(P.blocks_of(prog)))]
+        for b in P.blocks_of(prog):
+            vs = ', '.join(f"{v.get('section') or 'VAR'} {v.get('name')}:{v.get('type')}" for v in b.get('vars') or [] if isinstance(v, dict))
+            src = b.get('source')
+            out.append(f"{b.get('kind')}{b.get('number') or ''} {b.get('name')} ({b.get('lang')})\n{vs}\n" +
+                       (src if isinstance(src, str) else json.dumps(src, ensure_ascii=False)))
+        for d in prog.get('dbs') or []:
+            if isinstance(d, dict):
+                out.append(f"DB{d.get('number') or ''} {d.get('name')}" + (f" : {d.get('of')}" if d.get('of') else ''))
+        return '\n\n'.join(out)[:6000]
     src = prog.get('source')
     head = _tr('语言：{get}\n变量：', get=prog.get('lang', '?')) + ', '.join(f"{v.get('name')}:{v.get('type')}{'@' + v['addr'] if v.get('addr') else ''}" for v in prog.get('vars') or [])
     if isinstance(src, str):

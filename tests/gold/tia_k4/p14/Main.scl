@@ -1,0 +1,28 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;
+	    "FEED".TON(IN := "Main_Data".RUN AND NOT "FEED".Q, PT := T#6S);
+	    "E1_RELEASE" := "FEED".Q;
+	    (* 零件到工位：加工 3.2 s *)
+	    "WORK".TON(IN := "S1" AND "Main_Data".HOLD, PT := T#3200MS);
+	    "LAMP_WORK" := "S1" AND "Main_Data".HOLD;
+	    IF "WORK".Q THEN
+	        "Main_Data".HOLD := FALSE;          (* 加工完：落下放行 *)
+	    END_IF;
+	    "PASS".TON(IN := NOT "Main_Data".HOLD, PT := T#1S);
+	    IF "PASS".Q THEN
+	        "Main_Data".HOLD := TRUE;           (* 1 s 后零件已经走过挡板，重新升起 *)
+	    END_IF;
+	    "ST1_RAISE" := "Main_Data".HOLD;
+	
+END_ORGANIZATION_BLOCK
+

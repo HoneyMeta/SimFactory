@@ -11,76 +11,11 @@ from __future__ import annotations
 import asyncio
 import struct
 
-from ...plc.drivers.s7 import AREA, SIZE, decode, encode, parse_addr
+from ...plc.addr import AREA, SIZE, decode, encode, parse_s7 as parse_addr  # noqa: F401
+from ...plc.image import S7Error, S7Memory  # noqa: F401  (7.0: the soft PLC runs on the same byte image)
 from .base import TcpFace
 
 TS_BYTES = {1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 4, 7: 4, 8: 4, 0x1C: 2, 0x1D: 2}
-AREA_SIZE = {0x81: 1024, 0x82: 1024, 0x83: 8192}
-
-
-class S7Error(Exception):
-    def __init__(self, code):
-        super().__init__(hex(code))
-        self.code = code
-
-
-class S7Memory:
-    def __init__(self, dbs=None, db_size=1024):
-        self.areas: dict = {(a, 0): bytearray(n) for a, n in AREA_SIZE.items()}
-        self.db_size = db_size
-        for d in dbs or ():
-            self.declare_db(d)
-
-    def declare_db(self, db, size=None):
-        key = (0x84, int(db))
-        if key not in self.areas:
-            self.areas[key] = bytearray(size or self.db_size)
-        return self.areas[key]
-
-    def _buf(self, area, db):
-        b = self.areas.get((area, db if area == 0x84 else 0))
-        if b is None:
-            raise S7Error(0x0A)
-        return b
-
-    def read(self, area, db, start, n) -> bytes:
-        b = self._buf(area, db)
-        if start < 0 or start + n > len(b):
-            raise S7Error(0x05)
-        return bytes(b[start:start + n])
-
-    def write(self, area, db, start, data):
-        b = self._buf(area, db)
-        if start < 0 or start + len(data) > len(b):
-            raise S7Error(0x05)
-        b[start:start + len(data)] = data
-
-    def write_bit(self, area, db, byte, bit, v):
-        b = self._buf(area, db)
-        if byte < 0 or byte >= len(b):
-            raise S7Error(0x05)
-        if v:
-            b[byte] |= 1 << bit
-        else:
-            b[byte] &= ~(1 << bit) & 0xFF
-
-    # 按地址字符串读写（实训台、软 PLC 映射用）
-    def get(self, addr, dtype='BOOL'):
-        a, db, byte, bit, size = parse_addr(addr)
-        if a == 0x84:
-            self.declare_db(db)
-        if size == 'X':
-            return bool((self.read(a, db, byte, 1)[0] >> bit) & 1)
-        return decode(dtype.upper(), size, self.read(a, db, byte, SIZE[size]))
-
-    def set(self, addr, dtype, value):
-        a, db, byte, bit, size = parse_addr(addr)
-        if a == 0x84:
-            self.declare_db(db)
-        if size == 'X':
-            self.write_bit(a, db, byte, bit, bool(value))
-        else:
-            self.write(a, db, byte, encode(dtype.upper(), size, value))
 
 
 class S7Face(TcpFace):

@@ -3,7 +3,7 @@
   <router-view :key="String(route.params.pid || '')" />
   <!-- /mes/**: Teaching MES pages (no AI); do not overlay the SimFactory Modeling Assistant -->
   <!-- 5.0 SaaS web has no factories; use the Modeling Assistant in the desktop client (LLM via the server AI proxy) -->
-  <AssistantDock v-if="session.user && !route.meta.public && !/^\/mes(\/|$)/.test(route.path) && session.user.deploy !== 'saas'" />
+  <AssistantDock v-if="session.user && !route.meta.public && !/^\/mes(\/|$)/.test(route.path) && session.user.deploy !== 'saas' && !shell.hideAssistant" />
   <!-- All pages (including Workbench): Ctrl+K Command Palette, F1 help drawer, What's New after upgrades, keyboard shortcuts -->
   <template v-if="session.user && !route.meta.public">
     <CommandPalette />
@@ -18,6 +18,7 @@
 import { watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { session } from './api';
+import { shell } from './addons';
 import { loadBrand } from './brand';
 import AssistantDock from './components/AssistantDock.vue';
 import ShortcutsDialog from './components/ShortcutsDialog.vue';

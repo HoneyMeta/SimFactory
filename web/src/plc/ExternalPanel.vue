@@ -85,8 +85,18 @@
               <label>{{ $t('externalPanel.rackSlot') }}</label>
               <div class="row"><el-input-number v-model="cfg.rack" size="small" :min="0" :max="7" controls-position="right" /><el-input-number v-model="cfg.slot" size="small" :min="0" :max="31" controls-position="right" /></div>
             </template>
+            <template v-else-if="cfg.protocol === 'plcsim'">
+              <label>{{ $t('externalPanel.instanceIp') }}</label><el-input v-model="cfg.endpoint" size="small" placeholder="192.168.0.50" data-act="ext-plcsim-ip" />
+            </template>
             <label>{{ $t('externalPanel.pollingIntervalMs') }}</label><el-input-number v-model="cfg.poll_ms" size="small" :min="10" :max="1000" :step="10" controls-position="right" />
           </div>
+          <!-- 7.0 B1: S7 / PLCSIM connection test (read-only), tag table export, PLCSIM wizard -->
+          <div v-if="S7P.includes(cfg.protocol)" class="row wrap">
+            <button class="plc-btn" :disabled="probing || !cfg.endpoint" data-act="ext-test" @click="probe"><el-icon><Connection /></el-icon>{{ $t('externalPanel.testConnection') }}</button>
+            <button class="plc-btn" data-act="ext-tags" @click="tagsXlsx"><el-icon><Download /></el-icon>{{ $t('externalPanel.tagTable') }}</button>
+            <button v-if="cfg.protocol === 'plcsim'" class="plc-btn" data-act="ext-wizard" @click="wizard = true"><el-icon><Guide /></el-icon>{{ $t('externalPanel.plcsimWizard') }}</button>
+          </div>
+          <ProbeResult v-if="probeRes && S7P.includes(cfg.protocol)" :r="probeRes" />
           <el-checkbox v-model="cfg.realtime" size="small">{{ $t('externalPanel.realTimeModeSimulationSpeed') }}</el-checkbox>
           <template v-if="CLIENT.includes(cfg.protocol)">
             <el-switch v-model="cfg.monitor" size="small" :active-text="cfg.protocol === 'devio' ? $t('plcDevio.monitorDevio') : $t('plcDevio.monitor')" data-act="ext-monitor" />
@@ -115,6 +125,7 @@
         </div>
         <DeviationTable v-if="Array.isArray(status?.deviation)" :rows="status.deviation" />
       </div>
+      <PlcsimWizard v-if="wizard" v-model="wizard" :pid="pid" :bid="bid" :cfg="cfg" :mapping="mapping" :user-addr="userAddr" @apply="wizardApply" />
       <div class="xf">
         <button class="plc-btn pri" data-act="apply-ext" @click="apply"><el-icon><Check /></el-icon>{{ $t('common.apply') }}</button>
         <span class="muted small">{{ curMode === 'external' ? $t('externalPanel.currentExternalPlc') : $t('externalPanel.currentBuiltInSoftPlc') }}</span>
@@ -131,7 +142,9 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useCells } from './cells';
 import DeviationTable from './DeviationTable.vue';
 import EmptyCells from './EmptyCells.vue';
-import { plcApi } from './plcApi';
+import PlcsimWizard from './PlcsimWizard.vue';
+import { downloadFile, plcApi } from './plcApi';
+import ProbeResult from './ProbeResult.vue';
 import S7ServerCard from './S7ServerCard.vue';
 import SchemaForm from './SchemaForm.vue';
 
@@ -146,7 +159,9 @@ const mapping = ref<any[]>([]);
 const userAddr = ref<Record<string, string>>({});
 const status = ref<any>(null);
 /** Protocols where the factory connects out (monitor mode applies), as in vfactory/plc/external.py CLIENT_PROTOCOLS. */
-const CLIENT = ['modbus', 'opcua', 's7', 'devio'];
+const CLIENT = ['modbus', 'opcua', 's7', 'plcsim', 'devio'];
+/** Protocols served by the S7 driver (connection test, tag table), as S7_PROTOCOLS in vfactory/plc/external.py. */
+const S7P = ['s7', 'plcsim'];
 const LIVE = ['online', 'degraded'];
 const NOTES: Record<string, string> = {
   modbus_server: $t('externalPanel.theVirtualFactoryActsAs'),
@@ -154,6 +169,7 @@ const NOTES: Record<string, string> = {
   opcua_server: $t('externalPanel.publishesThisUnitSI'),
   opcua: $t('externalPanel.theVirtualFactoryActsAs3'),
   s7: $t('externalPanel.siemensS7S712001500'),
+  plcsim: $t('externalPanel.plcsimNote'),
   devio: $t('plcDevio.protocolNote'),
 };
 /** S7 server only exists for PLC blocks (not legacy control units). */
@@ -212,7 +228,26 @@ async function load() {
   userAddr.value = Object.fromEntries((r.config.mapping || []).filter((m: any) => m.addr).map((m: any) => [m.name, m.addr]));
   if (cfg.value.protocol === 'devio') loadDevio();          // fresh connection states
 }
-async function refreshMap() { userAddr.value = {}; mapping.value = (await plcApi.external(props.pid, bid.value, cfg.value.protocol)).mapping; }
+async function refreshMap() {
+  userAddr.value = {}; probeRes.value = null;
+  if (cfg.value.protocol === 'plcsim') { cfg.value.rack = 0; cfg.value.slot = 1; }          // S7-1500 CPU: rack 0, slot 1
+  mapping.value = (await plcApi.external(props.pid, bid.value, cfg.value.protocol)).mapping;
+}
+// ---- 7.0 B1: connection test, tag table, wizard
+const probing = ref(false);
+const probeRes = ref<any>(null);
+const wizard = ref(false);
+async function probe() {
+  probing.value = true;
+  const c = extConfig();
+  try { probeRes.value = c ? await plcApi.testExternal(props.pid, bid.value, { ...c, mapping: Object.entries(userAddr.value).filter(([, a]) => a).map(([name, addr]) => ({ name, addr })) }) : null; }
+  catch (e: any) { probeRes.value = { ok: false, error: e?.message || String(e) }; }
+  finally { probing.value = false; }
+}
+async function tagsXlsx() {
+  await downloadFile(plcApi.extTagsUrl(props.pid, bid.value, cfg.value.protocol), `${props.pid}-${bid.value}-PLC_Tags.xlsx`);
+}
+async function wizardApply() { mode.value = 'external'; await apply(); wizard.value = false; }
 /** External config to send; null = not complete (a message was shown). */
 function extConfig() {
   const c: any = JSON.parse(JSON.stringify(cfg.value));
@@ -244,7 +279,7 @@ async function apply() {
   ElMessage.success(r.mode === 'external' ? $t('externalPanel.switchedToExternalPlc') : $t('externalPanel.switchedBackToTheBuilt'));
   await load();
 }
-watch(bid, load, { immediate: true });
+watch(bid, () => { probeRes.value = null; load(); }, { immediate: true });
 const t = setInterval(async () => { if (curMode.value === 'external' && bid.value) { try { status.value = (await plcApi.external(props.pid, bid.value)).status; } catch { /* */ } } }, 1500);
 onBeforeUnmount(() => clearInterval(t));
 </script>
@@ -269,5 +304,5 @@ onBeforeUnmount(() => clearInterval(t));
 .led.on { background: var(--ld-on-led); box-shadow: 0 0 6px var(--ld-on-led); }
 .mtag { margin-left: 6px; font-size: 10.5px; padding: 0 5px; border-radius: 3px; background: var(--ld-info-bg); color: var(--ld-in); white-space: nowrap; }
 .xf { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--ld-ln); }
-.row { display: flex; gap: 4px; } .bad { color: var(--ld-bad); } .small { font-size: 11.5px; } .pad { padding: 14px; }
+.row { display: flex; gap: 4px; } .row.wrap { flex-wrap: wrap; gap: 6px; } .bad { color: var(--ld-bad); } .small { font-size: 11.5px; } .pad { padding: 14px; }
 </style>

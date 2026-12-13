@@ -1,0 +1,1224 @@
+{
+ "id": "s16_food_line",
+ "name": "饮料灌装包装线",
+ "level": 16,
+ "order": 16,
+ "desc": "灌装 → 旋盖 → 贴标 → 视觉检测剔除。三台工艺设备各有各的接口：灌装阀直接控制，旋盖机握手，贴标机靠标签电眼定位。",
+ "cell": {
+  "size": [
+   10,
+   4
+  ],
+  "components": [
+   {
+    "id": "E1",
+    "type": "emitter",
+    "pos": [
+     -4.6,
+     0,
+     0.27
+    ],
+    "rot": 0,
+    "label": "理瓶机出瓶",
+    "params": {
+     "interval": "uniform(7.5,8.5)",
+     "parts": [
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08
+      }
+     ]
+    }
+   },
+   {
+    "id": "C1",
+    "type": "belt_conveyor",
+    "pos": [
+     -0.3,
+     0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     9.0,
+     0.3
+    ],
+    "label": "主输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "ST1",
+    "type": "stopper",
+    "pos": [
+     -2.6,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "灌装挡瓶",
+    "params": {
+     "width": 0.3
+    }
+   },
+   {
+    "id": "S_FILL",
+    "type": "diffuse_sensor",
+    "pos": [
+     -2.658,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "灌装位光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "F1",
+    "type": "filler",
+    "pos": [
+     -2.658,
+     0,
+     0.5
+    ],
+    "rot": 0,
+    "label": "灌装阀"
+   },
+   {
+    "id": "ST2",
+    "type": "stopper",
+    "pos": [
+     -1.2,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "旋盖挡瓶",
+    "params": {
+     "width": 0.3
+    }
+   },
+   {
+    "id": "S_CAP",
+    "type": "diffuse_sensor",
+    "pos": [
+     -1.258,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "旋盖位光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "CP1",
+    "type": "capper",
+    "pos": [
+     -1.258,
+     0,
+     0.55
+    ],
+    "rot": 0,
+    "label": "旋盖机"
+   },
+   {
+    "id": "S_LB",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.14,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "贴标物料电眼",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "LB1",
+    "type": "labeler",
+    "pos": [
+     0.4,
+     0.16,
+     0.35
+    ],
+    "rot": 0,
+    "label": "贴标机"
+   },
+   {
+    "id": "VC1",
+    "type": "check_sensor",
+    "pos": [
+     1.6,
+     0,
+     0.6
+    ],
+    "rot": 0,
+    "label": "视觉检测",
+    "params": {
+     "check": "all"
+    }
+   },
+   {
+    "id": "S_NG",
+    "type": "diffuse_sensor",
+    "pos": [
+     2.2,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "剔除位光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "P_NG",
+    "type": "pusher",
+    "pos": [
+     2.2,
+     0.22,
+     0.35
+    ],
+    "rot": 0,
+    "label": "剔除气缸",
+    "params": {
+     "stroke": 0.45,
+     "speed": 1.0,
+     "head": 0.3
+    }
+   },
+   {
+    "id": "R_NG",
+    "type": "remover",
+    "pos": [
+     2.2,
+     -0.45,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.5,
+     0.5
+    ],
+    "label": "剔除筐"
+   },
+   {
+    "id": "R_OK",
+    "type": "remover",
+    "pos": [
+     4.4,
+     0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.4,
+     0.5
+    ],
+    "label": "装箱位（合格品）",
+    "params": {
+     "accept": {
+      "fill": "ok",
+      "cap": "ok",
+      "label": "ok"
+     }
+    }
+   },
+   {
+    "id": "START",
+    "type": "button",
+    "pos": [
+     -4.6,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "启动",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "STOP",
+    "type": "button",
+    "pos": [
+     -4.3999999999999995,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "停止",
+    "params": {
+     "color": "red",
+     "nc": true
+    }
+   },
+   {
+    "id": "ESTOP",
+    "type": "estop",
+    "pos": [
+     -4.1499999999999995,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "急停"
+   },
+   {
+    "id": "LAMP_RUN",
+    "type": "lamp",
+    "pos": [
+     -3.8999999999999995,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "运行",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "LAMP_ALM",
+    "type": "lamp",
+    "pos": [
+     -3.6999999999999997,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "报警",
+    "params": {
+     "color": "red"
+    }
+   },
+   {
+    "id": "RESET",
+    "type": "button",
+    "pos": [
+     -3.4999999999999996,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "复位",
+    "params": {
+     "color": "blue"
+    }
+   }
+  ],
+  "io": [
+   {
+    "name": "C1_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "C1",
+    "signal": "fwd",
+    "comment": "主输送线 C1 正转",
+    "idle": false
+   },
+   {
+    "name": "ST1_RAISE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "ST1",
+    "signal": "raise",
+    "comment": "灌装挡瓶 ST1 升起挡料",
+    "idle": false
+   },
+   {
+    "name": "S_FILL",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "S_FILL",
+    "signal": "detect",
+    "comment": "灌装位光电 S_FILL 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "F1_LEVEL",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "F1",
+    "signal": "level",
+    "comment": "灌装阀 F1 液位到位",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "F1_TANK_OK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "F1",
+    "signal": "tank_ok",
+    "comment": "灌装阀 F1 储液罐液位正常",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "F1_VALVE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "F1",
+    "signal": "valve",
+    "comment": "灌装阀 F1 灌装阀",
+    "idle": false
+   },
+   {
+    "name": "ST2_RAISE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "ST2",
+    "signal": "raise",
+    "comment": "旋盖挡瓶 ST2 升起挡料",
+    "idle": false
+   },
+   {
+    "name": "S_CAP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "S_CAP",
+    "signal": "detect",
+    "comment": "旋盖位光电 S_CAP 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_READY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.4",
+    "comp": "CP1",
+    "signal": "ready",
+    "comment": "旋盖机 CP1 就绪",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "CP1_BUSY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.5",
+    "comp": "CP1",
+    "signal": "busy",
+    "comment": "旋盖机 CP1 旋盖中",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_DONE",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.6",
+    "comp": "CP1",
+    "signal": "done",
+    "comment": "旋盖机 CP1 完成",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_ALARM",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.7",
+    "comp": "CP1",
+    "signal": "alarm",
+    "comment": "旋盖机 CP1 报警",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_START",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.4",
+    "comp": "CP1",
+    "signal": "start",
+    "comment": "旋盖机 CP1 启动旋盖（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "CP1_RESET",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.5",
+    "comp": "CP1",
+    "signal": "reset",
+    "comment": "旋盖机 CP1 报警复位",
+    "idle": false
+   },
+   {
+    "name": "S_LB",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.0",
+    "comp": "S_LB",
+    "signal": "detect",
+    "comment": "贴标物料电眼 S_LB 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "LB1_GAP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.1",
+    "comp": "LB1",
+    "signal": "gap",
+    "comment": "贴标机 LB1 标签电眼（间隙）",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "LB1_LOW",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.2",
+    "comp": "LB1",
+    "signal": "low",
+    "comment": "贴标机 LB1 标签将尽",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "LB1_FEED",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.6",
+    "comp": "LB1",
+    "signal": "feed",
+    "comment": "贴标机 LB1 送标",
+    "idle": false
+   },
+   {
+    "name": "VC1_DETECT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.3",
+    "comp": "VC1",
+    "signal": "detect",
+    "comment": "视觉检测 VC1 有瓶",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "VC1_OK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.4",
+    "comp": "VC1",
+    "signal": "ok",
+    "comment": "视觉检测 VC1 检测合格",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "S_NG",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.5",
+    "comp": "S_NG",
+    "signal": "detect",
+    "comment": "剔除位光电 S_NG 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "P_NG_FRONT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.6",
+    "comp": "P_NG",
+    "signal": "front",
+    "comment": "剔除气缸 P_NG 伸出到位",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "P_NG_BACK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.7",
+    "comp": "P_NG",
+    "signal": "back",
+    "comment": "剔除气缸 P_NG 缩回到位",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "P_NG_EXTEND",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.7",
+    "comp": "P_NG",
+    "signal": "extend",
+    "comment": "剔除气缸 P_NG 伸出",
+    "idle": false
+   },
+   {
+    "name": "START",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.0",
+    "comp": "START",
+    "signal": "value",
+    "comment": "启动 START 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "STOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.1",
+    "comp": "STOP",
+    "signal": "value",
+    "comment": "停止 STOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "ESTOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.2",
+    "comp": "ESTOP",
+    "signal": "value",
+    "comment": "急停 ESTOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "LAMP_RUN",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.0",
+    "comp": "LAMP_RUN",
+    "signal": "on",
+    "comment": "运行 LAMP_RUN 点亮",
+    "idle": false
+   },
+   {
+    "name": "LAMP_ALM",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.1",
+    "comp": "LAMP_ALM",
+    "signal": "on",
+    "comment": "报警 LAMP_ALM 点亮",
+    "idle": false
+   },
+   {
+    "name": "RESET",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.3",
+    "comp": "RESET",
+    "signal": "value",
+    "comment": "复位 RESET 触点",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "bins.R_OK.ok",
+   "sorted_wrong",
+   "spilled",
+   "labels_wasted",
+   "collisions",
+   "part_contacts"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20
+ },
+ "io": [
+  {
+   "name": "C1_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "C1",
+   "signal": "fwd",
+   "comment": "主输送线 C1 正转",
+   "idle": false
+  },
+  {
+   "name": "ST1_RAISE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "ST1",
+   "signal": "raise",
+   "comment": "灌装挡瓶 ST1 升起挡料",
+   "idle": false
+  },
+  {
+   "name": "S_FILL",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "S_FILL",
+   "signal": "detect",
+   "comment": "灌装位光电 S_FILL 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "F1_LEVEL",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "F1",
+   "signal": "level",
+   "comment": "灌装阀 F1 液位到位",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "F1_TANK_OK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "F1",
+   "signal": "tank_ok",
+   "comment": "灌装阀 F1 储液罐液位正常",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "F1_VALVE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "F1",
+   "signal": "valve",
+   "comment": "灌装阀 F1 灌装阀",
+   "idle": false
+  },
+  {
+   "name": "ST2_RAISE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "ST2",
+   "signal": "raise",
+   "comment": "旋盖挡瓶 ST2 升起挡料",
+   "idle": false
+  },
+  {
+   "name": "S_CAP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "S_CAP",
+   "signal": "detect",
+   "comment": "旋盖位光电 S_CAP 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_READY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.4",
+   "comp": "CP1",
+   "signal": "ready",
+   "comment": "旋盖机 CP1 就绪",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "CP1_BUSY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.5",
+   "comp": "CP1",
+   "signal": "busy",
+   "comment": "旋盖机 CP1 旋盖中",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_DONE",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.6",
+   "comp": "CP1",
+   "signal": "done",
+   "comment": "旋盖机 CP1 完成",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_ALARM",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.7",
+   "comp": "CP1",
+   "signal": "alarm",
+   "comment": "旋盖机 CP1 报警",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_START",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.4",
+   "comp": "CP1",
+   "signal": "start",
+   "comment": "旋盖机 CP1 启动旋盖（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "CP1_RESET",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.5",
+   "comp": "CP1",
+   "signal": "reset",
+   "comment": "旋盖机 CP1 报警复位",
+   "idle": false
+  },
+  {
+   "name": "S_LB",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.0",
+   "comp": "S_LB",
+   "signal": "detect",
+   "comment": "贴标物料电眼 S_LB 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "LB1_GAP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.1",
+   "comp": "LB1",
+   "signal": "gap",
+   "comment": "贴标机 LB1 标签电眼（间隙）",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "LB1_LOW",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.2",
+   "comp": "LB1",
+   "signal": "low",
+   "comment": "贴标机 LB1 标签将尽",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "LB1_FEED",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.6",
+   "comp": "LB1",
+   "signal": "feed",
+   "comment": "贴标机 LB1 送标",
+   "idle": false
+  },
+  {
+   "name": "VC1_DETECT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.3",
+   "comp": "VC1",
+   "signal": "detect",
+   "comment": "视觉检测 VC1 有瓶",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "VC1_OK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.4",
+   "comp": "VC1",
+   "signal": "ok",
+   "comment": "视觉检测 VC1 检测合格",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "S_NG",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.5",
+   "comp": "S_NG",
+   "signal": "detect",
+   "comment": "剔除位光电 S_NG 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "P_NG_FRONT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.6",
+   "comp": "P_NG",
+   "signal": "front",
+   "comment": "剔除气缸 P_NG 伸出到位",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "P_NG_BACK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.7",
+   "comp": "P_NG",
+   "signal": "back",
+   "comment": "剔除气缸 P_NG 缩回到位",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "P_NG_EXTEND",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.7",
+   "comp": "P_NG",
+   "signal": "extend",
+   "comment": "剔除气缸 P_NG 伸出",
+   "idle": false
+  },
+  {
+   "name": "START",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.0",
+   "comp": "START",
+   "signal": "value",
+   "comment": "启动 START 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "STOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.1",
+   "comp": "STOP",
+   "signal": "value",
+   "comment": "停止 STOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "ESTOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.2",
+   "comp": "ESTOP",
+   "signal": "value",
+   "comment": "急停 ESTOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "LAMP_RUN",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.0",
+   "comp": "LAMP_RUN",
+   "signal": "on",
+   "comment": "运行 LAMP_RUN 点亮",
+   "idle": false
+  },
+  {
+   "name": "LAMP_ALM",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.1",
+   "comp": "LAMP_ALM",
+   "signal": "on",
+   "comment": "报警 LAMP_ALM 点亮",
+   "idle": false
+  },
+  {
+   "name": "RESET",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.3",
+   "comp": "RESET",
+   "signal": "value",
+   "comment": "复位 RESET 触点",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：饮料灌装包装线\n\n空瓶从理瓶机出来，在主输送线 C1 上依次经过 **灌装 → 旋盖 → 贴标 → 视觉检测**，合格品送到线尾装箱，不合格品在剔除位推进剔除筐。\n\n1. 启停与急停：按 **启动** 运行，按 **停止** 停止；按下 **急停** 所有运动立即停止，急停复位后设备不能自己恢复，必须重新按启动；急停拍下后会一直保持（操作台上的按钮变成\"复位\"），再点一下才复位；运行时 C1 一直转，瓶子靠挡瓶器 `ST1`、`ST2` 停在工位上；\n2. **灌装**：瓶子到灌装位（`S_FILL` = 1）停稳后打开灌装阀 `F1_VALVE`，液位开关 `F1_LEVEL` 接通立即关阀，然后挡瓶器落下放行；\n   阀开着时喷嘴下面必须有停稳的瓶子（空灌、洒料都算错）；灌装超过 8 s 液位还没到，报警（`LAMP_ALM` 灯亮）并放行；\n3. **旋盖**：瓶子到旋盖位（`S_CAP` = 1）停稳、旋盖机就绪（`CP1_READY`）后，`CP1_START` 置 1 并保持，等 `CP1_DONE` = 1 后断开并放行；\n   旋盖机报警（`CP1_ALARM`）时报警灯亮、放行这个瓶子；按 **复位** 按钮时 `CP1_RESET` 复位旋盖机报警；\n4. **贴标**（不停瓶）：物料电眼 `S_LB` 看到瓶子后延时，让瓶子中心到达剥标板尖时标签正好出来；送标 `LB1_FEED` 一直到\n   标签电眼 `LB1_GAP` 看到下一个标签间隙（先看到标签、再看到间隙）就停，每个瓶子只出一张标；送标超过 1 s 还没停到间隙，报警并停止送标；\n   标签将尽（`LB1_LOW`）时报警灯亮；\n5. **检测剔除**：瓶子经过视觉 `VC1` 时记下合格与否（`VC1_OK`），到剔除位（`S_NG`）时把不合格的推出（`P_NG_EXTEND`，伸出到位后缩回）；\n6. 正常生产时每个瓶子都要灌满、盖好、标签贴正，线尾装箱位每分钟至少 6 瓶，不能有不合格品混进合格品；不掉标、不空灌、不碰撞、不追尾。\n\n> 触点说明：`STOP`、`ESTOP` 是**常闭触点**，未按下（未动作）时为 **1**，按下（动作）时为 0——梯形图里用**常开触点**串联它们（ST 里直接 AND），不要取反；其余按钮和传感器是常开触点，未动作时为 0。例外：`F1_TANK_OK`、`CP1_READY`、`LB1_GAP`、`P_NG_BACK` 是\"在原位/到位\"信号，设备停在初始位置时就是 1。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `C1_FWD` | 输出 | BOOL | %Q0.0 | — | 0 | 主输送线 C1 正转 |\n| `ST1_RAISE` | 输出 | BOOL | %Q0.1 | — | 0 | 灌装挡瓶 ST1 升起挡料 |\n| `S_FILL` | 输入 | BOOL | %I0.0 | 常开 | 0 | 灌装位光电 S_FILL 检测到 |\n| `F1_LEVEL` | 输入 | BOOL | %I0.1 | 常开 | 0 | 灌装阀 F1 液位到位 |\n| `F1_TANK_OK` | 输入 | BOOL | %I0.2 | 常开 | 1 | 灌装阀 F1 储液罐液位正常 |\n| `F1_VALVE` | 输出 | BOOL | %Q0.2 | — | 0 | 灌装阀 F1 灌装阀 |\n| `ST2_RAISE` | 输出 | BOOL | %Q0.3 | — | 0 | 旋盖挡瓶 ST2 升起挡料 |\n| `S_CAP` | 输入 | BOOL | %I0.3 | 常开 | 0 | 旋盖位光电 S_CAP 检测到 |\n| `CP1_READY` | 输入 | BOOL | %I0.4 | 常开 | 1 | 旋盖机 CP1 就绪 |\n| `CP1_BUSY` | 输入 | BOOL | %I0.5 | 常开 | 0 | 旋盖机 CP1 旋盖中 |\n| `CP1_DONE` | 输入 | BOOL | %I0.6 | 常开 | 0 | 旋盖机 CP1 完成 |\n| `CP1_ALARM` | 输入 | BOOL | %I0.7 | 常开 | 0 | 旋盖机 CP1 报警 |\n| `CP1_START` | 输出 | BOOL | %Q0.4 | — | 0 | 旋盖机 CP1 启动旋盖（上升沿） |\n| `CP1_RESET` | 输出 | BOOL | %Q0.5 | — | 0 | 旋盖机 CP1 报警复位 |\n| `S_LB` | 输入 | BOOL | %I1.0 | 常开 | 0 | 贴标物料电眼 S_LB 检测到 |\n| `LB1_GAP` | 输入 | BOOL | %I1.1 | 常开 | 1 | 贴标机 LB1 标签电眼（间隙） |\n| `LB1_LOW` | 输入 | BOOL | %I1.2 | 常开 | 0 | 贴标机 LB1 标签将尽 |\n| `LB1_FEED` | 输出 | BOOL | %Q0.6 | — | 0 | 贴标机 LB1 送标 |\n| `VC1_DETECT` | 输入 | BOOL | %I1.3 | 常开 | 0 | 视觉检测 VC1 有瓶 |\n| `VC1_OK` | 输入 | BOOL | %I1.4 | 常开 | 0 | 视觉检测 VC1 检测合格 |\n| `S_NG` | 输入 | BOOL | %I1.5 | 常开 | 0 | 剔除位光电 S_NG 检测到 |\n| `P_NG_FRONT` | 输入 | BOOL | %I1.6 | 常开 | 0 | 剔除气缸 P_NG 伸出到位 |\n| `P_NG_BACK` | 输入 | BOOL | %I1.7 | 常开 | 1 | 剔除气缸 P_NG 缩回到位 |\n| `P_NG_EXTEND` | 输出 | BOOL | %Q0.7 | — | 0 | 剔除气缸 P_NG 伸出 |\n| `START` | 输入 | BOOL | %I2.0 | 常开 | 0 | 启动 START 触点 |\n| `STOP` | 输入 | BOOL | %I2.1 | **常闭** | 1 | 停止 STOP 触点 |\n| `ESTOP` | 输入 | BOOL | %I2.2 | **常闭** | 1 | 急停 ESTOP 触点 |\n| `LAMP_RUN` | 输出 | BOOL | %Q1.0 | — | 0 | 运行 LAMP_RUN 点亮 |\n| `LAMP_ALM` | 输出 | BOOL | %Q1.1 | — | 0 | 报警 LAMP_ALM 点亮 |\n| `RESET` | 输入 | BOOL | %I2.3 | 常开 | 0 | 复位 RESET 触点 |\n\n### 评分标准（满分 100 分）\n\n- 合格品装箱数 ≥ 18：**30 分**\n  - 怎么试：按启动连续运行，这里显示装箱位收到的合格品数\n- 混进合格品的不合格品：必须为 0（不能出现）：**15 分**\n  - 怎么试：不合格品必须在剔除位推出，不能流到装箱位（这里显示混进去的件数）\n- 空灌 / 洒料量：必须为 0（不能出现）：**10 分**\n  - 怎么试：阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）\n- 掉标张数：必须为 0（不能出现）：**10 分**\n  - 怎么试：每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）\n- 碰撞次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：连续运行时不能出现碰撞（这里显示当前次数）\n- 追尾次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：零件之间不能追尾（这里显示当前次数）\n- 启动正常（做到）：**5 分**\n  - 怎么试：按一下启动，主输送带（评分看 C1_FWD）开始运行\n- 急停：立即停止且复位后不自启（做到）：**15 分**\n  - 怎么试：运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动\n- 急停复位后可以重新启动（做到）：**5 分**\n  - 怎么试：急停复位后按启动，C1_FWD 重新运行\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "三个工位各写一个小状态机（CASE）：等瓶 → 加工 → 放行。挡瓶器平时升起，放行时落下约 0.8 s。",
+  "瓶子刚挡停时还在晃动：S_FILL 接通后再等 0.3 s（TON）再开阀/启动旋盖。",
+  "贴标延时：物料电眼看到瓶子前沿时，瓶子中心离板尖还有 0.30 m，输送线 0.3 m/s，标签从停标位走到板尖还要约 0.05 s，所以延时约 T#950MS。",
+  "标签电眼：送标后先等 LB1_GAP 变 0（标签过来了），再等它的上升沿（下一个间隙）停送标；只看上升沿会被起步时的间隙骗到。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "bins.R_OK.ok",
+    "label": "合格品装箱数",
+    "op": ">=",
+    "value": 18,
+    "weight": 30,
+    "mention": [
+     "每分钟至少 6 瓶"
+    ],
+    "how": "按启动连续运行，这里显示装箱位收到的合格品数"
+   },
+   {
+    "key": "sorted_wrong",
+    "label": "混进合格品的不合格品",
+    "op": "==",
+    "value": 0,
+    "weight": 15,
+    "mention": [
+     "混进合格品"
+    ],
+    "how": "不合格品必须在剔除位推出，不能流到装箱位（这里显示混进去的件数）"
+   },
+   {
+    "key": "spilled",
+    "label": "空灌 / 洒料量",
+    "op": "==",
+    "value": 0,
+    "weight": 10,
+    "mention": [
+     "空灌"
+    ],
+    "how": "阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）"
+   },
+   {
+    "key": "labels_wasted",
+    "label": "掉标张数",
+    "op": "==",
+    "value": 0,
+    "weight": 10,
+    "mention": [
+     "掉标"
+    ],
+    "how": "每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）"
+   },
+   {
+    "key": "collisions",
+    "label": "碰撞次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "how": "连续运行时不能出现碰撞（这里显示当前次数）"
+   },
+   {
+    "key": "part_contacts",
+    "label": "追尾次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "how": "零件之间不能追尾（这里显示当前次数）"
+   },
+   {
+    "key": "start_ok",
+    "label": "启动正常",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "按一下启动，主输送带（评分看 C1_FWD）开始运行"
+   },
+   {
+    "key": "estop_ok",
+    "label": "急停：立即停止且复位后不自启",
+    "op": "==",
+    "value": 1,
+    "weight": 15,
+    "how": "运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动"
+   },
+   {
+    "key": "restart_ok",
+    "label": "急停复位后可以重新启动",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "急停复位后按启动，C1_FWD 重新运行"
+   }
+  ]
+ },
+ "test": {
+  "duration": 212,
+  "steps": [
+   {
+    "t": 1.0,
+    "press": "START"
+   },
+   {
+    "t": 2.0,
+    "key": "start_ok",
+    "check": {
+     "out": "C1_FWD",
+     "eq": true
+    },
+    "desc": "按启动 1 秒后 C1_FWD 还是 0（没有运行）"
+   },
+   {
+    "t": 200.0,
+    "snapshot": true
+   },
+   {
+    "t": 201.0,
+    "press": "ESTOP"
+   },
+   {
+    "t": 201.2,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "C1_FWD",
+      "F1_VALVE",
+      "LB1_FEED"
+     ]
+    },
+    "desc": "按下急停后运动输出没有立即断开"
+   },
+   {
+    "t": 202.0,
+    "release": "ESTOP"
+   },
+   {
+    "t": 204.0,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "C1_FWD",
+      "F1_VALVE",
+      "LB1_FEED"
+     ]
+    },
+    "desc": "急停复位后设备自己重新启动了（必须再按启动）"
+   },
+   {
+    "t": 205.0,
+    "press": "START"
+   },
+   {
+    "t": 206.0,
+    "key": "restart_ok",
+    "check": {
+     "out": "C1_FWD",
+     "eq": true
+    },
+    "desc": "急停复位后按启动不能恢复运行"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "id": "reference",
+   "name": "参考答案",
+   "lang": "ST",
+   "vars": [],
+   "source": "PROGRAM FoodLine\nVAR\n    RUN : BOOL;\n    ALM : BOOL;                 (* 报警（灯） *)\n    F_STEP : INT := 0;          (* 灌装：0 等瓶  1 灌装  2 放行 *)\n    F_SET : TON;\n    F_TMO : TON;\n    F_PASS : TON;\n    C_STEP : INT := 0;          (* 旋盖：0 等瓶  1 旋盖  2 放行 *)\n    C_SET : TON;\n    C_TMO : TON;\n    C_PASS : TON;\n    LB_TRIG : R_TRIG;\n    LB_DLY : TON;\n    LB_ARM : BOOL;\n    LB_FEED : BOOL;\n    LB_SEEN : BOOL;             (* 送标后已经看到标签（GAP = 0） *)\n    LB_TMO : TON;\n    GAP_RISE : R_TRIG;\n    VC_RISE : R_TRIG;\n    NG_MEM : BOOL;\n    NG_TRIG : R_TRIG;\n    PUSH : BOOL;\nEND_VAR\n    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)\n    RUN := (START OR RUN) AND STOP AND ESTOP;\n    LAMP_RUN := RUN;\n    C1_FWD := RUN;\n    IF RESET THEN\n        ALM := FALSE;\n    END_IF;\n    CP1_RESET := RESET;\n\n    (* ---------- 灌装 ---------- *)\n    F_SET(IN := S_FILL AND F_STEP = 0, PT := T#300MS);\n    F_TMO(IN := F_STEP = 1, PT := T#8S);\n    F_PASS(IN := F_STEP = 2, PT := T#800MS);\n    CASE F_STEP OF\n        0: IF RUN AND F_SET.Q THEN F_STEP := 1; END_IF;\n        1: IF F1_LEVEL THEN F_STEP := 2;\n           ELSIF F_TMO.Q THEN ALM := TRUE; F_STEP := 2;\n           END_IF;\n        2: IF F_PASS.Q THEN F_STEP := 0; END_IF;\n    END_CASE;\n    F1_VALVE := RUN AND F_STEP = 1 AND NOT F1_LEVEL AND S_FILL;\n    ST1_RAISE := F_STEP <> 2;\n\n    (* ---------- 旋盖（和旋盖机握手） ---------- *)\n    C_SET(IN := S_CAP AND C_STEP = 0, PT := T#300MS);\n    C_TMO(IN := C_STEP = 1, PT := T#6S);\n    C_PASS(IN := C_STEP = 2, PT := T#800MS);\n    CASE C_STEP OF\n        0: IF RUN AND C_SET.Q AND CP1_READY THEN C_STEP := 1; END_IF;\n        1: IF CP1_DONE THEN C_STEP := 2;\n           ELSIF CP1_ALARM OR C_TMO.Q THEN ALM := TRUE; C_STEP := 2;\n           END_IF;\n        2: IF C_PASS.Q THEN C_STEP := 0; END_IF;\n    END_CASE;\n    CP1_START := C_STEP = 1;\n    ST2_RAISE := C_STEP <> 2;\n\n    (* ---------- 贴标：物料电眼 → 延时 → 送标到下一个间隙 ---------- *)\n    LB_TRIG(CLK := S_LB);\n    IF LB_TRIG.Q AND RUN THEN\n        LB_ARM := TRUE;\n    END_IF;\n    LB_DLY(IN := LB_ARM, PT := T#950MS);\n    IF LB_DLY.Q THEN\n        LB_ARM := FALSE;\n        LB_FEED := TRUE;\n        LB_SEEN := FALSE;\n    END_IF;\n    IF LB_FEED AND NOT LB1_GAP THEN\n        LB_SEEN := TRUE;\n    END_IF;\n    GAP_RISE(CLK := LB1_GAP);\n    IF LB_FEED AND LB_SEEN AND GAP_RISE.Q THEN\n        LB_FEED := FALSE;\n    END_IF;\n    LB_TMO(IN := LB_FEED, PT := T#1S);\n    IF LB_TMO.Q THEN\n        LB_FEED := FALSE;\n        ALM := TRUE;\n    END_IF;\n    IF NOT RUN THEN\n        LB_FEED := FALSE;\n        LB_ARM := FALSE;\n    END_IF;\n    LB1_FEED := LB_FEED;\n\n    (* ---------- 视觉检测 + 剔除 ---------- *)\n    VC_RISE(CLK := VC1_DETECT);\n    IF VC_RISE.Q THEN\n        NG_MEM := NOT VC1_OK;\n    END_IF;\n    NG_TRIG(CLK := S_NG);\n    IF NG_TRIG.Q AND NG_MEM AND RUN THEN\n        PUSH := TRUE;\n        NG_MEM := FALSE;\n    END_IF;\n    IF P_NG_FRONT OR NOT RUN THEN\n        PUSH := FALSE;\n    END_IF;\n    P_NG_EXTEND := PUSH;\n\n    LAMP_ALM := ALM OR LB1_LOW OR NOT F1_TANK_OK;\nEND_PROGRAM\n"
+  }
+ },
+ "faults": [
+  {
+   "comp": "F1",
+   "kind": "actuator_slow",
+   "label": "F1 执行器动作变慢",
+   "symptom": "灌装变慢（喷嘴堵）：每瓶灌装都超时报警，液位不够被剔除"
+  },
+  {
+   "comp": "F1",
+   "kind": "consumable_out",
+   "label": "F1 物料用完（料液 / 瓶盖 / 标签）",
+   "symptom": "储液罐空：不出料，报警灯亮，空瓶全部被剔除"
+  },
+  {
+   "comp": "F1_LEVEL",
+   "kind": "sensor_stuck_off",
+   "label": "F1_LEVEL 传感器常断（一直为 0）",
+   "symptom": "液位开关不动作：每瓶都灌到超时，瓶口溢出，输送线上有料液"
+  },
+  {
+   "comp": "CP1",
+   "kind": "torque_low",
+   "label": "CP1 旋盖扭矩不足（离合器打滑）",
+   "symptom": "旋盖机扭矩不足报警，盖子是松的，后面的瓶子堵在旋盖位"
+  },
+  {
+   "comp": "CP1",
+   "kind": "consumable_out",
+   "label": "CP1 物料用完（料液 / 瓶盖 / 标签）",
+   "symptom": "旋盖机缺盖报警，瓶子堵在旋盖位"
+  },
+  {
+   "comp": "S_LB",
+   "kind": "sensor_flicker",
+   "label": "S_LB 传感器信号抖动",
+   "symptom": "物料电眼松动：没瓶也出标，地上很多标签，有的瓶子贴两张"
+  },
+  {
+   "comp": "LB1_GAP",
+   "kind": "sensor_stuck_off",
+   "label": "LB1_GAP 传感器常断（一直为 0）",
+   "symptom": "贴标机出标不停，地上很多标签，报警"
+  },
+  {
+   "comp": "LB1",
+   "kind": "actuator_slow",
+   "label": "LB1 执行器动作变慢",
+   "symptom": "送标电机打滑：标签出得慢，追不上瓶子，掉标"
+  },
+  {
+   "comp": "LB1",
+   "kind": "consumable_out",
+   "label": "LB1 物料用完（料液 / 瓶盖 / 标签）",
+   "symptom": "标签用完，所有瓶子都没标签"
+  },
+  {
+   "comp": "LB1_FEED",
+   "kind": "wire_break",
+   "label": "LB1_FEED 断线（信号恒为 0）",
+   "symptom": "贴标机不出标"
+  },
+  {
+   "comp": "VC1",
+   "kind": "sensor_stuck_on",
+   "label": "VC1 传感器常通（一直为 1）",
+   "symptom": "视觉检测失效：不合格品混进装箱位"
+  },
+  {
+   "comp": "P_NG",
+   "kind": "actuator_jam",
+   "label": "P_NG 执行器卡滞",
+   "symptom": "剔除气缸不动，不合格品流到线尾"
+  }
+ ],
+ "version": 1
+}

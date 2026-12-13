@@ -78,7 +78,7 @@
       <div v-if="map.tasks.length" class="ch-hw-grid">
         <div v-for="a in map.tasks" :key="a.id" class="vp-item task-card" :data-aid="a.id" :data-kind="a.kind" @click="emit('open-lesson', a.id, 'tasks')">
           <div class="hw-top"><span class="kchip" :class="a.kind">{{ KIND_CN[a.kind] || $t('common.plcLab') }}</span>
-            <el-tag v-if="a.best !== null && a.best !== undefined" size="small" :type="a.best >= 99.5 ? 'success' : a.best >= 60 ? 'warning' : 'danger'">{{ $t('common.n0Min', [a.best]) }}</el-tag>
+            <el-tag v-if="a.best !== null && a.best !== undefined" size="small" :type="a.best >= 99.5 ? 'success' : a.best >= 60 ? 'warning' : 'danger'">{{ $t('common.n0Pts', [a.best]) }}</el-tag>
             <el-tag v-else size="small" type="info">{{ a.submissions ? $t('courseHome.awaitingGrading') : $t('courseHome.notSubmitted') }}</el-tag></div>
           <div class="t">{{ a.title }}</div>
           <div class="vp-small vp-muted">{{ a.class_name }}<template v-if="a.kind !== 'factory'"> · {{ a.scene_name }}</template></div>

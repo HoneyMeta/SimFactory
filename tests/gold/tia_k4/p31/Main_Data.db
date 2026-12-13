@@ -1,0 +1,16 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;   // 演示：上电即运行
+      IS_GREEN : Bool;   // 最近一次视觉识别是绿色
+      PUSH : Bool;   // 推杆动作中
+   END_VAR
+
+
+BEGIN
+   RUN := TRUE;
+
+END_DATA_BLOCK
+

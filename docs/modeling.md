@@ -118,7 +118,9 @@ automatically; 3D view extensions live in `web/src/scene_ext/*.ts`.
   `exec`/`eval`). Online monitoring, forcing, breakpoints, single step, download in run mode with variable values
   kept, PLCopen XML import/export, cross-references, double-coil warnings, I/O timing diagram (logic analyser),
   scan-time warnings. HMI screen editor.
-- **External PLC:** a cell can be driven by a real PLC over Modbus (server or client), OPC UA or S7.
+- **External PLC:** a cell can be driven by a real PLC over Modbus (server or client), OPC UA or S7. An S7-1500 in PLCSIM Advanced
+  works the same way over S7, with a connection test, a tag table export and a wizard: see
+  [plcsim-advanced.md](plcsim-advanced.md).
 - API: `/api/p/<plant>/cells/<plc>/program|compile|download|online|plc|external`, `/api/p/<plant>/plc/status`,
   `/api/p/<plant>/plc/<plc>/io`, `/api/p/<plant>/hmi`.
 

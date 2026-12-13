@@ -171,6 +171,7 @@ const pageName = computed(() => PLANT_MENU.find((m) => m[0] === sub.value)?.[1] 
 const crumbs = computed(() => {
   const p = route.path;
   if (onMes.value) return mesCrumbs(p);
+  if (typeof route.meta.title === 'function') return [{ label: (route.meta.title as () => string)() }];   // add-on pages
   const out: { label: string; to?: string }[] = [];
   if (p === '/welcome') return [{ label: $t('common.start') }];
   if (p === '/mine') out.push({ label: $t('common.myFactories'), to: '/mine' });

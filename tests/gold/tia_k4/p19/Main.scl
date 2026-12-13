@@ -1,0 +1,48 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C_IN_FWD" := "Main_Data".RUN;
+	    "C_OUT_FWD" := "Main_Data".RUN;
+	    "OUTTRIG"(CLK := "OUT_REQ");
+	    IF "OUTTRIG".Q THEN "Main_Data".REQ := "Main_Data".REQ + 1; END_IF;
+	    "TM".TON(IN := "Main_Data".STEP = 12 OR "Main_Data".STEP = 16 OR "Main_Data".STEP = 32 OR "Main_Data".STEP = 36, PT := T#400MS);
+	    CASE "Main_Data".STEP OF
+	        0:  "SC1_FORK_LEFT" := FALSE; "SC1_FORK_RIGHT" := FALSE; "SC1_LIFT" := FALSE;
+	            IF "Main_Data".RUN AND "SC1_FORK_HOME" THEN
+	                IF "S_IN" AND "Main_Data".NIN < 12 THEN "Main_Data".STEP := 10;
+	                ELSIF "Main_Data".REQ > 0 AND "Main_Data".NIN > "Main_Data".NOUT THEN "Main_Data".STEP := 30;
+	                END_IF;
+	            END_IF;
+	        (* ---- 入库 ---- *)
+	        10: "SC1_TARGET" := 0; "Main_Data".STEP := 11;
+	        11: IF "SC1_AT_TARGET" AND NOT "SC1_FORK_RIGHT" THEN "SC1_FORK_LEFT" := TRUE; "Main_Data".STEP := 12; END_IF;
+	        12: IF "SC1_FORK_LEFT_END" AND "TM".Q THEN "SC1_LIFT" := TRUE; "Main_Data".STEP := 13; END_IF;
+	        13: IF "SC1_LOADED" THEN "SC1_FORK_LEFT" := FALSE; "Main_Data".STEP := 14; END_IF;
+	        14: IF "SC1_FORK_HOME" THEN "SC1_TARGET" := "Main_Data".NIN + 1; "Main_Data".STEP := 15; END_IF;
+	        15: IF "SC1_AT_TARGET" AND NOT "SC1_FORK_LEFT" THEN "SC1_FORK_RIGHT" := TRUE; "Main_Data".STEP := 16; END_IF;
+	        16: IF "SC1_FORK_RIGHT_END" AND "TM".Q THEN "SC1_LIFT" := FALSE; "Main_Data".STEP := 17; END_IF;
+	        17: IF NOT "SC1_LOADED" THEN "SC1_FORK_RIGHT" := FALSE; "Main_Data".STEP := 18; END_IF;
+	        18: IF "SC1_FORK_HOME" THEN "Main_Data".NIN := "Main_Data".NIN + 1; "Main_Data".STEP := 0; END_IF;
+	        (* ---- 出库：先进先出 ---- *)
+	        30: "SC1_TARGET" := "Main_Data".NOUT + 1; "Main_Data".STEP := 31;
+	        31: IF "SC1_AT_TARGET" AND NOT "SC1_FORK_LEFT" THEN "SC1_FORK_RIGHT" := TRUE; "Main_Data".STEP := 32; END_IF;
+	        32: IF "SC1_FORK_RIGHT_END" AND "TM".Q THEN "SC1_LIFT" := TRUE; "Main_Data".STEP := 33; END_IF;
+	        33: IF "SC1_LOADED" THEN "SC1_FORK_RIGHT" := FALSE; "Main_Data".STEP := 34; END_IF;
+	        34: IF "SC1_FORK_HOME" THEN "SC1_TARGET" := 13; "Main_Data".STEP := 35; END_IF;
+	        35: IF "SC1_AT_TARGET" AND NOT "SC1_FORK_RIGHT" THEN "SC1_FORK_LEFT" := TRUE; "Main_Data".STEP := 36; END_IF;
+	        36: IF "SC1_FORK_LEFT_END" AND "TM".Q THEN "SC1_LIFT" := FALSE; "Main_Data".STEP := 37; END_IF;
+	        37: IF NOT "SC1_LOADED" THEN "SC1_FORK_LEFT" := FALSE; "Main_Data".STEP := 38; END_IF;
+	        38: IF "SC1_FORK_HOME" THEN "Main_Data".NOUT := "Main_Data".NOUT + 1; "Main_Data".REQ := "Main_Data".REQ - 1; "Main_Data".STEP := 0; END_IF;
+	    END_CASE;
+	    "D1" := "Main_Data".NIN - "Main_Data".NOUT;
+	
+END_ORGANIZATION_BLOCK
+

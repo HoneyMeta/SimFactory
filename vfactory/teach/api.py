@@ -11,13 +11,16 @@
   POST /api/teach/classes/{cid}/members  {username}   DELETE /api/teach/classes/{cid}/members/{username}
   GET  /api/teach/assignments?class_id=               任务列表（带提交统计）
   POST /api/teach/assignments            {class_id, scene, title?, descr?, due?, faults?:[{comp,kind}], start_faults?, hints?, tutor?}
+                                         lint?: {规则号: {enabled, severity}}（规范检查设置，PATCH 也能改；学生沙箱的 /project/lint 用它）
   PATCH/DELETE /api/teach/assignments/{aid}
   GET  /api/teach/assignments/{aid}/progress          教师控制台：每个学生的状态、最高分、I/O 摘要
   POST /api/teach/assignments/{aid}/students/{user}/faults   {comp, kind}   给某个学生的沙箱注入故障
   DELETE /api/teach/assignments/{aid}/students/{user}/faults           清除
   GET  /api/teach/assignments/{aid}/students/{user}/watch    旁观（只读）：沙箱编号、I/O、PLC 状态、统计、最近事件、程序
   GET  /api/teach/assignments/{aid}/submissions        全部提交
-  POST /api/teach/submissions/{sub}/review  {score?, comment?}    复核：改分（null = 恢复自动分）+ 评语
+  POST /api/teach/submissions/{sub}/review  {score?, comment?, reason?}    复核：改分（null = 恢复自动分）+ 评语；改动已有的分数要写原因，记进改分留痕
+  GET/PUT /api/teach/assignments/{aid}/rubric、GET .../audit    7.0 T3 调评分权重（已评的重算）、改分留痕（rubric.py）
+  GET  /api/teach/assignments/{aid}/scoresheet?username=&sub=&all=1   7.0 带签字栏的纸质评分表（scoresheet.py）
   GET  /api/teach/classes/{cid}/gradebook(.csv|.xlsx)  成绩册（每个任务取最高分）
   GET  /api/teach/sandboxes                            沙箱池状态
 学生：
@@ -356,6 +359,20 @@ def _reveal_arg(v):
         return 'submit'
     if v not in db.REVEAL:
         raise HTTPException(400, _tr('正确答案的显示方式只能是 submit（提交后）/ due（截止后）/ never（不显示）'))
+    return v
+
+
+def blind(a, username):
+    """7.0 X：考试里的实操题（spec.parent），收卷前学员看不到自己的分数、评分明细和实时提示（实训版考试模块按每人的收卷状态答复）。"""
+    if a.get('_teacher') or not db.is_child(a):
+        return False
+    from .. import plugins
+    return bool(plugins.first('teach.blind', a, username))
+
+
+def blind_view(v):
+    v.update(score=None, auto_score=None, override_score=None, details=[], hidden=True, blind=True, raw={'score': None, 'max': None}, rule_comments={})
+    v.pop('reveal', None)
     return v
 
 
@@ -710,7 +727,8 @@ def register(app, mgr):
         return v
 
     @app.get('/api/teach/assignments')
-    async def assignment_list(request: Request, class_id: int = 0):
+    async def assignment_list(request: Request, class_id: int = 0, all: int = 0):  # noqa: A002
+        """老师的任务列表。7.0 X：考试（组）和考试里的实操题默认不列（在考试页里管）；all=1 连组一起列（实操题仍不列）。"""
         u = need_teacher(request)
         if class_id:
             need_class(u, class_id)
@@ -724,6 +742,8 @@ def register(app, mgr):
         out = []
         for r in rows:
             a = db.assignment(r['id'])
+            if db.is_child(a) or (db.is_container(a) and not all):
+                continue
             try:
                 a['scene_name'] = task_of(a).name
             except HTTPException:
@@ -786,7 +806,18 @@ def register(app, mgr):
         req = _requires_arg(body.get('requires'))
         if req:
             db.x('update assignments set requires=? where id=?', (json.dumps(req, ensure_ascii=False), aid))
+        lt = _lint_arg(body.get('lint'))
+        if lt:
+            db.x('update assignments set lint=? where id=?', (json.dumps(lt, ensure_ascii=False), aid))
         return {'ok': True, 'id': aid}
+
+    def _lint_arg(v):
+        """作业的规范检查设置 {规则号: {enabled, severity}}（只留和默认不同的项）。"""
+        from ..plc import lint as LT
+        try:
+            return LT.clean_config(v)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
 
     def _requires_arg(v):
         try:
@@ -822,6 +853,9 @@ def register(app, mgr):
         if 'requires' in body:
             req = _requires_arg(body['requires'])
             sets.append(('requires', json.dumps(req, ensure_ascii=False) if req else None))
+        if 'lint' in body:
+            lt = _lint_arg(body['lint'])
+            sets.append(('lint', json.dumps(lt, ensure_ascii=False) if lt else None))
         if a.get('kind') == 'factory' and any(k in body for k in ('brief_md', 'checks', 'hours')):
             cur = a.get('spec') or {}
             sets.append(('spec', json.dumps(_factory_spec({'brief_md': body.get('brief_md', cur.get('brief_md')), 'checks': body.get('checks', cur.get('checks')),
@@ -839,6 +873,7 @@ def register(app, mgr):
         for r in db.q('select pid from sandboxes where assignment_id=?', (aid,)):
             await pool.drop(r['pid'])
         db.x('delete from submissions where assignment_id=?', (aid,))
+        db.x('delete from score_audit where assignment_id=?', (aid,))
         db.x('delete from answers where assignment_id=?', (aid,))
         db.x('delete from assignments where id=?', (aid,))
 
@@ -861,6 +896,17 @@ def register(app, mgr):
             for r in db.q("select id from assignments where class_id=? and status='published' and (start_at is null or start_at<=?) "
                           "order by coalesce(course,''), coalesce(seq,0), id desc", (cid, store.now()[:16])):
                 a = db.assignment(r['id'])
+                if db.is_child(a):
+                    continue                            # 7.0 X：考试里的实操题只在考场里出现
+                if db.is_container(a):                  # 7.0 X：考试（实训版）：扩展包给一张卡片（点了去考场）
+                    from .. import plugins
+                    card = plugins.first('teach.card', a, u['username'])
+                    if card:
+                        out.append({'id': a['id'], 'title': a['title'], 'class_name': cname, 'class_id': cid, 'scene': None, 'scene_name': '',
+                                    'course': None, 'lesson': None, 'kind': a.get('kind') or 'group', 'seq': None, 'locked': False, 'state': 'open',
+                                    'due': a['due'], 'overdue': False, 'best': None, 'submissions': 0, 'sandbox': 'none', 'tutor': False,
+                                    'hints': False, 'requires': None, **card})
+                    continue
                 try:
                     t = task_of(a)
                     tname = t.name
@@ -924,12 +970,19 @@ def register(app, mgr):
         who = username if (username and a['_teacher']) else u['username']
         subs = db.q('select * from submissions where assignment_id=? and username=? order by id desc limit 20', (aid, who))
         ans = db.q('select data from answers where assignment_id=? and username=?', (aid, who), one=True)
-        out = {'assignment': {k: a.get(k) for k in ('id', 'title', 'descr', 'due', 'hints', 'tutor', 'status', 'class_id', 'course', 'lesson', 'seq', 'kind', 'reveal')},
+        out = {'assignment': {k: a.get(k) for k in ('id', 'title', 'descr', 'due', 'hints', 'tutor', 'status', 'class_id', 'course', 'lesson', 'seq', 'kind', 'reveal',
+                                                    'lint')},
                'kind': t.kind, 'scene': t.public(a['hints'] or a['_teacher']), 'pid': pid_for(who, aid), 'username': who,
                'viewer': 'teacher' if who != u['username'] else ('trial' if a['_teacher'] else 'student'),
                'sandbox': pool.status(pid_for(who, aid)), 'submissions': [with_reveal(sub_view(r, show=a['show_details'] or a['_teacher']), a, t, r) for r in subs],
                'best': (best_scores(aid).get(who) or {}).get('score'), 'answers': db.jl(ans['data'], {}) if ans else {},
                'limits': {'max_subs': a.get('max_subs'), 'used': len(subs), 'allow_late': a['allow_late'], 'due': a['due'], 'start_at': a.get('start_at')}}
+        if db.is_child(a):
+            out['parent'] = db.spec_of(a).get('parent')         # 7.0 X：考试里的实操题（学员端显示倒计时、回考场）
+            if blind(a, who):
+                out['submissions'] = [blind_view(s) for s in out['submissions']]
+                out['best'] = None
+                out['blind'] = True
         if a.get('course'):
             c = courses.get_course(a['course'])
             out['course'] = {'id': a['course'], 'name': c['name'] if c else a['course'], 'cover': (c or {}).get('cover'), 'origin': (c or {}).get('origin') or 'builtin'}
@@ -946,7 +999,7 @@ def register(app, mgr):
                              'course_origin': (cc or {}).get('origin') or ('builtin' if cc else None), 'course_version': (cc or {}).get('version'),
                              'start_model': t.plant_cfg(a.get('title') or t.name),
                              'settings': {k: a.get(k) for k in ('title', 'descr', 'due', 'start_at', 'hints', 'tutor', 'max_subs', 'allow_late',
-                                                                'show_details', 'faults', 'start_faults', 'spec', 'reveal')},
+                                                                'show_details', 'faults', 'start_faults', 'spec', 'reveal', 'lint')},
                              'class_name': (db.q('select name from classes where id=?', (a['class_id'],), one=True) or {}).get('name'),
                              'server_version': pk.client_version(), 'package_format': {'format': pk.FORMAT, 'version': pk.VERSION, 'max_bytes': pk.MAX_BYTES}}
         return out
@@ -1005,21 +1058,27 @@ def register(app, mgr):
         """学生自己的沙箱实时状态（I/O、PLC、统计）；沙箱没创建时 running=False。"""
         u = me(request)
         a = need_assignment(u, aid)
+        from .classctl import view as ctl_view            # 7.0 T6 课堂控制：全班暂停、广播（学员端 2 秒一轮询）
         rt = mgr.sandboxes.get(pid_for(u['username'], aid))
         if rt is None:
-            return {'running': False, 'sandbox': 'none'}
+            return {'running': False, 'sandbox': 'none', 'ctl': ctl_view(a['class_id'])}
         rt.touch()
         t = need_task(a)
         extra = {'takeover': _takeover_info(rt.pid), 'faults_active': len(open_faults(aid, u['username'], rt, t)), 'env': _benches_env(rt),
-                 'diagnose': t.parts(rt) if open_faults(aid, u['username'], rt, t) else None}
+                 'diagnose': t.parts(rt) if open_faults(aid, u['username'], rt, t) else None, 'ctl': ctl_view(a['class_id'])}
+        if blind(a, u['username']):                       # 7.0 X：考试里不给实时提示和目标进度
+            extra['blind'] = True
         if isinstance(t, LessonTask):
             ans = db.q('select data from answers where assignment_id=? and username=?', (aid, u['username']), one=True)
+            if extra.get('blind'):
+                return {'running': not rt.hibernating, 'sandbox': pool.status(rt.pid), 'pid': rt.pid, 'bid': None, 'time': rt.plant.clock_str(),
+                        'sim_s': round(rt.plant.t, 1), 'paused': rt.plant.paused, 'progress': None, 'has_program': True, **extra}
             return {'running': not rt.hibernating, 'sandbox': pool.status(rt.pid), 'pid': rt.pid, 'bid': None, 'time': rt.plant.clock_str(), 'sim_s': round(rt.plant.t, 1),
                     'paused': rt.plant.paused, 'progress': t.live(rt, db.jl(ans['data'], {}) if ans else {}), 'has_program': True, **extra}
         c = scenes.cell(rt)
         return {'running': not rt.hibernating, 'sandbox': pool.status(rt.pid), 'pid': rt.pid, 'bid': c.id if c else None, 'io': scenes.io_values(rt),
                 'plc': scenes.plc_state(rt), 'plc_block': scenes.plc_info(rt), 'stats': scenes.stats(rt), 'alarm': (c.alarm if c else '') or '',
-                'hint': getattr(c, 'hint', '') if c else '', 'time': rt.plant.clock_str(),
+                'hint': (getattr(c, 'hint', '') if c and not extra.get('blind') else ''), 'time': rt.plant.clock_str(),
                 'has_program': bool(t.artifact(rt)), **extra}
 
     def _submit_checks(a, username, as_student=True):
@@ -1079,6 +1138,9 @@ def register(app, mgr):
             keep['env'] = env                       # 6.0：交作业时沙箱的设备块用的是实体还是替身
         db.x('update submissions set status=?, auto_score=?, details=? where id=?',
              (st, sc, json.dumps(keep, ensure_ascii=False, default=str), sid))
+        if st == 'scored':
+            from .rubric import apply as rubric_apply      # 7.0 T3：老师调过这个任务的评分权重，新交的也按新权重算
+            rubric_apply(a, sid)
         return db.q('select * from submissions where id=?', (sid,), one=True)
 
     @app.post('/api/teach/assignments/{aid}/submit')
@@ -1115,7 +1177,29 @@ def register(app, mgr):
             ar = db.q('select data from answers where assignment_id=? and username=?', (aid, u['username']), one=True)
             answers = db.jl(ar['data'], {}) if ar else {}
         row = await _score_and_record(a, t, u['username'], program, answers, late, trial=a['_teacher'], env=env)
+        if blind(a, u['username']):
+            return blind_view(sub_view(row, show=False))
         return with_reveal(sub_view(row, show=a['show_details'] or a['_teacher']), a, t, row)
+
+    async def collect_sandbox(a, username):
+        """7.0 X：考试收卷时替学员交沙箱里的作品（评分和学员自己点"提交"完全一样）。没进过沙箱、沙箱里没有作品 → None。"""
+        t = need_task(a)
+        from ..server import SANDBOXES
+        pid = pid_for(username, a['id'])
+        if pid not in mgr.sandboxes and not os.path.exists(os.path.join(SANDBOXES, f'{pid}.yaml')):
+            return None
+        rt = await pool.ensure(username, a, t)
+        program = t.artifact(rt)
+        if not program:
+            return None
+        answers = None
+        if isinstance(t, LessonTask):
+            ar = db.q('select data from answers where assignment_id=? and username=?', (a['id'], username), one=True)
+            answers = db.jl(ar['data'], {}) if ar else {}
+        late = 1 if a['due'] and store.now()[:16] > a['due'] else 0
+        return await _score_and_record(a, t, username, program, answers, late, env=_benches_env(rt), source='collect')
+
+    app.state.teach_collect_sandbox = collect_sandbox
 
     async def _factory_art(u, plant):
         """提交工厂：这个账号在本机的一座工厂 → {model, programs}（只有客户端有"我的工厂"）。"""
@@ -1516,6 +1600,8 @@ def register(app, mgr):
             row['state'] = _tr('进行中')
         return row
 
+    app.state.teach_student_row = _student_row      # 7.0 T1 班级看板（board.py）每人一行用同一套规则
+
     @app.get('/api/teach/assignments/{aid}/progress')
     async def progress(aid: int, request: Request, since: int = 0):
         u = need_teacher(request)
@@ -1705,7 +1791,14 @@ def register(app, mgr):
         if username:
             rows = db.q('select * from submissions where assignment_id=? and username=? order by id desc', (aid, username))
             t = need_task(a)                             # 老师看一个学生的提交：每道题学生答了什么、正确答案、解析
-            return [with_reveal(sub_view(r, full=True), a, t, r) for r in rows]
+            from .rubric import audit_rows                # 7.0 T3：每次提交的改分留痕
+            aud = audit_rows(aid=aid, username=username)
+            out = []
+            for r in rows:
+                v = with_reveal(sub_view(r, full=True), a, t, r)
+                v['audit'] = [x for x in aud if x['submission_id'] == r['id']]
+                out.append(v)
+            return out
         rows = db.q('select * from submissions where assignment_id=? order by id desc limit 500', (aid,))
         return [sub_view(r, full=bool(username)) for r in rows]
 
@@ -1726,7 +1819,7 @@ def register(app, mgr):
         r = db.q('select * from submissions where id=?', (sub,), one=True)
         if not r:
             raise HTTPException(404, _tr('没有这次提交'))
-        need_assignment(u, r['assignment_id'], teacher=True)
+        a = need_assignment(u, r['assignment_id'], teacher=True)
         ov = body.get('score', r['override_score']) if 'score' in body else r['override_score']
         if ov is not None:
             try:
@@ -1738,6 +1831,12 @@ def register(app, mgr):
         status = 'reviewed' if (ov is not None or body.get('comment')) else ('scored' if r['auto_score'] is not None else r['status'])
         if r['status'] == 'error' and ov is None:
             status = 'error'
+        reason = str(body.get('reason') or '').strip()[:200]
+        old = final(r)
+        base = r['override_score'] if a.get('kind') == 'factory' else old     # 提交工厂：自动检查分只是预估，老师第一次给分就是评分，改老师给过的分才要原因
+        moved = 'score' in body and ov != r['override_score']
+        if moved and ov is not None and base is not None and abs(ov - base) > 0.05 and not reason:
+            raise HTTPException(400, _tr('改分要写原因'))          # 7.0 T3：改动已有的分数（自动分或上次改的分）要写原因
         rc = db.jl(r.get('rule_comments'), {}) or {}
         for k, v in (body.get('rule_comments') or {}).items():
             if v:
@@ -1749,11 +1848,18 @@ def register(app, mgr):
         db.x('update submissions set override_score=?, comment=?, reviewed_by=?, reviewed_at=?, status=?, rule_comments=? where id=?',
              (ov, (body.get('comment') if 'comment' in body else r['comment']) or '', u['username'], store.now(), status,
               json.dumps(rc, ensure_ascii=False), sub))
+        if moved:
+            from .rubric import log as audit_log
+            if ov is None:
+                audit_log(r['assignment_id'], sub, r['username'], u['username'], 'restore', old, r['auto_score'], reason or _tr('恢复自动评分'))
+            else:
+                audit_log(r['assignment_id'], sub, r['username'], u['username'], 'grade' if base is None else 'override', old, ov, reason)
         return sub_view(db.q('select * from submissions where id=?', (sub,), one=True))
 
     # ---------------- 成绩册 ----------------
     def gradebook(cid):
         asg = [db.assignment(r['id']) for r in db.q('select id from assignments where class_id=? order by id', (cid,))]
+        asg = [a for a in asg if not db.is_child(a)]          # 7.0 X：考试里的实操题算在考试（组）的成绩里
         names = {r['username']: r['name'] for r in store.q('select username,name from users')}
         bests = {a['id']: best_scores(a['id']) for a in asg}
         head = [_tr('账号'), _tr('姓名')] + [a['title'] for a in asg] + [_tr('平均分')]
@@ -1822,6 +1928,22 @@ def register(app, mgr):
                             _tr('是') if r['late'] else '', detail, r['comment'] or '', rc])
         for col, w in zip('ABCDEFGHIJKL', (18, 12, 10, 18, 8, 8, 8, 8, 6, 60, 30, 40)):
             ws2.column_dimensions[col].width = w
+        from .rubric import audit_rows                    # 7.0 T3：改分留痕（谁、什么时候、把谁的分从几分改成几分、为什么）
+        ws3 = wb.create_sheet(_tr('改分记录'))
+        ws3.append([_tr('任务'), _tr('账号'), _tr('姓名'), _tr('时间'), _tr('操作人'), _tr('类型'), _tr('原分'), _tr('新分'), _tr('原因')])
+        kinds = {'override': _tr('改分'), 'restore': _tr('恢复自动分'), 'grade': _tr('评分'), 'regrade': _tr('改权重重算'), 'rubric': _tr('改评分权重')}
+        for a in asg:
+            for e in reversed(audit_rows(aid=a['id'], limit=5000)):
+                if e['username'] and e['username'] not in mem:
+                    continue
+                why = e['reason'] or ''
+                if e['kind'] == 'rubric':
+                    nw, labs = (e.get('data') or {}).get('new'), (e.get('data') or {}).get('labels') or {}
+                    why += _tr('（新权重：{v}）', v=_tr('，').join(f'{labs.get(k, k)} {v:g}' for k, v in nw.items())) if nw else _tr('（恢复默认权重）')
+                ws3.append([a['title'], e['username'] or '', names.get(e['username']) or e['username'] or '', e['at'], names.get(e['by']) or e['by'],
+                            kinds.get(e['kind'], e['kind']), _n(e['old']), _n(e['new']), why])
+        for col, w in zip('ABCDEFGHI', (18, 12, 10, 18, 10, 12, 8, 8, 60)):
+            ws3.column_dimensions[col].width = w
         buf = io.BytesIO()
         wb.save(buf)
         return Response(buf.getvalue(), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

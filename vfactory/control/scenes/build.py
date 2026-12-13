@@ -854,21 +854,21 @@ END_VAR
             END_IF;
         (* ---- 入库 ---- *)
         10: SC1_TARGET := 0; STEP := 11;
-        11: IF SC1_AT_TARGET THEN SC1_FORK_LEFT := TRUE; STEP := 12; END_IF;
+        11: IF SC1_AT_TARGET AND NOT SC1_FORK_RIGHT THEN SC1_FORK_LEFT := TRUE; STEP := 12; END_IF;
         12: IF SC1_FORK_LEFT_END AND TM.Q THEN SC1_LIFT := TRUE; STEP := 13; END_IF;
         13: IF SC1_LOADED THEN SC1_FORK_LEFT := FALSE; STEP := 14; END_IF;
         14: IF SC1_FORK_HOME THEN SC1_TARGET := NIN + 1; STEP := 15; END_IF;
-        15: IF SC1_AT_TARGET THEN SC1_FORK_RIGHT := TRUE; STEP := 16; END_IF;
+        15: IF SC1_AT_TARGET AND NOT SC1_FORK_LEFT THEN SC1_FORK_RIGHT := TRUE; STEP := 16; END_IF;
         16: IF SC1_FORK_RIGHT_END AND TM.Q THEN SC1_LIFT := FALSE; STEP := 17; END_IF;
         17: IF NOT SC1_LOADED THEN SC1_FORK_RIGHT := FALSE; STEP := 18; END_IF;
         18: IF SC1_FORK_HOME THEN NIN := NIN + 1; STEP := 0; END_IF;
         (* ---- 出库：先进先出 ---- *)
         30: SC1_TARGET := NOUT + 1; STEP := 31;
-        31: IF SC1_AT_TARGET THEN SC1_FORK_RIGHT := TRUE; STEP := 32; END_IF;
+        31: IF SC1_AT_TARGET AND NOT SC1_FORK_LEFT THEN SC1_FORK_RIGHT := TRUE; STEP := 32; END_IF;
         32: IF SC1_FORK_RIGHT_END AND TM.Q THEN SC1_LIFT := TRUE; STEP := 33; END_IF;
         33: IF SC1_LOADED THEN SC1_FORK_RIGHT := FALSE; STEP := 34; END_IF;
         34: IF SC1_FORK_HOME THEN SC1_TARGET := 13; STEP := 35; END_IF;
-        35: IF SC1_AT_TARGET THEN SC1_FORK_LEFT := TRUE; STEP := 36; END_IF;
+        35: IF SC1_AT_TARGET AND NOT SC1_FORK_RIGHT THEN SC1_FORK_LEFT := TRUE; STEP := 36; END_IF;
         36: IF SC1_FORK_LEFT_END AND TM.Q THEN SC1_LIFT := FALSE; STEP := 37; END_IF;
         37: IF NOT SC1_LOADED THEN SC1_FORK_LEFT := FALSE; STEP := 38; END_IF;
         38: IF SC1_FORK_HOME THEN NOUT := NOUT + 1; REQ := REQ - 1; STEP := 0; END_IF;
@@ -1057,6 +1057,167 @@ END_PROGRAM
 
 
 # ================================================================ 4.5 新手走查修正（docs/audit/4.5-novice-walkthrough.md）
+
+# ---------------------------------------------------------------- 16 食品包装线（7.0）
+BOTTLE = {'kind': 'bottle', 'color': 'white', 'material': 'plastic', 'h': 0.22, 'w': 0.08}
+scene(id='s16_food_line', level=16, name='饮料灌装包装线',
+      desc='灌装 → 旋盖 → 贴标 → 视觉检测剔除。三台工艺设备各有各的接口：灌装阀直接控制，旋盖机握手，贴标机靠标签电眼定位。',
+      cell={'size': [10, 4], 'components': [
+          C('E1', 'emitter', (-4.6, 0, EMIT), interval='uniform(7.5,8.5)', label='理瓶机出瓶', parts=[BOTTLE]),
+          belt('C1', -0.3, 0, 9.0, speed=0.3, W=0.3, label='主输送线'),
+          C('ST1', 'stopper', (-2.6, 0, 0), label='灌装挡瓶', width=0.3),
+          C('S_FILL', 'diffuse_sensor', (-2.658, 0.2, BEAM), label='灌装位光电', range=0.4),
+          C('F1', 'filler', (-2.658, 0, 0.5), label='灌装阀'),
+          C('ST2', 'stopper', (-1.2, 0, 0), label='旋盖挡瓶', width=0.3),
+          C('S_CAP', 'diffuse_sensor', (-1.258, 0.2, BEAM), label='旋盖位光电', range=0.4),
+          C('CP1', 'capper', (-1.258, 0, 0.55), label='旋盖机'),
+          C('S_LB', 'diffuse_sensor', (0.14, 0.2, BEAM), label='贴标物料电眼', range=0.4),
+          C('LB1', 'labeler', (0.4, 0.16, BEAM), label='贴标机'),
+          C('VC1', 'check_sensor', (1.6, 0, 0.6), label='视觉检测', check='all'),
+          C('S_NG', 'diffuse_sensor', (2.2, 0.2, BEAM), label='剔除位光电', range=0.4),
+          C('P_NG', 'pusher', (2.2, 0.22, BEAM), label='剔除气缸', stroke=0.45, speed=1.0, head=0.3),
+          C('R_NG', 'remover', (2.2, -0.45, 0), size=(0.5, 0.5), label='剔除筐'),
+          C('R_OK', 'remover', (4.4, 0, 0), size=(0.4, 0.5), label='装箱位（合格品）', accept={'fill': 'ok', 'cap': 'ok', 'label': 'ok'}),
+          *panel(x0=-4.6, y=1.6, extra=[C('LAMP_ALM', 'lamp', (0, 0, 0), label='报警', color='red'),
+                                         C('RESET', 'button', (0, 0, 0), label='复位', color='blue')])]},
+      task="""## 任务：饮料灌装包装线
+
+空瓶从理瓶机出来，在主输送线 C1 上依次经过 **灌装 → 旋盖 → 贴标 → 视觉检测**，合格品送到线尾装箱，不合格品在剔除位推进剔除筐。
+
+1. 启停、急停同前；运行时 C1 一直转，瓶子靠挡瓶器 `ST1`、`ST2` 停在工位上；
+2. **灌装**：瓶子到灌装位（`S_FILL` = 1）停稳后打开灌装阀 `F1_VALVE`，液位开关 `F1_LEVEL` 接通立即关阀，然后挡瓶器落下放行；
+   阀开着时喷嘴下面必须有停稳的瓶子（空灌、洒料都算错）；灌装超过 8 s 液位还没到，报警（`LAMP_ALM` 灯亮）并放行；
+3. **旋盖**：瓶子到旋盖位（`S_CAP` = 1）停稳、旋盖机就绪（`CP1_READY`）后，`CP1_START` 置 1 并保持，等 `CP1_DONE` = 1 后断开并放行；
+   旋盖机报警（`CP1_ALARM`）时报警灯亮、放行这个瓶子；按 **复位** 按钮时 `CP1_RESET` 复位旋盖机报警；
+4. **贴标**（不停瓶）：物料电眼 `S_LB` 看到瓶子后延时，让瓶子中心到达剥标板尖时标签正好出来；送标 `LB1_FEED` 一直到
+   标签电眼 `LB1_GAP` 看到下一个标签间隙（先看到标签、再看到间隙）就停，每个瓶子只出一张标；送标超过 1 s 还没停到间隙，报警并停止送标；
+   标签将尽（`LB1_LOW`）时报警灯亮；
+5. **检测剔除**：瓶子经过视觉 `VC1` 时记下合格与否（`VC1_OK`），到剔除位（`S_NG`）时把不合格的推出（`P_NG_EXTEND`，伸出到位后缩回）；
+6. 正常生产时每个瓶子都要灌满、盖好、标签贴正，线尾装箱位每分钟至少 6 瓶，不能有不合格品混进合格品；不掉标、不空灌、不碰撞、不追尾。
+""",
+      hints=['三个工位各写一个小状态机（CASE）：等瓶 → 加工 → 放行。挡瓶器平时升起，放行时落下约 0.8 s。',
+             '瓶子刚挡停时还在晃动：S_FILL 接通后再等 0.3 s（TON）再开阀/启动旋盖。',
+             '贴标延时：物料电眼看到瓶子前沿时，瓶子中心离板尖还有 0.30 m，输送线 0.3 m/s，标签从停标位走到板尖还要约 0.05 s，所以延时约 T#950MS。',
+             '标签电眼：送标后先等 LB1_GAP 变 0（标签过来了），再等它的上升沿（下一个间隙）停送标；只看上升沿会被起步时的间隙骗到。'],
+      ref_st="""PROGRAM FoodLine
+VAR
+    RUN : BOOL;
+    ALM : BOOL;                 (* 报警（灯） *)
+    F_STEP : INT := 0;          (* 灌装：0 等瓶  1 灌装  2 放行 *)
+    F_SET : TON;
+    F_TMO : TON;
+    F_PASS : TON;
+    C_STEP : INT := 0;          (* 旋盖：0 等瓶  1 旋盖  2 放行 *)
+    C_SET : TON;
+    C_TMO : TON;
+    C_PASS : TON;
+    LB_TRIG : R_TRIG;
+    LB_DLY : TON;
+    LB_ARM : BOOL;
+    LB_FEED : BOOL;
+    LB_SEEN : BOOL;             (* 送标后已经看到标签（GAP = 0） *)
+    LB_TMO : TON;
+    GAP_RISE : R_TRIG;
+    VC_RISE : R_TRIG;
+    NG_MEM : BOOL;
+    NG_TRIG : R_TRIG;
+    PUSH : BOOL;
+END_VAR
+""" + RUN_ST + """    C1_FWD := RUN;
+    IF RESET THEN
+        ALM := FALSE;
+    END_IF;
+    CP1_RESET := RESET;
+
+    (* ---------- 灌装 ---------- *)
+    F_SET(IN := S_FILL AND F_STEP = 0, PT := T#300MS);
+    F_TMO(IN := F_STEP = 1, PT := T#8S);
+    F_PASS(IN := F_STEP = 2, PT := T#800MS);
+    CASE F_STEP OF
+        0: IF RUN AND F_SET.Q THEN F_STEP := 1; END_IF;
+        1: IF F1_LEVEL THEN F_STEP := 2;
+           ELSIF F_TMO.Q THEN ALM := TRUE; F_STEP := 2;
+           END_IF;
+        2: IF F_PASS.Q THEN F_STEP := 0; END_IF;
+    END_CASE;
+    F1_VALVE := RUN AND F_STEP = 1 AND NOT F1_LEVEL AND S_FILL;
+    ST1_RAISE := F_STEP <> 2;
+
+    (* ---------- 旋盖（和旋盖机握手） ---------- *)
+    C_SET(IN := S_CAP AND C_STEP = 0, PT := T#300MS);
+    C_TMO(IN := C_STEP = 1, PT := T#6S);
+    C_PASS(IN := C_STEP = 2, PT := T#800MS);
+    CASE C_STEP OF
+        0: IF RUN AND C_SET.Q AND CP1_READY THEN C_STEP := 1; END_IF;
+        1: IF CP1_DONE THEN C_STEP := 2;
+           ELSIF CP1_ALARM OR C_TMO.Q THEN ALM := TRUE; C_STEP := 2;
+           END_IF;
+        2: IF C_PASS.Q THEN C_STEP := 0; END_IF;
+    END_CASE;
+    CP1_START := C_STEP = 1;
+    ST2_RAISE := C_STEP <> 2;
+
+    (* ---------- 贴标：物料电眼 → 延时 → 送标到下一个间隙 ---------- *)
+    LB_TRIG(CLK := S_LB);
+    IF LB_TRIG.Q AND RUN THEN
+        LB_ARM := TRUE;
+    END_IF;
+    LB_DLY(IN := LB_ARM, PT := T#950MS);
+    IF LB_DLY.Q THEN
+        LB_ARM := FALSE;
+        LB_FEED := TRUE;
+        LB_SEEN := FALSE;
+    END_IF;
+    IF LB_FEED AND NOT LB1_GAP THEN
+        LB_SEEN := TRUE;
+    END_IF;
+    GAP_RISE(CLK := LB1_GAP);
+    IF LB_FEED AND LB_SEEN AND GAP_RISE.Q THEN
+        LB_FEED := FALSE;
+    END_IF;
+    LB_TMO(IN := LB_FEED, PT := T#1S);
+    IF LB_TMO.Q THEN
+        LB_FEED := FALSE;
+        ALM := TRUE;
+    END_IF;
+    IF NOT RUN THEN
+        LB_FEED := FALSE;
+        LB_ARM := FALSE;
+    END_IF;
+    LB1_FEED := LB_FEED;
+
+    (* ---------- 视觉检测 + 剔除 ---------- *)
+    VC_RISE(CLK := VC1_DETECT);
+    IF VC_RISE.Q THEN
+        NG_MEM := NOT VC1_OK;
+    END_IF;
+    NG_TRIG(CLK := S_NG);
+    IF NG_TRIG.Q AND NG_MEM AND RUN THEN
+        PUSH := TRUE;
+        NG_MEM := FALSE;
+    END_IF;
+    IF P_NG_FRONT OR NOT RUN THEN
+        PUSH := FALSE;
+    END_IF;
+    P_NG_EXTEND := PUSH;
+
+    LAMP_ALM := ALM OR LB1_LOW OR NOT F1_TANK_OK;
+END_PROGRAM
+""", ref_vars=[],
+      test={'duration': 212, 'steps': start_steps('C1_FWD') + [{'t': 200.0, 'snapshot': True}] + estop_steps(201.0, ['C1_FWD', 'F1_VALVE', 'LB1_FEED'], 'C1_FWD')},
+      rules=[{'key': 'bins.R_OK.ok', 'label': '合格品装箱数', 'op': '>=', 'value': 18, 'weight': 30, 'mention': ['每分钟至少 6 瓶']},
+             {'key': 'sorted_wrong', 'label': '混进合格品的不合格品', 'op': '==', 'value': 0, 'weight': 15, 'mention': ['混进合格品']},
+             {'key': 'spilled', 'label': '空灌 / 洒料量', 'op': '==', 'value': 0, 'weight': 10, 'mention': ['空灌']},
+             {'key': 'labels_wasted', 'label': '掉标张数', 'op': '==', 'value': 0, 'weight': 10, 'mention': ['掉标']},
+             {'key': 'collisions', 'label': '碰撞次数', 'op': '==', 'value': 0, 'weight': 5},
+             {'key': 'part_contacts', 'label': '追尾次数', 'op': '==', 'value': 0, 'weight': 5}] + STD_RULES,
+      faults=[F('F1', 'actuator_slow', '灌装变慢（喷嘴堵）：每瓶灌装都超时报警，液位不够被剔除'), F('F1', 'consumable_out', '储液罐空：不出料，报警灯亮，空瓶全部被剔除'),
+              F('F1_LEVEL', 'sensor_stuck_off', '液位开关不动作：每瓶都灌到超时，瓶口溢出，输送线上有料液'), F('CP1', 'torque_low', '旋盖机扭矩不足报警，盖子是松的，后面的瓶子堵在旋盖位'),
+              F('CP1', 'consumable_out', '旋盖机缺盖报警，瓶子堵在旋盖位'), F('S_LB', 'sensor_flicker', '物料电眼松动：没瓶也出标，地上很多标签，有的瓶子贴两张'),
+              F('LB1_GAP', 'sensor_stuck_off', '贴标机出标不停，地上很多标签，报警'), F('LB1', 'actuator_slow', '送标电机打滑：标签出得慢，追不上瓶子，掉标'),
+              F('LB1', 'consumable_out', '标签用完，所有瓶子都没标签'), F('LB1_FEED', 'wire_break', '贴标机不出标'),
+              F('VC1', 'sensor_stuck_on', '视觉检测失效：不合格品混进装箱位'), F('P_NG', 'actuator_jam', '剔除气缸不动，不合格品流到线尾')])
+
 # 只改给学生看的文字（任务书、提示、检查项说明、评分项的"怎么试"），测试序列的动作和判断不变（评分结果不变）。
 FIX_TASK = {
     's01_motor_latch': [
@@ -1156,6 +1317,10 @@ HOW = {
                  'racks.RK1.double': '同一个库位不能放两个托盘', 'display_ok': '数码管 D1 一直等于货架上实际的托盘数'},
     's14_dual_station': {'dwell_min.ST1': '每个零件在一号工位停够 3 秒（这里显示目前最短的一次）', 'dwell_min.ST2': '每个零件在二号工位停够 6 秒（这里显示目前最短的一次）'},
     's15_full_line': {'dwell_min.ST1': '每个零件在加工工位停够 2 秒（这里显示目前最短的一次）', 'display_ok': '运行一段时间后数码管 D1 显示合格件累计数'},
+    's16_food_line': {'bins.R_OK.ok': '按启动连续运行，这里显示装箱位收到的合格品数',
+                      'sorted_wrong': '不合格品必须在剔除位推出，不能流到装箱位（这里显示混进去的件数）',
+                      'spilled': '阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）',
+                      'labels_wasted': '每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）'},
 }
 STD_HOW = {'start_ok': '按一下启动，主输送带（评分看 {main}）开始运行',
            'estop_ok': '运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动',

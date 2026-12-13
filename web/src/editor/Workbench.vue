@@ -4,7 +4,7 @@
     <header class="ed-menu">
       <div class="ed-brand click" :title="isTeachRole() ? $t('common.teaching') : $t('common.allFactories')" @click="router.push(isTeachRole() ? '/teach' : '/')"><img src="/logo.png" alt="" /><b>{{ $t('common.simfactory') }}</b></div>
       <!-- Lab sandbox: show "owner's sandbox · lesson name", not internal IDs -->
-      <span v-if="pid.startsWith('sb-')" class="ed-sbname" :title="pid">{{ watchOnly ? (ed.teach?.student || $t('common.student')) + $t('workbench.labSandbox') : $t('workbench.myLabSandbox') }} · {{ ed.model.plant?.name }}</span>
+      <span v-if="pid.startsWith('sb-')" class="ed-sbname" :title="pid">{{ ed.teach?.broadcast && ed.teach?.open?.pid === pid ? $t('classCtl.demoTitle', [ed.teach.broadcast]) : watchOnly ? (ed.teach?.student || $t('common.student')) + $t('workbench.labSandbox') : $t('workbench.myLabSandbox') }} · {{ ed.model.plant?.name }}</span>
       <el-select v-else :model-value="pid" size="small" class="ed-plant" @change="(v: string) => router.push(`/p/${v}/workbench`)">
         <el-option v-for="p in session.plants" :key="p.id" :label="p.name" :value="p.id" />
       </el-select>

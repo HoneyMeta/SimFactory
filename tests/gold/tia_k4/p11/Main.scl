@@ -1,0 +1,56 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案（梯形图）'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+   VAR_TEMP 
+      vfP1 : Bool;
+   END_VAR
+
+
+BEGIN
+	
+	    // 程序段 1
+	    // 启停自锁：启动并联自锁触点，串常闭停止和急停
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	
+	    // 程序段 2
+	    // 运行指示灯
+	    "LAMP_RUN" := "Main_Data".RUN;
+	
+	    // 程序段 3
+	    // 输送带
+	    "C1_FWD" := "Main_Data".RUN;
+	
+	    // 程序段 4
+	    // S1 上升沿 + 金属标志：推杆动作
+	    #vfP1 := "S1" AND NOT "Main_Data".vfEdge1;
+	    "Main_Data".vfEdge1 := "S1";
+	    IF #vfP1 AND "Main_Data".IS_METAL AND "Main_Data".RUN THEN
+	        "Main_Data".PUSH := TRUE;
+	    END_IF;
+	
+	    // 程序段 5
+	    // 推杆动作后清掉金属标志
+	    IF "Main_Data".PUSH THEN
+	        "Main_Data".IS_METAL := FALSE;
+	    END_IF;
+	
+	    // 程序段 6
+	    // 零件经过电感开关：置位金属标志
+	    IF "IND1" THEN
+	        "Main_Data".IS_METAL := TRUE;
+	    END_IF;
+	
+	    // 程序段 7
+	    // 伸出到位或停机：缩回
+	    IF "P1_FRONT" OR NOT "Main_Data".RUN THEN
+	        "Main_Data".PUSH := FALSE;
+	    END_IF;
+	
+	    // 程序段 8
+	    // 推杆电磁阀
+	    "P1_EXTEND" := "Main_Data".PUSH;
+	
+END_ORGANIZATION_BLOCK
+

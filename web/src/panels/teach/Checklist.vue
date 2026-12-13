@@ -21,7 +21,7 @@
         <div class="ck-row">
           <span class="ck-ic">{{ ICON[it.state] || '○' }}</span>
           <span class="ck-l">{{ it.label }}</span>
-          <span v-if="!compact" class="ck-w">{{ $t('common.n0Min', [fmt(it.weight)]) }}</span>
+          <span v-if="!compact" class="ck-w">{{ $t('common.n0Pts', [fmt(it.weight)]) }}</span>
           <span v-if="it.auto && !compact" class="ck-a" :class="it.auto.ok ? 'ok' : 'bad'" :title="it.auto.ok ? $t('checklist.automatedPrecheckPassed') : $t('checklist.automatedPrecheckFailed') + (it.auto.desc ? '——' + it.auto.desc : '')">{{ $t('checklist.test0', [it.auto.ok ? '✓' : '✗']) }}</span>
           <button v-if="it.trial && !compact" class="ck-btn sm" :data-act="'trial-' + it.key" :title="$t('checklist.thisItemRequiresASimulated')" @click="trial(it.key)">{{ $t('checklist.demo') }}</button>
         </div>

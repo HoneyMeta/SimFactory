@@ -15,8 +15,30 @@ PLC 对象约定：station.plc（PlcRuntime 或 ExternalPlc，都有 scan(inputs
   POST /plc                          {action: run|stop|step|breakpoint|clear_breakpoints|force|unforce_all|write|reset, …}
   POST /program/import               {xml, save?} PLCopen XML → 程序
   GET  /program/export.xml           PLCopen XML 文件
+  7.0 多块项目（说明见 docs/plc-projects.md；上面的 /program 接口都还能用，作用在项目的 OB1 上）：
+  GET  /project                      {project, io, project_hash, online_hash, same, legacy, hw, plc, …}
+  PUT  /project                      保存项目（不下载）
+  POST /project/compile              {project?} → 编译结果 + 每块信息 + 硬件检查
+  POST /project/preview              {project?} → 下载预览：编译、硬件检查、和 PLC 里的逐块比较
+  POST /project/download             {project?, cold?, run?} → 编译 + 硬件检查 + 下载
+  GET  /project/compare              离线 / 在线逐块比较
+  POST /project/lint                 {project?, rules?} → 规范检查 {ok, errors, findings, counts, rules, config_source}（学生沙箱用作业的规则设置）
+  GET  /api/plc/lint/rules           规范检查的规则目录
+  POST /project/sfc                  {sfc, project?, mode?: fb|ob1, save?} → 顺控转梯形图 {ok, errors, warnings, project, block, instance, map, compile,
+                                     mode, project_hash, saved}（save 且 ok 时保存，不下载）
+  POST /api/plc/sfc/check            {sfc} → 顺控模型检查 {ok, errors, sfc（规整后）, rank}
+  GET  /project/export.zip           SCL 导出包（保存的项目）：TIA 外部源文件 + 变量表 xlsx + I/O 对照表 + README + 清单（没有在 TIA 里验证）
+  POST /project/export.zip           {project?} → 同上（编辑器里没保存的项目）
+  POST /project/import[?save=1]      zip（application/zip）或 {files: {文件名: 文本}, zip_b64?, save?} → {ok, errors, warnings, project,
+                                     project_hash, files, exact, mode, compile, saved}；没改过的文件原样还原，改过的按 SCL 子集解析
+  GET  /diag?since=                  诊断缓冲区
+  GET  /online?block=&instance=&watch=   另外给某个块（某个调用环境）的在线值、监控表
+  GET  /api/plc/hw                   硬件目录（CPU、信号板、信号模块）；POST /api/plc/hw/layout {device} → 自动分配的地址
   GET  /plc/external                 外接配置 + 默认映射 + 状态
   PUT  /plc/external                 {mode: internal|external, protocol, endpoint, port, unit, rack, slot, mapping, realtime}
+  POST /plc/external/test            7.0：{protocol: s7|plcsim, endpoint, rack, slot, mapping?} → 连接测试（只读）：{ok, connect_ms, pdu, order,
+                                     firmware, state, problems, error, peer, ms}；PLCSIM 向导用
+  GET  /plc/external/tags.xlsx?protocol=   本单元 I/O 按外接映射生成的 PLC 变量表（xlsx，导入西门子编程软件用；表名 VF_IO）
   GET  /api/p/{pid}/plc/cells        本工厂所有 PLC 块（含状态、接的设备）和 HMI 块
   GET  /api/p/{pid}/plc/status       每台 PLC 的 {bid, name, state, label, halt, bps, devices}（断点面板、暂停提示条用）
   GET  /api/p/{pid}/plc/{bid}/io     PLC 通道表 [{ch, dir, point, device, device_name, value, forced, name, type, addr, link}]
@@ -32,6 +54,8 @@ import time
 from fastapi import Body, HTTPException, Request
 from fastapi.responses import Response
 
+from . import hw as HW
+from . import project as P
 from . import store
 from .external import PROTOCOLS, ExternalPlc, merged_mapping
 from .plcopen import ImportError_, export_xml, import_xml
@@ -121,6 +145,11 @@ def upd(pid, st, **kv):
     return store.update(pid, 'cells', st.id, **kv)
 
 
+def downloaded_of(saved):
+    """记录里已下载的东西：多块项目给项目，6.0 形状的给 6.0 程序；没下载过 None。"""
+    return P.record_program(saved, downloaded=True) if (saved or {}).get('downloaded') or (saved or {}).get('downloaded_project') else None
+
+
 _NC_TYPES = {'estop'}
 
 
@@ -195,7 +224,7 @@ class PlcService:
             saved = store.load(pid, 'cells', SANDBOX, {}) or {}
             sb = _Sandbox(saved.get('sandbox_io') or SANDBOX_IO)
             # 没下载过就装示范程序并运行（新装的系统打开就有东西可看）
-            r = sb.plc.load(saved.get('downloaded') or SANDBOX_DEMO_PROGRAM, cold=True)
+            r = sb.plc.load(downloaded_of(saved) or SANDBOX_DEMO_PROGRAM, cold=True)
             if r['ok'] and saved.get('run', True):
                 sb.plc.state = 'RUN'
             self.sandboxes[pid] = sb
@@ -216,7 +245,7 @@ class PlcService:
         if mode == 'external':
             cfg = saved.get('external') or (cd.get('plc') or {}).get('external') or {}
             return ExternalPlc(cfg, io, scan_ms=scan_ms)
-        prog = saved.get('downloaded')
+        prog = downloaded_of(saved)
         if prog is None:
             cp = (cd.get('plc') or {}).get('program')
             prog = cp if isinstance(cp, dict) else None
@@ -245,11 +274,11 @@ class PlcService:
                     st.plc = cur
                 self._start_ext(pid, st.id, cur, rt)
             else:
-                dl = saved.get('downloaded')
+                dl = downloaded_of(saved)
                 if cur is None or (dl is not None and not isinstance(cur, PlcRuntime)):
                     st.plc = cur = self._make(pid, st, cd)
                 elif dl is not None:
-                    if cur.prog is None or cur.prog.hash != program_hash(dl):
+                    if cur.prog is None or cur.prog.hash != P.any_hash(dl):
                         r = cur.load(dl, cold=True, io=cd.get('io') or [])
                         if r['ok'] and saved.get('run', True):
                             cur.run()
@@ -343,7 +372,43 @@ def _program_of(svc, pid, st, cd):
         else:
             cp = (cd.get('plc') or {}).get('program')
             prog = copy.deepcopy(cp) if isinstance(cp, dict) else blank_program('LD')
-    return prog
+    return P.ob1_view(prog)
+
+
+def _project_of(svc, pid, st, cd):
+    """保存的项目（7.0）；只有 6.0 程序时把它当成只有 OB1 的项目。"""
+    saved = saved_of(pid, st)
+    pj = saved.get('project')
+    if P.is_project(pj):
+        return pj
+    if saved.get('program') is None:
+        p = getattr(st, 'plc', None)
+        if isinstance(p, PlcRuntime) and p.prog is not None and not getattr(p.prog, 'legacy', True):
+            return p.project
+        for k in ('project', 'program'):                # 单元定义 / PLC 块里自带的项目
+            cp = (cd.get('plc') or {}).get(k)
+            if P.is_project(cp):
+                return copy.deepcopy(cp)
+    return P.from_program(_program_of(svc, pid, st, cd))
+
+
+LIMITS = {'blocks': 256, 'dbs': 256, 'udts': 256, 'tags': 4000}
+
+
+def _norm_project(body):
+    """请求体 → 规整后的项目。请求体可以是 {project: …}、项目本身，或者一个 6.0 程序（当成只有 OB1 的项目）。"""
+    if not isinstance(body, dict):
+        raise HTTPException(400, _tr('项目格式不对'))
+    x = body.get('project') if isinstance(body.get('project'), dict) else body
+    if not P.is_project(x):
+        if 'lang' in x or 'source' in x:
+            x = P.from_program(_norm_program(x))
+        else:
+            raise HTTPException(400, _tr('项目格式不对：要有 blocks（程序块列表）'))
+    for k, n in LIMITS.items():
+        if isinstance(x.get(k), list) and len(x[k]) > n:
+            raise HTTPException(400, _tr('项目太大：{k} 最多 {n} 个', k=k, n=n))
+    return P.normalize(x)
 
 
 def _norm_program(body):
@@ -359,6 +424,91 @@ def _norm_program(body):
     if p['lang'] == 'ST' and not isinstance(p.get('source'), str):
         p['source'] = ''
     return p
+
+
+def _ob1_target(project, prog):
+    """/program 接口编译下载的对象：项目还是 6.0 形状时就是这个 6.0 程序（结果和 6.0 完全一样），否则是换了 OB1 的整个项目。"""
+    full = P.replace_ob1(project, prog)
+    return (prog if P.is_legacy(full) else full), full
+
+
+def _hw_errors(c, io):
+    """编译通过后做硬件检查 → (全部检查结果, 有没有挡住下载的错误)。"""
+    if not c.ok or not c.device:
+        return [], False
+    chk = HW.check(c, c.device, io)
+    return chk, any(x['level'] == 'error' for x in chk)
+
+
+def _download(mgr, pid, st, cd, p, target, body, project_route=False):
+    """编译 + 硬件检查 + 下载 + 保存（/program/download 和 /project/download 共用）。"""
+    if isinstance(p, ExternalPlc):
+        raise HTTPException(400, _tr('这台 PLC 现在是外接 PLC，先在“外接 PLC”里切回内置 PLC'))
+    io = cd.get('io') or []
+    c = compile_program(target, io)
+    chk, blocked = _hw_errors(c, io)
+    if blocked:
+        r = c.result()
+        r['ok'] = False
+        r['hw'] = chk
+        r['errors'] = list(r['errors']) + [{'msg': x['msg'], 'hw': True, 'code': x['code']} for x in chk if x['level'] == 'error']
+        return r
+    was, had_prog = p.state, p.prog is not None
+    r = p.load(target, cold=bool(body.get('cold')), io=io, compiled=c)
+    if not r['ok']:
+        _coach(mgr, pid, 'download', result=r, program=P.to_program(target) if P.is_project(target) else target)
+        return r
+    run = body.get('run')
+    if run is None:                          # 运行中下载继续运行；第一次下载自动运行；停止状态下载保持停止
+        run = was in ('RUN', 'HALT') or not had_prog
+    if run:
+        p.run()
+    what = p.prog.program if getattr(p.prog, 'legacy', True) else p.prog.project
+    upd(pid, st, **P.record_fields(what), **P.record_fields(what, downloaded=True), run=p.state == 'RUN',
+        downloaded_at=time.strftime('%Y-%m-%d %H:%M:%S'), mode='internal')
+    r['state'] = p.state
+    if chk:
+        r['hw'] = chk
+    if p.prog.lang == 'LD':
+        r['source'] = p.prog.program.get('source')
+    if project_route:
+        r['project'] = p.project
+    _coach(mgr, pid, 'download', result=r, program=p.prog.program)
+    return r
+
+
+def _bp_label(lang, source, ln, block=None):
+    pre = _tr('{b}：', b=block) if block else ''
+    if lang == 'LD':
+        rungs = (source or {}).get('rungs') or [] if isinstance(source, dict) else []
+        cm = (rungs[ln - 1].get('comment') or '') if 0 < ln <= len(rungs) and isinstance(rungs[ln - 1], dict) else ''
+        return {'rung': ln - 1, 'label': pre + _tr('梯级 {ln}', ln=ln) + (_tr('：{cm}', cm=cm) if cm else '')}
+    lines = source.split('\n') if isinstance(source, str) else []
+    txt = lines[ln - 1].strip() if 0 < ln <= len(lines) else ''
+    return {'line': ln, 'label': pre + _tr('第 {ln} 行', ln=ln) + (_tr('：{v}', v=txt[:40]) if txt else '')}
+
+
+def lint_comps(st, cd):
+    """规范检查认按钮、急停用的部件：单元自己的，PLC 块再加它接的控制单元的。"""
+    comps = {c.get('id'): c for c in cd.get('components') or [] if isinstance(c, dict)}
+    if is_plc(st) and getattr(st, 'plant', None) is not None:
+        for x in device_cells(st.plant, st):
+            for c in cell_def_of(x).get('components') or []:
+                if isinstance(c, dict):
+                    comps.setdefault(c.get('id'), c)
+    return comps
+
+
+def assignment_lint(pid):
+    """学生沙箱（sb-<账号>-<作业号>）→ 老师给这个作业配的规范检查设置；不是沙箱或没配置 → None。"""
+    if not str(pid).startswith('sb-'):
+        return None
+    try:
+        from ..teach import db as tdb
+        r = tdb.q('select a.lint from sandboxes s join assignments a on a.id = s.assignment_id where s.pid=?', (pid,), one=True)
+    except Exception:                       # noqa: BLE001
+        return None
+    return tdb.jl(r['lint'], None) if r and r.get('lint') else None
 
 
 def _coach(mgr, pid, what, **kw):
@@ -419,27 +569,31 @@ def register(app, mgr):
         st, cd = svc.cell(pid, bid)
         p = svc.plc_of(pid, st, cd)
         prog = _program_of(svc, pid, st, cd)
+        proj = _project_of(svc, pid, st, cd)
         online_hash = p.prog.hash if isinstance(p, PlcRuntime) and p.prog else None
-        ph = program_hash(prog)
+        ph = P.project_hash(proj)                 # 6.0 形状的项目 = 6.0 的 program_hash
         saved = saved_of(pid, st)
         return {'program': prog, 'io': io_rows(cd), 'project_hash': ph, 'online_hash': online_hash, 'same': online_hash == ph,
                 'plc': p.info(), 'scan_ms': getattr(p, 'scan_ms', 20), 'mode': 'external' if isinstance(p, ExternalPlc) else 'internal',
-                'saved_at': saved.get('saved_at'), 'cell': {'id': st.id, 'name': getattr(st, 'name', st.id)}}
+                'saved_at': saved.get('saved_at'), 'cell': {'id': st.id, 'name': getattr(st, 'name', st.id)},
+                'legacy': P.is_legacy(proj), 'dialect': proj.get('dialect') or 'iec'}
 
     @app.put(C + '/program')
     async def put_program(pid: str, bid: str, body: dict = Body(...)):
         st, cd = svc.cell(pid, bid)
         prog = _norm_program(body.get('program', body) if isinstance(body.get('program'), dict) else body)
-        upd(pid, st, program=prog, saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
-        return {'ok': True, 'project_hash': program_hash(prog)}
+        proj = P.replace_ob1(_project_of(svc, pid, st, cd), prog)
+        upd(pid, st, program=prog, project=proj, saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+        return {'ok': True, 'project_hash': P.project_hash(proj)}
 
     @app.post(C + '/program/compile')
     async def compile_(pid: str, bid: str, body: dict = Body(default={})):
         st, cd = svc.cell(pid, bid)
         prog = _norm_program(body['program']) if isinstance(body.get('program'), dict) else _program_of(svc, pid, st, cd)
-        c = compile_program(prog, cd.get('io') or [])
+        target, _full = _ob1_target(_project_of(svc, pid, st, cd), prog)
+        c = compile_program(target, cd.get('io') or [])
         r = c.result()
-        if c.lang == 'LD':
+        if c.lang == 'LD' and c.program:
             r['source'] = c.program.get('source')        # 补齐了元素 id
         return r
 
@@ -450,29 +604,204 @@ def register(app, mgr):
         if isinstance(p, ExternalPlc):
             raise HTTPException(400, _tr('这台 PLC 现在是外接 PLC，先在“外接 PLC”里切回内置 PLC'))
         prog = _norm_program(body['program']) if isinstance(body.get('program'), dict) else _program_of(svc, pid, st, cd)
-        was, had_prog = p.state, p.prog is not None
-        r = p.load(prog, cold=bool(body.get('cold')), io=cd.get('io') or [])
-        if not r['ok']:
-            _coach(mgr, pid, 'download', result=r, program=prog)
-            return r
-        run = body.get('run')
-        if run is None:                          # 运行中下载继续运行；第一次下载自动运行；停止状态下载保持停止
-            run = was in ('RUN', 'HALT') or not had_prog
-        if run:
-            p.run()
-        upd(pid, st, program=p.prog.program, downloaded=p.prog.program, run=p.state == 'RUN',
-                     downloaded_at=time.strftime('%Y-%m-%d %H:%M:%S'), mode='internal')
-        r['state'] = p.state
-        if p.prog.lang == 'LD':
-            r['source'] = p.prog.program.get('source')
-        _coach(mgr, pid, 'download', result=r, program=p.prog.program)
-        return r
+        target, _full = _ob1_target(_project_of(svc, pid, st, cd), prog)
+        return _download(mgr, pid, st, cd, p, target, body)
 
-    @app.get(C + '/online')
-    async def online(pid: str, bid: str, ld: int = 1):
+    # ------------------------------------------------ 7.0 多块项目
+    @app.get(C + '/project')
+    async def get_project(pid: str, bid: str):
         st, cd = svc.cell(pid, bid)
         p = svc.plc_of(pid, st, cd)
-        o = p.online(ld=bool(ld))
+        proj = P.normalize(_project_of(svc, pid, st, cd))
+        online_hash = p.prog.hash if isinstance(p, PlcRuntime) and p.prog else None
+        ph = P.project_hash(proj)
+        saved = saved_of(pid, st)
+        return {'project': proj, 'io': io_rows(cd), 'project_hash': ph, 'online_hash': online_hash, 'same': online_hash == ph,
+                'legacy': P.is_legacy(proj), 'hw': HW.layout(proj['device']) if proj.get('device') else None,
+                'plc': p.info(), 'scan_ms': getattr(p, 'scan_ms', 20), 'mode': 'external' if isinstance(p, ExternalPlc) else 'internal',
+                'saved_at': saved.get('saved_at'), 'downloaded_at': saved.get('downloaded_at'),
+                'cell': {'id': st.id, 'name': getattr(st, 'name', st.id)}}
+
+    @app.put(C + '/project')
+    async def put_project(pid: str, bid: str, body: dict = Body(...)):
+        st, cd = svc.cell(pid, bid)
+        proj = _norm_project(body)
+        upd(pid, st, **P.record_fields(proj), saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+        return {'ok': True, 'project_hash': P.project_hash(proj)}
+
+    def _body_project(pid, st, cd, body):
+        if isinstance(body.get('project'), dict) or isinstance(body.get('blocks'), list):
+            return _norm_project(body)
+        return P.normalize(_project_of(svc, pid, st, cd))
+
+    @app.post(C + '/project/compile')
+    async def compile_project(pid: str, bid: str, body: dict = Body(default={})):
+        st, cd = svc.cell(pid, bid)
+        proj = _body_project(pid, st, cd, body)
+        io = cd.get('io') or []
+        c = compile_program(proj, io)
+        r = c.result()
+        r['project'] = c.project if c.project is not None else proj      # LD 元素补齐了 id
+        r['hw'] = _hw_errors(c, io)[0]
+        return r
+
+    @app.post(C + '/project/preview')
+    async def preview_project(pid: str, bid: str, body: dict = Body(default={})):
+        """下载预览：编译、硬件检查、和 PLC 里正在运行的项目逐块比较（不改 PLC）。"""
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        proj = _body_project(pid, st, cd, body)
+        io = cd.get('io') or []
+        c = compile_program(proj, io)
+        chk, blocked = _hw_errors(c, io)
+        online_proj = p.project if isinstance(p, PlcRuntime) and p.prog is not None else None
+        rows, hw_same = P.compare(c.project if c.project is not None else proj, online_proj)
+        online_hash = p.prog.hash if isinstance(p, PlcRuntime) and p.prog else None
+        ph = P.project_hash(proj)
+        return {'ok': c.ok and not blocked, 'errors': c.errors, 'warnings': c.warnings, 'hw': chk, 'compare': rows, 'hw_same': hw_same,
+                'project_hash': ph, 'online_hash': online_hash, 'same': ph == online_hash, 'state': p.info().get('state'),
+                'external': isinstance(p, ExternalPlc), 'dialect': proj.get('dialect')}
+
+    @app.post(C + '/project/download')
+    async def download_project(pid: str, bid: str, body: dict = Body(default={})):
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        proj = _body_project(pid, st, cd, body)
+        return _download(mgr, pid, st, cd, p, proj, body, project_route=True)
+
+    @app.get(C + '/project/compare')
+    async def compare_project(pid: str, bid: str):
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        off = P.normalize(_project_of(svc, pid, st, cd))
+        on = p.project if isinstance(p, PlcRuntime) and p.prog is not None else None
+        rows, hw_same = P.compare(off, on)
+        online_hash = p.prog.hash if isinstance(p, PlcRuntime) and p.prog else None
+        ph = P.project_hash(off)
+        return {'rows': rows, 'hw_same': hw_same, 'project_hash': ph, 'online_hash': online_hash, 'same': ph == online_hash}
+
+    @app.post(C + '/project/lint')
+    async def lint_project(pid: str, bid: str, body: dict = Body(default={})):
+        """规范检查。规则设置：请求里的 rules > 作业的设置（学生沙箱）> 默认。"""
+        from . import lint as LT
+        st, cd = svc.cell(pid, bid)
+        proj = _body_project(pid, st, cd, body)
+        if body.get('rules') is not None:
+            try:
+                rules, src = LT.clean_config(body['rules']), 'request'
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        else:
+            rules = assignment_lint(pid)
+            src = 'assignment' if rules else 'default'
+        r = LT.lint(proj, io_rows(cd), lint_comps(st, cd), rules)
+        r['config_source'] = src
+        return r
+
+    @app.get('/api/plc/lint/rules')
+    async def lint_rules():
+        from . import lint as LT
+        return {'rules': LT.catalogue(), 'severities': list(LT.SEVERITIES)}
+
+    @app.post(C + '/project/sfc')
+    async def sfc_project(pid: str, bid: str, body: dict = Body(...)):
+        """顺控 → 梯形图（置位 / 复位法）。project 不给就用保存的项目；save = true 且生成成功时保存（不下载）。"""
+        from . import sfc as SFC
+        st, cd = svc.cell(pid, bid)
+        if not isinstance(body.get('sfc'), dict):
+            raise HTTPException(400, _tr('缺少顺控模型 sfc'))
+        proj = _body_project(pid, st, cd, body)
+        r = SFC.convert(body['sfc'], proj, io_rows(cd), body.get('mode') or 'fb')
+        r['project_hash'] = P.project_hash(r['project'])
+        r['saved'] = False
+        if body.get('save') and r['ok']:
+            upd(pid, st, **P.record_fields(r['project']), saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+            r['saved'] = True
+        return r
+
+    @app.post('/api/plc/sfc/check')
+    async def sfc_check(body: dict = Body(...)):
+        from . import sfc as SFC
+        m, errs, rank = SFC.check(body.get('sfc') if isinstance(body.get('sfc'), dict) else body)
+        return {'ok': not errs, 'errors': errs, 'sfc': m, 'rank': rank}
+
+    def _scl_zip(proj, st, cd):
+        import re
+        from . import sclio
+        data = sclio.export_zip(proj, io_rows(cd), name=getattr(st, 'name', None) or st.id)
+        fn = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(st.id)) + '_scl.zip'
+        return Response(data, media_type='application/zip', headers={'Content-Disposition': f'attachment; filename="{fn}"'})
+
+    @app.get(C + '/project/export.zip')
+    async def export_scl(pid: str, bid: str):
+        st, cd = svc.cell(pid, bid)
+        return _scl_zip(P.normalize(_project_of(svc, pid, st, cd)), st, cd)
+
+    @app.post(C + '/project/export.zip')
+    async def export_scl_body(pid: str, bid: str, body: dict = Body(default={})):
+        st, cd = svc.cell(pid, bid)
+        return _scl_zip(_body_project(pid, st, cd, body), st, cd)
+
+    @app.post(C + '/project/import')
+    async def import_scl(pid: str, bid: str, request: Request, save: int = 0):
+        """导入 SCL 导出包（zip）或几个 SCL 源文件。有清单（vfproject.json）时按导出包重建项目，没有时并进保存的项目。"""
+        import base64
+        import json
+        from . import sclio
+        st, cd = svc.cell(pid, bid)
+        raw = await request.body()
+        if len(raw) > sclio.MAX_BYTES * 2:
+            raise HTTPException(413, _tr('文件太大'))
+        try:
+            if 'json' in (request.headers.get('content-type') or ''):
+                body = json.loads(raw or b'{}')
+                if not isinstance(body, dict):
+                    raise ValueError(_tr('请求格式不对'))
+                save = save or bool(body.get('save'))
+                if body.get('zip_b64'):
+                    files = sclio.read_zip(base64.b64decode(str(body['zip_b64'])))
+                elif isinstance(body.get('files'), dict):
+                    files = {str(k): v for k, v in body['files'].items() if isinstance(v, str)}
+                else:
+                    raise ValueError(_tr('要上传 zip 文件，或者 {"files": {文件名: 内容}}'))
+            else:
+                files = sclio.read_zip(raw)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        r = sclio.import_files(files, io_rows(cd), _project_of(svc, pid, st, cd))
+        r['saved'] = False
+        if save and r['ok']:
+            upd(pid, st, **P.record_fields(r['project']), saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+            r['saved'] = True
+        return r
+
+    @app.get(C + '/diag')
+    async def diag(pid: str, bid: str, since: int = 0):
+        """诊断缓冲区（最近 50 条，新的在后）：since = 上次拿到的最大 id。"""
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        if not isinstance(p, PlcRuntime):
+            return {'events': [], 'seq': 0}
+        return {'events': p.diag_events(since), 'seq': p.diag_seq}
+
+    @app.get('/api/plc/hw')
+    async def hw_catalog():
+        return HW.catalog()
+
+    @app.post('/api/plc/hw/layout')
+    async def hw_layout(body: dict = Body(...)):
+        dev = body.get('device') if isinstance(body.get('device'), dict) else body
+        lay = HW.layout(dev)
+        return {'rows': lay['rows'], 'errors': lay['errors'], 'checks': HW.check(None, dev)}
+
+    @app.get(C + '/online')
+    async def online(pid: str, bid: str, ld: int = 1, block: str = '', instance: str = '', watch: str = ''):
+        st, cd = svc.cell(pid, bid)
+        p = svc.plc_of(pid, st, cd)
+        if isinstance(p, PlcRuntime):
+            o = p.online(ld=bool(ld), block=block or None, instance=instance or None, watch=watch or None)
+        else:
+            o = p.online(ld=bool(ld))
         extra = {e['name']: e for e in io_rows(cd)}
         for r in o.get('io') or []:
             x = extra.get(r.get('name')) or {}
@@ -545,16 +874,16 @@ def register(app, mgr):
             info = p.info()
             prog = getattr(p, 'prog', None)
             bps = []
-            for ln in info.get('bps') or []:
-                if prog is not None and prog.lang == 'LD':
-                    rungs = ((prog.program or {}).get('source') or {}).get('rungs') or []
-                    cm = (rungs[ln - 1].get('comment') or '') if 0 < ln <= len(rungs) and isinstance(rungs[ln - 1], dict) else ''
-                    bps.append({'rung': ln - 1, 'label': _tr('梯级 {ln}', ln=ln) + (_tr('：{cm}', cm=cm) if cm else '')})
-                else:
-                    src = ((prog.program or {}).get('source') if prog else '') or ''
-                    lines = src.split('\n') if isinstance(src, str) else []
-                    txt = lines[ln - 1].strip() if 0 < ln <= len(lines) else ''
-                    bps.append({'line': ln, 'label': _tr('第 {ln} 行', ln=ln) + (_tr('：{v}', v=txt[:40]) if txt else '')})
+            for ln in info.get('bps') or []:            # OB1（6.0 一样）
+                bps.append(_bp_label(prog.lang if prog is not None else 'ST', (prog.program or {}).get('source') if prog is not None else '', ln))
+            if isinstance(p, PlcRuntime) and prog is not None and not getattr(prog, 'legacy', True):
+                defs = {str(b.get('name') or '').upper(): b for b in P.blocks_of(prog.project)}
+                for x in p.breakpoints():
+                    blk = prog.block(x['block'])
+                    if blk is None or blk is prog.main:
+                        continue
+                    d = defs.get(blk.name.upper()) or {}
+                    bps.append(dict(_bp_label(blk.lang, d.get('source'), x['line'], blk.name), block=blk.name))
             devs = list(getattr(st, 'devices', None) or []) if is_plc(st) else ([] if st.id == SANDBOX else [st.id])
             out.append({'bid': st.id, 'name': getattr(st, 'name', st.id) if st.id != SANDBOX else _tr('练习 PLC（不接设备）'), 'state': info.get('state'),
                         'label': info.get('label') or '', 'halt': info.get('halt'), 'lang': info.get('lang'), 'bps': bps, 'error': info.get('error'),
@@ -610,12 +939,19 @@ def register(app, mgr):
                 if ln is None:
                     raise HTTPException(400, _tr('断点要给 line（ST 行号）或 rung（梯级序号，从 0 开始）'))
                 on = body.get('on', True)
+                blk_name = str(body.get('block') or '').strip() or None
+                blk = p.prog.block(blk_name) if p.prog is not None and blk_name else None
+                if blk_name and p.prog is not None and blk is None:
+                    raise HTTPException(400, _tr('PLC 里没有块 {b}', b=blk_name))
                 if on == 'toggle':
-                    on = int(ln) not in p.bps
-                got = p.set_breakpoint(ln, bool(on))
+                    cur = p.bps if blk is None or blk is p.prog.main else p.bpx.get(blk.name, set())
+                    on = int(ln) not in cur
+                got = p.set_breakpoint(ln, bool(on), block=blk.name if blk is not None and blk is not p.prog.main else None)
                 if got is None and on:
                     err = _tr('这一行后面没有可以停的语句')
                 extra['line'] = got
+                if blk is not None:
+                    extra['block'] = blk.name
         elif a == 'clear_breakpoints':
             p.clear_breakpoints()
         elif a == 'force':
@@ -637,10 +973,15 @@ def register(app, mgr):
             p.reset(cold=body.get('cold', True) is not False)
         elif a == 'reset_stats':
             p.reset_stats()
+        elif a == 'mres':
+            err = p.mres()
         elif a == 'reset_program':
             # 恢复初始程序：丢掉保存/下载的程序，回到单元定义自带的（练习 PLC 回到示范程序），冷启动并运行
+            from ..teach import workorder as _wo
+            if _wo.active_run_for_pid(pid):              # 7.0 排故工单进行中不能一键恢复（程序缺陷要自己找出来改）
+                raise HTTPException(403, _tr('排故工单进行中：不能恢复初始程序'))
             cur = saved_of(pid, st)
-            for k in ('program', 'downloaded', 'run', 'saved_at', 'downloaded_at'):
+            for k in ('program', 'downloaded', 'project', 'downloaded_project', 'run', 'saved_at', 'downloaded_at'):
                 cur.pop(k, None)
             store.save(pid, 'cells', st.id, cur)
             cp = (cd.get('plc') or {}).get('program')
@@ -650,10 +991,10 @@ def register(app, mgr):
                 raise HTTPException(400, _tr('初始程序编译不通过：') + _tr('；').join(e['msg'] for e in r['errors'][:3]))
             p.run() if isinstance(cp, dict) or bid == SANDBOX else p.stop()
         else:
-            raise HTTPException(400, _tr('不认识的操作 {a}（run / stop / step / breakpoint / force / write / reset）', a=a))
+            raise HTTPException(400, _tr('不认识的操作 {a}（run / stop / step / breakpoint / force / write / reset / mres）', a=a))
         if err:
             raise HTTPException(400, err)
-        if a in ('run', 'stop') and isinstance(p, PlcRuntime):
+        if a in ('run', 'stop', 'mres') and isinstance(p, PlcRuntime):
             upd(pid, st, run=p.state == 'RUN')
         if bid != SANDBOX:
             _coach(mgr, pid, 'plc', action=a, body=body)
@@ -705,9 +1046,11 @@ def register(app, mgr):
             prog['vars'] = list(prog.get('vars') or []) + extra
             warns.append(_tr('文件里的全局变量 {join} 不在这台 PLC 的 I/O 表里，已加到程序变量表', join=_tr('、').join(g["name"] for g in extra)))
         c = compile_program(prog, cd.get('io') or [])
-        if save:
-            upd(pid, st, program=c.program, saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
-        return {'program': c.program, 'warnings': warns, 'compile': c.result()}
+        got = c.program if c.program is not None else prog
+        if save:                                  # 导入的程序放进 OB1（项目里别的块不动）
+            proj = P.replace_ob1(_project_of(svc, pid, st, cd), got)
+            upd(pid, st, program=got, project=proj, saved_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+        return {'program': got, 'warnings': warns, 'compile': c.result()}
 
     @app.get(C + '/program/export.xml')
     async def export_(pid: str, bid: str):
@@ -802,6 +1145,72 @@ def register(app, mgr):
         st.plc = None
         p = svc.plc_of(pid, st, cd)
         return {'ok': True, 'mode': 'internal', 'plc': p.info()}
+
+    def _ext_editor(request):
+        u = getattr(request.state, 'user', None) or {}
+        if u and u.get('role') not in ('admin', 'engineer', 'teacher'):
+            raise HTTPException(403, _tr('外接 PLC 的配置只有老师和管理员能改'))
+
+    @app.post(C + '/plc/external/test')
+    async def test_ext(pid: str, bid: str, request: Request, body: dict = Body(...)):
+        """7.0 B1：连接测试。只连、读 CPU 信息、把映射里的地址读一遍，不写任何东西；不改当前的控制方式。"""
+        _ext_editor(request)
+        st, cd = svc.cell(pid, bid)
+        from .external import S7_PROTOCOLS
+        cfg = {k: v for k, v in body.items() if k != 'mode'}
+        if cfg.get('protocol') not in S7_PROTOCOLS:
+            raise HTTPException(400, _tr('连接测试只支持西门子 S7 和 PLCSIM Advanced'))
+        if not str(cfg.get('endpoint') or cfg.get('host') or '').strip():
+            raise HTTPException(400, _tr('先填 PLC 的 IP 地址'))
+        why = ext_address_problem(cfg)
+        if why:
+            raise HTTPException(400, why)
+        from .drivers.s7 import S7Driver
+        ext = ExternalPlc(cfg, cd.get('io') or [])
+        try:
+            drv = S7Driver(ext, {})
+        except Exception as e:                          # noqa: BLE001  映射写错了
+            raise HTTPException(400, str(e))
+        try:
+            to = min(10.0, max(1.0, float(cfg.get('timeout_s') or 3)))
+        except (TypeError, ValueError):
+            to = 3.0
+        return await drv.probe(timeout=to)
+
+    @app.get(C + '/plc/external/tags.xlsx')
+    async def ext_tags(pid: str, bid: str, protocol: str = ''):
+        """外接映射 → PLC 变量表（PLC Tags 页，表 VF_IO），在西门子编程软件里"导入"就有和本单元一致的 I/O 符号。"""
+        st, cd = svc.cell(pid, bid)
+        from .external import S7_PROTOCOLS
+        saved = saved_of(pid, st)
+        cfg = saved.get('external') or (cd.get('plc') or {}).get('external') or {}
+        proto = protocol or cfg.get('protocol') or 'plcsim'
+        if proto not in S7_PROTOCOLS:
+            raise HTTPException(400, _tr('变量表只给西门子 S7 和 PLCSIM Advanced 生成'))
+        rows = merged_mapping(cd.get('io') or [], proto, cfg if cfg.get('protocol') == proto else {})
+        comments = {r.get('name'): r.get('comment') or '' for r in cd.get('io') or [] if isinstance(r, dict)}
+        from .scltext import tia_addr
+        from .sclio import IO_TABLE, TAG_COLS, TAG_SHEET
+        from openpyxl import Workbook
+        import io as _bio
+        typ = {'BOOL': 'Bool', 'INT': 'Int', 'DINT': 'DInt', 'REAL': 'Real', 'WORD': 'Word', 'DWORD': 'DWord', 'UDINT': 'UDInt', 'UINT': 'UInt'}
+        wb = Workbook()
+        ws = wb.active
+        ws.title = TAG_SHEET
+        ws.append(list(TAG_COLS))
+        for m in rows:
+            a = str(m.get('addr') or '')
+            t = str(m.get('type') or 'BOOL').upper()
+            if t == 'REAL' and a and a.upper().lstrip('%')[1:2] == 'W':
+                t = 'INT'                                # 模拟量原始值（0~27648），在 PLC 里用 NORM_X / SCALE_X 换算
+            ws.append([m['name'], IO_TABLE, typ.get(t, 'Bool'), tia_addr('%' + a.lstrip('%')) if a else '', comments.get(m['name'], ''), 'True', 'True', 'True', '', ''])
+        uc = wb.create_sheet('User Constants')
+        uc.append(['Name', 'Path', 'Data Type', 'Value', 'Comment'])
+        buf = _bio.BytesIO()
+        wb.save(buf)
+        fn = f'{pid}-{st.id}-PLC_Tags.xlsx'
+        return Response(buf.getvalue(), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        headers={'Content-Disposition': f'attachment; filename="{fn}"'})
 
     # ------------------------------------------------ HMI
     def shipped(pid):

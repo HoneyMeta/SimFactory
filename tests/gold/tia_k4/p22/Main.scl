@@ -1,0 +1,93 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;
+	    IF "RESET" THEN
+	        "Main_Data".ALM := FALSE;
+	    END_IF;
+	    "CP1_RESET" := "RESET";
+	
+	    (* ---------- 灌装 ---------- *)
+	    "F_SET".TON(IN := "S_FILL" AND "Main_Data".F_STEP = 0, PT := T#300MS);
+	    "F_TMO".TON(IN := "Main_Data".F_STEP = 1, PT := T#8S);
+	    "F_PASS".TON(IN := "Main_Data".F_STEP = 2, PT := T#800MS);
+	    CASE "Main_Data".F_STEP OF
+	        0: IF "Main_Data".RUN AND "F_SET".Q THEN "Main_Data".F_STEP := 1; END_IF;
+	        1: IF "F1_LEVEL" THEN "Main_Data".F_STEP := 2;
+	           ELSIF "F_TMO".Q THEN "Main_Data".ALM := TRUE; "Main_Data".F_STEP := 2;
+	           END_IF;
+	        2: IF "F_PASS".Q THEN "Main_Data".F_STEP := 0; END_IF;
+	    END_CASE;
+	    "F1_VALVE" := "Main_Data".RUN AND "Main_Data".F_STEP = 1 AND NOT "F1_LEVEL" AND "S_FILL";
+	    "ST1_RAISE" := "Main_Data".F_STEP <> 2;
+	
+	    (* ---------- 旋盖（和旋盖机握手） ---------- *)
+	    "C_SET".TON(IN := "S_CAP" AND "Main_Data".C_STEP = 0, PT := T#300MS);
+	    "C_TMO".TON(IN := "Main_Data".C_STEP = 1, PT := T#6S);
+	    "C_PASS".TON(IN := "Main_Data".C_STEP = 2, PT := T#800MS);
+	    CASE "Main_Data".C_STEP OF
+	        0: IF "Main_Data".RUN AND "C_SET".Q AND "CP1_READY" THEN "Main_Data".C_STEP := 1; END_IF;
+	        1: IF "CP1_DONE" THEN "Main_Data".C_STEP := 2;
+	           ELSIF "CP1_ALARM" OR "C_TMO".Q THEN "Main_Data".ALM := TRUE; "Main_Data".C_STEP := 2;
+	           END_IF;
+	        2: IF "C_PASS".Q THEN "Main_Data".C_STEP := 0; END_IF;
+	    END_CASE;
+	    "CP1_START" := "Main_Data".C_STEP = 1;
+	    "ST2_RAISE" := "Main_Data".C_STEP <> 2;
+	
+	    (* ---------- 贴标：物料电眼 → 延时 → 送标到下一个间隙 ---------- *)
+	    "LB_TRIG"(CLK := "S_LB");
+	    IF "LB_TRIG".Q AND "Main_Data".RUN THEN
+	        "Main_Data".LB_ARM := TRUE;
+	    END_IF;
+	    "LB_DLY".TON(IN := "Main_Data".LB_ARM, PT := T#950MS);
+	    IF "LB_DLY".Q THEN
+	        "Main_Data".LB_ARM := FALSE;
+	        "Main_Data".LB_FEED := TRUE;
+	        "Main_Data".LB_SEEN := FALSE;
+	    END_IF;
+	    IF "Main_Data".LB_FEED AND NOT "LB1_GAP" THEN
+	        "Main_Data".LB_SEEN := TRUE;
+	    END_IF;
+	    "GAP_RISE"(CLK := "LB1_GAP");
+	    IF "Main_Data".LB_FEED AND "Main_Data".LB_SEEN AND "GAP_RISE".Q THEN
+	        "Main_Data".LB_FEED := FALSE;
+	    END_IF;
+	    "LB_TMO".TON(IN := "Main_Data".LB_FEED, PT := T#1S);
+	    IF "LB_TMO".Q THEN
+	        "Main_Data".LB_FEED := FALSE;
+	        "Main_Data".ALM := TRUE;
+	    END_IF;
+	    IF NOT "Main_Data".RUN THEN
+	        "Main_Data".LB_FEED := FALSE;
+	        "Main_Data".LB_ARM := FALSE;
+	    END_IF;
+	    "LB1_FEED" := "Main_Data".LB_FEED;
+	
+	    (* ---------- 视觉检测 + 剔除 ---------- *)
+	    "VC_RISE"(CLK := "VC1_DETECT");
+	    IF "VC_RISE".Q THEN
+	        "Main_Data".NG_MEM := NOT "VC1_OK";
+	    END_IF;
+	    "NG_TRIG"(CLK := "S_NG");
+	    IF "NG_TRIG".Q AND "Main_Data".NG_MEM AND "Main_Data".RUN THEN
+	        "Main_Data".PUSH := TRUE;
+	        "Main_Data".NG_MEM := FALSE;
+	    END_IF;
+	    IF "P_NG_FRONT" OR NOT "Main_Data".RUN THEN
+	        "Main_Data".PUSH := FALSE;
+	    END_IF;
+	    "P_NG_EXTEND" := "Main_Data".PUSH;
+	
+	    "LAMP_ALM" := "Main_Data".ALM OR "LB1_LOW" OR NOT "F1_TANK_OK";
+	
+END_ORGANIZATION_BLOCK
+

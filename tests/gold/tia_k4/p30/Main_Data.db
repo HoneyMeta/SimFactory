@@ -1,0 +1,16 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;   // 演示：上电即运行
+      N : Int;   // 已测到、还没到旁边输送线的高件数
+   END_VAR
+
+
+BEGIN
+   RUN := TRUE;
+   N := 0;
+
+END_DATA_BLOCK
+

@@ -1,0 +1,50 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = 'Gold reference: instructions'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+    "out_scans" := "out_scans" + 1;
+    "GoldSeq_DB"();
+    "out_round" := ROUND("in_r1");
+    "out_ceil" := CEIL("in_r1");
+    "out_floor" := FLOOR("in_r1");
+    "out_trunc" := TRUNC("in_r1");
+    "out_norm" := NORM_X(MIN := "in_lo", VALUE := "in_i1", MAX := "in_hi");
+    "out_scale" := SCALE_X(MIN := "in_lo", VALUE := "in_r1", MAX := "in_hi");
+    "out_norm_r" := NORM_X(MIN := INT_TO_REAL("in_lo"), VALUE := "in_r2", MAX := INT_TO_REAL("in_hi"));
+    "out_scale_r" := SCALE_X(MIN := INT_TO_REAL("in_lo"), VALUE := "in_r1", MAX := INT_TO_REAL("in_hi"));
+    "out_r2i" := REAL_TO_INT("in_r1");
+    "out_r2d" := REAL_TO_DINT("in_r1");
+    "out_add" := "in_i1" + "in_i2";
+    "out_sub" := "in_i1" - "in_i2";
+    "out_mul" := "in_i1" * "in_i2";
+    "out_div" := "in_i1" / "in_i2";
+    "out_mod" := "in_i1" MOD "in_i2";
+    "out_abs" := ABS("in_i1");
+    "out_neg" := -"in_i1";
+    "out_limit" := LIMIT(MN := "in_lo", IN := "in_i1", MX := "in_hi");
+    "out_min" := MIN(IN1 := "in_i1", IN2 := "in_i2");
+    "out_max" := MAX(IN1 := "in_i1", IN2 := "in_i2");
+    "out_sel" := SEL(G := "in_x1", IN0 := "in_i1", IN1 := "in_i2");
+    "out_d2i" := DINT_TO_INT("in_d1");
+    "out_w2i" := WORD_TO_INT("in_w1");
+    "out_shl" := SHL(IN := "in_w1", N := "in_n");
+    "out_shr" := SHR(IN := "in_w1", N := "in_n");
+    "out_rol" := ROL(IN := "in_w1", N := "in_n");
+    "out_ror" := ROR(IN := "in_w1", N := "in_n");
+    "out_swap" := SWAP(IN := "in_w1");
+    "out_wand" := "in_w1" AND "in_w2";
+    "out_wxor" := "in_w1" XOR "in_w2";
+    "out_dadd" := "in_d1" + "in_d2";
+    "out_ddiv" := "in_d1" / "in_d2";
+    "out_dmod" := "in_d1" MOD "in_d2";
+    "out_rdiv" := "in_r1" / "in_r2";
+    "out_rmul" := "in_r1" * "in_r2";
+    "out_i2r" := INT_TO_REAL("in_i1");
+    "out_sqrt" := SQRT("in_r1");
+    "out_cmp_gt" := "in_r1" > "in_r2";
+    "out_cmp_eq" := "in_r1" = "in_r2";
+    "out_cmp_ilt" := "in_i1" < "in_i2";
+END_ORGANIZATION_BLOCK

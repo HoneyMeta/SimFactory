@@ -1,0 +1,172 @@
+"""Circuit API check (needs a running server; use a temporary one: VF_URL, VF_DEMO=1, never the live 8800 / 8900).
+
+A teacher publishes the lesson circuit_start_stop, a student opens the sandbox and works the circuit: operate, measure, wire,
+repair; staff inject faults; students are refused the fault routes.
+    python tests/circuit_api_check.py
+"""
+import os as _os, sys as _sys  # noqa: E401
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import i18n_pin  # noqa: E402,F401
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+sys.stdout.reconfigure(encoding='utf-8')
+B = os.environ.get('VF_URL', 'http://127.0.0.1:8800')
+STAMP = time.strftime('%m%d%H%M%S')
+res = []
+
+
+def call(method, url, body=None, tok='', timeout=120):
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(B + url, method=method, data=data, headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + tok} if tok else {})})
+    with urllib.request.urlopen(r, timeout=timeout) as f:
+        return json.loads(f.read() or b'null')
+
+
+def code(method, url, body=None, tok=''):
+    try:
+        call(method, url, body, tok)
+        return 200
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def ok(name, cond, detail=''):
+    res.append((name, bool(cond)))
+    print(('PASS ' if cond else 'FAIL ') + name, str(detail)[:240])
+
+
+def login(u, pw='honey123'):
+    return call('POST', '/api/login', {'username': u, 'password': pw})['token']
+
+
+A = login('admin')
+users = {u['username'] for u in call('GET', '/api/admin/users', tok=A)['users']}
+if 'ce_teacher' not in users:
+    call('POST', '/api/admin/users', {'username': 'ce_teacher', 'name': 'Teacher E', 'role': 'teacher', 'password': 'teach123'}, tok=A)
+T = login('ce_teacher', 'teach123')
+cid = call('POST', '/api/teach/classes', {'name': f'circuit {STAMP}'}, tok=T)['id']
+call('POST', f'/api/teach/classes/{cid}/roster', {'csv': '学号,姓名,密码\nce_s1,Student 1,stu123\nce_s2,Student 2,stu123\n'}, tok=T)
+S1, S2 = login('ce_s1', 'stu123'), login('ce_s2', 'stu123')
+
+# ---------------- library, lesson ----------------
+lib = call('GET', '/api/circuit/library', tok=T)
+ok('library lists the three open examples', {'start_stop', 'fwd_rev', 'star_delta'} <= {x['id'] for x in lib}, [x['id'] for x in lib])
+ok('netlist detail: staff yes, student no', code('GET', '/api/circuit/netlists/start_stop', tok=T) == 200 and code('GET', '/api/circuit/netlists/start_stop', tok=S1) == 403)
+ok('circuit lessons list (staff)', any(s['id'] == 'circuit_fwd_rev' for s in call('GET', '/api/circuit/scenes', tok=T)) and code('GET', '/api/circuit/scenes', tok=S1) == 403)
+aid = call('POST', '/api/teach/assignments', {'class_id': cid, 'scene': 'circuit_start_stop', 'title': f'start-stop {STAMP}', 'due': '2030-01-01 18:00'}, tok=T)['id']
+sb = call('POST', f'/api/teach/assignments/{aid}/sandbox', tok=S1)
+pid, bid = sb['pid'], sb['bid']
+C = f'/api/p/{pid}/cells/{bid}/circuit'
+call('POST', f'/api/p/{pid}/sim', {'paused': False}, tok=S1)
+g = call('GET', C, tok=S1)
+nl = g['netlist']
+ok('student opens the circuit of the lesson sandbox', g['comp'] == 'EC1' and nl['id'] == 'start_stop' and len(nl['components']) >= 9, (pid, bid, g['comp']))
+ok('netlist view: terminals, parts, coil contact index, new GB codes', nl['terminals']['KM1'] and nl['parts']['KM1'] and nl['xref']['KM1']['coil']
+   and next(c for c in nl['components'] if c['id'] == 'KM1')['std'] == 'QA1', nl['xref'].get('KM1'))
+ok('students do not get fault points or tests', 'fault_points' not in nl and 'tests' not in nl and g['staff'] is False)
+ok('staff do', 'fault_points' in call('GET', C, tok=A)['netlist'])
+ok('another student cannot open this sandbox', code('GET', C, tok=S2) == 403)
+
+# ---------------- operate, measure ----------------
+r = call('POST', C + '/operate', {'dev': 'QS', 'action': 'on'}, tok=S1)
+ok('operate QS on', r['ok'] and r['state']['devs']['QS']['on'])
+call('POST', C + '/operate', {'dev': 'SB2', 'action': 'press', 'hold': 0.3}, tok=S1)
+time.sleep(3)
+st = call('GET', C + '/state', tok=S1)
+ok('start: KM1 in, motor running (server pumps the circuit in real time)', st['devs']['KM1']['on'] and st['devs']['M1']['running'], st['devs']['M1'])
+ok('energised nodes shown', st['energised'] and st['nodes'].get('KM1:A1'), list(st['nodes'])[:4])
+m = call('POST', C + '/measure', {'a': 'KM1:A1', 'b': 'KM1:A2', 'mode': 'acv'}, tok=S1)
+ok('meter acv across the coil', 370 < m['value'] < 390 and m['display'].endswith('V'), m)
+m = call('POST', C + '/measure', {'a': 'SB1:11', 'b': 'SB1:12', 'mode': 'ohm'}, tok=S1)
+ok('ohm on a live circuit: violation', m.get('violation') == 'ohm_live', m)
+ok('bad meter request is a 400', code('POST', C + '/measure', {'a': 'SB1:99', 'b': 'SB1:12', 'mode': 'acv'}, tok=S1) == 400)
+ev = call('GET', C + '/events?since=0', tok=S1)
+kinds = [e['kind'] for e in ev['events']]
+ok('event log: operate, measure, safety with the student as actor', {'operate', 'measure', 'safety'} <= set(kinds)
+   and all(e.get('actor') == 'ce_s1' for e in ev['events'] if e['kind'] in ('operate', 'measure')), kinds)
+seq = ev['seq']
+
+# ---------------- faults (staff only) ----------------
+ok('student: fault routes refused', code('GET', C + '/faults', tok=S1) == 403 and code('POST', C + '/faults', {'point': 3}, tok=S1) == 403
+   and code('DELETE', C + '/faults', tok=S1) == 403 and code('POST', C + '/flags', {'energised': False}, tok=S1) == 403)
+ok('teacher without takeover cannot write in the student sandbox', code('POST', C + '/faults', {'point': 3}, tok=T) == 403)
+f = call('GET', C + '/faults', tok=A)
+ok('staff: fault kinds and fault points', len(f['kinds']) == 14 and len(f['points']) == 6 and f['active'] == [], len(f['kinds']))
+call('POST', C + '/operate', {'dev': 'SB1', 'action': 'press', 'hold': 0.3}, tok=S1)
+r = call('POST', C + '/faults', {'point': 3}, tok=A)
+ok('admin injects fault point 3 (KM1 coil open)', r['ok'] and r['active'][0]['kind'] == 'coil_open', r['active'])
+cf = call('GET', f'/api/p/{pid}/cells/{bid}/faults', tok=A)['active']
+ok('the cell fault list shows it as circuit:point@3', [x['kind'] for x in cf] == ['circuit:point@3'], cf)
+ok('bad fault refused', code('POST', C + '/faults', {'kind': 'coil_open', 'target': 'FU1'}, tok=A) == 400)
+time.sleep(0.5)
+call('POST', C + '/operate', {'dev': 'SB2', 'action': 'press', 'hold': 0.3}, tok=S1)
+time.sleep(1)
+st = call('GET', C + '/state', tok=S1)
+ok('with the coil open KM1 does not pull in', not st['devs']['KM1']['on'], st['devs']['KM1'])
+ev = call('GET', C + f'/events?since={seq}', tok=S1)['events']
+ok('students do not see the injection in the log', not [e for e in ev if e['kind'].startswith('fault_')], [e['kind'] for e in ev])
+
+# ---------------- repair, lockout ----------------
+r = call('POST', C + '/repair', {'target': 'KM1', 'action': 'clean'}, tok=S1)
+ok('wrong repair: nothing fixed', not r['ok'] and r['msg'], r)
+r = call('POST', C + '/power', {'on': False}, tok=S1)
+r = call('POST', C + '/lockout', {'on': True, 'tag': 'ce_s1'}, tok=S1)
+ok('power off + lockout', r['ok'] and r['state']['power']['locked'])
+ok('power on refused while locked', code('POST', C + '/power', {'on': True}, tok=S1) == 400)
+r = call('POST', C + '/repair', {'target': 'KM1', 'action': 'replace'}, tok=S1)
+ok('replace the contactor: fault fixed', r['ok'] and r['fixed'], r)
+call('POST', C + '/lockout', {'on': False}, tok=S1)
+call('POST', C + '/power', {'on': True}, tok=S1)
+call('POST', C + '/operate', {'dev': 'SB2', 'action': 'press', 'hold': 0.3}, tok=S1)
+time.sleep(1)
+ok('after the repair the motor starts again', call('GET', C + '/state', tok=S1)['devs']['KM1']['on'] and not call('GET', C + '/faults', tok=A)['active'])
+ev = call('GET', C + '/events?since=0', tok=A)['events']
+rep = [e for e in ev if e['kind'] == 'repair']
+ok('repair events: wrong one with power on, right one locked out', len(rep) == 2 and rep[0]['ok'] is False and rep[0]['powered'] and rep[1]['locked'] and not rep[1]['powered'],
+   rep)
+ok('staff see injection and fix in the log', {'fault_inject', 'fault_fixed', 'lockout', 'unlock'} <= {e['kind'] for e in ev})
+
+# ---------------- wiring ----------------
+call('POST', C + '/operate', {'dev': 'SB1', 'action': 'press', 'hold': 0.3}, tok=S1)
+w = call('POST', C + '/wires', {'from': 'FR1:95', 'to': 'FR1:96', 'no': '1'}, tok=S1)['wire']
+ok('student adds a wire', w['id'].startswith('U'), w)
+g = call('GET', C, tok=S1)
+ok('the wire is kept in the part (edits)', any(x['id'] == w['id'] for x in g['netlist']['wires']))
+ev = call('GET', C + '/events?since=0', tok=S1)['events']
+ok('jumper across the overload contact: bypass safety event', any(e.get('code') == 'bypass' for e in ev), [(e['kind'], e.get('code')) for e in ev[-6:]])
+r = call('POST', C + '/check', {}, tok=S1)
+ok('wiring check: one extra connection reported', not r['equivalent'] and len(r['extra']) == 1 and not r['missing'], r.get('msg'))
+ok('remove the wire', call('DELETE', C + f"/wires/{w['id']}", tok=S1)['ok'] and code('DELETE', C + '/wires/NOPE', tok=S1) == 400)
+gone = call('POST', C + '/wires', {'from': 'SB1:12', 'to': 'SB1:11'}, tok=S1)
+call('DELETE', C + f"/wires/{gone['wire']['id']}", tok=S1)
+call('DELETE', C + '/wires/C3', tok=S1)
+r = call('POST', C + '/check', {}, tok=S1)
+ok('wiring check: the removed wire C3 is missing, the functional tests fail', not r['ok'] and len(r['missing']) == 1 and 'SB2:13' in r['missing'][0] and r['tests_ok'] is False,
+   (r['missing'], r['msg']))
+call('POST', C + '/wires', {'from': 'SB1:12', 'to': 'SB2:13', 'no': '3'}, tok=S1)
+r = call('POST', C + '/check', {}, tok=S1)
+ok('student rewires it: wiring check passes', r['ok'] and r['equivalent'] and r['tests_ok'], r['msg'])
+cell = call('GET', f'/api/p/{pid}/cells/{bid}', tok=A)['cell']
+ed = cell['components'][0]['params'].get('edits')
+ok('cell definition carries the edits', ed and ed['remove'] == ['C3'] and len(ed['add']) == 1, ed)
+ok('student cannot drop the edits (reset wiring is staff only)', code('POST', C + '/reset', {'wiring': True}, tok=S1) == 403)
+r = call('POST', C + '/reset', {'wiring': True}, tok=A)
+g = call('GET', C, tok=A)
+ed = call('GET', f'/api/p/{pid}/cells/{bid}', tok=A)['cell']['components'][0]['params'].get('edits')
+ok('staff reset wiring: back to the reference netlist', r['ok'] and not ed and any(x['id'] == 'C3' for x in g['netlist']['wires']), ed)
+
+# ---------------- flags, viewer ----------------
+call('POST', C + '/flags', {'energised': False}, tok=A)
+st = call('GET', C + '/state', tok=S1)
+ok('energised highlight off for exams: no node voltages', st['energised'] is False and 'nodes' not in st)
+call('POST', C + '/flags', {'energised': True}, tok=A)
+ok('unknown cell or part: 404', code('GET', f'/api/p/{pid}/cells/NOPE/circuit', tok=A) == 404 and code('GET', C + '?comp=EC9', tok=A) == 404)
+
+bad = [n for n, g in res if not g]
+print(f'\n{len(res) - len(bad)}/{len(res)} passed', ('; failed: ' + ', '.join(bad)) if bad else '')
+sys.exit(1 if bad else 0)

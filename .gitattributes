@@ -1,0 +1,2 @@
+# Gold data recorded on PLCSIM Advanced: keep the bytes exactly (CRLF, BOM); tests/plc_gold_check.py compares hashes
+tests/gold/** -text

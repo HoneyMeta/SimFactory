@@ -1,0 +1,103 @@
+# 三相异步电动机单向起动、自锁、停止（起保停）。主电路和控制电路分两张图；坐标单位是栅格（1 格 = 10 像素）。
+format: vf-circuit
+version: 1
+id: start_stop
+kind: example
+level: 1
+name: 电动机单向起保停控制
+desc: 按 SB2 起动，KM1 自锁；按 SB1 停止；FR1 过载保护，FU1、FU2 短路保护。
+sheets:
+  - {id: main, name: 主电路, size: [24, 40], zones: 2, zone_labels: [电源开关与短路保护, 电动机 M1]}
+  - {id: ctrl, name: 控制电路, size: [24, 32], zones: 2, zone_labels: [控制电源, 起保停]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 25}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 接触器
+    params: {vn: 380, va: 12, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 19]}
+      - {part: coil, sheet: ctrl, at: [12, 22]}
+      - {part: '13-14', sheet: ctrl, at: [17, 15]}
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 8.8}
+    draw:
+      - {part: heater, sheet: main, at: [4, 26]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 电动机 4kW, params: {conn: D, kw: 4, rpm: 1440}, draw: [{part: main, sheet: main, at: [6, 33]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [12, 9]}]}
+  - {id: SB2, type: button, label: 起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [12, 15]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {from: 'FR1:2', to: 'M1:U', no: U}
+  - {from: 'FR1:4', to: 'M1:V', no: V}
+  - {from: 'FR1:6', to: 'M1:W', no: W}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:11', no: '2'}
+  - {id: C3, from: 'SB1:12', to: 'SB2:13', no: '3'}
+  - {from: 'SB1:12', to: 'KM1:13', no: '3', via: [[12, 14], [17, 14]]}
+  - {from: 'SB2:14', to: 'KM1:A1', no: '4'}
+  - {from: 'KM1:14', to: 'KM1:A1', no: '4', via: [[17, 20], [12, 20]]}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[12, 28], [8, 28], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 电动机电流, src: M1.i, unit: A}
+panel:
+  size: [16, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB1, at: [9, 1]}
+    - {dev: FR1, at: [12, 1]}
+fault_points:
+  - {no: 1, kind: open_wire, target: C3, symptom: 按起动按钮接触器不吸合；SB1 下端有电，SB2 上端没电。}
+  - {no: 2, kind: contact_no_close, target: 'KM1:13-14', symptom: 按住起动按钮电动机转，一松手就停（不能自锁）。}
+  - {no: 3, kind: coil_open, target: KM1, symptom: 按起动按钮接触器不吸合，线圈两端有 380V。}
+  - {no: 4, kind: fuse_blown, target: 'FU2:1-2', symptom: 按起动按钮没有任何反应，控制电路没电。}
+  - {no: 5, kind: fr_tripped, target: FR1, symptom: 控制电路有电，但按起动按钮接触器不吸合。}
+  - {no: 6, kind: motor_phase_open, target: 'M1:V', symptom: 接触器吸合，电动机嗡嗡响不转，随后热继电器动作。}
+tests:
+  - name: 起动、自锁、停止
+    steps:
+      - {do: [QS, 'on']}
+      - {wait: 0.2}
+      - {expect: {KM1: false, M1.running: false}}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 0.1}
+      - {expect: {KM1: true}}
+      - {wait: 3}
+      - {expect: {KM1: true, SB2: false, M1.running: true, M1.dir: 1}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM1: false}}
+      - {wait: 0.5}
+      - {expect: {KM1: false}}
+  - name: 过载保护
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {inject: {kind: fr_tripped, target: FR1}}
+      - {wait: 0.2}
+      - {expect: {KM1: false}}
+      - {do: [FR1, reset]}
+      - {wait: 0.5}
+      - {expect: {KM1: false}}

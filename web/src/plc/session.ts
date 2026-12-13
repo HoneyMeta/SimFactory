@@ -14,7 +14,7 @@ function makeSess(pid: string, bid: string) {
     pid, bid, loaded: false, loading: false, program: null as any, io: [] as any[], cell: null as any, mode: 'internal',
     projectHash: '', onlineHash: '' as string | null, savedProgram: '', compile: null as any, errors: [] as any[], warnings: [] as any[],
     online: null as any, monitor: true, busy: '', undo: [] as string[], redo: [] as string[], users: 0, lastPoll: 0, pollErr: '',
-    sel: [] as string[], selRung: -1, clip: null as any, rev: 0,
+    sel: [] as string[], selRung: -1, clip: null as any, rev: 0, legacy: true, dialect: 'iec',
   });
   let timer: any = null;
 
@@ -31,6 +31,7 @@ function makeSess(pid: string, bid: string) {
         s.savedProgram = JSON.stringify(s.program);
         s.io = r.io || []; s.cell = r.cell; s.mode = r.mode;
         s.projectHash = r.project_hash; s.onlineHash = r.online_hash;
+        s.legacy = r.legacy !== false; s.dialect = r.dialect || 'iec';
         s.undo = []; s.redo = []; s.loaded = true; s.rev++;
       } finally { s.loading = false; }
     },

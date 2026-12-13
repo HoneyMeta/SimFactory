@@ -345,14 +345,16 @@ def get_program(rt, bid=None):
             rec = ps.load(rt.pid, 'cells', p.id, {}) or {}
         except ImportError:
             pass
+    from ..plc import project as P                        # 7.0：多块项目原样给出（6.0 形状的给 6.0 程序）
     for k in ('downloaded', 'program'):
-        if isinstance(rec.get(k), dict) and rec[k].get('source') not in (None, '', {}):
-            return copy.deepcopy(rec[k])
+        x = P.record_get(rec, k)
+        if P.has_code(x):
+            return x
     if getattr(p, 'kind', '') == 'plc':
-        v = p.cfg.get('program')
+        v = p.cfg.get('project') if P.is_project(p.cfg.get('project')) else p.cfg.get('program')
     else:                                                 # 没迁移的旧单元：单元定义里的内联程序
         v = ((p.cfg.get('cell') or {}).get('plc') or {}).get('program')
-    return copy.deepcopy(v) if isinstance(v, dict) and v.get('source') not in (None, '', {}) else None
+    return copy.deepcopy(v) if P.has_code(v) else None
 
 
 def plc_id_of_cfg(cfg):

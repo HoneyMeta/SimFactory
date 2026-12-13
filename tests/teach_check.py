@@ -140,6 +140,17 @@ ok('学生进不了别人的沙箱', code('GET', P2 + '/meta', tok=S[s1]) == 403
 ok('任课老师能进学生沙箱，别的老师/访客/工程师不能', code('GET', P2 + '/meta', tok=T) == 200 and code('GET', P2 + '/meta', tok=T2) == 403
    and code('GET', P2 + '/meta', tok=login('guest')) == 403 and code('GET', P2 + '/meta', tok=login('engineer')) == 403)
 ok('沙箱不发布协议端口', call('GET', P1 + '/meta', tok=S[s1])['endpoints'].get('sandbox') is True and not call('GET', P1 + '/points', tok=S[s1])[0].get('OPC UA NodeId'))
+# 7.0 规范检查：老师按作业配置规则，学生沙箱里的检查用它
+e_ = code('PATCH', f'/api/teach/assignments/{aid}', {'lint': {'nope': True}}, tok=T)
+LCFG = {'double_coil': {'severity': 'error'}, 'write_only': {'enabled': False}}
+r_ = call('PATCH', f'/api/teach/assignments/{aid}', {'lint': {'double_coil': 'error', 'write_only': 'off', 'unused_var': 'hint'}}, tok=T)
+ok('作业的规范检查设置：不认识的规则 400；只存和默认不同的项；任务里带着', e_ == 400 and r_['assignment']['lint'] == LCFG
+   and call('GET', f'/api/teach/assignments/{aid}/task', tok=S[s1])['assignment']['lint'] == LCFG, (e_, r_['assignment'].get('lint')))
+lt_ = call('POST', P1 + f"/cells/{pb.get('id') or 'CELL1'}/project/lint", {}, tok=S[s1])
+ok('学生沙箱的规范检查用作业的设置', lt_['config_source'] == 'assignment' and lt_['rules']['double_coil']['severity'] == 'error'
+   and lt_['rules']['write_only']['enabled'] is False, (lt_.get('config_source'), lt_.get('rules', {}).get('double_coil')))
+call('PATCH', f'/api/teach/assignments/{aid}', {'lint': None}, tok=T)
+ok('清掉设置后回到默认', call('POST', P1 + f"/cells/{pb.get('id') or 'CELL1'}/project/lint", {}, tok=S[s1])['config_source'] == 'default')
 try:
     import asyncio
     import websockets
@@ -227,7 +238,8 @@ ok('全班进度', len(rows) == N and pg['counts'], pg['counts'])
 if subs:
     ok('进度里有最高分', rows[s1]['best'] == 100 and rows[s1]['state'] == '已满分' and rows[s2]['best'] == subs[s2]['score'], (rows[s1]['state'], rows[s2]['best']))
     sub2 = subs[s2]['id']
-    rv = call('POST', f'/api/teach/submissions/{sub2}/review', {'score': 75, 'comment': '思路对，推杆时序再看看'}, tok=T)
+    ok('7.0 改分不写原因：不让改', code('POST', f'/api/teach/submissions/{sub2}/review', {'score': 75, 'comment': '思路对，推杆时序再看看'}, tok=T) == 400)
+    rv = call('POST', f'/api/teach/submissions/{sub2}/review', {'score': 75, 'comment': '思路对，推杆时序再看看', 'reason': '推杆时序有隐患，自动评分没扣到'}, tok=T)
     ok('老师改分 + 评语', rv['score'] == 75 and rv['auto_score'] == subs[s2]['score'] and rv['status'] == 'reviewed', rv)
     ok('别的老师不能复核', code('POST', f'/api/teach/submissions/{sub2}/review', {'score': 1}, tok=T2) == 403)
     mine = call('GET', f'/api/teach/assignments/{aid}/task', tok=S[s2])
@@ -241,7 +253,9 @@ if subs:
     xb = call('GET', f'/api/teach/classes/{cid}/gradebook.xlsx', tok=T, raw=True)
     from openpyxl import load_workbook
     wb = load_workbook(io.BytesIO(xb))
-    ok('成绩册 Excel（两张表）', wb.sheetnames == ['成绩册', '提交明细'] and wb['成绩册'].max_row == N + 2, wb.sheetnames)
+    ok('成绩册 Excel（成绩册、提交明细、改分记录）', wb.sheetnames == ['成绩册', '提交明细', '改分记录'] and wb['成绩册'].max_row == N + 2, wb.sheetnames)
+    au = [list(r) for r in wb['改分记录'].iter_rows(min_row=2, values_only=True)]
+    ok('改分记录里有这次改分和原因', any(r[1] == s2 and r[7] == 75 and '推杆' in (r[8] or '') for r in au), au[-2:])
     rv0 = call('POST', f'/api/teach/submissions/{sub2}/review', {'score': None}, tok=T)
     ok('恢复自动分', rv0['score'] == subs[s2]['score'], rv0['score'])
 wt = call('GET', f'/api/teach/assignments/{aid}/students/{s1}/watch', tok=T)

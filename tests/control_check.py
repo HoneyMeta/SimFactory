@@ -343,7 +343,7 @@ if not only or 'scene' in only:
         have_plc = False
         print('SKIP 场景参考答案：软 PLC 模块不可用', e)
     ids = SC.scene_ids()
-    ok('场景库 15 个，等级 1–15', len(ids) == 15 and sorted(SC.get_scene(i)['level'] for i in ids) == list(range(1, 16)), ids)
+    ok('场景库 16 个，等级 1–16', len(ids) == 16 and sorted(SC.get_scene(i)['level'] for i in ids) == list(range(1, 17)), ids)
     for sid in ids:
         sc = SC.get_scene(sid)
         need = all(sc.get(k) for k in ('cell', 'io', 'task_md', 'scoring', 'test', 'reference', 'faults'))

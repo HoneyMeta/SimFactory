@@ -51,7 +51,8 @@ METRIC_CN = {'removed': '完成件数', 'throughput_per_min': '每分钟产出',
              'collisions': '碰撞', 'jams': '卡件', 'dropped': '掉件', 'hard_drops': '高处摔落', 'part_contacts': '零件追尾',
              'interlock_violations': '互锁错误', 'hard_reversals': '高速直接反转', 'pallets.*.count': '托盘上的件数', 'pallets.*.layers': '码垛层数',
              'pallets.*.inside': '都在托盘范围内', 'racks.*.stored': '库存', 'racks.*.double': '重复放入的库位', 'bins.*.ok': '合格箱数', 'bins.*.n': '出口件数',
-             'dwell_min.*': '最短停留 s', 'emit_min_gap.*': '最小放料间隔 s'}
+             'dwell_min.*': '最短停留 s', 'emit_min_gap.*': '最小放料间隔 s',
+             'spilled': '洒料（瓶）', 'labels_wasted': '废标签'}
 COLOR_CODE = {'blue': 1, 'green': 2, 'grey': 3, 'gray': 3, 'red': 4, 'yellow': 5, 'orange': 6, 'white': 7, 'black': 8}
 KIND_CODE = {'box': 1, 'part': 2, 'pallet': 3, 'tote': 4, 'lid': 5, 'base': 6}
 
@@ -107,7 +108,7 @@ class Part:
         return {'id': self.id, 'kind': self.kind, 'color': self.color, 'material': self.material, 'h': round(self.h, 3), 'w': round(self.w, 3),
                 'pos': [round(self.x, 3), round(self.y, 3), round(self.z, 3)], 'yaw': round(math.degrees(self.yaw), 1),
                 'held': self.held.id if self.held is not None else None, 'plant_id': self.plant.get('id') if isinstance(self.plant, dict) else None,
-                'age_s': None}
+                'age_s': None, **({'attrs': {k: v for k, v in self.attrs.items() if k in ('lvl', 'fill', 'cap', 'label', 'spill')}} if self.kind == 'bottle' else {})}
 
     def inner(self, x, y):
         """(x, y) 是否在周转箱内腔里。"""
@@ -1387,6 +1388,350 @@ class PalletTable(Comp):
         return {'n': n, 'layers': l}
 
 
+# ======================================================================= 7.0 包装工艺设备
+def _speed_of(p, dt):
+    """零件这一步的平移速度 m/s（_move_parts 之后读）。"""
+    return math.hypot(p.dx, p.dy) / dt if dt > 0 else 0.0
+
+
+def _grade_fill(lvl):
+    return 'ok' if 0.95 <= lvl <= 1.03 else ('over' if lvl > 1.03 else 'low')
+
+
+class Filler(Comp):
+    """灌装阀：喷嘴在 pos（喷嘴口高度 = pos z）。阀开时，喷嘴正下方静止的瓶子按 rate 灌装；液位开关在液位到 97% 时接通。
+    阀开时下面没有瓶子 = 空灌（料液洒在台面上）；瓶子在走时灌装 = 洒料。"""
+
+    def init(self):
+        self.rate = _f(self.p.get('rate'), 0.25)
+        self.rad = _f(self.p.get('radius'), 0.03)
+        self.open = False
+        self.flow = 0.0
+        self.cur = None
+        self.spilled = 0.0
+        self._dt = DT
+        self._empty_logged = False
+
+    def step(self, dt):
+        self._dt = dt
+        self.open = bool(self.c('valve')) and not self.sim.estop_cut and not self.sim.power_off
+        k = self.speed_factor()
+        if self.fault('consumable_out'):
+            k = 0.0
+        self.flow = self.rate * k if self.open else 0.0
+        self.moving = self.flow > 0
+
+    def _under(self):
+        best = None
+        for p in self.sim.live:
+            if p.kind != 'bottle' or p.held is not None:
+                continue
+            if (p.x - self.x) ** 2 + (p.y - self.y) ** 2 <= (self.rad + p.r * 0.5) ** 2 and p.top() <= self.z + 0.02:
+                best = p
+        return best
+
+    def sense(self):
+        dt = self._dt
+        p = self._under()
+        self.cur = p
+        if self.flow > 0:
+            if p is None or (p.x - self.x) ** 2 + (p.y - self.y) ** 2 > self.rad ** 2:
+                self.spilled += self.flow * dt
+                self.sim.st['spilled'] = round(self.sim.st.get('spilled', 0) + self.flow * dt, 3)
+                if not self._empty_logged:
+                    self._empty_logged = True
+                    self.sim.log(_tr('{id} 空灌：阀开着但喷嘴下面没有对准的瓶子', id=self.id), kind='spill')
+            else:
+                self._empty_logged = False
+                lvl = _f(p.attrs.get('lvl'), 0.0) + self.flow * dt
+                p.attrs['lvl'] = round(lvl, 4)
+                if lvl > 1.05:                                   # 溢出：多出来的料液流到输送线上
+                    self.sim.st['spilled'] = round(self.sim.st.get('spilled', 0) + self.flow * dt, 3)
+                if _speed_of(p, dt) > 0.02:
+                    p.attrs['spill'] = True
+                    self.sim.st['spilled'] = round(self.sim.st.get('spilled', 0) + self.flow * dt * 0.5, 3)
+                p.attrs['fill'] = 'spill' if p.attrs.get('spill') else _grade_fill(lvl)
+        else:
+            self._empty_logged = False
+        self.sig['level'] = bool(p is not None and _f(p.attrs.get('lvl'), 0.0) >= 0.97)
+        self.sig['tank_ok'] = not self.fault('consumable_out')
+
+    def view(self):
+        return {'o': self.open, 'f': round(self.flow, 3), 'l': round(_f(self.cur.attrs.get('lvl'), 0.0), 3) if self.cur is not None else None}
+
+    def power(self):
+        return 0.05 if self.open else 0.0
+
+
+class Capper(Comp):
+    """旋盖机（自带控制器，和线体 PLC 握手）：start 上升沿开始一个旋盖循环（下降 → 旋紧到扭矩 → 上升），ready / busy / done / alarm 反馈。
+    done 保持到 start 断开；alarm 要 reset 复位。工位下面要有停稳的瓶子，循环中瓶子移动 = 盖子旋歪。"""
+
+    def init(self):
+        self.rad = _f(self.p.get('radius'), 0.03)
+        self.cycle = _f(self.p.get('time'), 1.6)
+        self.t0 = None
+        self.target = None
+        self.done = False
+        self.alarm = ''
+        self.prev = False
+        self.prev_rst = False
+        self.head = 0.0          # 0 上位 … 1 压在瓶口
+        self._dt = DT
+        self.caps = int(_f(self.p.get('caps'), 500))
+
+    def _bottle(self):
+        for p in self.sim.live:
+            if p.kind == 'bottle' and p.held is None and (p.x - self.x) ** 2 + (p.y - self.y) ** 2 <= self.rad ** 2:
+                return p
+        return None
+
+    def step(self, dt):
+        self._dt = dt
+        st, rst = bool(self.c('start')), bool(self.c('reset'))
+        dead = self.sim.estop_cut or self.sim.power_off
+        if rst and not self.prev_rst and self.t0 is None:
+            self.alarm = ''
+        self.prev_rst = rst
+        if not st:
+            self.done = False
+        if st and not self.prev and self.t0 is None and not self.alarm and not dead:
+            b = self._bottle()
+            if b is None:
+                self.alarm = 'no_bottle'
+                self.sim.log(_tr('{id} 报警：工位没有瓶子（或没停到位）', id=self.id), kind='alarm')
+            elif self.fault('consumable_out') or self.caps <= 0:
+                self.alarm = 'no_cap'
+                self.sim.log(_tr('{id} 报警：缺盖', id=self.id), kind='alarm')
+            else:
+                self.t0, self.target = self.sim.t, b
+        self.prev = st
+        if self.t0 is not None:
+            if dead:
+                return
+            k = self.speed_factor()
+            el = self.sim.t - self.t0
+            dur = self.cycle / max(k, 1e-6) if k > 0 else 1e9
+            self.head = _clamp(el / (0.3 * dur), 0.0, 1.0) if el < 0.7 * dur else _clamp((dur - el) / (0.3 * dur), 0.0, 1.0)
+            self.moving = True
+            if el >= dur:
+                b = self.target
+                self.t0, self.target, self.head, self.moving = None, None, 0.0, False
+                self.caps -= 1
+                if b is not None and b in self.sim.live:
+                    if self.fault('torque_low'):
+                        b.attrs['cap'] = 'loose'
+                        self.alarm = 'torque'
+                        self.sim.log(_tr('{id} 报警：旋盖扭矩不足', id=self.id), kind='alarm')
+                    elif b.attrs.get('cap_moved'):
+                        b.attrs['cap'] = 'skew'
+                    else:
+                        b.attrs['cap'] = 'ok'
+                if not self.alarm:
+                    self.done = True
+
+    def sense(self):
+        b = self.target
+        if b is not None and self.t0 is not None and _speed_of(b, self._dt) > 0.01:
+            b.attrs['cap_moved'] = True
+        dead = self.sim.power_off
+        self.sig['ready'] = not dead and self.t0 is None and not self.alarm
+        self.sig['busy'] = self.t0 is not None
+        self.sig['done'] = self.done
+        self.sig['alarm'] = bool(self.alarm)
+
+    def view(self):
+        return {'h': round(self.head, 2), 'a': self.alarm, 'b': self.t0 is not None}
+
+    def power(self):
+        return 0.4 if self.t0 is not None else 0.0
+
+
+class Labeler(Comp):
+    """贴标机（侧贴，剥标板尖在 pos，标签贴到从板尖前经过的瓶子侧面）。
+    feed 送标电机带底纸走；标签电眼看底纸上的标签间隙：gap = 1 表示电眼正对间隙（停标位）。
+    标签前沿过剥标板尖时瓶子中心要正对板尖（误差 tol 以内）且送标速度≈瓶速，才贴正；否则贴歪；没有瓶子 = 掉标。"""
+
+    def init(self):
+        self.L = max(0.01, _f(self.p.get('label_len'), 0.06))
+        self.pitch = self.L + max(0.002, _f(self.p.get('gap'), 0.02))
+        self.v = _f(self.p.get('web_speed'), 0.3)
+        self.tol = _f(self.p.get('tol'), 0.02)
+        self.left = int(_f(self.p.get('roll'), 400))
+        self.w = self.L + 0.001            # 底纸位置；相位 = w mod pitch，[0, L) 标签正经过板尖，[L, pitch) 间隙
+        self.cur_v = 0.0
+        self.disp = None                   # 正在出的这张标签 {'part', 'err', 'bad'}
+        self.applied = 0
+        self.wasted = 0
+        self._dt = DT
+
+    def phase(self):
+        return self.w % self.pitch
+
+    def _at_tip(self):
+        best, bd = None, 1e9
+        for p in self.sim.live:
+            if p.kind != 'bottle' or p.held is not None:
+                continue
+            lx, ly = self.loc(p.x, p.y)
+            if abs(lx) <= p.r and -0.25 <= ly <= 0.02 and p.z <= self.z <= p.top():
+                if abs(lx) < bd:
+                    bd, best = abs(lx), p
+        return best
+
+    def step(self, dt):
+        self._dt = dt
+        off = self.sim.power_off
+        if getattr(self, '_off', False) and not off:
+            self.home()
+        self._off = off
+        on = bool(self.c('feed')) and not self.sim.estop_cut and not off
+        self.cur_v = self.v * self.speed_factor() if on else 0.0
+        self.moving = self.cur_v > 0
+
+    def home(self):
+        """上电找标（贴标机自己的控制器）：出了一半挂在板尖上的标签撕掉，底纸走到下一个间隙。"""
+        ph = self.phase()
+        if self.disp is not None or ph < self.L:
+            self.w = (self.w // self.pitch) * self.pitch + self.L + 0.001
+            if self.disp is not None:
+                self.disp = None
+                self.wasted += 1
+                self.sim.st['labels_wasted'] = self.sim.st.get('labels_wasted', 0) + 1
+
+    def sense(self):
+        dt = self._dt
+        out = self.fault('consumable_out') or self.left <= 0
+        if self.cur_v > 0 and not out:
+            ph0 = self.phase()
+            self.w += self.cur_v * dt
+            ph1 = self.phase()
+            wrapped = ph1 < ph0
+            if wrapped:                                  # 新一张标签的前沿到了板尖
+                p = self._at_tip()
+                lx = self.loc(p.x, p.y)[0] if p is not None else None
+                self.disp = {'part': p, 'err': lx, 'bad': False}
+                self.left -= 1
+            if self.disp is not None:
+                p = self.disp['part']
+                if p is not None:
+                    pv = _speed_of(p, dt)
+                    if abs(self.cur_v - pv) > 0.25 * max(self.v, 0.05):
+                        self.disp['bad'] = True         # 送标和瓶子不同步：标签起皱
+                if ph1 >= self.L or (wrapped and ph1 >= self.L):
+                    self._finish()
+        elif self.cur_v == 0 and self.disp is not None and self.phase() < self.L:
+            self.disp['bad'] = True                      # 出了一半停住：标签挂在板尖上
+        g = (self.phase() >= self.L) if not out else True    # 没标签时电眼一直看见底纸 = 一直是"间隙"
+        self.sig['gap'] = bool(g)
+        self.sig['low'] = out or self.left < 20
+
+    def _finish(self):
+        d, self.disp = self.disp, None
+        p = d['part']
+        if p is None or p not in self.sim.live:
+            self.wasted += 1
+            self.sim.st['labels_wasted'] = self.sim.st.get('labels_wasted', 0) + 1
+            self.sim.log(_tr('{id} 掉标：出标时板尖前没有瓶子', id=self.id), kind='label')
+            return
+        self.applied += 1
+        if p.attrs.get('label'):
+            p.attrs['label'] = 'double'
+        elif d['bad'] or d['err'] is None or abs(d['err']) > self.tol:
+            p.attrs['label'] = 'skew'
+        else:
+            p.attrs['label'] = 'ok'
+
+    def view(self):
+        return {'w': round(self.w, 4), 'v': round(self.cur_v, 3), 'n': self.left, 'ph': round(self.phase(), 4)}
+
+    def power(self):
+        return 0.1 if self.cur_v > 0 else 0.0
+
+
+class CheckSensor(DownSensor):
+    """视觉检测（装在上方朝下）：check = label / cap / fill / all；ok = 视野内的瓶子合格。"""
+
+    def sense(self):
+        cur = None
+        for p in self.sim.live:
+            if p.top() > self.z:
+                continue
+            if (p.x - self.x) ** 2 + (p.y - self.y) ** 2 <= self.rad * self.rad:
+                cur = p
+        self.cur = cur
+        what = self.p.get('check') or 'all'
+        keys = ('fill', 'cap', 'label') if what == 'all' else (what,)
+        self.sig['detect'] = cur is not None
+        self.sig['ok'] = bool(cur is not None and all(cur.attrs.get(k) == 'ok' for k in keys))
+
+
+class CircuitComp(Comp):
+    """电气控制电路（vfactory/circuit）：继电器—接触器电路按单元时钟推进。网表里的 PLC 输入端子 → 单元输入（sig），
+    PLC 输出 ← 单元输出（cmd）。电路故障走 CellSim.inject（'circuit:<故障>@<目标>' 或 'circuit:point@<故障点号>'）。"""
+
+    def init(self):
+        self.ckt = None
+        self.error = ''
+        self.tags = {}                   # 电路故障号 → 注入时的 kind 字符串（fault_list 原样返回）
+        self.di, self.dq = [], []
+        from ..circuit import Circuit
+        from ..circuit import netlist as N
+        try:
+            self.ckt = Circuit(N.effective(self.p))
+        except Exception as e:                           # noqa: BLE001  网表坏了：部件在，但不工作
+            self.error = str(e)
+            return
+        pts = N.plc_points(self.ckt.nl)
+        self.di = [n for n, _a, _d in pts['in']]
+        self.dq = [n for n, _a, _d in pts['out']]
+        self.sense()
+
+    def step(self, dt):
+        if self.ckt is None:
+            return
+        if self.dq:
+            self.ckt.set_plc_outputs({n: bool(self.cmd.get(n)) for n in self.dq})
+        self.ckt.advance(dt)
+
+    def sense(self):
+        if self.ckt is not None and self.di:
+            self.sig.update(self.ckt.plc_inputs())
+
+    def view(self):
+        if self.ckt is None:
+            return {'err': self.error}
+        return {'on': self.ckt.powered(), 'run': any(getattr(d, 'running', lambda: False)() for d in self.ckt.order if d.cat == 'load')}
+
+    def power(self):
+        return 0.0
+
+    # 故障：kind = 'circuit:open_wire@C3' / 'circuit:short@KM1:A1|KM1:A2' / 'circuit:point@3'
+    def inject(self, kind, actor=None):
+        if self.ckt is None:
+            return self.error or _tr('电路没有加载')
+        rest = kind[len('circuit:'):]
+        k, _, tgt = rest.partition('@')
+        if k == 'point':
+            f, err = self.ckt.inject(point=tgt, actor=actor)
+        else:
+            a, _, b = tgt.partition('|')
+            f, err = self.ckt.inject(k, a, b=b or None, actor=actor)
+        if err:
+            return err
+        self.tags[f['id']] = kind
+        return ''
+
+    def fault_rows(self):
+        if self.ckt is None:
+            return []
+        out = []
+        for f in self.ckt.fault_list():
+            tag = self.tags.get(f['id']) or ('circuit:' + f['kind'] + '@' + f['target'] + (('|' + f['b']) if f.get('b') else ''))
+            out.append({'comp': self.id, 'kind': tag, 'label': f['label'], 'circuit': f['id']})
+        return out
+
+
 CLASSES = {'belt_conveyor': Conveyor, 'roller_conveyor': Conveyor, 'curved_conveyor': CurvedConveyor, 'chain_transfer': ChainTransfer,
            'emitter': Emitter, 'remover': Remover, 'cell_entry': CellEntry, 'cell_exit': CellExit,
            'diffuse_sensor': BeamSensor, 'retro_sensor': BeamSensor, 'capacitive': ProxSensor, 'inductive': ProxSensor,
@@ -1394,7 +1739,8 @@ CLASSES = {'belt_conveyor': Conveyor, 'roller_conveyor': Conveyor, 'curved_conve
            'pusher': Pusher, 'stopper': Stopper, 'pivot_arm': PivotArm, 'turntable': Turntable, 'lift': Lift, 'pick_place': PickPlace,
            'stacker_crane': StackerCrane, 'gripper': Gripper, 'motor': Motor,
            'button': Panel, 'switch': Panel, 'estop': Panel, 'potentiometer': Panel, 'lamp': Lamp, 'display': Lamp,
-           'rack': Rack, 'pallet': PalletTable}
+           'rack': Rack, 'pallet': PalletTable,
+           'filler': Filler, 'capper': Capper, 'labeler': Labeler, 'check_sensor': CheckSensor, 'circuit': CircuitComp}
 
 
 # ======================================================================= 单元
@@ -1426,9 +1772,10 @@ class CellSim:
         self.outputs: dict = {e['name']: _zero(e.get('type')) for e in self.io if e.get('dir') == 'out'}
         self.seq = 0
         self.estop_cut = False
+        self.power_off = False                # 7.0 断电挂牌：动力电源断开（执行器不动、传感器没电）
         self.events: list = []
         self.st = {'emitted': 0, 'removed': 0, 'sorted_ok': 0, 'sorted_wrong': 0, 'dropped': 0, 'collisions': 0, 'jams': 0, 'part_contacts': 0,
-                   'hard_drops': 0, 'interlock_violations': 0, 'hard_reversals': 0, 'emit_blocked': 0, 'exited': 0}
+                   'hard_drops': 0, 'interlock_violations': 0, 'hard_reversals': 0, 'emit_blocked': 0, 'exited': 0, 'spilled': 0, 'labels_wasted': 0}
         self.removed_t: list = []
         self.lead: list = []
         self.by_bin: dict = {}
@@ -1605,6 +1952,8 @@ class CellSim:
         self._fast_in, self._fast_out = ins, outs
 
     def inputs(self) -> dict:
+        if self.power_off:
+            return {e['name']: _cast(self.forced.get(e['name'], _zero(e.get('type'))), e.get('type')) for e in self.io if e.get('dir') == 'in'}
         if not (self.faults or self.io_faults or self.forced):
             if getattr(self, '_fast_in', None) is None:
                 self._io_index()
@@ -1710,6 +2059,10 @@ class CellSim:
         if c is None:
             e = self.io_by_name.get(comp)
             c = self.comps.get(e['comp']) if e else None
+        if c is None:
+            cc, dev = self.circuit_dev(comp)
+            if cc is not None:                             # 电路里的按钮、开关（'EC1:SB2' 或只写 'SB2'）
+                return cc.ckt.operate(dev, action, value, hold)
         if not isinstance(c, Panel):
             return _tr('{comp} 不是面板按钮/开关', comp=comp)
         if c.type == 'potentiometer' or action == 'set':
@@ -1730,7 +2083,36 @@ class CellSim:
         return ''
 
     # ---------------- 故障 ----------------
+    def circuits(self):
+        return [c for c in self.comps.values() if isinstance(c, CircuitComp) and c.ckt is not None]
+
+    def circuit_dev(self, ref):
+        """'EC1:SB2' 或 'SB2'（在第一个有这个元件的电路里找）→ (电路部件, 元件编号)；找不到 (None, None)。"""
+        ref = str(ref or '')
+        cid, _, dev = ref.partition(':')
+        if dev and isinstance(self.comps.get(cid), CircuitComp) and self.comps[cid].ckt is not None:
+            return self.comps[cid], dev
+        for c in self.circuits():
+            if ref in c.ckt.devs:
+                return c, ref
+        return None, None
+
+    def circuit_get(self, path, comp=None):
+        """电路里的量（评分条件 circ）：'KM1'、'M1.rpm'、'mech.SP.rpm'；comp 不给时用第一个电路部件。"""
+        cc = self.comps.get(comp) if comp else (self.circuits() or [None])[0]
+        if not isinstance(cc, CircuitComp) or cc.ckt is None:
+            return None
+        return cc.ckt.get(path)
+
     def inject(self, comp, kind):
+        if isinstance(kind, str) and kind.startswith('circuit:'):
+            c = self.comps.get(comp)
+            if not isinstance(c, CircuitComp):
+                return _tr('{comp} 不是电气控制电路', comp=comp)
+            err = c.inject(kind)
+            if not err:
+                self.log(_tr('注入故障：{comp} {v}', comp=comp, v=kind), kind='fault')
+            return err
         if kind not in K.FAULTS:
             return _tr('不认识的故障类型 {kind}', kind=kind)
         if comp in self.comps:
@@ -1758,18 +2140,24 @@ class CellSim:
         for c in self.comps.values():
             if isinstance(c, Motor) and (comp is None or c.id == comp):
                 c.tripped = False
+            if isinstance(c, CircuitComp) and c.ckt is not None and (comp is None or c.id == comp) and c.ckt.faults:
+                c.ckt.clear()
+                c.tags.clear()
         self.log(_tr('清除故障') + (f' {comp}' if comp else ''), kind='fault')
 
     def fault_list(self):
         out = [{'comp': k, 'kind': f, 'label': K.FAULTS.get(f, f)} for k, v in self.faults.items() for f in sorted(v)]
         out += [{'comp': k, 'kind': f, 'label': K.FAULTS.get(f, f), 'io': True} for k, v in self.io_faults.items() for f in sorted(v)]
+        for c in self.comps.values():
+            if isinstance(c, CircuitComp):
+                out += c.fault_rows()
         return out
 
     # ---------------- 推进 ----------------
     def step(self, dt=DT):
         self.t += dt
         self._viol_seen = set()
-        self.estop_cut = any(c.type == 'estop' and c.state and c.p.get('hardwired') for c in self.comps.values())
+        self.estop_cut = self.power_off or any(c.type == 'estop' and c.state and c.p.get('hardwired') for c in self.comps.values())
         for c in self.emitters:
             c.step(dt)
         for p in self.live:
@@ -1991,7 +2379,7 @@ class CellSim:
         else:
             r.bad += 1
             self.st['sorted_wrong'] += 1
-            self.log(_tr('分拣错误：{id}（{color}/{material}/{kind}/{h:.2f}m）进了 {id2}', id=p.id, color=p.color, material=p.material, kind=p.kind, h=p.h, id2=r.id), kind='wrong')
+            self.log(_tr('分拣错误：{id}（{color}/{material}/{kind}/{h:.2f}m）进了 {id2}', id=p.id, color=p.color, material=p.material, kind=p.kind, h=p.h, id2=r.id), kind='wrong', part=p.id, born=round(p.born, 2))
         p.removed_by = r.id
         self.removed_t.append(self.t)
         self.lead.append(self.t - p.born)
@@ -2014,8 +2402,7 @@ class CellSim:
 
     def view(self):
         return {'t': round(self.t, 2), 'comps': {c.id: c.view() for c in self.comps.values()},
-                'parts': [{'i': p.id, 'k': p.kind, 'c': p.color, 'm': p.material, 'h': round(p.h, 3), 'w': round(p.w, 3),
-                           'p': [round(p.x, 3), round(p.y, 3), round(p.z, 3)], 'a': round(p.yaw, 3), 'd': p.dead} for p in self.live]}
+                'parts': [_pview(p) for p in self.live]}
 
     def stats(self):
         s = dict(self.st)
@@ -2087,6 +2474,15 @@ class CellSim:
 
     def busy(self):
         return any(c.moving for c in self.comps.values()) or any(abs(p.dx) + abs(p.dy) > 1e-7 for p in self.live)
+
+
+def _pview(p):
+    d = {'i': p.id, 'k': p.kind, 'c': p.color, 'm': p.material, 'h': round(p.h, 3), 'w': round(p.w, 3),
+         'p': [round(p.x, 3), round(p.y, 3), round(p.z, 3)], 'a': round(p.yaw, 3), 'd': p.dead}
+    if p.kind == 'bottle':                     # 7.0 包装线：液位、盖、标签（前端画出来，学员能看到瓶子的状态）
+        a = p.attrs
+        d['q'] = {'l': round(_f(a.get('lvl'), 0.0), 3), 'c': a.get('cap') or '', 'b': a.get('label') or '', 's': bool(a.get('spill'))}
+    return d
 
 
 def _zero(typ):

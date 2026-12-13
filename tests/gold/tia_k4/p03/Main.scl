@@ -1,0 +1,10 @@
+﻿ORGANIZATION_BLOCK "Main"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	
+END_ORGANIZATION_BLOCK
+

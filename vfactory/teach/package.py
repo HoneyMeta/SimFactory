@@ -223,7 +223,8 @@ def artifact(pkg: Package, task):
     if task.kind == 'factory':
         if not pkg.model or not isinstance(pkg.model.get('blocks'), list):
             raise PackageError(_tr('作业包里没有工厂模型（model.yaml），或者不是 2.0 以后的工厂模型'))
-        return {'model': pkg.model, 'programs': {k: v for k, v in pkg.programs.items() if isinstance(v, dict) and v.get('source')}}
+        from ..plc.project import has_code
+        return {'model': pkg.model, 'programs': {k: v for k, v in pkg.programs.items() if has_code(v)}}
     if task.kind == 'cell':
         if not pkg.programs:
             raise PackageError(_tr('作业包里没有 PLC 程序'))
@@ -236,7 +237,8 @@ def artifact(pkg: Package, task):
         p = pkg.programs.get(_safe(want)) if want else None
         if p is None:
             p = pkg.programs.get('CELL1') or next(iter(pkg.programs.values()))
-        if not isinstance(p, dict) or not p.get('source'):
+        from ..plc.project import has_code
+        if not has_code(p):
             raise PackageError(_tr('作业包里的 PLC 程序是空的'))
         return p
     if task.kind in ('quiz', 'mes'):                 # 4.6 测验 / MES 课：只有作答（answers.json）；MES 课另有交作业时的 MES 快照

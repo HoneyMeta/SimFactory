@@ -35,6 +35,10 @@ _kind_cache: dict = {}
 student_seen: dict = {}
 # 老师"接管"：沙箱 → {teacher, name, since}；接管期间老师对该沙箱的写操作才放行，学生端会看到提示
 takeovers: dict = {}
+# 7.0 T6 课堂控制（classctl.py）：班级号 → {paused, by, name, since, pids, broadcast}；
+# 广播中的老师沙箱 → {cid, until}（班上学员可以只读进入；停止广播后 until 秒内还能读，学员端切回自己沙箱前的请求不报错）
+class_ctl: dict = {}
+broadcast_pids: dict = {}
 # 控制单元课（PLC 课）里学生不能改的东西：保存/应用模型、增删设备、单元结构（只能改 PLC 程序、按面板、强制 I/O）。
 # 草稿保存（PUT model）和暂停中的参数热更新（model/hot）放行：外壳点"运行"前总会先存一次草稿，拦了就运行不了；
 # 草稿不进运行中的工厂，结构改动要 model/apply 才生效（这里拦），评分也只用场景定义 + 学生的 PLC 程序，改模型拿不到分。
@@ -94,8 +98,26 @@ def _model_unlocked(pid):
     return _open_model[pid]
 
 
+# 7.0 排故工单进行中，学员不能用的接口（防泄露）：故障列表、讲解（why_not）、参考答案、教练（检查表 / 演示 / 自动测试）
+_WO_DENY = re.compile(r'^/api/p/[^/]+/(cells/[^/]+/(faults|explain|reference)|coach/.+)$')   # GET /coach（运行日志）放行，由 coach.wo_view 过滤
+
+
+def _wo_block(pid, method, path):
+    if sandbox_kind(pid) != 'workorder':
+        return None
+    if _WO_DENY.match(path):
+        from . import workorder
+        if workorder.active_run_for_pid(pid):
+            return _tr('排故工单进行中：故障清单、程序讲解、参考答案和演示都不能用，自己排查')
+    return None
+
+
 def _cell_lesson_block(pid, method, path):
-    if method not in WRITE or sandbox_kind(pid) != 'cell':
+    if method in ('GET', 'POST', 'DELETE'):
+        b = _wo_block(pid, method, path)
+        if b:
+            return b
+    if method not in WRITE or sandbox_kind(pid) not in ('cell', 'workorder'):
         return None
     if _model_unlocked(pid):
         return None
@@ -111,6 +133,12 @@ def guard(u, method, path):
         return None
     m = _PID.match(path)
     pid = unquote(m.group(1)) if m else None
+    if role == 'student':
+        from .. import plugins
+        if plugins.HOOKS.get('teach.guard'):          # 7.0 X：考试进行中（实训版）：只能做考试里的题，关 AI 助教、参考答案、讲解
+            r = plugins.first('teach.guard', u, method, path, pid)
+            if r:
+                return r
     if pid and pid.startswith(REVIEW_PREFIX):
         own = sandbox_owner(pid)
         if role == 'student' or not own:
@@ -129,8 +157,16 @@ def guard(u, method, path):
             return _cell_lesson_block(pid, method, path)
         if role == 'student':
             if not own or own[0] != u['username']:
+                bc = broadcast_pids.get(pid)
+                if bc is not None and bc['cid'] in db.classes_of_student(u['username']):
+                    if method in WRITE:
+                        return _tr('这是老师的演示沙箱：只能看，不能操作')
+                    if bc['until'] is None or time.time() < bc['until']:
+                        return None                             # 老师在广播自己的沙箱：班上学员只读观看
                 return _tr('只能进入自己的沙箱')
             student_seen[pid] = time.time()
+            if method in ('POST', 'PATCH', 'DELETE') and own[2] is not None and (class_ctl.get(own[2]) or {}).get('paused'):
+                return _tr('老师暂停了全班：等老师点"继续"再操作')
             return _cell_lesson_block(pid, method, path)
         if role == 'teacher':
             if own and own[0] == u['username']:                    # 老师自己的试做沙箱
@@ -146,7 +182,14 @@ def guard(u, method, path):
             return _tr('这不是你班上学生的沙箱')
         return _tr('学生沙箱只对任课老师和学生本人开放')
     if role == 'student':
+        if path.startswith('/api/tutor'):
+            from . import workorder
+            if workorder.active_run_for_user(u['username']):
+                return _tr('排故工单进行中：AI 助教暂时关闭')
         if path.startswith(TEACH_PATHS) or path in OPEN_POST or path.startswith(SELF_WRITE):
+            return None
+        from .. import plugins
+        if plugins.STUDENT_PATHS and path.startswith(tuple(plugins.STUDENT_PATHS)):   # 扩展包给学员的接口（实训版考场、刷题），自己查角色
             return None
         if pid:
             return _tr('学生账号只能进入自己的实训沙箱')
@@ -181,3 +224,15 @@ def register(app, mgr):
     coach.register(app, mgr)                     # 4.5 运行日志、实时检查表、诊断、演示
     from .. import tutor
     tutor.register(app, mgr)
+    from . import workorder
+    workorder.register(app, mgr)                 # 7.0 排故工单
+    from . import wo_author
+    wo_author.register(app, mgr)                 # 7.0 T7 表单式工单编辑器
+    from . import board
+    board.register(app, mgr)                     # 7.0 T1 班级看板
+    from . import classctl
+    classctl.register(app, mgr)                  # 7.0 T5 远程设故障、T6 课堂控制
+    from . import rubric
+    rubric.register(app, mgr)                    # 7.0 T3 调评分权重、改分留痕
+    from . import scoresheet
+    scoresheet.register(app, mgr)                # 7.0 带签字栏的纸质评分表

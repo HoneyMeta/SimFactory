@@ -4,15 +4,19 @@
 功能块实例是普通对象（可 deepcopy），字段名大写；下划线开头的是内部状态，不在在线监视里显示。
 """
 import math
+import struct
 
 INT_MAX, INT_MIN = 32767, -32768
 
 
 class FBInst:
-    def __init__(self, typ):
+    """功能块实例。标准功能块：t 是类型名（'TON'），f 是参数和内部状态；用户 FB（7.0）：t 是块名，f 按声明名存参数和静态变量，user=True。"""
+    user = False
+    def __init__(self, typ, defs=None):
         self.t = typ
-        d = FB_DEFS[typ]
-        self.f = {k: _zero(v) for k, v in {**d['in'], **d['out']}.items()}
+        d = (defs or FB_DEFS)[typ]
+        self.f = {k: _zero(v) for k, v in {**d['in'], **d['out'], **d.get('stat', {})}.items()}
+        self.f.update(d.get('init', {}))
         self.f.update(d.get('state', {}))
 
     def public(self):
@@ -121,6 +125,84 @@ def _rs(f, now):
     f['Q1'] = bool(not f['R1'] and (f['S'] or f['Q1']))
 
 
+# 西门子写法（TIA Portal）：SR 是复位优先（S、R1 → Q），RS 是置位优先（R、S1 → Q），和 IEC 正好相反
+def _sr_s7(f, now):
+    f['Q'] = bool(not f['R1'] and (f['S'] or f['Q']))
+
+
+def _rs_s7(f, now):
+    f['Q'] = bool(f['S1'] or (not f['R'] and f['Q']))
+
+
+def _tonr(f, now):
+    """时间累加器（西门子 TONR）：IN 接通时累计时间，断开时保持；R 清零。累计到 PT 后 Q 保持接通直到复位。"""
+    if f['R']:
+        f['_A'], f['_R'], f['ET'], f['Q'] = 0, False, 0, False
+        return
+    if f['IN']:
+        if not f['_R']:
+            f['_R'], f['_S'] = True, now
+        acc = f['_A'] + now - f['_S']
+    else:
+        if f['_R']:
+            f['_A'] += now - f['_S']
+            f['_R'] = False
+        acc = f['_A']
+    pt = max(0, int(f['PT']))
+    et = acc // 1000
+    if et >= pt:
+        f['Q'], f['ET'] = True, pt
+    else:
+        f['Q'], f['ET'] = False, et
+
+
+def _pid_compact(f, now):
+    """PID_Compact 子集（西门子 S7-1200）：Mode 3 自动 / 4 手动，ManualEnable 强制手动，Reset 停用。
+    Gain、Ti、Td 单位秒（Ti=0 不积分）；输出限幅 OutputLowerLimit..OutputUpperLimit（默认 0..100），积分抗饱和；
+    微分作用在测量值上（西门子默认微分权重 c=0）；Input_PER 按 0..27648 → InputScaleLow..High 换算（InputPerOn=TRUE 时用）。
+    不做自整定（Mode 1/2 当自动处理）。采样时间取两次调用的间隔（放在 OB30 里调用最准）。"""
+    dt = (now - f['_T']) / 1e6 if f['_T'] >= 0 else 0.0
+    f['_T'] = now
+    if f['INPUTPERON']:
+        pv = f['INPUT_PER'] / 27648.0 * (f['INPUTSCALEHIGH'] - f['INPUTSCALELOW']) + f['INPUTSCALELOW']
+    else:
+        pv = float(f['INPUT'])
+    f['SCALEDINPUT'] = pv
+    err = not (f['INPUTLOWERLIMIT'] <= pv <= f['INPUTUPPERLIMIT'])
+    f['ERROR'] = err
+    f['ERRORBITS'] = 1 if err else 0
+    lo, hi = float(f['OUTPUTLOWERLIMIT']), float(f['OUTPUTUPPERLIMIT'])
+    if f['RESET'] or f['MODE'] == 0:
+        f['STATE'], f['OUTPUT'], f['_I'], f['_PV'] = 0, 0.0, 0.0, None
+    elif f['MANUALENABLE'] or f['MODE'] == 4:
+        f['STATE'] = 4
+        out = min(max(float(f['MANUALVALUE']), lo), hi)
+        f['OUTPUT'] = out
+        f['_I'] = out - f['GAIN'] * (f['SETPOINT'] - pv)        # 切回自动时无扰动
+        f['_PV'] = pv
+    else:
+        f['STATE'] = 3
+        e = float(f['SETPOINT']) - pv
+        k, ti, td = float(f['GAIN']), float(f['TI']), float(f['TD'])
+        p = k * e
+        d = 0.0
+        if td > 0 and dt > 0 and f['_PV'] is not None:
+            d = -k * td * (pv - f['_PV']) / dt
+        i = f['_I']
+        if ti > 0 and dt > 0:
+            ni = i + k * e * dt / ti
+            raw = p + ni + d
+            if not ((raw > hi and e > 0) or (raw < lo and e < 0)):   # 抗积分饱和：输出顶到限幅时不再往外积
+                i = ni
+        elif ti <= 0:
+            i = 0.0
+        out = p + i + d
+        f['OUTPUT'] = min(max(out, lo), hi)
+        f['_I'] = i
+        f['_PV'] = pv
+    f['OUTPUT_PER'] = min(max(int(round(f['OUTPUT'] / 100.0 * 27648)), INT_MIN), INT_MAX)     # 100 % = 27648（西门子模拟量满量程）
+
+
 # power_in / power_out：梯形图里功能块盒子左边接能流的输入、右边送出能流的输出
 FB_DEFS = {
     'TON': {'in': {'IN': 'BOOL', 'PT': 'TIME'}, 'out': {'Q': 'BOOL', 'ET': 'TIME'}, 'state': {'_R': False, '_S': 0}, 'run': _ton,
@@ -139,7 +221,49 @@ FB_DEFS = {
     'F_TRIG': {'in': {'CLK': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'state': {'_M': False}, 'run': _ftrig, 'pin': 'CLK', 'pout': 'Q', 'cn': '下降沿检测'},
     'SR': {'in': {'S1': 'BOOL', 'R': 'BOOL'}, 'out': {'Q1': 'BOOL'}, 'run': _sr, 'pin': 'S1', 'pout': 'Q1', 'cn': '置位优先触发器'},
     'RS': {'in': {'S': 'BOOL', 'R1': 'BOOL'}, 'out': {'Q1': 'BOOL'}, 'run': _rs, 'pin': 'S', 'pout': 'Q1', 'cn': '复位优先触发器'},
+    'TONR': {'in': {'IN': 'BOOL', 'R': 'BOOL', 'PT': 'TIME'}, 'out': {'Q': 'BOOL', 'ET': 'TIME'}, 'state': {'_R': False, '_S': 0, '_A': 0},
+             'run': _tonr, 'pin': 'IN', 'pout': 'Q', 'cn': '时间累加器'},
+    'PID_COMPACT': {
+        'in': {'SETPOINT': 'REAL', 'INPUT': 'REAL', 'INPUT_PER': 'INT', 'MANUALENABLE': 'BOOL', 'MANUALVALUE': 'REAL', 'RESET': 'BOOL', 'MODE': 'INT'},
+        'out': {'SCALEDINPUT': 'REAL', 'OUTPUT': 'REAL', 'OUTPUT_PER': 'INT', 'STATE': 'INT', 'ERROR': 'BOOL', 'ERRORBITS': 'DWORD'},
+        'stat': {'GAIN': 'REAL', 'TI': 'REAL', 'TD': 'REAL', 'INPUTPERON': 'BOOL', 'INPUTSCALELOW': 'REAL', 'INPUTSCALEHIGH': 'REAL',
+                 'INPUTLOWERLIMIT': 'REAL', 'INPUTUPPERLIMIT': 'REAL', 'OUTPUTLOWERLIMIT': 'REAL', 'OUTPUTUPPERLIMIT': 'REAL'},
+        'init': {'MODE': 3, 'GAIN': 1.0, 'TI': 20.0, 'TD': 0.0, 'INPUTSCALEHIGH': 100.0, 'INPUTUPPERLIMIT': 120.0, 'OUTPUTUPPERLIMIT': 100.0},
+        'state': {'_T': -1, '_I': 0.0, '_PV': None}, 'run': _pid_compact, 'pin': 'MANUALENABLE', 'pout': 'ERROR', 'cn': 'PID 控制器（PID_Compact）',
+        'names': {'SETPOINT': 'Setpoint', 'INPUT': 'Input', 'INPUT_PER': 'Input_PER', 'MANUALENABLE': 'ManualEnable', 'MANUALVALUE': 'ManualValue',
+                  'RESET': 'Reset', 'MODE': 'Mode', 'SCALEDINPUT': 'ScaledInput', 'OUTPUT': 'Output', 'OUTPUT_PER': 'Output_PER', 'STATE': 'State',
+                  'ERROR': 'Error', 'ERRORBITS': 'ErrorBits', 'GAIN': 'Gain', 'TI': 'Ti', 'TD': 'Td', 'INPUTPERON': 'InputPerOn',
+                  'INPUTSCALELOW': 'InputScaleLow', 'INPUTSCALEHIGH': 'InputScaleHigh', 'INPUTLOWERLIMIT': 'InputLowerLimit',
+                  'INPUTUPPERLIMIT': 'InputUpperLimit', 'OUTPUTLOWERLIMIT': 'OutputLowerLimit', 'OUTPUTUPPERLIMIT': 'OutputUpperLimit'}},
 }
+FB_DEFS_S7 = dict(FB_DEFS)
+FB_DEFS_S7['SR'] = {'in': {'S': 'BOOL', 'R1': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'run': _sr_s7, 'pin': 'S', 'pout': 'Q', 'cn': '复位优先触发器（SR）'}
+FB_DEFS_S7['RS'] = {'in': {'R': 'BOOL', 'S1': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'run': _rs_s7, 'pin': 'R', 'pout': 'Q', 'cn': '置位优先触发器（RS）'}
+# 西门子 S7-1500 的计数器实例（IEC_COUNTER）里，CTU 的输出 Q 存在成员 QU，CTD 的存在 QD：
+# 调用时写 Q => …，读实例成员却要写 #实例.QU / #实例.QD（写 #实例.Q 西门子编程软件报“未定义”，PLCSIM 实测）。
+# 两种写法都认 .QU / .QD（导出改过的文件导回 IEC 写法的项目时也能编译）；西门子写法里读 .Q 编译器给提示
+CTR_Q = {'CTU': 'QU', 'CTD': 'QD'}
+for _t, _m in CTR_Q.items():
+    FB_DEFS[_t]['alias'] = {_m: 'Q'}
+
+
+def member_key(d, fld):
+    """标准功能块成员名（大写）→ 实例里存放的键：西门子写法的 CTU.QU / CTD.QD → Q。"""
+    return (d.get('alias') or {}).get(fld, fld)
+
+
+def fb_defs(dialect='iec'):
+    """方言 → 标准功能块表。西门子写法：SR 复位优先、RS 置位优先（和 IEC 相反）。"""
+    return FB_DEFS_S7 if dialect == 'siemens' else FB_DEFS
+
+
+def defs_of(inst):
+    """实例 → 它的定义（标准功能块）；用户 FB 返回 None。西门子写法的 SR / RS 输出叫 Q（IEC 叫 Q1）。"""
+    if inst.user:
+        return None
+    if inst.t in ('SR', 'RS') and 'Q' in inst.f:
+        return FB_DEFS_S7[inst.t]
+    return FB_DEFS.get(inst.t)
 
 
 # ---------------------------------------------------------------- 标准函数（纯函数，类型检查在编译器里做）
@@ -151,6 +275,55 @@ def _round_half_away(x):
     return int(math.floor(x + 0.5)) if x >= 0 else -int(math.floor(-x + 0.5))
 
 
+# ---------------------------------------------------------------- 西门子 S7-1500 的数值细节（PLCSIM Advanced V2.9 实测，tests/gold/plcsim）
+_FMT = {4: struct.Struct('>f'), 8: struct.Struct('>d')}
+
+
+def real_bits(x, nbytes=4):
+    """REAL（4 字节）/ LREAL（8 字节）的位模式（无符号整数）；超出 REAL 范围的数先变成 ±无穷大。"""
+    try:
+        return int.from_bytes(_FMT[nbytes].pack(x), 'big')
+    except OverflowError:
+        return int.from_bytes(_FMT[nbytes].pack(math.copysign(math.inf, x)), 'big')
+
+
+def s7_to_int(x, g, lo, hi, nbytes=4):
+    """实数 → 整数（g = round / math.ceil / math.floor / math.trunc；round 是正中间取偶数）。
+    结果超出目标类型、或者是 NaN / 无穷大：西门子不报错，结果是这个实数的位模式截到目标位宽（例如 REAL_TO_INT(40000.0) = 16#4000）。"""
+    if isinstance(x, int):
+        r = x
+    elif math.isfinite(x):
+        r = int(g(x))
+    else:
+        r = None
+    if r is not None and lo <= r <= hi:
+        return r
+    span = hi - lo + 1
+    v = real_bits(float(x), nbytes) & (span - 1)
+    return v - span if lo < 0 and v > hi else v
+
+
+def ieee1(name, g, x):
+    """单参数数学函数，按 IEEE 754 给结果，不报错（西门子：SQRT(-1) = NaN）。"""
+    try:
+        return float(g(x))
+    except OverflowError:
+        return math.inf
+    except ValueError:
+        if name in ('LN', 'LOG') and x == 0:
+            return -math.inf
+        return math.nan
+
+
+def ieee_pow(a, b):
+    try:
+        return math.pow(a, b)
+    except OverflowError:
+        return math.inf
+    except (ValueError, ZeroDivisionError):
+        return math.inf if a == 0 else math.nan
+
+
 MATH1 = {'SQRT': math.sqrt, 'LN': math.log, 'LOG': math.log10, 'EXP': math.exp, 'SIN': math.sin, 'COS': math.cos, 'TAN': math.tan,
          'ASIN': math.asin, 'ACOS': math.acos, 'ATAN': math.atan}
 FUNC_CN = {
@@ -158,4 +331,7 @@ FUNC_CN = {
     'MUX': '多选一 MUX(K, IN0, IN1, …)', 'SQRT': '平方根', 'LN': '自然对数', 'LOG': '常用对数', 'EXP': '指数', 'SIN': '正弦', 'COS': '余弦',
     'TAN': '正切', 'ASIN': '反正弦', 'ACOS': '反余弦', 'ATAN': '反正切', 'EXPT': '乘方 EXPT(底, 指数)', 'TRUNC': '取整（截断）',
     'SHL': '左移 SHL(IN, N)', 'SHR': '右移 SHR(IN, N)', 'ROL': '循环左移', 'ROR': '循环右移', 'MOVE': '传送',
+    'ROUND': '四舍五入取整', 'CEIL': '向上取整', 'FLOOR': '向下取整', 'SWAP': '字节交换',
+    'NORM_X': '标准化 NORM_X(MIN, VALUE, MAX)', 'SCALE_X': '缩放 SCALE_X(MIN, VALUE, MAX)',
+    'MOVE_BLK': '块传送', 'UMOVE_BLK': '块传送（不可中断）', 'FILL_BLK': '块填充', 'UFILL_BLK': '块填充（不可中断）',
 }

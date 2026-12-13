@@ -1,0 +1,18 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案（梯形图）'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    // 程序段 1
+	    // 启保停：启动并联自锁，串常闭停止和热继电器
+	    "M1_RUN" := ("START" OR "M1_RUN") AND "STOP" AND "M1_OL_OK";
+	
+	    // 程序段 2
+	    // 运行指示灯
+	    "LAMP_RUN" := "M1_RUN";
+	
+END_ORGANIZATION_BLOCK
+

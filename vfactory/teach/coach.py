@@ -757,6 +757,19 @@ def forget(pid):
         co.detach()
 
 
+_WO_KEEP = {'act', 'in', 'out', 'dev', 'plc', 'alarm'}
+
+
+def wo_view(out):
+    """排故工单进行中：日志只留现场看得到的（操作、I/O、设备状态、PLC、单元报警）。
+    故障变化（带 comp 的报警）、检查表、诊断、提示和演示都去掉：那些等于把答案告诉学生。"""
+    out['entries'] = [e for e in out['entries'] if e.get('k') in _WO_KEEP and not (e.get('k') == 'alarm' and 'comp' in e)]
+    out['diag'] = None
+    out['auto'] = None
+    out.pop('checklist', None)
+    return out
+
+
 def register(app, mgr):
     def _get(pid):
         try:
@@ -780,7 +793,13 @@ def register(app, mgr):
     async def coach_get(pid: str, since: int = 0):
         co = _get(pid)
         await co.ensure_pre()
-        return co.view(since)
+        out = co.view(since)
+        from . import sandbox_kind
+        if sandbox_kind(pid) == 'workorder':
+            from . import workorder
+            if workorder.active_run_for_pid(pid):
+                out = wo_view(out)
+        return out
 
     @app.post('/api/p/{pid}/coach/trial')
     async def coach_trial(pid: str, body: dict = Body(default={})):

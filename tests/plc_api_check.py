@@ -11,6 +11,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -22,7 +23,7 @@ res = []
 def call(method, url, body=None, raw=False, ctype='application/json'):
     data = None
     if body is not None:
-        data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+        data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
     r = urllib.request.Request(B + url, method=method, data=data, headers={'Content-Type': ctype, **({'Authorization': 'Bearer ' + TOK} if TOK else {})})
     with urllib.request.urlopen(r, timeout=60) as f:
         d = f.read()
@@ -40,6 +41,11 @@ def err_of(method, url, body=None):
 def ok(name, cond, detail=''):
     res.append((name, bool(cond)))
     print(('PASS ' if cond else 'FAIL ') + name, str(detail)[:240])
+
+
+def P_ob1_ok(p):
+    b = (p or {}).get('blocks') or []
+    return len(b) == 1 and b[0].get('kind') == 'OB' and b[0].get('number') == 1
 
 
 TOK = call('POST', '/api/login', {'username': 'admin', 'password': 'honey123'})['token']
@@ -295,6 +301,144 @@ bad = call('POST', S + '/program/compile', {'program': {'lang': 'ST', 'source': 
 ok('S28：嵌套注释 + 全角分号不再 500，返回中文错误', not bad['ok'] and '全角' in bad['errors'][0]['msg'] and bad['errors'][0]['line'] == 2, bad['errors'])
 bad = call('POST', S + '/program/compile', {'program': {'lang': 'LD', 'source': {'rungs': [None, {'elements': 'x'}]}}})
 ok('乱写的梯形图 JSON 也不会 500', not bad['ok'] and bad['errors'], bad['errors'][:1])
+
+# ---------------------------------------------------------------- 7.0 多块项目接口（练习 PLC）
+g = call('GET', S + '/project')
+ok('GET /project：6.0 程序当成只有 OB1 的项目，哈希和 /program 一样', g['legacy'] and P_ob1_ok(g['project'])
+   and g['project_hash'] == call('GET', S + '/program')['project_hash'], g['project'].get('blocks', [{}])[0].get('number'))
+FBD = {'name': 'Motor_FB', 'kind': 'FB', 'number': 1, 'lang': 'SCL', 'source': '#Run := (#Start OR #Run) AND NOT #Stop;\n#n := #n + 1;',
+       'vars': [{'name': 'Start', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'Stop', 'type': 'Bool', 'section': 'VAR_INPUT'},
+                {'name': 'Run', 'type': 'Bool', 'section': 'VAR_OUTPUT'}, {'name': 'n', 'type': 'DInt', 'section': 'VAR'}]}
+DEVK = {'cpu': 'c14', 'board': None, 'modules': [], 'sysmem': {'enable': True, 'byte': 1}, 'clockmem': {'enable': True, 'byte': 0},
+        'retain_mb': 0, 'on_error': 'diag'}
+PJ = {'format': 'vf-plc-project', 'version': 1, 'dialect': 'siemens', 'device': DEVK, 'udts': [], 'watch': [], 'force': [],
+      'tags': [{'name': 'Clock_1Hz', 'type': 'Bool', 'addr': '%M0.5'}],
+      'blocks': [{'name': 'Main', 'kind': 'OB', 'number': 1, 'lang': 'SCL', 'vars': [],
+                  'source': '"Motor_DB"(Start := "Start", Stop := "Stop");\n"Motor" := "Motor_DB".Run;\n"Lamp_Run" := "Motor" AND "Clock_1Hz";'}, FBD],
+      'dbs': [{'name': 'Motor_DB', 'number': 1, 'kind': 'instance', 'of': 'Motor_FB'}]}
+r = call('PUT', S + '/project', {'project': PJ})
+ok('PUT /project 保存多块项目', r['ok'] and r['project_hash'], r)
+g = call('GET', S + '/project')
+ok('GET /project 读回来：两个块、西门子写法、硬件地址表', not g['legacy'] and len(g['project']['blocks']) == 2 and g['project']['dialect'] == 'siemens'
+   and g['hw'] and any(x['start'] == '%I0.0' for x in g['hw']['rows']) and g['project_hash'] == r['project_hash'], g.get('hw'))
+gp = call('GET', S + '/program')
+ok('旧接口 GET /program 给 OB1 视图（SCL → ST）', gp['program']['lang'] == 'ST' and gp['program']['source'].startswith('"Motor_DB"')
+   and gp['legacy'] is False and gp['dialect'] == 'siemens' and gp['project_hash'] == r['project_hash'], gp['program'].get('lang'))
+c = call('POST', S + '/project/compile', {})
+ok('POST /project/compile：每块信息、实例路径', c['ok'] and 'Motor_FB' in c['blocks'] and c['instances'].get('Motor_FB') == ['Motor_DB'], c.get('errors'))
+pv = call('POST', S + '/project/preview', {})
+rows = {x['name']: x['status'] for x in pv['compare']}
+ok('POST /project/preview：编译通过，逐块比较（OB1 不同，FB 只在离线），组态不同', pv['ok'] and rows.get('Main') == 'different'
+   and rows.get('Motor_FB') == 'offline_only' and pv['hw_same'] is False and not pv['same'], (rows, pv.get('errors'), pv.get('hw')))
+ok('预览：I/O 表里的 IW2 / QW2 在 1214C 上没有硬件 → 警告（不挡下载）', any(x['code'] == 'no_hw' for x in pv['hw'])
+   and not any(x['level'] == 'error' for x in pv['hw']), pv['hw'])
+d = call('POST', S + '/project/download', {})
+ok('POST /project/download：下载并运行', d['ok'] and d['state'] == 'RUN' and d.get('project', {}).get('dialect') == 'siemens', d.get('errors'))
+cmp_ = call('GET', S + '/project/compare')
+ok('下载后在线 = 离线（逐块都相同）', cmp_['same'] and all(x['status'] == 'same' for x in cmp_['rows']) and cmp_['hw_same'], cmp_)
+call('POST', S + '/plc', {'action': 'force', 'name': 'Start', 'value': True})
+time.sleep(0.3)
+call('POST', S + '/plc', {'action': 'force', 'name': 'Start', 'value': None})
+time.sleep(0.2)
+on = call('GET', S + '/online?block=Motor_FB&instance=Motor_DB&watch=' + urllib.parse.quote('"Motor_DB".n,%MB0'))
+ok('强制外设输入 Start → FB 自锁；在线看 FB 的某个背景', on['io'] and {r_['name']: r_['value'] for r_ in on['io']}['Motor'] is True
+   and on.get('instance') == 'Motor_DB' and on.get('watch', {}).get('"Motor_DB".n', 0) > 0, {k: on.get(k) for k in ('block', 'instance', 'watch', 'vars_block')})
+e = err_of('POST', S + '/plc', {'action': 'force', 'name': 'Clock_1Hz', 'value': True})
+ok('西门子写法：强制位存储器 → 400（请用修改）', e and e[0] == 400 and '修改' in (e[1] or ''), e)
+dg = call('GET', S + '/diag')
+ok('GET /diag：下载记在诊断缓冲区', dg['seq'] > 0 and any('下载' in x['text'] for x in dg['events']), dg['events'][-3:])
+dg2 = call('GET', S + f'/diag?since={dg["seq"]}')
+ok('GET /diag?since= 只给新的', dg2['events'] == [] or all(x['id'] > dg['seq'] for x in dg2['events']), dg2)
+r = call('POST', S + '/plc', {'action': 'breakpoint', 'block': 'Motor_FB', 'line': 2})
+time.sleep(0.2)
+on = call('GET', S + '/online')
+st_ = call('GET', P + '/plc/status')
+sb_ = next((x for x in st_['plcs'] if x['bid'] == '_sandbox'), {})
+ok('FB 里的断点命中：暂停在 Motor_FB 第 2 行，调用栈有 OB1', on['state'] == 'HALT' and on['halt'].get('block') == 'Motor_FB' and on['halt']['line'] == 2
+   and r.get('block') == 'Motor_FB', on.get('halt'))
+ok('断点面板（/plc/status）列出别的块里的断点', any(b.get('block') == 'Motor_FB' and b.get('line') == 2 for b in sb_.get('bps') or []), sb_.get('bps'))
+call('POST', S + '/plc', {'action': 'breakpoint', 'clear': True})
+call('POST', S + '/plc', {'action': 'run'})
+e = err_of('POST', S + '/plc', {'action': 'breakpoint', 'block': 'Nope', 'line': 1})
+ok('断点设在不存在的块 → 400', e and e[0] == 400, e)
+ob1 = dict(gp['program'], source=gp['program']['source'] + '\n"Lamp_Fault" := NOT "Motor";')
+r = call('PUT', S + '/program', {'program': ob1})
+g = call('GET', S + '/project')
+ok('旧接口 PUT /program 只改 OB1，别的块、组态都还在', len(g['project']['blocks']) == 2 and g['project']['device'] and 'Lamp_Fault' in g['project']['blocks'][0]['source']
+   and r['project_hash'] == g['project_hash'], [b['name'] for b in g['project']['blocks']])
+cmp_ = call('GET', S + '/project/compare')
+ok('改了 OB1 后逐块比较：Main 不同、Motor_FB 相同', {x['name']: x['status'] for x in cmp_['rows']} == {'Main': 'different', 'Motor_FB': 'same', 'Motor_DB': 'same'}, cmp_['rows'])
+d = call('POST', S + '/program/download', {})
+ok('旧接口 POST /program/download 下载整个项目（OB1 换成新的）', d['ok'] and call('GET', S + '/project/compare')['same'], d.get('errors'))
+bad = dict(PJ, device=dict(DEVK, cpu='c99'))
+pv = call('POST', S + '/project/preview', {'project': bad})
+ok('预览：CPU 型号不对 → 硬件错误，不能下载', pv['ok'] is False and any(x['level'] == 'error' for x in pv['hw']), pv['hw'])
+h0 = call('GET', S + '/online')['hash']
+d = call('POST', S + '/project/download', {'project': bad})
+ok('下载被硬件错误挡住，PLC 里的程序不变', d['ok'] is False and any(x.get('hw') for x in d['errors']) and call('GET', S + '/online')['hash'] == h0, d['errors'][-1:])
+e = err_of('PUT', S + '/project', {'project': {'nothing': 1}})
+ok('PUT /project 乱写 → 400', e and e[0] == 400, e)
+cat = call('GET', '/api/plc/hw')
+lay = call('POST', '/api/plc/hw/layout', {'device': {'cpu': 'c15', 'modules': [{'slot': 2, 'type': 'ai4'}]}})
+ok('硬件目录和自动地址接口', len(cat['cpus']) == 4 and any(x['start'] == '%QW64' for x in lay['rows']) and any(x['start'] == '%IW96' for x in lay['rows']), lay)
+# ---------------------------------------------------------------- 7.0 规范检查
+rl = call('GET', '/api/plc/lint/rules')
+ok('GET /api/plc/lint/rules：14 条规则 + 级别', len(rl['rules']) == 14 and rl['severities'] == ['error', 'warning', 'hint'], [x['id'] for x in rl['rules']])
+DCL = {'lang': 'LD', 'vars': [], 'source': {'rungs': [{'elements': [{'t': 'NO', 'var': 'Start'}, {'t': 'COIL', 'var': 'Lamp_Run'}]},
+                                                     {'elements': [{'t': 'NO', 'var': 'Sensor1'}, {'t': 'COIL', 'var': 'Lamp_Run'}]}]}}
+lt = call('POST', S + '/project/lint', {'project': DCL})
+ok('POST /project/lint：双线圈报在梯级 2，练习 PLC 的停止按钮（常开）只提示', lt['ok'] and lt['config_source'] == 'default'
+   and any(f['rule'] == 'double_coil' and f['rung'] == 1 for f in lt['findings'])
+   and any(f['rule'] == 'stop_button_no' and f['severity'] == 'hint' and f['io'] == 'Stop' for f in lt['findings']), lt['findings'])
+lt = call('POST', S + '/project/lint', {'project': DCL, 'rules': {'double_coil': 'error', 'stop_button_no': 'off'}})
+ok('POST /project/lint 带 rules：改级别、关规则', lt['config_source'] == 'request' and [f['rule'] for f in lt['findings']] == ['double_coil']
+   and lt['findings'][0]['severity'] == 'error' and lt['counts']['error'] == 1 and lt['rules']['stop_button_no']['enabled'] is False, lt['findings'])
+e = err_of('POST', S + '/project/lint', {'project': DCL, 'rules': {'nope': True}})
+ok('POST /project/lint 不认识的规则 → 400', e and e[0] == 400 and 'nope' in str(e[1]), e)
+lt = call('POST', S + '/project/lint', {})
+ok('POST /project/lint 不带项目：检查保存的项目', 'findings' in lt and lt['ok'], lt.get('errors'))
+# ---------------------------------------------------------------- 7.0 顺控转梯形图
+SQ = {'name': 'Seq', 'steps': [{'id': 'S0', 'initial': True}, {'id': 'S1', 'actions': [{'q': 'N', 'var': 'Lamp_Run'}]}],
+      'transitions': [{'id': 'T1', 'from': 'S0', 'to': 'S1', 'cond': 'Start'}, {'id': 'T2', 'from': 'S1', 'to': 'S0', 'cond': 'Stop'}]}
+ck = call('POST', '/api/plc/sfc/check', {'sfc': dict(SQ, steps=SQ['steps'] + [{'id': 'S9'}])})
+ok('POST /api/plc/sfc/check：走不到的步报错', ck['ok'] is False and ck['errors'][0].get('step') == 'S9' and ck['rank'] == {'S0': 0, 'S1': 1}, ck)
+h0 = call('GET', S + '/project')['project_hash']
+sf = call('POST', S + '/project/sfc', {'sfc': SQ, 'project': DCL})
+ok('POST /project/sfc：生成 FB + 背景数据块（不保存）', sf['ok'] and sf['block'] == 'Seq' and sf['instance'] == 'Seq_DB' and not sf['saved']
+   and sf['map']['steps']['S1']['path'] == '"Seq_DB".Step_S1' and call('GET', S + '/project')['project_hash'] == h0, sf.get('errors'))
+sf = call('POST', S + '/project/sfc', {'sfc': SQ, 'project': DCL, 'mode': 'ob1', 'save': True})
+g = call('GET', S + '/project')
+ob = next(b for b in g['project']['blocks'] if b.get('kind') == 'OB' and b.get('number') == 1)
+ok('POST /project/sfc mode=ob1 save：保存到 OB1（还是 6.0 形状），模型留在 OB1 里', sf['ok'] and sf['saved'] and g['project_hash'] == sf['project_hash']
+   and g['legacy'] and ob.get('sfc', {}).get('name') == 'Seq', sf.get('errors'))
+e = err_of('POST', S + '/project/sfc', {'project': DCL})
+ok('POST /project/sfc 没有模型 → 400', e and e[0] == 400, e)
+# ---------------------------------------------------------------- 7.0 SCL 导出 / 导入
+import io as _io  # noqa: E402
+import zipfile  # noqa: E402
+zb = call('GET', S + '/project/export.zip', raw=True)
+names = zipfile.ZipFile(_io.BytesIO(zb)).namelist()
+ok('GET /project/export.zip：zip 里有 Sources、变量表、I/O 对照表、README、清单', {'vfproject.json', 'PLC_Tags.xlsx', 'IO_map.csv', 'README.txt'} <= set(names)
+   and 'Sources/4_OB/Main.scl' in names, names)
+h0 = call('GET', S + '/project')['project_hash']
+im = call('POST', S + '/project/import', zb, ctype='application/zip')
+ok('POST /project/import（zip）：原样还原，project_hash 不变，不保存', im['ok'] and im['exact'] and im['project_hash'] == h0 and not im['saved']
+   and im['verified_tia'] is False, im.get('errors'))
+zb2 = call('POST', S + '/project/export.zip', {'project': DCL}, raw=True)
+im = call('POST', S + '/project/import?save=1', zb2, ctype='application/zip')
+g = call('GET', S + '/project')
+ok('POST /project/export.zip 带项目 → import?save=1：保存', im['ok'] and im['saved'] and g['project_hash'] == im['project_hash'] != h0, im.get('errors'))
+im = call('POST', S + '/project/import', {'files': {'add.scl': 'FUNCTION "Add1" : Int\nVAR_INPUT a : Int; END_VAR\nBEGIN\n#Add1 := #a + 1;\nEND_FUNCTION\n'}})
+ok('POST /project/import（JSON 源文件）：并进保存的项目（FC1）', im['ok'] and im['mode'] == 'merge' and im['files'][0]['how'] == 'parsed'
+   and any(b['name'] == 'Add1' and b['number'] == 1 for b in im['project']['blocks']), im.get('errors'))
+e = err_of('POST', S + '/project/import', {'files': 1})
+ok('POST /project/import 格式不对 → 400', e and e[0] == 400, e)
+r = call('POST', S + '/plc', {'action': 'mres'})
+ok('MRES：停机', r['state'] == 'STOP', r['state'])
+call('POST', S + '/plc', {'action': 'run'})
+r = call('POST', S + '/plc', {'action': 'reset_program'})
+g = call('GET', S + '/project')
+ok('恢复初始程序：项目也回到 6.0 示范程序', g['legacy'] and r['state'] == 'RUN', (g['legacy'], r['state']))
 
 n_ok = sum(1 for _, c in res if c)
 print(f'\n{n_ok}/{len(res)} 通过')

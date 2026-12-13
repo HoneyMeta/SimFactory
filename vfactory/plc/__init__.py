@@ -1,4 +1,4 @@
-"""PLC 层：内置软 PLC（LD 梯形图 + ST 结构化文本，IEC 61131-3 子集）、外接 PLC 驱动、PLCopen XML 交换。
+"""PLC 层：内置软 PLC（LD 梯形图 + ST 结构化文本，IEC 61131-3 子集；7.0 起多块项目 OB/FB/FC/DB 和西门子写法）、外接 PLC 驱动、PLCopen XML 交换。
 
 控制单元（vfactory/control 的 Cell 块）这样用：
 
@@ -30,6 +30,8 @@ def for_cell(cell_def, program=None):
     if cfg.get('mode') == 'external':
         from .external import ExternalPlc
         return ExternalPlc(cfg.get('external') or {}, io, scan_ms=scan_ms)
+    if program is None and isinstance(cfg.get('project'), dict):          # 7.0：多块项目
+        program = cfg['project']
     if program is None and isinstance(cfg.get('program'), dict):
         program = cfg['program']
     return PlcRuntime(program, scan_ms=scan_ms, io=io)

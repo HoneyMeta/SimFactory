@@ -1,0 +1,17 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;   // 演示：上电即运行
+      STEP : Int;   // 0 放空箱 1 空箱到位中 2 装箱 3 等满箱离开 4 等新箱到位
+      REL : Bool;
+   END_VAR
+
+
+BEGIN
+   RUN := TRUE;
+   STEP := 0;
+
+END_DATA_BLOCK
+

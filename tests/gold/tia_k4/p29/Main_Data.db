@@ -1,0 +1,20 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;   // 演示：上电即运行
+      STEP : Int;
+      N : Int;   // 已码箱数
+      XP : Int;   // 本次放料 X
+   END_VAR
+
+
+BEGIN
+   RUN := TRUE;
+   STEP := 0;
+   N := 0;
+   XP := 0;
+
+END_DATA_BLOCK
+

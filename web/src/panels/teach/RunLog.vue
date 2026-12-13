@@ -10,7 +10,7 @@
       <div v-if="!shown.length" class="rl-empty">{{ c.s.err ? $t('runLog.cannotReadTheRunLog') + c.s.err : $t('runLog.noEntriesYetPressButtons') }}</div>
       <div v-for="e in shown" :key="e.seq" class="rl-e" :class="['k-' + e.k, e.ok === false ? 'bad' : e.ok === true ? 'good' : '']" :data-k="e.k">
         <span class="rl-t mono" :title="$t('runLog.cellSimTime0Computer', [fmtSimT(e.t), fmtWall(e.wall)])">{{ e.t !== null && e.t !== undefined ? fmtSimT(e.t) : '' }}<small>{{ fmtWall(e.wall) }}</small></span>
-        <span class="rl-k">{{ KIND_CN[e.k] || e.k }}</span>
+        <span class="rl-k" :style="kw" :title="KIND_CN[e.k] || e.k">{{ KIND_CN[e.k] || e.k }}</span>
         <span class="rl-m">{{ e.msg }}<a v-if="e.k === 'diag' && e.plc && (e.rung !== undefined || e.line)" class="rl-go" @click="goto(e)">{{ $t('runLog.viewInProgram') }}</a></span>
       </div>
     </div>
@@ -27,6 +27,8 @@ const c = useCoach(props.pid);
 const filter = ref(props.initial || 'all');
 const follow = ref(true);
 const box = ref<HTMLElement | null>(null);
+/** Width of the kind column: fits the longest kind label of the current language (wide characters 10.5 px, others 6.2 px), 30-60 px. */
+const kw = { width: Math.round(Math.min(60, Math.max(30, ...Object.values(KIND_CN).map((l) => [...l].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 10.5 : 6.2), 0))))) + 'px' };
 const shown = computed(() => {
   const f = FILTERS.find((x) => x.k === filter.value);
   let l = c.s.entries;
@@ -60,7 +62,7 @@ function goto(e: any) {
 .rl-t { flex: none; width: 52px; color: var(--el-text-color-secondary); font-size: 11px; display: flex; flex-direction: column; line-height: 1.2; }
 .rl-t small { font-size: 9.5px; opacity: .75; }
 .compact .rl-t small { display: none; }
-.rl-k { flex: none; width: 30px; font-size: 10.5px; color: var(--el-text-color-secondary); }
+.rl-k { flex: none; width: 30px; font-size: 10.5px; color: var(--el-text-color-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rl-m { flex: 1; min-width: 0; word-break: break-all; }
 .k-act .rl-k { color: var(--el-color-primary); }
 .k-in .rl-m, .k-out .rl-m { font-family: Consolas, monospace; font-size: 11.5px; }

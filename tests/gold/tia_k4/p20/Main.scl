@@ -1,0 +1,38 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;
+	    (* 按需放料：一号工位空了才放下一件 *)
+	    "Main_Data".FEED := "Main_Data".RUN AND NOT "Main_Data".W1_BUSY;
+	    IF "Main_Data".FEED THEN "Main_Data".W1_BUSY := TRUE; END_IF;
+	    "E1_RELEASE" := "Main_Data".FEED;
+	    (* 一号工位 *)
+	    "W1T".TON(IN := "S1" AND "Main_Data".H1, PT := T#3200MS);
+	    IF "W1T".Q THEN "Main_Data".DONE1 := TRUE; END_IF;
+	    IF "Main_Data".DONE1 AND NOT "Main_Data".W2_BUSY THEN
+	        "Main_Data".H1 := FALSE; "Main_Data".DONE1 := FALSE; "Main_Data".W2_BUSY := TRUE;
+	    END_IF;
+	    "P1T".TON(IN := NOT "Main_Data".H1, PT := T#1S);
+	    IF "P1T".Q THEN "Main_Data".H1 := TRUE; "Main_Data".W1_BUSY := FALSE; END_IF;
+	    (* 二号工位 *)
+	    "W2T".TON(IN := "S2" AND "Main_Data".H2, PT := T#6200MS);
+	    IF "W2T".Q THEN "Main_Data".H2 := FALSE; END_IF;
+	    "P2T".TON(IN := NOT "Main_Data".H2, PT := T#1S);
+	    IF "P2T".Q THEN "Main_Data".H2 := TRUE; END_IF;
+	    "S2F"(CLK := "S2");
+	    IF "S2F".Q AND NOT "Main_Data".H2 THEN "Main_Data".W2_BUSY := FALSE; END_IF;
+	    "ST1_RAISE" := "Main_Data".H1;
+	    "ST2_RAISE" := "Main_Data".H2;
+	    "LAMP_W1" := "S1" AND "Main_Data".H1;
+	    "LAMP_W2" := "S2" AND "Main_Data".H2;
+	
+END_ORGANIZATION_BLOCK
+

@@ -116,7 +116,8 @@ function merged() {
 async function build() {
   scene.value?.dispose();
   meta.value = await get(P(ed.pid) + '/meta');
-  const s = new FactoryScene(host.value!);
+  if (!host.value) return;                     // unmounted while loading (switched to another plant quickly, e.g. a class broadcast)
+  const s = new FactoryScene(host.value);
   registerSceneExtensions(s);
   scene.value = s;
   await s.build(merged());

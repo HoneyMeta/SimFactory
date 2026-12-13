@@ -172,7 +172,8 @@ async def _install(mgr, cfg, name, owner, src, programs=None):
         if os.path.isdir(d):
             shutil.rmtree(d, ignore_errors=True)
         for bid, prog in (programs or {}).items():
-            if isinstance(prog, dict) and prog.get('source') and ps.safe_id(bid):
+            from ..plc.project import has_code
+            if has_code(prog) and ps.safe_id(bid):       # 7.0 项目写进 program 也行：存储层挪到 project
                 ps.update(pid, 'cells', bid, program=prog, downloaded=prog, run=True, mode='internal', downloaded_at=store.now())
     except ImportError:
         pass

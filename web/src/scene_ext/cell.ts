@@ -88,7 +88,39 @@ function partMat(color: string, material: string) {
 }
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x1b1f24, transparent: true, opacity: 0.35 });
 
+// 7.0 packaging line bottles: clear PET body, liquid level, cap and label follow the backend state q = {l: level 0..1, c: cap ok|loose|skew, b: label ok|skew|double, s: spilled}
+const BOTTLE = {
+  pet: M(0xdcefff, { transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.0, depthWrite: false }),
+  juice: M(0xf59e0b, { transparent: true, opacity: 0.88, roughness: 0.3 }),
+  cap: M(0x1d4ed8, { roughness: 0.4 }), label: M(0x16a34a, { roughness: 0.55 }), label2: M(0xdc2626, { roughness: 0.55 }),
+  spill: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55, depthWrite: false }),
+};
+function makeBottle(p: any): THREE.Object3D {
+  const g = new THREE.Group();
+  const r = (p.w || 0.08) / 2, h = p.h || 0.22, bh = h * 0.72, sh = h * 0.14, nh = h - bh - sh, nr = r * 0.36;
+  const body = cylY(r, bh, BOTTLE.pet, 24); body.position.y = bh / 2; body.castShadow = false; g.add(body);
+  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(nr, r, sh, 24, 1, true), BOTTLE.pet); shoulder.position.y = bh + sh / 2; g.add(shoulder);
+  const neck = cylY(nr, nh, BOTTLE.pet, 16); neck.position.y = bh + sh + nh / 2; neck.castShadow = false; g.add(neck);
+  const liquid = cylY(r * 0.92, 1, BOTTLE.juice, 24); liquid.castShadow = false; g.add(liquid);
+  const cap = cylY(nr * 1.25, h * 0.08, BOTTLE.cap, 16); g.add(cap);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.015, r * 1.015, bh * 0.38, 24, 1, true), BOTTLE.label); g.add(band);
+  const band2 = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.03, r * 1.03, bh * 0.38, 24, 1, true), BOTTLE.label2); g.add(band2);
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(r * 2.2, 20), BOTTLE.spill); puddle.rotation.x = -Math.PI / 2; puddle.position.y = 0.002; g.add(puddle);
+  g.userData.setQ = (q: any) => {
+    const l = Math.max(0, Math.min(1.05, num(q?.l, 0)));
+    liquid.visible = l > 0.01; liquid.scale.set(1, Math.max(0.001, bh * Math.min(1, l)), 1); liquid.position.y = 0.003 + (bh * Math.min(1, l)) / 2;
+    cap.visible = !!q?.c; const loose = q?.c === 'loose', skewC = q?.c === 'skew';
+    cap.position.set(skewC ? nr * 0.3 : 0, h - h * 0.04 + (loose ? h * 0.04 : 0), 0); cap.rotation.z = skewC ? 0.35 : 0;
+    band.visible = !!q?.b; band.position.y = bh * 0.45; band.rotation.z = q?.b === 'skew' ? 0.22 : 0;
+    band2.visible = q?.b === 'double'; band2.position.y = bh * 0.58; band2.rotation.z = 0.12;
+    puddle.visible = !!q?.s;
+  };
+  g.userData.setQ(p.q || {});
+  return g;
+}
+
 function makePart(p: any): THREE.Object3D {
+  if (p.k === 'bottle') return makeBottle(p);
   const g = new THREE.Group();
   const w = p.w || 0.25, h = p.h || 0.2, mat = partMat(p.c, p.m);
   if (p.k === 'part') {
@@ -319,7 +351,7 @@ function overheadArm(g: THREE.Group, z: number, side = 0.48) {
 
 function mkDown(d: any): CV {
   const g = new THREE.Group();
-  const z = num(d.pos?.[2], 0.9), vis = d.type === 'vision_sensor', rad = num(P(d, 'radius', 0.1), 0.1);
+  const z = num(d.pos?.[2], 0.9), vis = d.type === 'vision_sensor' || d.type === 'check_sensor', rad = num(P(d, 'radius', 0.1), 0.1);
   overheadArm(g, z);
   let screen: THREE.Mesh | null = null;
   if (vis) {
@@ -608,13 +640,113 @@ function mkPallet(d: any): CV {
   return { g, d };
 }
 
+// ---------------------------------------------------------------- 7.0 process machines (packaging line)
+function beacon(g: THREE.Group, x: number, y: number, z: number) {
+  const post = cylY(0.008, 0.06, MAT.aluDark, 8); post.position.set(x, y + 0.03, z); g.add(post);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x5a1a1a, emissive: 0xff2020, emissiveIntensity: 0, roughness: 0.4 });
+  const lamp = cylY(0.018, 0.035, mat, 14); lamp.position.set(x, y + 0.075, z); g.add(lamp);
+  return (on: boolean) => { mat.emissiveIntensity = on ? 1.4 : 0; mat.color.setHex(on ? 0xff3030 : 0x5a1a1a); };
+}
+
+function mkFiller(d: any): CV {
+  const g = new THREE.Group();
+  const z = num(d.pos?.[2], 0.5);
+  overheadArm(g, z + 0.12, 0.42);
+  const tank = cylY(0.09, 0.2, M(0xd9dee3, { metalness: 0.75, roughness: 0.25 }), 24); tank.position.set(0, z + 0.33, 0); g.add(tank);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), tank.material); dome.position.set(0, z + 0.43, 0); g.add(dome);
+  const valve = box(0.06, 0.05, 0.06, MAT.blue); valve.position.set(0, z + 0.2, 0); g.add(valve);
+  const actu = cylZ(0.02, 0.07, MAT.black); actu.position.set(0, z + 0.2, 0.06); g.add(actu);
+  const pipe = cylY(0.012, 0.15, MAT.chrome, 12); pipe.position.set(0, z + 0.1, 0); g.add(pipe);
+  const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.04, 14), MAT.chrome); nozzle.rotation.x = Math.PI; nozzle.position.set(0, z + 0.01, 0); g.add(nozzle);
+  const smat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.8, depthWrite: false });
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 1, 8), smat); stream.visible = false; g.add(stream);
+  const led1 = led(0.008); led1.position.set(0.035, z + 0.2, 0.03); g.add(led1);
+  return {
+    g, d, up: (v: any) => {
+      const open = !!v?.o; setLed(led1, open, 0x22c55e);
+      stream.visible = open && num(v?.f, 1) > 0;
+      const bottom = v?.l !== null && v?.l !== undefined ? 0.25 + 0.04 : 0.26, len = Math.max(0.02, z - 0.01 - bottom);
+      stream.scale.set(1, len, 1); stream.position.set(0, z - 0.01 - len / 2, 0);
+    },
+  };
+}
+
+function mkCapper(d: any): CV {
+  const g = new THREE.Group();
+  const z = num(d.pos?.[2], 0.55);
+  // Frame over the belt: two posts + a crossbeam, the capping head travels down onto the bottle
+  for (const s of [-0.3, 0.3]) { const p = box(0.05, z + 0.42, 0.05, MAT.leg); p.position.set(0, (z + 0.42) / 2, s); g.add(p); }
+  const beam2 = box(0.08, 0.06, 0.68, MAT.crane); beam2.position.set(0, z + 0.42, 0); g.add(beam2);
+  const motorC = box(0.12, 0.12, 0.12, MAT.motor); motorC.position.set(0, z + 0.33, 0); g.add(motorC);
+  const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.12, 16, 1, true), M(0xc3c9d0, { metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide }));
+  hopper.position.set(0, z + 0.55, 0.22); g.add(hopper);
+  const chute = box(0.03, 0.03, 0.24, MAT.aluDark); chute.position.set(0, z + 0.44, 0.11); chute.rotation.x = 0.4; g.add(chute);
+  const head = new THREE.Group(); g.add(head);
+  const spindle = cylY(0.012, 0.18, MAT.chrome, 12); spindle.position.y = 0.09; head.add(spindle);
+  const chuck = cylY(0.026, 0.05, MAT.black, 16); chuck.position.y = -0.01; head.add(chuck);
+  const jaw = box(0.06, 0.012, 0.012, MAT.orange); jaw.position.y = -0.03; head.add(jaw);
+  const alarm = beacon(g, 0, z + 0.45, -0.3);
+  return {
+    g, d, up: (v: any, ctx: any) => {
+      const hgt = num(v?.h, 0);                                 // 0 = up, 1 = down on the bottle
+      head.position.set(0, z + 0.2 - 0.235 * Math.max(0, Math.min(1, hgt)), 0);
+      if (v?.b) head.rotation.y += (ctx?.dt || 0.016) * 14;
+      alarm(!!v?.a);
+    },
+  };
+}
+
+function mkLabeler(d: any): CV {
+  const g = new THREE.Group();
+  const z = num(d.pos?.[2], 0.42);
+  // Side labeler: peel-plate tip at the origin, the machine sits behind it (+z, away from the belt)
+  const stand = box(0.08, z - 0.05, 0.08, MAT.leg); stand.position.set(0, (z - 0.05) / 2, 0.26); g.add(stand);
+  const deck = box(0.34, 0.025, 0.3, M(0xe5e7eb, { metalness: 0.5, roughness: 0.35 })); deck.position.set(0, z + 0.01, 0.2); g.add(deck);
+  const housing = box(0.12, 0.14, 0.1, MAT.blue); housing.position.set(0.11, z + 0.09, 0.28); g.add(housing);
+  const plate = box(0.012, 0.07, 0.17, MAT.chrome); plate.position.set(0, z, 0.085); g.add(plate);
+  const tipm = box(0.004, 0.07, 0.01, MAT.orange); tipm.position.set(0, z, 0.002); g.add(tipm);
+  const rollMat = M(0xf8fafc, { roughness: 0.7 }), core = cylY(0.02, 0.07, MAT.aluDark, 14);
+  const roll = cylY(1, 0.065, rollMat, 28); roll.position.set(-0.08, z + 0.06, 0.24); g.add(roll);
+  core.position.set(-0.08, z + 0.06, 0.24); g.add(core);
+  const drive = cylY(0.025, 0.07, MAT.rubber, 16); drive.position.set(0.04, z + 0.06, 0.13); g.add(drive);
+  const eye = box(0.025, 0.03, 0.02, MAT.yellow); eye.position.set(0.035, z + 0.05, 0.05); g.add(eye);
+  const eyeLed = led(0.006); eyeLed.position.set(0.035, z + 0.07, 0.05); g.add(eyeLed);
+  const label = box(0.003, 0.05, 0.06, BOTTLE.label); label.visible = false; g.add(label);
+  const full = num(P(d, 'roll', 400), 400);
+  return {
+    g, d, up: (v: any, ctx: any) => {
+      const n = num(v?.n, full), rr = 0.025 + 0.06 * Math.max(0, Math.min(1, n / Math.max(1, full)));
+      roll.scale.set(rr, 1, rr);
+      if (num(v?.v, 0) > 0) { roll.rotation.y -= (ctx?.dt || 0.016) * 6; drive.rotation.y += (ctx?.dt || 0.016) * 10; }
+      const Ll = num(P(d, 'label_len', 0.06), 0.06), ph = num(v?.ph, Ll + 0.001);
+      setLed(eyeLed, ph >= Ll, 0xf5c518);                      // label sensor sees a gap
+      const out = ph < Ll && num(v?.v, 0) > 0;                  // a label is leaving the plate tip
+      label.visible = out && n > 0; label.position.set(0.0, z, -Math.min(Ll, ph) / 2 + 0.002); label.scale.set(1, 1, Math.max(0.05, ph / Ll));
+    },
+  };
+}
+
+/** 7.0 electrical control circuit: a control cabinet; lamps on the door show power (yellow) and a running motor (green). */
+function mkCabinet(d: any): CV {
+  const g = new THREE.Group();
+  const L = num(d.size?.[0], 1.0), W = num(d.size?.[1], 0.6), H = 1.5, z = num(d.pos?.[2], 0);
+  const body = box(L, H, W, M(0xd3d8dd, { roughness: 0.55 })); body.position.y = z + H / 2; g.add(body);
+  const door = box(L * 0.92, H * 0.9, 0.02, M(0xe2e6ea, { roughness: 0.45 })); door.position.set(0, z + H / 2, W / 2 + 0.01); g.add(door);
+  const handle = box(0.025, 0.16, 0.03, MAT.black); handle.position.set(L * 0.36, z + H * 0.52, W / 2 + 0.03); g.add(handle);
+  const plate = box(0.2, 0.12, 0.01, MAT.yellow); plate.position.set(0, z + H * 0.72, W / 2 + 0.022); g.add(plate);
+  const pw = led(0.024); pw.position.set(-L * 0.3, z + H * 0.86, W / 2 + 0.03); g.add(pw);
+  const rn = led(0.024); rn.position.set(-L * 0.18, z + H * 0.86, W / 2 + 0.03); g.add(rn);
+  return { g, d, up: (v: any) => { setLed(pw, !!v?.on, 0xf5c518); setLed(rn, !!v?.run, 0x22c55e); } };
+}
+
 const MAKERS: Record<string, (d: any) => CV> = {
+  filler: mkFiller, capper: mkCapper, labeler: mkLabeler, check_sensor: mkDown,
   belt_conveyor: mkConveyor, roller_conveyor: mkConveyor, curved_conveyor: mkCurved, chain_transfer: mkChainTransfer,
   emitter: mkEmitter, cell_entry: mkEmitter, remover: mkRemover, cell_exit: mkRemover,
   diffuse_sensor: mkBeam, retro_sensor: mkBeam, capacitive: mkProx, inductive: mkProx, vision_sensor: mkDown, height_sensor: mkDown, encoder: mkEncoder,
   pusher: mkPusher, stopper: mkStopper, pivot_arm: mkPivot, turntable: mkTurntable, lift: mkLift, pick_place: mkPickPlace, stacker_crane: mkCrane,
   gripper: mkGripper, motor: mkMotor, button: mkPanelItem, switch: mkPanelItem, estop: mkPanelItem, lamp: mkPanelItem, display: mkPanelItem,
-  potentiometer: mkPanelItem, rack: mkRack, pallet: mkPallet,
+  potentiometer: mkPanelItem, rack: mkRack, pallet: mkPallet, circuit: mkCabinet,
 };
 export const PANEL_TYPES = new Set(['button', 'switch', 'estop', 'lamp', 'display', 'potentiometer']);
 
@@ -750,6 +882,7 @@ export class CellModel {
       o.position.set(pa[0] + (pb[0] - pa[0]) * f, pa[2] + (pb[2] - pa[2]) * f, pa[1] + (pb[1] - pa[1]) * f);
       o.rotation.y = -lerpAngle(p.a || 0, (q || p).a || 0, f);
       o.rotation.z = (q || p).d ? 0.6 : 0;
+      if (o.userData.setQ) { const qq = (f > 0.5 ? (q || p) : p).q; if (qq) o.userData.setQ(qq); }
       seen.add(p.i);
     };
     for (const [id, p] of a.parts) show(p, b.parts.get(id));

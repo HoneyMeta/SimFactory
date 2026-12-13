@@ -39,7 +39,7 @@ function make(pid: string) {
       if (!timer) {
         const tick = async () => {
           if (!document.hidden) await api.poll();
-          timer = setTimeout(tick, s.checklist?.trial ? 400 : 700);
+          timer = setTimeout(tick, s.err ? 10000 : s.checklist?.trial ? 400 : 700);   // refused (e.g. during an exam): ask again slowly
         };
         timer = setTimeout(tick, 30);
       }

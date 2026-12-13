@@ -1758,6 +1758,48 @@
    "text": "描述",
    "kind": "hard-coded",
    "reason": "Excel import: Chinese column-header alias accepted on import (matches Chinese input)"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "(?i)(^|[^A-Z])(STOP|STP)([^A-Z]|$)|停止|停车",
+   "kind": "hard-coded",
+   "reason": "regex: recognises stop buttons by name / Chinese I/O comment"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "(?i)E_?STOP|EMERG|NOT_?AUS|急停|紧急",
+   "kind": "hard-coded",
+   "reason": "regex: recognises E-stops by name / Chinese I/O comment"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "(?i)(^|_)(STAR|Y)(_|$|\\d)|星",
+   "kind": "hard-coded",
+   "reason": "regex: recognises star contactors by name / Chinese I/O comment"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "(?i)(^|_)(DELTA|D|DEL)(_|$|\\d)|三角|角形",
+   "kind": "hard-coded",
+   "reason": "regex: recognises delta contactors by name / Chinese I/O comment"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "(?i)(^|_)(AQ|AO|ANALOG|SPEED|FREQ|VFD)(_|$|\\d)|模拟|转速|频率|开度",
+   "kind": "hard-coded",
+   "reason": "regex: recognises analog outputs by name / Chinese I/O comment"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "正转",
+   "kind": "hard-coded",
+   "reason": "matches forward/reverse outputs by their Chinese I/O comments"
+  },
+  {
+   "file": "vfactory/plc/lint.py",
+   "text": "反转",
+   "kind": "hard-coded",
+   "reason": "matches forward/reverse outputs by their Chinese I/O comments"
   }
  ]
 }

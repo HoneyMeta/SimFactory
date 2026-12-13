@@ -6,6 +6,8 @@
     explain_line(program, snap, io, 3)                     # ST 第 3 行的条件值
 
 snap = {'ld': {元件 id: [左边有电, 右边有电, 触点闭合]}, 'vars': {大写名: 值}, 'rungs': [梯级通断], 'state': 'RUN'}。
+7.0 多块项目：snap['blocks'] = {块名: {kind, lang, source, ld, rungs, vars（接口变量，FB 取第一个实例）}}；输出不是 OB1 写的时，
+why_not 顺着调用（CALL 盒子 / 功能块输出参数）或者写它的块往下找。
 io 是 I/O 表（带 contact NO/NC 和 idle：没人操作时的值），用来说清楚"常闭输入没按下时为 1"。
 只读分析，不改 PLC。文字给初学者看：说现象、说原因、说怎么改。
 """
@@ -34,22 +36,48 @@ def snapshot(plc):
            'lang': getattr(p, 'lang', None) if p else None}
     if p is None or m is None:
         return out
-    out['ld'] = {k: [bool(a), bool(b), bool(c)] for k, (a, b, c) in m.ld.items()}
-    out['rungs'] = [bool(x) for x in m.rungs]
+    ld, rungs, _e = getattr(m, 'root', (m.ld, m.rungs, m.edge))
+    out['ld'] = {k: [bool(a), bool(b), bool(c)] for k, (a, b, c) in ld.items()}
+    out['rungs'] = [bool(x) for x in rungs]
     vs = {}
     for s in p.syms:
-        vs[s.name.upper()] = _jv(m.v.get(s.key))
+        vs[s.name.upper()] = _jv(p.get(m, s.key))
     for a in getattr(p, 'used_addrs', {}) or {}:
-        vs.setdefault(a.upper(), m.v.get(a))
+        vs.setdefault(a.upper(), p.get(m, a))
     out['vars'] = vs
     outs = getattr(plc, 'outputs', None) or {}
     out['outputs'] = {k: v for k, v in outs.items() if not str(k).startswith('%')}
+    if not getattr(p, 'legacy', True):
+        blocks = {}
+        for b in p.blocks.values():
+            if b is p.main:
+                continue
+            try:
+                view = plc._block_view(b.name, None, True)
+            except Exception:                           # noqa: BLE001
+                continue
+            blocks[b.name] = {'kind': b.kind, 'lang': b.lang, 'source': (b.src or {}).get('source'), 'ld': view.get('ld') or {},
+                              'rungs': view.get('rungs') or [], 'vars': {k.upper(): v for k, v in (view.get('locals') or {}).items()},
+                              'instance': view.get('instance')}
+        out['blocks'] = blocks
+        from .compiler import tname
+        out['types'] = {s.name.upper(): tname(s.type) for s in p.syms}
     return out
 
 
 # ---------------------------------------------------------------- 工具
+def _bare(name):
+    """'#Run' / '"Run"' → 'RUN'（比较变量名用）。"""
+    s = str(name or '').strip()
+    if s.startswith('#'):
+        s = s[1:]
+    if len(s) > 1 and s[0] == '"' and s[-1] == '"':
+        s = s[1:-1]
+    return s.upper()
+
+
 def _io(io, name):
-    up = str(name or '').upper()
+    up = _bare(name)
     for e in io or []:
         if str(e.get('name', '')).upper() == up:
             return e
@@ -62,7 +90,7 @@ def _val(snap, expr):
     if not s:
         return None
     vs = snap.get('vars') or {}
-    up = s.upper()
+    up = _bare(s)
     if up in vs:
         return vs[up]
     if up in ('TRUE', 'FALSE'):
@@ -112,11 +140,11 @@ def rungs_of(program):
 
 def _coils(program, name):
     """写变量 name 的线圈：[(梯级序号, 元件)]。"""
-    up = str(name).upper()
+    up = _bare(name)
     out = []
     for ri, r in enumerate(rungs_of(program)):
         for el in iter_elements((r or {}).get('elements') or []):
-            if norm_t(el.get('t')) in COILS and str(el.get('var') or '').strip().upper() == up:
+            if norm_t(el.get('t')) in COILS and _bare(el.get('var')) == up:
                 out.append((ri, el))
     return out
 
@@ -240,8 +268,101 @@ def _el_name(el):
 
 
 def why_not(program, snap, io, out, want=True, trigger=None, wired=None):
-    """期望输出 out 为 want，实际不是 → 诊断。返回 {msg, cause, rung?, elems?, line?, tips?}；分析不出来返回 None。
-    wired：设备那边实际收到的值（PLC 输出对了设备却没反应 → 信号线/断线）。"""
+    """期望输出 out 为 want，实际不是 → 诊断。返回 {msg, cause, rung?, elems?, line?, tips?, block?}；分析不出来返回 None。
+    wired：设备那边实际收到的值（PLC 输出对了设备却没反应 → 信号线/断线）。
+    7.0：OB1 里没有写 out 的线圈 / 赋值时，顺着调用往下找（CALL 盒子、FB 输出参数接到 out），或者找直接写它的其它块。"""
+    r = _why_not(program, snap, io, out, want, trigger, wired)
+    if not r or r.get('cause') not in ('no_coil', 'no_assign') or not snap.get('blocks'):
+        return r
+    return _why_blocks(program, snap, io, out, want, trigger, 0) or r
+
+
+def _calls_writing(program, out):
+    """程序里把块的输出参数接到 out 的调用：[(块名, 参数名, 实例, 梯级或行号)]。"""
+    up = _bare(out)
+    res = []
+    lang = str((program or {}).get('lang') or 'LD').upper()
+    if lang in ('LD', 'LAD'):
+        for ri, r in enumerate(rungs_of(program)):
+            for el in iter_elements((r or {}).get('elements') or []):
+                if norm_t(el.get('t')) == 'CALL':
+                    for pin, tg in (el.get('out') or {}).items():
+                        if _bare(tg) == up:
+                            res.append((str(el.get('block') or '').strip('"'), pin, el.get('inst'), ('rung', ri, el.get('id'))))
+        return res
+    p = _parse(program)
+
+    def walk(ss):
+        for x in ss or []:
+            if isinstance(x, stmod.FbCall):
+                for pin, tg, *_ in x.outputs or []:
+                    if isinstance(tg, (stmod.Name, stmod.LName, stmod.GName)) and tg.name.upper() == up:
+                        res.append((_inst_name(x.inst), pin, None, ('line', x.line, None)))
+            for f in ('body', 'else_'):
+                walk(getattr(x, f, None) if isinstance(getattr(x, f, None), list) else [])
+            for arm in getattr(x, 'arms', None) or []:
+                walk(arm[1])
+    walk(p.body if p else [])
+    return res
+
+
+def _inst_name(n):
+    while isinstance(n, (stmod.Member, stmod.Index)):
+        n = n.base
+    return getattr(n, 'name', '')
+
+
+def _block_of_call(snap, name):
+    """调用目标（块名或实例名）→ 块名。"""
+    blocks = snap.get('blocks') or {}
+    for b in blocks:
+        if b.upper() == str(name).upper():
+            return b
+    t = (snap.get('types') or {}).get(_bare(name))
+    if t and t in blocks:
+        return t
+    return None
+
+
+def _why_blocks(program, snap, io, out, want, trigger, depth):
+    if depth > 4:
+        return None
+    blocks = snap.get('blocks') or {}
+    for bname, pin, inst, where in _calls_writing(program, out):
+        b = _block_of_call(snap, bname) or _block_of_call(snap, inst or '')
+        if b is None:
+            continue
+        info = blocks[b]
+        bprog = {'lang': info.get('lang'), 'source': info.get('source')}
+        bsnap = dict(snap, ld=info.get('ld') or {}, rungs=info.get('rungs') or [], vars={**(snap.get('vars') or {}), **(info.get('vars') or {})},
+                     lang=info.get('lang'), outputs={})
+        r = _why_not(bprog, bsnap, [], pin, want, trigger, None, check_io=False)
+        if r is None:
+            return None
+        r = dict(r)
+        r['block'] = b
+        r['msg'] = _tr('{out} 是块 {block} 的输出 {pin} 送出来的：', out=out, block=b, pin=pin) + r['msg']
+        return r
+    up = _bare(out)
+    for b, info in blocks.items():
+        bprog = {'lang': info.get('lang'), 'source': info.get('source')}
+        lang = str(info.get('lang') or '').upper()
+        writes = bool(_coils(bprog, out)) if lang in ('LD', 'LAD') else bool(_walk_assign((_parse(bprog) or stmod.Program('', [], [])).body, up))
+        if not writes:
+            continue
+        bsnap = dict(snap, ld=info.get('ld') or {}, rungs=info.get('rungs') or [], vars={**(snap.get('vars') or {}), **(info.get('vars') or {})},
+                     lang=info.get('lang'))
+        r = _why_not(bprog, bsnap, io, out, want, trigger, None, check_io=False)
+        if r is None:
+            return None
+        r = dict(r)
+        r['block'] = b
+        r['msg'] = _tr('{out} 是在块 {block} 里写的：', out=out, block=b) + r['msg']
+        return r
+    return None
+
+
+def _why_not(program, snap, io, out, want=True, trigger=None, wired=None, check_io=True):
     st = str(snap.get('state') or '')
     if not program or not snap.get('hash'):
         return {'msg': _tr('PLC 里还没有程序：先在编程窗口写好程序，点工具栏上的"下载"。'), 'cause': 'no_program'}
@@ -251,10 +372,10 @@ def why_not(program, snap, io, out, want=True, trigger=None, wired=None):
         return {'msg': _tr('PLC 运行出错停下了（输出都是 0）：看编程窗口顶上的红色错误，改好后重新下载。'), 'cause': 'plc_error'}
     if st == 'HALT':
         return {'msg': _tr('PLC 停在断点/单步上，输出保持不变：点"运行"继续，或者去掉断点。'), 'cause': 'plc_halt'}
-    e = _io(io, out)
+    e = _io(io, out) if check_io else {'name': out}
     if e is None:
         return {'msg': _tr('{out} 不在这台 PLC 的 I/O 表里，程序写了也送不到设备。', out=out), 'cause': 'not_io'}
-    cur = (snap.get('outputs') or {}).get(e['name'], (snap.get('vars') or {}).get(str(out).upper()))
+    cur = (snap.get('outputs') or {}).get(e['name'], (snap.get('vars') or {}).get(_bare(out)))
     if bool(cur) == bool(want) and wired is not None and bool(wired) != bool(want):
         return {'msg': _tr('PLC 的输出 {out} 已经是 {v}，但设备那边收到的是 {v2}：这一路信号线没接上或者断线了（看 I/O 表 / 故障）。', out=out, v=_b(bool(want)), v2=_b(wired)),
                 'cause': 'not_wired', 'var': out}
@@ -410,9 +531,9 @@ def explain_rung(program, snap, io, ri):
 def _eval(n, vs):
     if isinstance(n, stmod.Num):
         return n.value
-    if isinstance(n, stmod.Name):
+    if isinstance(n, (stmod.Name, stmod.LName, stmod.GName)):
         nm = n.name.upper()
-        if nm in ('TRUE', 'FALSE'):
+        if nm in ('TRUE', 'FALSE') and isinstance(n, stmod.Name):
             return nm == 'TRUE'
         return vs.get(nm)
     if isinstance(n, stmod.Addr):
@@ -465,6 +586,10 @@ def _fmt(n):
         return ('TRUE' if v else 'FALSE') if isinstance(v, bool) else str(v)
     if isinstance(n, stmod.Name):
         return n.name
+    if isinstance(n, stmod.LName):
+        return '#' + n.name
+    if isinstance(n, stmod.GName):
+        return f'"{n.name}"'
     if isinstance(n, stmod.Addr):
         return str(n.addr)
     if isinstance(n, stmod.Member):
@@ -487,7 +612,7 @@ def _conj(n, op):
 
 
 def _names(n):
-    if isinstance(n, stmod.Name):
+    if isinstance(n, (stmod.Name, stmod.LName, stmod.GName)):
         return [n.name]
     out = []
     for f in getattr(n, 'fields', ()):
@@ -522,8 +647,10 @@ def _walk_assign(stmts, out_up, path=()):
     for s in stmts or []:
         if isinstance(s, stmod.Assign):
             tg = s.target
-            if isinstance(tg, stmod.Name) and tg.name.upper() == out_up:
+            if isinstance(tg, (stmod.Name, stmod.LName, stmod.GName)) and tg.name.upper() == out_up:
                 res.append((s, list(path)))
+        elif isinstance(s, stmod.Region):
+            res += _walk_assign(s.body, out_up, path)
         elif isinstance(s, stmod.If):
             neg = []
             for cond, body in s.arms:
@@ -532,8 +659,8 @@ def _walk_assign(stmts, out_up, path=()):
             if s.else_:
                 res += _walk_assign(s.else_, out_up, path + tuple(neg))
         elif isinstance(s, stmod.Case):
-            for _, body in s.arms:
-                res += _walk_assign(body, out_up, path)
+            for arm in s.arms:
+                res += _walk_assign(arm[1], out_up, path)
             if s.else_:
                 res += _walk_assign(s.else_, out_up, path)
         elif isinstance(s, (stmod.For, stmod.While, stmod.Repeat)):
@@ -543,7 +670,11 @@ def _walk_assign(stmts, out_up, path=()):
 
 def _parse(program):
     try:
-        return stmod.parse(str((program or {}).get('source') or ''))
+        src = str((program or {}).get('source') or '')
+        if stmod.is_unit_source(src):
+            us = [u for u in stmod.parse_units(src) if u.kind in ('OB', 'FB', 'FC')]
+            return stmod.Program(us[0].name, us[0].decls, us[0].body) if us else None
+        return stmod.parse(src)
     except Exception:                                   # noqa: BLE001
         return None
 
@@ -553,7 +684,7 @@ def _st_why(program, snap, io, out, want):
     if p is None:
         return {'msg': _tr('程序有语法错误，先在"编译信息"里改好。'), 'cause': 'syntax'}
     vs = snap.get('vars') or {}
-    asg = _walk_assign(p.body, str(out).upper())
+    asg = _walk_assign(p.body, _bare(out))
     if not asg:
         return {'msg': _tr('程序里没有给 {out} 赋值的语句：加一行  {out} := 条件;', out=out), 'cause': 'no_assign', 'var': out}
     if len([a for a in asg if not a[1]]) > 1:

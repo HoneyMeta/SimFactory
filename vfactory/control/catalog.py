@@ -119,20 +119,46 @@ COMP_TYPES = {
              'help': '库位沿局部 +x 排列，货架深度方向是局部 y'},
     'pallet': {'label': '托盘台', 'cat': '货架托盘', 'size': [0.9, 0.7], 'surface': True, 'params': {'height': P('台面高度', 'num', 0.3, 'm')},
                'help': '固定的码垛托盘：取放机械手把零件放在上面（可叠放）'},
+    # ---------------- 7.0 包装工艺 ----------------
+    'filler': {'label': '灌装阀', 'cat': '工艺设备', 'size': [0.3, 0.3],
+               'params': {'rate': P('灌装速度', 'num', 0.25, '瓶/s', '每秒灌满一瓶的几分之几：0.25 = 4 s 灌满'),
+                          'radius': P('对准范围', 'num', 0.03, 'm', '瓶子中心离喷嘴不超过这个距离才算对准')},
+               'help': '喷嘴在 pos（pos 的 z 是喷嘴口高度），装在输送线正上方，配挡停把瓶子停在喷嘴下面。输出 valve 开阀；输入 level 是液位开关（灌到 97% 接通）、'
+                       'tank_ok 是储液罐液位正常。阀开时下面没有瓶子 = 空灌，瓶子没停稳就灌 = 洒料'},
+    'capper': {'label': '旋盖机', 'cat': '工艺设备', 'size': [0.4, 0.3],
+               'params': {'time': P('旋盖循环时间', 'num', 1.6, 's'), 'radius': P('对准范围', 'num', 0.03, 'm'), 'caps': P('料斗瓶盖数', 'int', 500)},
+               'help': '自带控制器的旋盖机，和线体 PLC 握手：start 上升沿开始一个循环，busy 循环中，done 完成（保持到 start 断开），'
+                       'alarm 报警（缺盖、没瓶、扭矩不足），reset 上升沿复位报警。循环中瓶子必须停稳'},
+    'labeler': {'label': '贴标机', 'cat': '工艺设备', 'size': [0.5, 0.3],
+                'params': {'web_speed': P('送标速度', 'num', 0.3, 'm/s', '要和输送线速度一致'), 'label_len': P('标签长度', 'num', 0.06, 'm'),
+                           'gap': P('标签间隙', 'num', 0.02, 'm'), 'tol': P('贴标位置公差', 'num', 0.02, 'm'), 'roll': P('标签卷张数', 'int', 400)},
+                'help': '侧贴：剥标板尖在 pos，装在输送线侧面（同侧装光电的方向约定）。输出 feed 送标；输入 gap 是标签电眼（对准标签间隙 = 1，停标位），'
+                        'low 是标签将尽。正确做法：物料电眼看到瓶子 → 延时到瓶子中心快到板尖 → 送标 → 标签电眼看到下一个间隙就停'},
+    'check_sensor': {'label': '视觉检测', 'cat': '工艺设备', 'size': [0.12, 0.12],
+                     'params': {'radius': P('视野半径', 'num', 0.05, 'm'),
+                                'check': P('检测项', 'enum', 'all', options={'all': '灌装+盖+标签', 'fill': '灌装液位', 'cap': '瓶盖', 'label': '标签'})},
+                     'help': '装在上方朝下看：detect 视野里有瓶子，ok 这个瓶子检测项都合格'},
+    # ---------------- 电气 ----------------
+    'circuit': {'label': '电气控制电路', 'cat': '电气', 'size': [1.0, 0.6],
+                'params': {'netlist': P('电路网表', 'text', 'start_stop', help='电路库里的网表编号（如 start_stop、fwd_rev、star_delta），也可以直接写网表内容'),
+                           'edits': P('接线修改', 'json', {}, help='学生接线、改线的记录 {"add": [导线], "remove": [导线编号]}，由电路面板自动维护')},
+                'help': '继电器—接触器控制电路（电路图、万用表、故障排查）；网表里的 PLC 输入/输出端子自动成为单元的 I/O'},
 }
-CATS = ['输送', '出入口', '传感器', '执行器', '面板', '货架托盘']
+CATS = ['输送', '出入口', '传感器', '执行器', '面板', '货架托盘', '工艺设备', '电气']
 ID_PREFIX = {'belt_conveyor': 'C', 'roller_conveyor': 'C', 'curved_conveyor': 'CC', 'chain_transfer': 'CT', 'emitter': 'E', 'remover': 'R', 'cell_entry': 'IN',
              'cell_exit': 'OUT', 'diffuse_sensor': 'S', 'retro_sensor': 'S', 'capacitive': 'CAP', 'inductive': 'IND', 'vision_sensor': 'V', 'height_sensor': 'H',
              'encoder': 'ENC', 'pusher': 'P', 'stopper': 'ST', 'pivot_arm': 'PA', 'turntable': 'T', 'lift': 'L', 'pick_place': 'PP', 'stacker_crane': 'SC',
              'gripper': 'G', 'motor': 'M', 'button': 'B', 'switch': 'SW', 'estop': 'ES', 'lamp': 'LP', 'display': 'D', 'potentiometer': 'POT', 'rack': 'RK',
-             'pallet': 'PL'}
-SENSORS = {'diffuse_sensor', 'retro_sensor', 'capacitive', 'inductive', 'vision_sensor', 'height_sensor', 'encoder'}
+             'pallet': 'PL', 'filler': 'FL', 'capper': 'CP', 'labeler': 'LB', 'check_sensor': 'VC', 'circuit': 'EC'}
+SENSORS = {'diffuse_sensor', 'retro_sensor', 'capacitive', 'inductive', 'vision_sensor', 'height_sensor', 'encoder', 'check_sensor'}
+PROCESS = {'filler', 'capper', 'labeler'}
 PANEL_IN = {'button', 'switch', 'estop', 'potentiometer'}
 CONVEYORS = {'belt_conveyor', 'roller_conveyor', 'curved_conveyor'}
 ACTUATORS = {'pusher', 'stopper', 'pivot_arm', 'turntable', 'lift', 'pick_place', 'stacker_crane', 'gripper', 'motor', 'chain_transfer'} | CONVEYORS
 
 FAULTS = {'sensor_stuck_on': '传感器常通（一直为 1）', 'sensor_stuck_off': '传感器常断（一直为 0）', 'sensor_flicker': '传感器信号抖动',
-          'wire_break': '断线（信号恒为 0）', 'actuator_jam': '执行器卡滞', 'actuator_slow': '执行器动作变慢', 'motor_overload': '电机过载跳闸'}
+          'wire_break': '断线（信号恒为 0）', 'actuator_jam': '执行器卡滞', 'actuator_slow': '执行器动作变慢', 'motor_overload': '电机过载跳闸',
+          'consumable_out': '物料用完（料液 / 瓶盖 / 标签）', 'torque_low': '旋盖扭矩不足（离合器打滑）'}
 
 
 def faults_for(typ):
@@ -143,6 +169,10 @@ def faults_for(typ):
         return ['actuator_jam', 'actuator_slow', 'motor_overload', 'wire_break']
     if typ in ACTUATORS:
         return ['actuator_jam', 'actuator_slow', 'wire_break']
+    if typ == 'capper':
+        return ['actuator_jam', 'actuator_slow', 'consumable_out', 'torque_low', 'wire_break']
+    if typ in PROCESS:
+        return ['actuator_jam', 'actuator_slow', 'consumable_out', 'wire_break']
     if typ in ('lamp', 'display', 'emitter', 'cell_entry', 'cell_exit'):
         return ['wire_break']
     return []
@@ -225,6 +255,17 @@ def signals(c):
         else:
             O.append(('run', 'BOOL', _tr('接触器')))
         I += [('running', 'BOOL', _tr('运行反馈')), ('ol_ok', 'BOOL', _tr('热继电器正常（常闭）'))]
+    elif t == 'filler':
+        O.append(('valve', 'BOOL', _tr('灌装阀')))
+        I += [('level', 'BOOL', _tr('液位到位')), ('tank_ok', 'BOOL', _tr('储液罐液位正常'))]
+    elif t == 'capper':
+        O += [('start', 'BOOL', _tr('启动旋盖（上升沿）')), ('reset', 'BOOL', _tr('报警复位'))]
+        I += [('ready', 'BOOL', _tr('就绪')), ('busy', 'BOOL', _tr('旋盖中')), ('done', 'BOOL', _tr('完成')), ('alarm', 'BOOL', _tr('报警'))]
+    elif t == 'labeler':
+        O.append(('feed', 'BOOL', _tr('送标')))
+        I += [('gap', 'BOOL', _tr('标签电眼（间隙）')), ('low', 'BOOL', _tr('标签将尽'))]
+    elif t == 'check_sensor':
+        I += [('detect', 'BOOL', _tr('有瓶')), ('ok', 'BOOL', _tr('检测合格'))]
     elif t in ('button', 'estop'):
         I.append(('value', 'BOOL', _tr('触点')))
     elif t == 'switch':
@@ -238,20 +279,35 @@ def signals(c):
         O.append(('on', 'BOOL', _tr('点亮')))
     elif t == 'display':
         O.append(('value', 'INT', _tr('显示值')))
+    elif t == 'circuit':
+        pts = circuit_points(c)
+        I += [(n, 'BOOL', desc) for n, _a, desc in pts['in']]
+        O += [(n, 'BOOL', desc) for n, _a, desc in pts['out']]
     return {'in': I, 'out': O}
+
+
+def circuit_points(c):
+    """电路部件网表里的 PLC 端子：{'in': [(名, 建议地址, 说明)], 'out': [...]}；网表找不到时为空。"""
+    try:
+        from ..circuit import netlist as N
+        return N.plc_points(N.effective(c.get('params') or {}))
+    except Exception:                                    # noqa: BLE001  网表坏了不影响单元目录
+        return {'in': [], 'out': []}
 
 
 def io_name(c, sig, n_total):
     """I/O 名：只有一个信号的传感器/面板件直接用部件编号，其余用 编号_信号。"""
     if n_total == 1 and (c['type'] in SENSORS or c['type'] in PANEL_IN or c['type'] in ('lamp', 'display')):
         return c['id']
+    if c['type'] == 'circuit':                           # 电路的 PLC 点用网表里起的名字（SB1、KM1…）
+        return sig
     return f"{c['id']}_{sig.upper()}"
 
 
 # 静止时为 1 的到位/状态信号（设备在初始位置时接通）
 IDLE_ON = {('pusher', 'back'), ('pivot_arm', 'home'), ('turntable', 'home'), ('lift', 'bottom'), ('stacker_crane', 'fork_home'),
            ('pick_place', 'x_back'), ('pick_place', 'z_top'), ('pick_place', 'x_at'), ('pick_place', 'z_at'), ('stacker_crane', 'at_target'),
-           ('motor', 'ol_ok')}
+           ('motor', 'ol_ok'), ('filler', 'tank_ok'), ('capper', 'ready'), ('labeler', 'gap')}
 
 
 def contact_of(c, sig, typ='BOOL', d='in'):
@@ -288,6 +344,17 @@ def annotate_io(cell: dict, io: list) -> list:
 def nc_inputs(io: list) -> list:
     """常闭输入的名称（任务书里要专门说明）。"""
     return [e['name'] for e in io if e.get('dir') == 'in' and e.get('contact') == 'NC']
+
+
+def _pref_addr(c, sig, d):
+    """电路网表里给 PLC 端子写好的地址（%I0.0 / I0.0），其他部件没有。"""
+    if c.get('type') != 'circuit':
+        return None
+    for n, a, _desc in circuit_points(c)[d]:
+        if n == sig and a:
+            a = str(a).strip().upper()
+            return a if a.startswith('%') else '%' + a
+    return None
 
 
 def auto_io(cell: dict, keep: list | None = None) -> list:
@@ -327,7 +394,8 @@ def auto_io(cell: dict, keep: list | None = None) -> list:
                 while nm in names:
                     nm += '_'
                 names.add(nm)
-                addr = next_bool(d) if typ == 'BOOL' else next_word(d, 4 if typ == 'DINT' else 2)
+                pref = _pref_addr(c, sig, d)
+                addr = pref if pref and pref not in used else (next_bool(d) if typ == 'BOOL' else next_word(d, 4 if typ == 'DINT' else 2))
                 used.add(addr)
                 out.append({'name': nm, 'dir': d, 'type': typ, 'addr': addr, 'comp': c['id'], 'signal': sig,
                             'comment': f"{c.get('label') or COMP_TYPES.get(c['type'], {}).get('label', c['type'])} {c['id']} {desc}"})

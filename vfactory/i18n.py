@@ -311,7 +311,7 @@ def content_dirs():
     root = os.path.dirname(HERE)
     out = [os.path.join(root, 'templates'), os.path.join(root, 'templates', 'cells'), os.path.join(root, 'plants'),
            os.path.join(HERE, 'courses'), os.path.join(HERE, 'courses', 'plants'), os.path.join(HERE, 'control', 'scenes'),
-           os.path.join(HERE, 'teach', 'tours'), os.path.join(HERE, 'samples')]
+           os.path.join(HERE, 'teach', 'tours'), os.path.join(HERE, 'teach', 'workorders'), os.path.join(HERE, 'samples'), os.path.join(HERE, 'circuit', 'examples')]
     return out
 
 

@@ -152,6 +152,8 @@ export function openConsole(force = false) {
     if (w) { w.x = Math.max(60, innerWidth - size[0] - 360); w.y = Math.max(90, innerHeight - size[1] - 150); }
   });
 }
-watch(() => [ed.pid, cellBlocks.value.length, session.user?.role], () => {
-  if (session.user?.role === 'student' && String(ed.pid || '').startsWith('sb-') && cellBlocks.value.length) openConsole();
+// Cells holding a relay-contactor circuit have their own operating panel in the circuit window (panels/circuit), so they do not open the console.
+const consoleCells = computed(() => cellBlocks.value.filter((b: any) => !(b.params?.cell?.components || []).some((c: any) => c.type === 'circuit')));
+watch(() => [ed.pid, consoleCells.value.length, session.user?.role], () => {
+  if (session.user?.role === 'student' && String(ed.pid || '').startsWith('sb-') && consoleCells.value.length) openConsole();
 });

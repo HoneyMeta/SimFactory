@@ -1,8 +1,9 @@
 """课程接口（/api/teach/courses/...）。
 
-  GET   /api/teach/courses                                  课程目录（章、课）+ 已发布到我的哪些班
+  GET   /api/teach/courses                                  课程目录（章、课）+ 已发布到我的哪些班（每个班发布了哪些课 lessons）
   GET   /api/teach/courses/{cid}                            课程详情（老师看：含任务书、规则、参考答案）
-  POST  /api/teach/courses/{cid}/publish  {class_id, open_all?, due?, hints?, tutor?, reveal?}   发布到班级：按课生成作业（已发布过则只补缺的课）
+  POST  /api/teach/courses/{cid}/publish  {class_id, open_all?, due?, hints?, tutor?, reveal?, lessons?}   发布到班级：按课生成作业（已发布过则只补缺的课）
+        lessons（7.0 T2）：只发布这几课（课的编号）；不给 = 全部。没发布的课以后可以再补；按顺序解锁时跳过没发布的课
         reveal（4.6.2）：作答题的正确答案和解析 submit 提交后显示（默认）/ due 截止后显示 / never 不显示；再次发布时带上会改这门课在这个班的全部作业
   PATCH /api/teach/courses/{cid}/classes/{class_id}  {open_all?, reveal?}              全部开放 / 按顺序解锁；正确答案的显示方式
   DELETE /api/teach/courses/{cid}/classes/{class_id}                                    撤销发布（删除这门课在该班的全部作业、沙箱和提交）
@@ -35,14 +36,28 @@ def _due_of(v):
 def publish_course(class_id, cid, teacher, body):
     """把课程发布到班级：按课生成作业（已发布过的课只更新顺序，缺的补上）。客户端的"本机自学"班也用它。"""
     c = courses.get_course(cid)
+    pick = body.get('lessons')
+    if pick is not None:                          # 7.0 T2：只发布选中的课
+        if not isinstance(pick, list):
+            raise HTTPException(400, _tr('课次格式不对'))
+        ids = {l['id'] for _, l in courses.lessons(c)}
+        bad = [str(x) for x in pick if x not in ids]
+        if bad:
+            raise HTTPException(400, _tr('课程里没有这些课：{v}', v=_tr('、').join(bad[:5])))
+        if not pick:
+            raise HTTPException(400, _tr('至少选一课'))
+        pick = set(pick)
     have = {r['lesson']: r['id'] for r in db.q('select id, lesson from assignments where class_id=? and course=?', (class_id, cid))}
     reveal = _reveal_arg(body.get('reveal'))
     if 'reveal' in body and have:
         db.x('update assignments set reveal=? where class_id=? and course=?', (reveal, class_id, cid))
-    created = 0
+    created = skipped = 0
     for seq, (ch, l) in enumerate(courses.lessons(c), 1):
         if l['id'] in have:
             db.x('update assignments set seq=? where id=?', (seq, have[l['id']]))
+            continue
+        if pick is not None and l['id'] not in pick:
+            skipped += 1
             continue
         kind = l.get('kind', 'plant')
         faults = []
@@ -61,7 +76,7 @@ def publish_course(class_id, cid, teacher, body):
          (class_id, cid, 1 if body.get('open_all') else 0, teacher, store.now()))
     if 'open_all' in body:
         db.x('update course_pubs set open_all=? where class_id=? and course=?', (1 if body['open_all'] else 0, class_id, cid))
-    return {'ok': True, 'created': created, 'lessons': len(courses.lessons(c))}
+    return {'ok': True, 'created': created, 'skipped': skipped, 'lessons': len(courses.lessons(c)), 'published': len(have) + created}
 
 
 def course_org(c):
@@ -96,8 +111,13 @@ def register(app, mgr, drop_assignment):
         mine = {c['id'] for c in (db.q('select id from classes where org=?', (org,)) if u['role'] in ('admin', 'orgadmin')
                                   else db.q('select id from classes where teacher=?', (u['username'],)))}
         pubs = db.q('select p.*, c.name class_name from course_pubs p join classes c on c.id=p.class_id')
+        got = {}
+        for r in db.q('select class_id, course, lesson from assignments where course is not null and lesson is not null order by seq'):
+            if r['class_id'] in mine:
+                got.setdefault((r['class_id'], r['course']), []).append(r['lesson'])
         for c in out:
-            c['classes'] = [{'class_id': p['class_id'], 'class_name': p['class_name'], 'open_all': bool(p['open_all']), 'created': p['created']}
+            c['classes'] = [{'class_id': p['class_id'], 'class_name': p['class_name'], 'open_all': bool(p['open_all']), 'created': p['created'],
+                             'lessons': got.get((p['class_id'], c['id']), [])}
                             for p in pubs if p['course'] == c['id'] and p['class_id'] in mine]
         return out
 

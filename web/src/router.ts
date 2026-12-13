@@ -110,7 +110,8 @@ router.beforeEach(async (to, from) => {
   if (from === START_LOCATION && to.path === '/' && !Object.keys(to.query).length && startPrefs.showWelcome) return '/welcome';
   // Students can only access their own sandboxes: redirect other factory pages to Teaching Home (the desktop client also allows Settings, "My Factories", and their own local-… factories).
   const own = desk.on && String(to.params.pid || '').startsWith('local-');
-  if (session.user?.role === 'student' && !/^\/(teach|courses|help|settings|mine|welcome|mes)(\/|$)/.test(to.path) && !String(to.params.pid || '').startsWith('sb-') && !own) return '/teach';
+  // Add-on pages written for students (meta.student, e.g. the Training Edition exam room) are allowed too.
+  if (session.user?.role === 'student' && !/^\/(teach|courses|help|settings|mine|welcome|mes)(\/|$)/.test(to.path) && !String(to.params.pid || '').startsWith('sb-') && !own && !to.meta.student) return '/teach';
   if (!desk.on && to.path === '/mine') return '/teach';
   if (to.params.pid && !String(to.params.pid).startsWith('sb-')) localStorage.setItem('vf_last_plant', String(to.params.pid));
   return true;
@@ -127,6 +128,7 @@ router.afterEach((to) => {
     const name = session.plants.find((p: any) => p.id === pid)?.name || (pid.startsWith('sb-') ? $t('common.labSandbox') : '');
     setTitle(name ? `${page} · ${name}` : page);
   } else if (to.path === '/teach' && session.user?.role === 'student') setTitle($t('common.courses'));
+  else if (typeof to.meta.title === 'function') setTitle((to.meta.title as () => string)());   // add-on pages (addons/index.ts)
   else if (to.path.startsWith('/mes/')) setTitle(findMesNav(to.path)?.item[1] ? `${findMesNav(to.path)!.item[1]} · MES` : 'MES');
   else setTitle(TITLES[to.path] || SYS_MENU.find((m) => m[0] === to.path)?.[1] || '');
 });

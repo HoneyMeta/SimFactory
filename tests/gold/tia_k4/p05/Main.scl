@@ -1,0 +1,26 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案（梯形图）'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    // 程序段 1
+	    // 正转：自锁 + 停止 + 热继电器 + 反转互锁
+	    "M1_FWD" := ("FWD" OR "M1_FWD") AND "STOP" AND "M1_OL_OK" AND NOT "M1_REV";
+	
+	    // 程序段 2
+	    // 反转：自锁 + 停止 + 热继电器 + 正转互锁
+	    "M1_REV" := ("REV" OR "M1_REV") AND "STOP" AND "M1_OL_OK" AND NOT "M1_FWD";
+	
+	    // 程序段 3
+	    // 正转指示
+	    "LAMP_FWD" := "M1_FWD";
+	
+	    // 程序段 4
+	    // 反转指示
+	    "LAMP_REV" := "M1_REV";
+	
+END_ORGANIZATION_BLOCK
+

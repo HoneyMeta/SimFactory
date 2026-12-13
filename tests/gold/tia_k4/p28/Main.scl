@@ -1,0 +1,49 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;  "C2_FWD" := "Main_Data".RUN;  "C3_FWD" := "Main_Data".RUN;
+	    (* ---- 加工工位：停留 2 s ---- *)
+	    "WT".TON(IN := "S1" AND "Main_Data".H1, PT := T#2200MS);
+	    "LAMP_WORK" := "S1" AND "Main_Data".H1;
+	    IF "WT".Q THEN "Main_Data".H1 := FALSE; END_IF;
+	    "PT1".TON(IN := NOT "Main_Data".H1, PT := T#1S);
+	    IF "PT1".Q THEN "Main_Data".H1 := TRUE; END_IF;
+	    "ST1_RAISE" := "Main_Data".H1;
+	    (* ---- 颜色剔除 ---- *)
+	    IF "V1_DETECT" THEN "Main_Data".IS_GREEN := ("V1_CODE" = 2); END_IF;
+	    "TRIG2"(CLK := "S2");
+	    IF "TRIG2".Q AND "Main_Data".IS_GREEN AND "Main_Data".RUN THEN "Main_Data".PUSH := TRUE; "Main_Data".IS_GREEN := FALSE; END_IF;
+	    IF "P1_FRONT" OR NOT "Main_Data".RUN THEN "Main_Data".PUSH := FALSE; END_IF;
+	    "P1_EXTEND" := "Main_Data".PUSH;
+	    (* ---- 转台分流 ---- *)
+	    "TC".TON(IN := "Main_Data".STEP = 3, PT := T#400MS);
+	    "TL".TON(IN := "Main_Data".STEP = 5 AND NOT "T1_PART", PT := T#1500MS);
+	    CASE "Main_Data".STEP OF
+	        0:  "Main_Data".METAL := FALSE;
+	            IF "Main_Data".RUN AND "T1_HOME" AND NOT "T1_PART" THEN "Main_Data".STEP := 1; END_IF;
+	        1:  IF "IND1" THEN "Main_Data".METAL := TRUE; END_IF;
+	            IF "S_ST" THEN "Main_Data".STEP := 2; END_IF;
+	        2:  IF "IND1" THEN "Main_Data".METAL := TRUE; END_IF;
+	            IF "T1_PART" THEN "Main_Data".STEP := 3; END_IF;
+	        3:  IF "TC".Q THEN
+	                IF "Main_Data".METAL THEN "Main_Data".STEP := 4; ELSE "Main_Data".STEP := 5; END_IF;
+	            END_IF;
+	        4:  IF "T1_TURNED" THEN "Main_Data".STEP := 5; END_IF;
+	        5:  IF "TL".Q THEN "Main_Data".STEP := 6; "Main_Data".GOOD := "Main_Data".GOOD + 1; END_IF;
+	        6:  IF "T1_HOME" THEN "Main_Data".STEP := 0; END_IF;
+	    END_CASE;
+	    "ST2_RAISE" := NOT ("Main_Data".STEP = 1);
+	    "T1_TURN" := "Main_Data".RUN AND ("Main_Data".STEP = 4 OR "Main_Data".STEP = 5) AND "Main_Data".METAL;
+	    "T1_ROLL_FWD" := "Main_Data".RUN AND ("Main_Data".STEP = 1 OR "Main_Data".STEP = 2 OR ("Main_Data".STEP = 3 AND NOT "TC".Q) OR "Main_Data".STEP = 5);
+	    "D1" := "Main_Data".GOOD;
+	
+END_ORGANIZATION_BLOCK
+

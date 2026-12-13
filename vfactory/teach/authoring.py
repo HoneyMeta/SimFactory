@@ -901,6 +901,9 @@ def register(app, mgr):
         data = {'kind': kind, 'aid': aid, 'answers': {k: v for k, v in (answers or {}).items() if v is not None}}
         if kind == 'cell':
             data['program'] = program
+            from ..plc.project import is_project, ob1_view
+            if is_project(program):
+                program = ob1_view(program)            # 摘要按 OB1 算（多块项目原样存进 data['program']）
             n = len(str(program.get('source') or '').splitlines()) if isinstance(program.get('source'), str) else len((program.get('source') or {}).get('rungs') or [])
             data['summary'] = [_tr('{v}程序 {n} {v2}', v='ST' if program.get('lang') == 'st' else _tr('梯形图'), n=n, v2=_tr('行') if program.get('lang') == 'st' else _tr('个梯级'))]
         else:

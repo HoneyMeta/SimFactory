@@ -45,8 +45,8 @@
               <td v-if="baseline[g.lesson].ref" :class="refRow(g.lesson, d.key)?.ok ? 'ok' : 'no'">{{ refRow(g.lesson, d.key)?.ok ? '✓' : '✗' }} {{ refRow(g.lesson, d.key)?.value_text }}</td>
             </tr>
             <tr class="tot"><td>{{ $t('courseEditor.scoreOutOf100Pass', [baseline[g.lesson].pass]) }}</td>
-              <td :class="baseline[g.lesson].start.pct >= baseline[g.lesson].pass ? 'no' : 'ok'" data-k="ck-start-score">{{ $t('common.n0Min', [baseline[g.lesson].start.pct]) }}</td>
-              <td v-if="baseline[g.lesson].ref" :class="baseline[g.lesson].ref.pct >= baseline[g.lesson].pass ? 'ok' : 'no'" data-k="ck-ref-score">{{ $t('common.n0Min', [baseline[g.lesson].ref.pct]) }}</td></tr>
+              <td :class="baseline[g.lesson].start.pct >= baseline[g.lesson].pass ? 'no' : 'ok'" data-k="ck-start-score">{{ $t('common.n0Pts', [baseline[g.lesson].start.pct]) }}</td>
+              <td v-if="baseline[g.lesson].ref" :class="baseline[g.lesson].ref.pct >= baseline[g.lesson].pass ? 'ok' : 'no'" data-k="ck-ref-score">{{ $t('common.n0Pts', [baseline[g.lesson].ref.pct]) }}</td></tr>
           </table>
         </div>
         <div v-if="g.lesson && refs[g.lesson]" class="vp-small ck-ref" data-k="ck-ref">{{ $t('courseEditor.referenceSolutionSavedBy0', [String(refs[g.lesson].created || '').slice(5, 16), (refs[g.lesson].summary || []).join($t('common.k344'))]) }}
@@ -146,7 +146,7 @@
                 <el-form-item v-if="scene" :label="$t('courseEditor.criterion')">
                   <div class="rubric">
                     <el-checkbox-group :model-value="rubric" @change="(v: any) => (curL.rubric = v)">
-                      <div v-for="r in scene.rules" :key="r.key" class="rb"><el-checkbox :value="r.key">{{ r.label || r.key }}</el-checkbox><span class="vp-muted vp-small">{{ $t('common.n0Min', [r.weight]) }}</span></div>
+                      <div v-for="r in scene.rules" :key="r.key" class="rb"><el-checkbox :value="r.key">{{ r.label || r.key }}</el-checkbox><span class="vp-muted vp-small">{{ $t('common.n0Pts', [r.weight]) }}</span></div>
                     </el-checkbox-group>
                     <div class="vp-small vp-muted">{{ $t('courseEditor.uncheckedCriteriaAreExcludedFrom') }}</div>
                   </div>

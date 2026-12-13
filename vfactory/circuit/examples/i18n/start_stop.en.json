@@ -1,0 +1,23 @@
+{
+ "电动机单向起保停控制": "Motor start, hold-in and stop",
+ "按 SB2 起动，KM1 自锁；按 SB1 停止；FR1 过载保护，FU1、FU2 短路保护。": "Press SB2 to start; KM1 holds itself in. Press SB1 to stop. FR1 protects against overload, FU1 and FU2 against short circuits.",
+ "电源开关与短路保护": "Main switch and short-circuit protection",
+ "电动机 M1": "Motor M1",
+ "控制电源": "Control supply",
+ "起保停": "Start, hold-in, stop",
+ "三相电源 380V": "Three-phase supply 380 V",
+ "主电路熔断器": "Main circuit fuses",
+ "电动机 4kW": "Motor 4 kW",
+ "控制电路熔断器": "Control circuit fuses",
+ "起动": "Start",
+ "电动机转速": "Motor speed",
+ "电动机电流": "Motor current",
+ "按起动按钮接触器不吸合；SB1 下端有电，SB2 上端没电。": "The contactor does not pull in when Start is pressed; there is voltage below SB1 but none above SB2.",
+ "按住起动按钮电动机转，一松手就停（不能自锁）。": "The motor runs while Start is held and stops as soon as it is released (no hold-in).",
+ "按起动按钮接触器不吸合，线圈两端有 380V。": "The contactor does not pull in when Start is pressed, although there are 380 V across the coil.",
+ "按起动按钮没有任何反应，控制电路没电。": "Nothing happens when Start is pressed; the control circuit has no power.",
+ "控制电路有电，但按起动按钮接触器不吸合。": "The control circuit has power, but the contactor does not pull in when Start is pressed.",
+ "接触器吸合，电动机嗡嗡响不转，随后热继电器动作。": "The contactor pulls in, the motor hums without turning, then the overload relay trips.",
+ "起动、自锁、停止": "Start, hold-in, stop",
+ "过载保护": "Overload protection"
+}

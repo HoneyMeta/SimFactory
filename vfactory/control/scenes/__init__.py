@@ -22,6 +22,9 @@ def scene_ids():
 def get_scene(sid):
     path = os.path.join(HERE, f'{os.path.basename(str(sid))}.json')
     if not os.path.exists(path):
+        if str(sid).startswith('circuit_'):         # 7.0 电气控制电路课（vfactory/circuit/scenes.py，不进上面的场景列表）
+            from ...circuit import scenes as circuit_scenes
+            return circuit_scenes.get_scene(sid)
         return None
     mt = os.path.getmtime(path)
     c = _cache.get(path)

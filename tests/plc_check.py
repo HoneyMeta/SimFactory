@@ -834,7 +834,50 @@ async def ext_tests():
        (srv.areas[(0x81, 0)][:1], srv.areas[(0x84, 1)][:4]))
     ok('S7：读 Q 区位和实数', o['Motor'] is True and abs(o['Speed'] - 7.5) < 1e-6, o)
     await s7.stop()
+    # --- 7.0 B1：plcsim（PLCSIM Advanced 的 S7-1500 实例）走同一个驱动；REAL 映射到字地址时按 27648 换算
+    ok('默认映射：plcsim 和 S7 一样按 I/O 地址', [m['addr'] for m in default_mapping(io, 'plcsim')] == ['I0.0', 'I0.1', 'IW2', 'Q0.0', 'QD4'])
+    io_a = io + [{'name': 'Temp', 'dir': 'in', 'type': 'REAL', 'addr': '%IW10'},
+                 {'name': 'Valve', 'dir': 'out', 'type': 'REAL', 'addr': '%QW12', 'scale': {'raw': [0, 27648], 'eng': [0, 50]}}]
+    ps = ExternalPlc({'protocol': 'plcsim', 'endpoint': f'127.0.0.1:{sport}', 'poll_ms': 10}, io_a)
+    await ps.start({})
+    srv.areas[(0x82, 0)][12:14] = bytearray(struct.pack('>h', 13824))
+    for _ in range(50):
+        await asyncio.sleep(0.02)
+        if ps.status['polls'] > 2:
+            break
+    ps.scan({'Start': False, 'Stop': True, 'Level': 5, 'Temp': 25.0})
+    await asyncio.sleep(0.15)
+    o = ps.scan({'Start': False, 'Stop': True, 'Level': 5, 'Temp': 25.0})
+    ok('plcsim：连上、rack 0 / slot 1', ps.status['connected'] and srv.tsap == 0x0101, (ps.status, hex(srv.tsap or 0)))
+    ok('plcsim：REAL 25 % 写成 IW10 = 6912（0~100 ↔ 0~27648）', struct.unpack('>h', bytes(srv.areas[(0x81, 0)][10:12]))[0] == 6912,
+       srv.areas[(0x81, 0)][10:12])
+    ok('plcsim：QW12 = 13824 按 scale 读成 25.0（0~50）', abs(o['Valve'] - 25.0) < 1e-6, o)
+    await ps.stop()
+    try:
+        from vfactory.plc.drivers.s7 import S7Driver
+        S7Driver(ExternalPlc({'protocol': 's7', 'endpoint': '127.0.0.1'}, [{'name': 'T', 'dir': 'in', 'type': 'REAL', 'addr': '%IW10'}]), {})
+        ok('s7：REAL 映射到字地址、没写 scale 时报宽度不匹配', False)
+    except ValueError as e:
+        ok('s7：REAL 映射到字地址、没写 scale 时报宽度不匹配', '宽度不匹配' in str(e), e)
+    # 连接测试（只读）：CPU 信息 + 每个映射地址读一遍
+    from vfactory.plc.drivers.s7 import S7Driver
+    pr = await S7Driver(ExternalPlc({'protocol': 'plcsim', 'endpoint': f'127.0.0.1:{sport}'}, io_a), {}).probe(timeout=2)
+    ok('连接测试：CPU 订货号、固件、RUN、PDU', pr['ok'] and pr.get('order') == '6ES7 511-1AK02-0AB0' and pr.get('firmware') == 'V2.9.0'
+       and pr.get('state') == 'RUN' and pr.get('pdu') == 960, pr)
+    srv.mode = 0x04
+    before = bytes(srv.areas[(0x81, 0)])
+    pr = await S7Driver(ExternalPlc({'protocol': 'plcsim', 'endpoint': f'127.0.0.1:{sport}', 'mapping': [{'name': 'Level', 'addr': 'DB7.DBW0'}]}, io_a), {}).probe(timeout=2)
+    ok('连接测试：STOP；不存在的 DB 列为问题；不写输入区', not pr['ok'] and pr.get('state') == 'STOP' and any('DB7' in x for x in pr['problems'])
+       and bytes(srv.areas[(0x81, 0)]) == before, pr)
     server.close()
+    dead = await asyncio.start_server(lambda r, w: w.close(), '127.0.0.1', 0)
+    dport = dead.sockets[0].getsockname()[1]
+    dead.close()
+    await dead.wait_closed()
+    pr = await S7Driver(ExternalPlc({'protocol': 'plcsim', 'endpoint': f'127.0.0.1:{dport}'}, io), {}).probe(timeout=2)
+    ok('连接测试：连不上时给 PLCSIM 的检查项', not pr['ok'] and '实例已上电' in (pr.get('error') or '') and 'TCP/IP' in pr.get('error', ''), pr)
+    pr = await S7Driver(ExternalPlc({'protocol': 's7', 'endpoint': f'127.0.0.1:{dport}'}, io), {}).probe(timeout=2)
+    ok('连接测试：实体 PLC 连不上时提示查电源网线', not pr['ok'] and '网线' in (pr.get('error') or ''), pr)
     # --- OPC UA：发布到智能仿真工厂的服务器 + 客户端模式读写它
     try:
         from asyncua import Client
@@ -886,10 +929,32 @@ async def ext_tests():
 
 
 class FakeS7:
-    """测试用的最小 S7 服务器：COTP CR/CC、通讯设置、读/写变量（I/Q/M/DB）。"""
+    """测试用的最小 S7 服务器：COTP CR/CC、通讯设置、读/写变量（I/Q/M/DB）、读系统状态表（SZL 0x0011 / 0x0424）。
+    不存在的 DB 回 0x0A（对象不存在）。"""
+    ORDER = b'6ES7 511-1AK02-0AB0 '
+
     def __init__(self):
         self.areas = {(0x81, 0): bytearray(64), (0x82, 0): bytearray(64), (0x83, 0): bytearray(64), (0x84, 1): bytearray(64)}
         self.tsap = None
+        self.mode = 0x08                           # SZL 0x0424 的 bzu-id 低 4 位：8 = RUN，4 = STOP
+
+    def szl(self, ref, par, data):
+        import struct
+        sid, idx = struct.unpack('>HH', data[4:8])
+        if sid == 0x0011:
+            recs = [struct.pack('>H', 1) + self.ORDER + b'\x00\xc0\x00\x02\x00\x01',
+                    struct.pack('>H', 7) + b' ' * 20 + b'\x00\xc0' + b'V\x02\x09\x00']
+            size = 28
+        elif sid == 0x0424:
+            recs = [b'\x43\x00\xff' + bytes([0x40 | self.mode]) + bytes(16)]
+            size = 20
+        else:
+            rp = bytes([0, 1, 0x12, 8, 0x12, 0x84, 1, 1, 0, 0, 0xD4, 0x01])
+            return struct.pack('>BBHHHH', 0x32, 7, 0, 0, len(rp), 4) + rp + b'\x0a\x00\x00\x00'
+        body = struct.pack('>HHHH', sid, idx, size, len(recs)) + b''.join(recs)
+        rd = bytes([0xFF, 0x09]) + struct.pack('>H', len(body)) + body
+        rp = bytes([0, 1, 0x12, 8, 0x12, 0x84, 1, 1, 0, 0, 0, 0])
+        return struct.pack('>BBHHHH', 0x32, 7, 0, int.from_bytes(ref, 'big'), len(rp), len(rd)) + rp + rd
 
     async def handle(self, r, w):
         import struct
@@ -914,6 +979,11 @@ class FakeS7:
                 plen, dlen = struct.unpack('>HH', s[6:10])
                 par, data = s[10:10 + plen], s[10 + plen:10 + plen + dlen]
                 func = par[0]
+                if s[1] == 7:                             # userdata：读系统状态表
+                    pkt = bytes([2, 0xF0, 0x80]) + self.szl(ref, par, data)
+                    w.write(struct.pack('>BBH', 3, 0, len(pkt) + 4) + pkt)
+                    await w.drain()
+                    continue
                 if func == 0xF0:
                     rp, rd = par, b''
                 elif func == 4:
@@ -923,9 +993,9 @@ class FakeS7:
                         it = par[2 + 12 * k:14 + 12 * k]
                         ln, db = struct.unpack('>HH', it[4:8])
                         area, addr = it[8], int.from_bytes(it[9:12], 'big')
-                        buf = self.areas[(area, db if area == 0x84 else 0)]
+                        buf = self.areas.get((area, db if area == 0x84 else 0))
                         b0 = addr // 8
-                        part = bytes([0xFF, 4]) + struct.pack('>H', ln * 8) + bytes(buf[b0:b0 + ln])
+                        part = (bytes([0xFF, 4]) + struct.pack('>H', ln * 8) + bytes(buf[b0:b0 + ln])) if buf is not None else bytes([0x0A, 0, 0, 0])
                         if k < cnt - 1 and ln % 2:
                             part += b'\x00'
                         rd += part

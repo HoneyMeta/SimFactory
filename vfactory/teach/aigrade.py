@@ -54,6 +54,11 @@ def criteria_of(sub, det):
     return out
 
 
+def _is_project(x):
+    from ..plc.project import is_project
+    return is_project(x)
+
+
 def context_text(a, t, sub, det, crit):
     from ..tutor import model_text, program_text
     prog = db.jl(sub.get('program'), None)
@@ -71,6 +76,8 @@ def context_text(a, t, sub, det, crit):
             parts.append(_tr('学生的工厂模型：\n') + model_text(prog['model']))
             for k, v in (prog.get('programs') or {}).items():
                 parts.append(_tr('PLC {k} 的程序：\n', k=k) + program_text(v)[:2500])
+        elif _is_project(prog):
+            parts.append(_tr('学生的 PLC 程序：\n') + program_text(prog))
         elif prog.get('blocks'):
             parts.append(_tr('学生的产线模型：\n') + model_text(prog))
         elif prog.get('source') is not None:

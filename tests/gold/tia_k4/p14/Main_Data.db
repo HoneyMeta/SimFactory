@@ -1,0 +1,15 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;
+      HOLD : Bool;   // 挡停升起
+   END_VAR
+
+
+BEGIN
+   HOLD := TRUE;
+
+END_DATA_BLOCK
+

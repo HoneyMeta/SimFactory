@@ -1,0 +1,218 @@
+[
+ {
+  "id": "p01",
+  "where": "scene s01_motor_latch.st",
+  "also": [
+   "vfactory/courses/plants/xo01_inout.yaml"
+  ],
+  "hash": "cda478ef94fa"
+ },
+ {
+  "id": "p02",
+  "where": "scene s01_motor_latch.ld",
+  "also": [],
+  "hash": "58cd8ef07b41"
+ },
+ {
+  "id": "p03",
+  "where": "scene s01_motor_latch io table",
+  "also": [
+   "scene s02_fwd_rev io table",
+   "scene s03_conveyor io table",
+   "scene s04_sort_color io table",
+   "scene s05_sort_material io table",
+   "scene s06_sort_height io table",
+   "scene s07_count_box io table",
+   "scene s08_timed_feed io table",
+   "scene s09_palletize io table",
+   "scene s10_turntable io table",
+   "scene s11_lift io table",
+   "scene s12_pick_place io table",
+   "scene s13_asrs io table",
+   "scene s14_dual_station io table",
+   "scene s15_full_line io table",
+   "scene s16_food_line io table"
+  ],
+  "hash": "bdf0662fd08f"
+ },
+ {
+  "id": "p04",
+  "where": "scene s02_fwd_rev.st",
+  "also": [
+   "templates/cells/motor.yaml"
+  ],
+  "hash": "88ac6a89cdd5"
+ },
+ {
+  "id": "p05",
+  "where": "scene s02_fwd_rev.ld",
+  "also": [],
+  "hash": "afb19812f2c8"
+ },
+ {
+  "id": "p06",
+  "where": "scene s03_conveyor.st",
+  "also": [
+   "vfactory/courses/plants/xo02_nonc.yaml"
+  ],
+  "hash": "963cf5c77304"
+ },
+ {
+  "id": "p07",
+  "where": "scene s03_conveyor.ld",
+  "also": [],
+  "hash": "143936904245"
+ },
+ {
+  "id": "p08",
+  "where": "scene s04_sort_color.st",
+  "also": [
+   "vfactory/courses/plants/xo04_actuators.yaml"
+  ],
+  "hash": "56441d775a6b"
+ },
+ {
+  "id": "p09",
+  "where": "scene s04_sort_color.ld",
+  "also": [],
+  "hash": "74abf40ff313"
+ },
+ {
+  "id": "p10",
+  "where": "scene s05_sort_material.st",
+  "also": [
+   "vfactory/courses/plants/xo03_sensors.yaml"
+  ],
+  "hash": "ceac575bb1b2"
+ },
+ {
+  "id": "p11",
+  "where": "scene s05_sort_material.ld",
+  "also": [],
+  "hash": "ba8542e8276a"
+ },
+ {
+  "id": "p12",
+  "where": "scene s06_sort_height.st",
+  "also": [],
+  "hash": "e76c0f0398fd"
+ },
+ {
+  "id": "p13",
+  "where": "scene s07_count_box.st",
+  "also": [],
+  "hash": "ab02dcd95365"
+ },
+ {
+  "id": "p14",
+  "where": "scene s08_timed_feed.st",
+  "also": [
+   "vfactory/courses/plants/xo05_station.yaml"
+  ],
+  "hash": "c7102517af24"
+ },
+ {
+  "id": "p15",
+  "where": "scene s09_palletize.st",
+  "also": [],
+  "hash": "1309fcb7c3f2"
+ },
+ {
+  "id": "p16",
+  "where": "scene s10_turntable.st",
+  "also": [],
+  "hash": "3f18b4a08814"
+ },
+ {
+  "id": "p17",
+  "where": "scene s11_lift.st",
+  "also": [],
+  "hash": "2e28ce163a80"
+ },
+ {
+  "id": "p18",
+  "where": "scene s12_pick_place.st",
+  "also": [],
+  "hash": "181d0456db95"
+ },
+ {
+  "id": "p19",
+  "where": "scene s13_asrs.st",
+  "also": [],
+  "hash": "07540bf6f643"
+ },
+ {
+  "id": "p20",
+  "where": "scene s14_dual_station.st",
+  "also": [],
+  "hash": "058c2b5de3e1"
+ },
+ {
+  "id": "p21",
+  "where": "scene s15_full_line.st",
+  "also": [],
+  "hash": "e63df77a912d"
+ },
+ {
+  "id": "p22",
+  "where": "scene s16_food_line.st",
+  "also": [],
+  "hash": "a9b7c93fd1b2"
+ },
+ {
+  "id": "p23",
+  "where": "plc sandbox demo",
+  "also": [],
+  "hash": "7e7767e87ba8"
+ },
+ {
+  "id": "p24",
+  "where": "templates/showcase.yaml",
+  "also": [
+   "plants/foundry-housing.yaml"
+  ],
+  "hash": "a1cfc3da4f26"
+ },
+ {
+  "id": "p25",
+  "where": "templates/cells/asrs.yaml",
+  "also": [],
+  "hash": "566517d671d9"
+ },
+ {
+  "id": "p26",
+  "where": "templates/cells/box.yaml",
+  "also": [],
+  "hash": "690f580ac9f9"
+ },
+ {
+  "id": "p27",
+  "where": "templates/cells/lift.yaml",
+  "also": [],
+  "hash": "5b4374ab3b60"
+ },
+ {
+  "id": "p28",
+  "where": "templates/cells/line.yaml",
+  "also": [],
+  "hash": "b3eb087d97c9"
+ },
+ {
+  "id": "p29",
+  "where": "templates/cells/palletize.yaml",
+  "also": [],
+  "hash": "0fdd3bf874f8"
+ },
+ {
+  "id": "p30",
+  "where": "templates/cells/pivot.yaml",
+  "also": [],
+  "hash": "cd9abd2420ec"
+ },
+ {
+  "id": "p31",
+  "where": "templates/cells/sort.yaml",
+  "also": [],
+  "hash": "a6bc89d2fde3"
+ }
+]

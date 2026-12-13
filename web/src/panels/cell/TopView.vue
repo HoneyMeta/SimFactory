@@ -8,7 +8,7 @@
         <marker id="ctv-ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="arr" /></marker>
       </defs>
       <rect :x="-L / 2" :y="-W / 2" :width="L" :height="W" fill="url(#ctv-grid5)" class="floor" :stroke-width="px * 2" />
-      <g v-for="c in comps" :key="c.id" :transform="`translate(${posOf(c)[0]},${posOf(c)[1]}) rotate(${c.rot || 0})`" class="cp" :class="[c.type, { sel: c.id === cs.comp, hot: live?.comps?.[c.id]?.d }]"
+      <g v-for="c in comps" :key="c.id" :transform="`translate(${posOf(c)[0]},${posOf(c)[1]}) rotate(${c.rot || 0})`" class="cp" :class="[c.type, { sel: c.id === cs.comp, hot: live?.comps?.[c.id]?.d, hl: hl?.includes(c.id) }]"
         :data-id="c.id">
         <!-- Conveyor -->
         <template v-if="['belt_conveyor', 'roller_conveyor'].includes(c.type)">
@@ -27,7 +27,7 @@
           <line x1="0" y1="0" x2="0" :y2="-beam(c)" class="beam" :stroke-width="px * 1.6" />
           <rect x="-0.035" y="-0.02" width="0.07" height="0.05" class="sens" :stroke-width="px" />
         </template>
-        <template v-else-if="['vision_sensor', 'height_sensor'].includes(c.type)"><circle :r="prm(c, 'radius', 0.1)" class="cam" :stroke-width="px * 1.4" /><rect x="-0.04" y="-0.03" width="0.08" height="0.06" class="sens" :stroke-width="px" /></template>
+        <template v-else-if="['vision_sensor', 'height_sensor', 'check_sensor'].includes(c.type)"><circle :r="prm(c, 'radius', 0.1)" class="cam" :stroke-width="px * 1.4" /><rect x="-0.04" y="-0.03" width="0.08" height="0.06" class="sens" :stroke-width="px" /></template>
         <circle v-else-if="c.type === 'encoder'" r="0.05" class="sens" :stroke-width="px" />
         <!-- Actuators -->
         <template v-else-if="c.type === 'pusher'"><rect x="-0.05" y="0.04" width="0.1" :height="(prm(c, 'stroke', 0.8) as number) * 0.6 + 0.15" class="act" :stroke-width="px" />
@@ -49,6 +49,13 @@
           <line v-for="i in Math.max(0, (prm(c, 'cols', 4) as number) - 1)" :key="i" :x1="-sz(c)[0] / 2 + i * sz(c)[0] / (prm(c, 'cols', 4) as number)" :x2="-sz(c)[0] / 2 + i * sz(c)[0] / (prm(c, 'cols', 4) as number)"
             :y1="-sz(c)[1] / 2" :y2="sz(c)[1] / 2" class="rack-l" :stroke-width="px" /></template>
         <rect v-else-if="c.type === 'pallet'" :x="-sz(c)[0] / 2" :y="-sz(c)[1] / 2" :width="sz(c)[0]" :height="sz(c)[1]" class="pallet" :stroke-width="px * 1.2" />
+        <!-- 7.0 process machines: filler nozzle over the belt, capper head, side labeler (peel-plate tip at the origin, machine behind it along +y) -->
+        <template v-else-if="c.type === 'filler'"><circle r="0.09" class="tank" :stroke-width="px * 1.2" /><circle r="0.025" class="nozzle" :class="{ on: live?.comps?.[c.id]?.o }" /></template>
+        <template v-else-if="c.type === 'capper'"><rect x="-0.06" y="-0.32" width="0.12" height="0.64" class="frame" :stroke-width="px" />
+          <circle r="0.05" class="chead" :class="{ on: live?.comps?.[c.id]?.b, alarm: live?.comps?.[c.id]?.a }" :stroke-width="px * 1.2" /></template>
+        <template v-else-if="c.type === 'labeler'"><rect x="-0.17" y="0.05" width="0.34" height="0.3" class="lbl" :stroke-width="px" />
+          <circle cx="-0.08" cy="0.24" :r="0.025 + 0.06 * Math.min(1, (live?.comps?.[c.id]?.n ?? 400) / (+prm(c, 'roll', 400) || 400))" class="roll" :stroke-width="px" />
+          <line x1="0" y1="0" x2="0" y2="0.17" class="plate-l" :stroke-width="px * 3" /></template>
         <!-- Panel -->
         <circle v-else-if="PANEL.has(c.type)" r="0.045" class="pn" :class="[c.type, panelColor(c), { on: live?.comps?.[c.id]?.on || live?.comps?.[c.id]?.s }]" :stroke-width="px" />
         <rect v-else x="-0.1" y="-0.1" width="0.2" height="0.2" class="act" />
@@ -58,8 +65,14 @@
       </g>
       <!-- Live parts -->
       <g v-if="live" class="parts">
-        <rect v-for="p in live.parts || []" :key="p.i" :x="p.p[0] - p.w / 2" :y="p.p[1] - p.w / 2" :width="p.w" :height="p.w" :transform="`rotate(${(p.a || 0) * 57.2958} ${p.p[0]} ${p.p[1]})`"
-          :class="['pt', 'c-' + p.c]" :stroke-width="px" />
+        <template v-for="p in live.parts || []" :key="p.i">
+          <g v-if="p.k === 'bottle'" class="btl" :class="{ full: (p.q?.l || 0) >= 0.95, capped: !!p.q?.c, labeled: !!p.q?.b, bad: btlBad(p), spill: p.q?.s }">
+            <circle :cx="p.p[0]" :cy="p.p[1]" :r="p.w / 2" class="b-body" :stroke-width="px * (p.q?.b ? 3 : 1)" />
+            <circle v-if="p.q?.c" :cx="p.p[0]" :cy="p.p[1]" :r="p.w / 5" class="b-cap" />
+          </g>
+          <rect v-else :x="p.p[0] - p.w / 2" :y="p.p[1] - p.w / 2" :width="p.w" :height="p.w" :transform="`rotate(${(p.a || 0) * 57.2958} ${p.p[0]} ${p.p[1]})`"
+            :class="['pt', 'c-' + p.c]" :stroke-width="px" />
+        </template>
       </g>
       <g class="tags"><text v-for="c in comps.filter((k: any) => !PANEL.has(k.type) || k.id === cs.comp)" :key="c.id" :x="posOf(c)[0]" :y="posOf(c)[1] + tagDy(c)" :font-size="px * 11" text-anchor="middle" class="tag" :class="{ sel: c.id === cs.comp }">{{ c.id }}</text></g>
       <rect v-if="ghost" :x="ghost[0] - 0.12" :y="ghost[1] - 0.12" width="0.24" height="0.24" class="ghost" :stroke-width="px * 1.5" />
@@ -80,7 +93,9 @@ import { $t } from '../../i18n';
 import { computed, ref } from 'vue';
 import { clone, cs, defaultComp, newCompId, round, typeOf } from './state';
 
-const props = defineProps<{ cell: any; live?: any; editable?: boolean }>();
+const props = defineProps<{ cell: any; live?: any; editable?: boolean; hl?: string[] }>();
+/** Bottle visibly wrong: over/under-filled once it has passed filling, loose or crooked cap, crooked or double label. */
+const btlBad = (p: any) => (p.q?.c && p.q.c !== 'ok') || (p.q?.b && p.q.b !== 'ok') || (p.q?.c && (p.q?.l || 0) < 0.95) || (p.q?.l || 0) > 1.03;
 const emit = defineEmits<{ (e: 'change', cell: any, label: string, regen?: boolean): void }>();
 const PANEL = new Set(['button', 'switch', 'estop', 'lamp', 'display', 'potentiometer']);
 const host = ref<HTMLElement>(), svg = ref<SVGSVGElement>();
@@ -119,6 +134,9 @@ function hit(c: any) {
   if (t === 'curved_conveyor') return [0.5, 0.5];
   if (t === 'pivot_arm') return [0.25, 0.25];
   if (t === 'pusher') return [+prm(c, 'head', 0.4), 0.25];
+  if (t === 'capper') return [0.16, 0.66];
+  if (t === 'labeler') return [0.36, 0.36];
+  if (t === 'filler') return [0.2, 0.2];
   return [0.18, 0.18];
 }
 function tagDy(c: any) { const h = hit(c)[1]; return -h / 2 - 0.06; }
@@ -232,6 +250,13 @@ svg { flex: 1; width: 100%; min-height: 0; cursor: default; user-select: none; t
 .tag { fill: var(--pv-tx); opacity: .8; pointer-events: none; font-family: Consolas, monospace; } .tag.sel { fill: var(--pv-sel); opacity: 1; font-weight: 700; }
 .pt { stroke: color-mix(in srgb, var(--pv-tx) 60%, transparent); } .pt.c-blue { fill: #2f74c0; } .pt.c-green { fill: #3aa64a; } .pt.c-grey { fill: #9aa3ab; } .pt.c-red { fill: #d0453a; }
 .pt.c-yellow { fill: #f0c419; } .pt.c-orange { fill: #ec8a24; } .pt.c-white { fill: #eef0f2; }
+.tank { fill: color-mix(in srgb, #c3c9d0 55%, transparent); stroke: var(--pv-mu); } .nozzle { fill: var(--pv-blue); } .nozzle.on { fill: #f59e0b; }
+.frame { fill: color-mix(in srgb, #f2b01e 35%, transparent); stroke: #b98510; } .chead { fill: var(--pv-eq); stroke: var(--pv-tx); } .chead.on { fill: var(--pv-green); } .chead.alarm { fill: var(--pv-red); }
+.lbl { fill: color-mix(in srgb, var(--pv-blue) 22%, transparent); stroke: var(--pv-blue); } .roll { fill: #f8fafc; stroke: var(--pv-mu); }
+.b-body { fill: color-mix(in srgb, #9fd3ff 35%, transparent); stroke: color-mix(in srgb, var(--pv-tx) 55%, transparent); }
+.btl.full .b-body { fill: color-mix(in srgb, #f59e0b 70%, transparent); } .btl.labeled .b-body { stroke: #16a34a; } .b-cap { fill: #1d4ed8; }
+.btl.bad .b-body { stroke: var(--pv-red); } .btl.spill .b-body { fill: color-mix(in srgb, #f59e0b 30%, transparent); stroke-dasharray: 0.01 0.01; }
+.cp.hl .hitbox { fill: color-mix(in srgb, #ef4444 18%, transparent); stroke: #ef4444; stroke-width: 0.02; }
 .ghost { fill: color-mix(in srgb, var(--pv-sel) 20%, transparent); stroke: var(--pv-sel); stroke-dasharray: 0.03 0.02; pointer-events: none; }
 .ctv-bar { display: flex; align-items: center; gap: 10px; padding: 3px 8px; font-size: 11px; color: var(--pv-mu); background: var(--pv-floor); border-top: 1px solid var(--pv-ln); }
 .ctv-bar .grow { flex: 1; } .tool-tip { color: var(--pv-sel); } .mono { font-family: Consolas, monospace; }

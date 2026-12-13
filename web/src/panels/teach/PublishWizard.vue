@@ -5,11 +5,12 @@
       <el-radio-group v-model="form.kind" size="small" :disabled="step > 0" data-k="pw-kind">
         <el-radio-button value="cell">{{ $t('publishWizard.plcLabScenarioLibrary') }}</el-radio-button>
         <el-radio-button value="factory">{{ $t('publishWizard.submitAFactoryFactoryDesign') }}</el-radio-button>
+        <el-radio-button value="workorder" data-k="pw-kind-wo">{{ $t('workOrder.kind') }}</el-radio-button>
       </el-radio-group>
-      <span class="vp-small vp-muted">{{ form.kind === 'factory' ? $t('publishWizard.studentsBuildAFactoryIn') : $t('publishWizard.studentsWritePlcProgramsIn') }}</span>
+      <span class="vp-small vp-muted">{{ form.kind === 'factory' ? $t('publishWizard.studentsBuildAFactoryIn') : isWo ? $t('workOrder.pwKindHint') : $t('publishWizard.studentsWritePlcProgramsIn') }}</span>
     </div>
     <el-steps :active="step" finish-status="success" simple style="margin-bottom: 12px">
-      <el-step :title="factory ? $t('publishWizard.defineRequirements') : $t('publishWizard.selectScenario')" /><el-step :title="$t('publishWizard.classSchedule')" /><el-step :title="factory ? $t('common.automatedChecks') : $t('publishWizard.faultsAssistance')" /><el-step :title="$t('publishWizard.confirmPublication')" />
+      <el-step :title="factory ? $t('publishWizard.defineRequirements') : isWo ? $t('workOrder.pwPick') : $t('publishWizard.selectScenario')" /><el-step :title="$t('publishWizard.classSchedule')" /><el-step :title="factory ? $t('common.automatedChecks') : isWo ? $t('workOrder.pwMode') : $t('publishWizard.faultsAssistance')" /><el-step :title="$t('publishWizard.confirmPublication')" />
     </el-steps>
 
     <!-- Factory submission: requirements (markdown, preview on the right) -->
@@ -25,7 +26,38 @@
       </div>
     </div>
 
-    <div v-show="step === 0 && !factory" class="pw-pane pw-scene">
+    <!-- 7.0 troubleshooting work order: pick one from the library (the fault variant is drawn per student) -->
+    <div v-show="step === 0 && isWo" class="pw-pane pw-scene" data-k="pw-wo">
+      <div class="left">
+        <div class="vp-row pw-wo-tools">
+          <el-button size="small" type="primary" plain data-k="pw-wo-new" @click="openWoe({ create: true })"><el-icon><Plus /></el-icon>{{ $t('woEditor.newWo') }}</el-button>
+          <el-button size="small" :disabled="!woSel" data-k="pw-wo-edit" @click="openWoe(woSel?.mine ? { id: woSel.id } : { copy: woSel?.id })">
+            {{ woSel?.mine ? $t('woEditor.editWo') : $t('woEditor.copyWo') }}</el-button>
+        </div>
+        <div v-if="!wos.length" class="vp-empty">{{ $t('workOrder.pwEmpty') }}</div>
+        <div class="vp-list scene-list">
+          <div v-for="w in wos" :key="w.id" class="vp-item" :class="{ on: form.wo === w.id }" :data-wo="w.id" @click="pickWo(w)">
+            <div class="t"><el-icon v-if="form.wo === w.id" class="vp-pass"><CircleCheckFilled /></el-icon>{{ w.title }}
+              <el-tag v-if="w.authored" size="small" effect="plain" class="pw-wo-tag">{{ $t('woEditor.authoredTag') }}</el-tag></div>
+            <div class="vp-small vp-muted">{{ $t('workOrder.pwMeta', [w.level ?? '—', w.minutes, w.variants]) }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="right">
+        <div v-if="!woSel" class="vp-empty">{{ $t('workOrder.pwPickHint') }}</div>
+        <template v-else>
+          <div class="vp-kv confirm">
+            <span>{{ $t('common.scenario') }}</span><span>{{ scenes.find((x: any) => x.id === woSel.scene)?.name || woSel.scene }}</span>
+            <span>{{ $t('workOrder.pwSkills') }}</span><span>{{ (woSel.skills || []).join(' · ') || '—' }}</span>
+            <span>{{ $t('workOrder.pwVariants') }}</span><span>{{ $t('workOrder.pwVariantsN', [woSel.variants]) }}</span>
+          </div>
+          <blockquote class="wo-q">{{ woSel.report }}</blockquote>
+          <div class="vp-small vp-muted">{{ $t('workOrder.pwHow') }}</div>
+        </template>
+      </div>
+    </div>
+
+    <div v-show="step === 0 && !factory && !isWo" class="pw-pane pw-scene">
       <div class="left">
         <el-input v-model="kw" size="small" :placeholder="$t('publishWizard.searchScenarios')" clearable style="margin-bottom: 6px" />
         <div v-if="!scenes.length" class="vp-empty">{{ $t('publishWizard.theScenarioLibraryIsEmpty') }}</div>
@@ -71,20 +103,20 @@
           <span v-if="!classes.length" class="vp-small vp-muted" style="margin-left: 8px">{{ $t('publishWizard.noClassesYetCreateOne') }}</span>
         </el-form-item>
         <el-form-item :label="$t('publishWizard.assignmentName')"><el-input v-model="form.title" style="width: 360px" /></el-form-item>
-        <el-form-item :label="$t('publishWizard.startTime')">
+        <el-form-item v-if="!isWo" :label="$t('publishWizard.startTime')">
           <el-date-picker v-model="form.start_at" type="datetime" value-format="YYYY-MM-DD HH:mm" format="YYYY-MM-DD HH:mm" :placeholder="$t('publishWizard.startNow')" clearable />
           <span class="vp-small vp-muted" style="margin-left: 8px">{{ $t('publishWizard.studentsCannotSeeThisAssignment') }}</span>
         </el-form-item>
         <el-form-item :label="$t('common.deadline')">
           <el-date-picker v-model="form.due" type="datetime" value-format="YYYY-MM-DD HH:mm" format="YYYY-MM-DD HH:mm" :placeholder="$t('common.noTimeLimit')" clearable />
-          <el-checkbox v-model="form.allow_late" style="margin-left: 12px">{{ $t('publishWizard.allowSubmissionsAfterTheDeadline') }}</el-checkbox>
+          <el-checkbox v-if="!isWo" v-model="form.allow_late" style="margin-left: 12px">{{ $t('publishWizard.allowSubmissionsAfterTheDeadline') }}</el-checkbox>
         </el-form-item>
         <el-form-item :label="$t('publishWizard.submissionLimit')">
           <el-input-number v-model="form.max_subs" :min="0" :max="100" controls-position="right" style="width: 120px" />
           <span class="vp-small vp-muted" style="margin-left: 8px">{{ $t('publishWizard.n0Unlimited') }}</span>
         </el-form-item>
-        <el-form-item :label="$t('publishWizard.gradingRubric')"><el-checkbox v-model="form.show_details">{{ $t('publishWizard.studentsCanSeeTheResult', [factory ? $t('publishWizard.check') : $t('courseEditor.criterion')]) }}</el-checkbox></el-form-item>
-        <el-form-item :label="$t('common.correctAnswer')">
+        <el-form-item v-if="!isWo" :label="$t('publishWizard.gradingRubric')"><el-checkbox v-model="form.show_details">{{ $t('publishWizard.studentsCanSeeTheResult', [factory ? $t('publishWizard.check') : $t('courseEditor.criterion')]) }}</el-checkbox></el-form-item>
+        <el-form-item v-if="!isWo" :label="$t('common.correctAnswer')">
           <el-select v-model="form.reveal" style="width: 160px" data-k="pw-reveal">
             <el-option v-for="o in REVEAL_OPTS" :key="o.v" :value="o.v" :label="o.l" />
           </el-select>
@@ -131,7 +163,15 @@
       </div>
     </div>
 
-    <div v-show="step === 2 && !factory" class="pw-pane">
+    <div v-show="step === 2 && isWo" class="pw-pane" data-k="pw-wo-mode">
+      <el-radio-group v-model="form.wo_mode" class="wo-mode">
+        <el-radio value="practice" data-k="pw-wo-practice"><b>{{ $t('workOrder.practiceMode') }}</b><div class="vp-small vp-muted">{{ $t('workOrder.pwPracticeHint') }}</div></el-radio>
+        <el-radio value="exam" data-k="pw-wo-exam"><b>{{ $t('workOrder.examMode') }}</b><div class="vp-small vp-muted">{{ $t('workOrder.pwExamHint') }}</div></el-radio>
+      </el-radio-group>
+      <div class="vp-small vp-muted" style="margin-top: 10px">{{ $t('workOrder.pwNoHelp') }}</div>
+    </div>
+
+    <div v-show="step === 2 && !factory && !isWo" class="pw-pane">
       <el-form label-width="96px" size="small">
         <el-form-item :label="$t('common.hint')"><el-switch v-model="form.hints" :active-text="$t('publishWizard.showStudentsTheScenarioS')" />
           <span v-if="detail?.hints?.length" class="vp-small vp-muted" style="margin-left: 8px">{{ $t('publishWizard.total0PreviewInThe', [detail.hints.length]) }}</span></el-form-item>
@@ -156,14 +196,17 @@
 
     <div v-show="step === 3" class="pw-pane">
       <div class="vp-kv confirm">
-        <span>{{ $t('common.type') }}</span><span>{{ factory ? $t('publishWizard.submitAFactoryFactoryDesign') : $t('common.plcLab') }}</span>
-        <template v-if="!factory"><span>{{ $t('common.scenario') }}</span><span>{{ scene?.name }}</span></template>
+        <span>{{ $t('common.type') }}</span><span>{{ factory ? $t('publishWizard.submitAFactoryFactoryDesign') : isWo ? $t('workOrder.kind') : $t('common.plcLab') }}</span>
+        <template v-if="isWo"><span>{{ $t('workOrder.pwWorkOrder') }}</span><span>{{ woSel?.title }}</span>
+          <span>{{ $t('workOrder.pwMode') }}</span><span>{{ form.wo_mode === 'exam' ? $t('workOrder.examMode') : $t('workOrder.practiceMode') }}</span></template>
+        <template v-else-if="!factory"><span>{{ $t('common.scenario') }}</span><span>{{ scene?.name }}</span></template>
         <span>{{ $t('opsApp.class') }}</span><span>{{ classes.find((c) => c.id === form.class_id)?.name || '—' }}</span>
         <span>{{ $t('publishWizard.assignmentName') }}</span><span>{{ form.title }}</span>
         <span>{{ $t('common.time') }}</span><span>{{ form.start_at || $t('publishWizard.startNow') }} → {{ form.due || $t('common.noTimeLimit') }}{{ form.due ? (form.allow_late ? $t('publishWizard.lateSubmissionsAllowed') : $t('publishWizard.noLateSubmissions')) : '' }}</span>
         <span>{{ $t('publishWizard.submissions') }}</span><span>{{ form.max_subs || $t('common.unrestricted') }}{{ form.show_details ? '' : $t('publishWizard.totalScoreOnly') }}</span>
-        <span>{{ $t('common.correctAnswer') }}</span><span>{{ REVEAL_OPTS.find((o) => o.v === form.reveal)?.l }}</span>
-        <template v-if="factory">
+        <template v-if="!isWo"><span>{{ $t('common.correctAnswer') }}</span><span>{{ REVEAL_OPTS.find((o) => o.v === form.reveal)?.l }}</span></template>
+        <template v-if="isWo" />
+        <template v-else-if="factory">
           <span>{{ $t('common.automatedChecks') }}</span><span>{{ checkList.length ? checkList.map((c) => c.label).join($t('common.k344')) : $t('publishWizard.noneManualGradingOnly') }}</span>
         </template>
         <template v-else>
@@ -173,9 +216,9 @@
           <template v-if="hasSlot('task.requires')"><span>{{ $t('benches.device') }}</span><span data-k="pw-requires">{{ reqText(reqBody(req)) }}</span></template>
         </template>
       </div>
-      <div v-if="!factory && detail?.warnings?.length" class="warn vp-small" style="margin-top: 10px">{{ $t('publishWizard.thereAre0PrePublish', [detail.warnings.length]) }}</div>
+      <div v-if="!factory && !isWo && detail?.warnings?.length" class="warn vp-small" style="margin-top: 10px">{{ $t('publishWizard.thereAre0PrePublish', [detail.warnings.length]) }}</div>
       <div class="vp-small vp-muted" style="margin-top: 10px">{{ factory ? $t('publishWizard.afterPublishingStudentsWillSee')
-        : $t('publishWizard.afterPublishingStudentsWillSee2') }}</div>
+        : isWo ? $t('workOrder.pwAfter') : $t('publishWizard.afterPublishingStudentsWillSee2') }}</div>
     </div>
 
     <div class="vp-row sp pw-foot">
@@ -186,6 +229,7 @@
         <el-button v-else size="small" type="primary" :loading="saving" data-k="pw-publish" @click="publish">{{ $t('courseEditor.publish') }}</el-button>
       </span>
     </div>
+    <WoEditor v-model="woeOpen" :start="woeStart" @saved="onWoSaved" />
   </div>
 </template>
 
@@ -200,6 +244,7 @@ import { reqBody, reqModel, reqText, type ReqModel } from './requires';
 import AddonSlot from '../../addons/AddonSlot.vue';
 import { hasSlot } from '../../addons';
 import './panel.css';
+import WoEditor from './WoEditor.vue';
 
 const props = defineProps<{ classId?: number; kind?: string }>();
 const emit = defineEmits<{ (e: 'done', id: number): void; (e: 'cancel'): void }>();
@@ -213,12 +258,26 @@ const detail = ref<any>(null);
 const dtab = ref('md');
 const BRIEF = $t('publishWizard.requirementsBuildASmallFactory');
 const form = reactive<any>({ kind: props.kind || 'cell', scene: '', class_id: props.classId || null, title: '', due: null, start_at: null, descr: '', hints: true, tutor: true,
-  allow_late: true, max_subs: 0, show_details: true, reveal: 'submit', brief_md: BRIEF });
+  allow_late: true, max_subs: 0, show_details: true, reveal: 'submit', brief_md: BRIEF, wo: '', wo_mode: 'practice' });
 const chk = reactive<any>({ valid: true, blocksOn: false, blocks: [{ type: 'plc', min: 1 }], plcOn: false, plcMin: 1, goodOn: false, goodMin: 100, oeeOn: false, oeeBlock: '', oeeMin: 60, hours: 8 });
 const faultSel = ref<number[]>([]);
 const startSel = ref<number[]>([]);
 const req = reactive<ReqModel>(reqModel(null));          // 6.0 requires: {template, gate, pass}
 const factory = computed(() => form.kind === 'factory');
+const isWo = computed(() => form.kind === 'workorder');
+const wos = ref<any[]>([]);
+const woSel = computed(() => wos.value.find((w) => w.id === form.wo));
+function pickWo(w: any) { form.wo = w.id; form.title = w.title; }
+// 7.0 T7: work-order editor (new / edit my own / copy one from the library); after saving to the library, refresh the list and select it
+const woeOpen = ref(false);
+const woeStart = ref<any>(null);
+function openWoe(st: any) { woeStart.value = st; woeOpen.value = true; }
+async function onWoSaved(id: string) {
+  wos.value = (await get('/api/teach/workorders', true).catch(() => ({ workorders: [] }))).workorders || [];
+  const w = wos.value.find((x) => x.id === id);
+  if (w) pickWo(w);
+  else if (form.wo === id) form.wo = '';
+}
 const scene = computed(() => scenes.value.find((s) => s.id === form.scene));
 const sceneFaults = computed(() => scene.value?.faults || []);
 const shown = computed(() => scenes.value.filter((s) => !kw.value || (s.name + s.id + (s.desc || '')).includes(kw.value)));
@@ -238,7 +297,7 @@ const checkList = computed(() => {
   if (chk.oeeOn && chk.oeeBlock) out.push({ kind: 'oee', block: chk.oeeBlock, min: chk.oeeMin, label: $t('publishWizard.oeeOf01', [chk.oeeBlock, chk.oeeMin]) });
   return out;
 });
-const canNext = computed(() => (step.value === 0 ? (factory.value ? !!form.title.trim() && !!form.brief_md.trim() : !!form.scene)
+const canNext = computed(() => (step.value === 0 ? (factory.value ? !!form.title.trim() && !!form.brief_md.trim() : isWo.value ? !!form.wo : !!form.scene)
   : step.value === 1 ? !!form.class_id && !!form.title : step.value === 2 && factory.value ? !(chk.oeeOn && !chk.oeeBlock)
     : step.value === 2 ? !(req.on && !req.template) : true));
 
@@ -255,7 +314,10 @@ async function publish() {
   saving.value = true;
   try {
     let r: any;
-    if (factory.value) {
+    if (isWo.value) {
+      r = await post('/api/teach/workorders/publish', { class_id: form.class_id, wo: form.wo, mode: form.wo_mode, title: form.title, due: form.due,
+        descr: form.descr, max_subs: form.max_subs || null });
+    } else if (factory.value) {
       const { kind, class_id, title, due, start_at, descr, allow_late, max_subs, show_details, reveal, brief_md } = form;
       r = await post('/api/teach/assignments', { kind, class_id, title, due, start_at, descr, allow_late, show_details, reveal, brief_md, max_subs: max_subs || null,
         checks: checkList.value.map(({ label: _l, ...c }) => c), hours: chk.hours });
@@ -279,6 +341,7 @@ onMounted(async () => {
   if (form.kind === 'factory' && !form.title) form.title = $t('publishWizard.factoryDesignAssignment');
   scenes.value = await get('/api/teach/scenes');
   types.value = (await get('/api/teach/factory/types', true).catch(() => ({ types: [] }))).types || [];
+  wos.value = (await get('/api/teach/workorders', true).catch(() => ({ workorders: [] }))).workorders || [];
   await loadClasses();
 });
 </script>
@@ -292,9 +355,13 @@ onMounted(async () => {
 .pw-scene .left.wide { width: 52%; }
 .pw-scene .right { flex: 1; min-width: 0; overflow: auto; border-left: 1px solid var(--el-border-color-lighter); padding-left: 12px; }
 .scene-list { overflow: auto; }
+.pw-wo-tools { gap: 6px; margin-bottom: 8px; }
+.pw-wo-tag { margin-left: 4px; }
 .warn { background: var(--el-color-warning-light-9); border: 1px solid var(--el-color-warning-light-5); border-radius: 5px; padding: 6px 10px; margin-bottom: 6px; }
 .pw-foot { border-top: 1px solid var(--el-border-color-lighter); padding-top: 10px; margin-top: 10px; }
 .confirm { font-size: 13px; gap: 8px 16px; }
 .chk { margin-bottom: 10px; }
 .chk-sub { margin: 6px 0 0 24px; }
+.wo-q { margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--el-color-warning); background: var(--el-color-warning-light-9); border-radius: 4px; }
+.wo-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } .wo-mode :deep(.el-radio) { height: auto; align-items: flex-start; }
 </style>

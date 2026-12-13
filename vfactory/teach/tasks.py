@@ -343,10 +343,61 @@ class FactoryTask:
         return None
 
 
+class WorkOrderTask(CellTask):
+    """7.0 排故工单：场景 + 厂里已经在跑的 PLC 程序（参考程序），学员不写程序而是排故（见 workorder.py）。"""
+    kind = 'workorder'
+
+    def __init__(self, a):
+        from . import workorder
+        sp = a.get('spec') if isinstance(a.get('spec'), dict) else {}
+        self.wo = workorder.get(sp.get('wo'))
+        if not self.wo:
+            raise HTTPException(404, _tr('没有这张工单：{v}', v=sp.get('wo')))
+        s = scenes.load_scene(self.wo.get('scene'))
+        if not s:
+            raise HTTPException(404, _tr('场景库里没有 {scene}', scene=self.wo.get('scene')))
+        super().__init__(s)
+        self.mode = sp.get('mode') or 'practice'
+        self.name = self.wo.get('title') or self.name
+
+    def plant_cfg(self, title=''):
+        from ..control import scenes as cs
+        cfg = cs.scene_plant(self.scene, title, with_reference=True)
+        cfg.setdefault('plant', {})['warmup_h'] = 0
+        cfg['plant'].pop('modbus_port', None)
+        return cfg
+
+    def public(self, hints=True):
+        from . import workorder
+        r = self.wo.get('report') or {}
+        md = (_tr('## 报修单：{t}', t=self.wo.get('title')) + '\n\n' + (_tr('**报修人**：{v}', v=r.get('from')) + '  ' if r.get('from') else '')
+              + (_tr('**时间**：{v}', v=r.get('time')) + '\n\n' if r.get('time') else '\n\n') + f"> {r.get('text', '')}\n\n"
+              + _tr('按现场规程处理：接单 → 排查 → 判断故障点和原因 → 断电、挂牌、验电 → 处理 → 摘牌送电 → 试车 → 写维修记录 → 交单。'
+                    '限时 {m} 分钟。', m=self.wo.get('minutes', 30)))
+        return {'id': self.wo['id'], 'name': self.name, 'kind': 'workorder', 'kind_cn': _tr('排故工单'), 'brief_md': md, 'task_md': md,
+                'io': scenes.io_of(self.scene), 'hints': [], 'level': self.wo.get('level'), 'mode': self.mode,
+                'rules': [{'key': k, 'label': lab, 'weight': wt} for k, lab, wt in (
+                    ('diagnose', _tr('故障判断'), workorder.RUBRIC['diagnose']), ('fix', _tr('处理方法'), workorder.RUBRIC['fix']),
+                    ('safety', _tr('安全规范'), workorder.RUBRIC['safety']), ('test', _tr('试车验证'), workorder.RUBRIC['test']),
+                    ('record', _tr('维修记录'), workorder.RUBRIC['record']), ('time', _tr('用时'), workorder.RUBRIC['time']))],
+                'wo': workorder.summary(self.wo), 'plc': self.plc_id()}
+
+    def faults(self):
+        return []
+
+    def score_call(self, artifact, answers=None):
+        raise HTTPException(400, _tr('排故工单在工单面板里交单'))
+
+    def reference(self):
+        return None
+
+
 def task_of(a):
     """作业 → 任务对象；找不到场景/课时 404。"""
     if a.get('kind') == 'factory':
         return FactoryTask(a)
+    if a.get('kind') == 'workorder':
+        return WorkOrderTask(a)
     if a.get('course') and a.get('lesson'):
         c, l = courses.get_lesson(a['course'], a['lesson'])
         if not l:

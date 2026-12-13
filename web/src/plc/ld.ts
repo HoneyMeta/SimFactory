@@ -1,13 +1,69 @@
 // Ladder diagram: series/parallel tree editing + layout (compute positions and power flow for each element and wire segment).
 // Tree: rung elements = series list; element {id, t, var…}; parallel {par: [branch list, …]}.
 import { $t } from '../i18n';
+import { reactive } from 'vue';
 import { FB_TYPES } from './plcApi';
 
 export const CONTACTS = ['NO', 'NC', 'P', 'N'];
-export const COILS = ['COIL', 'NCOIL', 'SET', 'RESET'];
-export const BOXES = ['FB', 'CMP', 'MATH', 'MOVE'];
+/** 7.0 program control in the coil position: jump to a labelled rung, jump if not, return from the block. */
+export const JUMPS = ['JMP', 'JMPN', 'RET'];
+export const COILS = ['COIL', 'NCOIL', 'SET', 'RESET', ...JUMPS];
+/** 7.0 boxes (K contract §1): call a block of the project, SR / RS flip-flops, conversion, scaling, any function. */
+export const BOXES7 = ['CALL', 'SR', 'RS', 'CONV', 'NORM_X', 'SCALE_X', 'FUNC'];
+export const BOXES = ['FB', 'CMP', 'MATH', 'MOVE', ...BOXES7];
 export const T_CN: Record<string, string> = { NO: $t('ladderEditor.noContact'), NC: $t('ladderEditor.ncContact'), P: $t('ladderEditor.risingEdgeContact'), N: $t('ladderEditor.fallingEdgeContact'), COIL: $t('ladderEditor.coil'), NCOIL: $t('ladderEditor.negatedCoil'), SET: $t('common.setCoil'),
-  RESET: $t('common.resetCoil'), FB: $t('ld.functionBlock'), CMP: $t('ladderEditor.compare'), MATH: $t('ladderEditor.arithmetic'), MOVE: $t('ladderEditor.move') };
+  RESET: $t('common.resetCoil'), FB: $t('ld.functionBlock'), CMP: $t('ladderEditor.compare'), MATH: $t('ladderEditor.arithmetic'), MOVE: $t('ladderEditor.move'),
+  CALL: $t('ld.blockCall'), SR: $t('ld.srFlipFlop'), RS: $t('ld.rsFlipFlop'), CONV: $t('ld.convert'), NORM_X: $t('ld.normalize'), SCALE_X: $t('ld.scale'),
+  FUNC: $t('ld.function'), JMP: $t('ld.jump'), JMPN: $t('ld.jumpIfNot'), RET: $t('ld.returnFromBlock') };
+
+/** FUNC box: function → input pins (the output pin is OUT); cat = instruction tree group. */
+export const FUNC_DEFS: Record<string, { in: string[]; cat: string }> = {
+  LIMIT: { in: ['MN', 'IN', 'MX'], cat: 'math' }, MIN: { in: ['IN1', 'IN2'], cat: 'math' }, MAX: { in: ['IN1', 'IN2'], cat: 'math' },
+  ABS: { in: ['IN'], cat: 'math' }, SQRT: { in: ['IN'], cat: 'math' },
+  ROUND: { in: ['IN'], cat: 'conv' }, TRUNC: { in: ['IN'], cat: 'conv' }, CEIL: { in: ['IN'], cat: 'conv' }, FLOOR: { in: ['IN'], cat: 'conv' },
+  SEL: { in: ['G', 'IN0', 'IN1'], cat: 'move' }, MUX: { in: ['K', 'IN0', 'IN1'], cat: 'move' }, SWAP: { in: ['IN'], cat: 'move' },
+  MOVE_BLK: { in: ['IN', 'COUNT'], cat: 'move' }, FILL_BLK: { in: ['IN', 'COUNT'], cat: 'move' },
+  SHL: { in: ['IN', 'N'], cat: 'word' }, SHR: { in: ['IN', 'N'], cat: 'word' }, ROL: { in: ['IN', 'N'], cat: 'word' }, ROR: { in: ['IN', 'N'], cat: 'word' },
+};
+/** CONV box: data types offered for "from" and "to". */
+export const CONV_TYPES = ['Bool', 'Byte', 'Word', 'DWord', 'SInt', 'Int', 'DInt', 'USInt', 'UInt', 'UDInt', 'Real', 'LReal', 'Time'];
+/** Interfaces of the open project's blocks, for CALL boxes (filled by the project session): name → pins. */
+export const blockIfaces = reactive(new Map<string, { kind: string; ins: string[]; outs: string[]; inouts: string[]; ret?: string }>());
+
+/** 7.0 boxes: operand of a pin (dir 'in' | 'out'). */
+export function pinGet(el: any, pin: string, dir: 'in' | 'out'): string {
+  switch (el.t) {
+    case 'CALL': return (dir === 'in' ? (el.in?.[pin] ?? el.inout?.[pin]) : el.out?.[pin]) || '';
+    case 'SR': case 'RS': return dir === 'in' ? el.in?.[pin] || '' : '';
+    case 'NORM_X': case 'SCALE_X': return (dir === 'in' ? el[pin.toLowerCase()] : el.out) || '';
+    case 'FUNC': return (dir === 'in' ? el.in?.[pin] : el.out) || '';
+    case 'CONV': return (dir === 'in' ? el.in : el.out) || '';
+  }
+  return '';
+}
+export function pinSet(el: any, pin: string, dir: 'in' | 'out', v: string) {
+  const put = (key: string) => { el[key] ||= {}; if (v) el[key][pin] = v; else delete el[key][pin]; };
+  switch (el.t) {
+    case 'CALL': put(dir === 'out' ? 'out' : blockIfaces.get(el.block)?.inouts.includes(pin) ? 'inout' : 'in'); return;
+    case 'SR': case 'RS': if (dir === 'in') put('in'); return;
+    case 'FUNC': if (dir === 'in') put('in'); else el.out = v; return;
+    case 'NORM_X': case 'SCALE_X': if (dir === 'in') el[pin.toLowerCase()] = v; else el.out = v; return;
+    case 'CONV': if (dir === 'in') el.in = v; else el.out = v; return;
+  }
+}
+export function boxTitle7(el: any) {
+  if (el.t === 'CALL') return el.block || '<??>';
+  if (el.t === 'CONV') return `CONV ${el.from || '?'}→${el.to || '?'}`;
+  if (el.t === 'FUNC') return el.fn || 'FUNC';
+  return el.t;
+}
+/** Text above a box: the instance (FB, FB call) or the state bit (SR / RS); null = nothing to show. */
+export function aboveOf(el: any): { key: 'inst' | 'var'; text: string } | null {
+  if (el.t === 'FB') return { key: 'inst', text: el.inst || '' };
+  if (el.t === 'CALL' && blockIfaces.get(el.block)?.kind === 'FB') return { key: 'inst', text: el.inst || '' };
+  if (el.t === 'SR' || el.t === 'RS') return { key: 'var', text: el.var || '' };
+  return null;
+}
 export const CMP_OPS = ['>', '>=', '=', '<>', '<', '<='];
 export const MATH_OPS: Record<string, string> = { ADD: '+', SUB: '-', MUL: '×', DIV: '÷', MOD: 'MOD' };
 
@@ -79,6 +135,14 @@ export function removeIds(rungs: any[], ids: string[]) {
 export function makeEl(t: string, extra: any = {}) {
   const e: any = { id: newId(), t };
   if (CONTACTS.includes(t) || COILS.includes(t)) e.var = '';
+  if (JUMPS.includes(t)) { delete e.var; if (t !== 'RET') e.label = ''; }
+  if (t === 'CALL') Object.assign(e, { block: '', inst: '', in: {}, out: {}, inout: {} });
+  if (t === 'SR') Object.assign(e, { var: '', in: {} });
+  if (t === 'RS') Object.assign(e, { var: '', in: {} });
+  if (t === 'CONV') Object.assign(e, { in: '', out: '', from: 'Int', to: 'Real' });
+  if (t === 'NORM_X') Object.assign(e, { min: '0', value: '', max: '27648', out: '' });
+  if (t === 'SCALE_X') Object.assign(e, { min: '0.0', value: '', max: '100.0', out: '' });
+  if (t === 'FUNC') Object.assign(e, { fn: 'LIMIT', in: {}, out: '' });
   if (t === 'FB') Object.assign(e, { fb: 'TON', inst: '', in: {}, out: {} });
   if (t === 'CMP') Object.assign(e, { op: '>=', a: '', b: '' });
   if (t === 'MATH') Object.assign(e, { op: 'ADD', a: '', b: '', out: '' });
@@ -157,6 +221,14 @@ export function boxPins(el: any): { ins: string[]; outs: string[] } {
   if (el.t === 'FB') { const d = FB_TYPES[el.fb] || FB_TYPES.TON; return { ins: d.in, outs: d.out }; }
   if (el.t === 'CMP') return { ins: ['EN', 'IN1', 'IN2'], outs: ['OUT'] };
   if (el.t === 'MATH') return { ins: ['EN', 'IN1', 'IN2'], outs: ['ENO', 'OUT'] };
+  if (el.t === 'CALL') {
+    const d = blockIfaces.get(el.block);
+    return { ins: ['EN', ...(d?.ins || []), ...(d?.inouts || [])], outs: ['ENO', ...(d?.outs || []), ...(d?.ret && d.ret !== 'Void' ? ['RET_VAL'] : [])] };
+  }
+  if (el.t === 'SR') return { ins: ['S', 'R1'], outs: ['Q'] };
+  if (el.t === 'RS') return { ins: ['R', 'S1'], outs: ['Q'] };
+  if (el.t === 'NORM_X' || el.t === 'SCALE_X') return { ins: ['EN', 'MIN', 'VALUE', 'MAX'], outs: ['ENO', 'OUT'] };
+  if (el.t === 'FUNC') return { ins: ['EN', ...(FUNC_DEFS[el.fn]?.in || ['IN'])], outs: ['ENO', 'OUT'] };
   return { ins: ['EN', 'IN'], outs: ['ENO', 'OUT'] };
 }
 

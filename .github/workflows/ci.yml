@@ -60,9 +60,22 @@ jobs:
           python tests/plc_check.py
           python tests/plc_station_check.py
           python tests/plc_diag_internal_check.py
+          python tests/scl_io_check.py
+          python tests/siemens_instr_check.py
+          python tests/plc_gold_check.py   # soft PLC vs data recorded on PLCSIM Advanced (tests/gold/plcsim)
+          python tests/tia_roundtrip_check.py   # SCL that the Siemens programming software re-exported (recorded 2026-12) imports and behaves the same
+          python tests/project_check.py   # multi-block projects (OB/FB/FC/DB/UDT, call frames, 6.0 compatibility)
+          python tests/lint_check.py   # rule check: a positive and a negative case per rule, no findings in the shipped programs
+          python tests/sfc_check.py   # sequential function chart to ladder
+          python tests/plc_golden.py check   # golden scan traces of the scenes' reference programs (kernel guard)
 
       - name: Control layer (components, scenes, reference solutions)
         run: python tests/control_check.py
+
+      - name: Electrical circuits (solver, devices, faults, multimeter, wiring tasks)
+        run: |
+          python tests/circuit_check.py
+          python tests/wiring_task_check.py
 
       - name: Analysis (statistics, experiments, optimisation, energy, data tables, sub-models, DXF, fork)
         run: python tests/analysis_check.py --quick
@@ -168,6 +181,7 @@ jobs:
           python tests/check_protocols.py
           python tests/protocol_check2.py
           python tests/protocol_check3.py
+          python tests/plc_plcsim_e2e.py   # PLCSIM Advanced connector without a simulator (tag table, connection test, export)
 
       - name: Simulation API, workbench (run control, reset and clock, breakpoints, replay, assistant), editor
         if: matrix.group == 'workbench'
@@ -182,6 +196,13 @@ jobs:
         run: |
           python tests/teach_check.py
           python tests/teach_audit_check.py
+          python tests/wo_check.py
+          python tests/wo_author_check.py
+          python tests/circuit_api_check.py
+          python tests/teach_board_check.py
+          python tests/teach_ctl_check.py
+          python tests/teach_rubric_check.py
+          python tests/course_pick_check.py
           python tests/course_check.py
           python tests/courses_check.py
           python tests/coach_overlay_check.py

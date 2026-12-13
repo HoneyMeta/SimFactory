@@ -35,7 +35,8 @@ OPS = {'>=': lambda a, b: a >= b - 1e-9, '>': lambda a, b: a > b, '<=': lambda a
 OP_CN = {'>=': '≥', '>': '>', '<=': '≤', '<': '<', '==': '=', '!=': '≠'}
 KEY_CN = {'sort_accuracy': '分拣正确率', 'collisions': '碰撞次数', 'jams': '卡件次数', 'throughput_per_min': '每分钟产出', 'removed': '完成件数',
           'dropped': '掉件数', 'part_contacts': '零件追尾次数', 'hard_drops': '高处摔落次数', 'interlock_violations': '互锁错误次数',
-          'hard_reversals': '高速直接反转次数', 'sorted_wrong': '分拣错误件数', 'sorted_ok': '分拣正确件数'}
+          'hard_reversals': '高速直接反转次数', 'sorted_wrong': '分拣错误件数', 'sorted_ok': '分拣正确件数',
+          'spilled': '洒料量（瓶）', 'labels_wasted': '废标签张数'}
 
 
 def _program_of(program):
@@ -91,8 +92,12 @@ def eval_cond(c, sim, ins, stats_fn):
         if v is None:
             return False
         return OPS.get(c.get('op', '>='), OPS['>='])(v, c.get('value', 0))
-    if 'out' in c or 'in' in c:
-        v = sim.outputs.get(c['out']) if 'out' in c else ins.get(c['in'])
+    if 'out' in c or 'in' in c or 'circ' in c:
+        if 'circ' in c:                                 # 电气控制电路里的量：{"circ": "KM1", "eq": true} / {"circ": "M1.rpm", "op": ">", "value": 1000}
+            f = getattr(sim, 'circuit_get', None)
+            v = f(c['circ'], c.get('comp')) if f else None
+        else:
+            v = sim.outputs.get(c['out']) if 'out' in c else ins.get(c['in'])
         if 'eq_stat' in c:
             tgt = _get(stats_fn(), c['eq_stat'])
             return tgt is not None and v == tgt

@@ -1,0 +1,16 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;
+      STEP : Int;   // 0 等料 1 放行 2 进台 3 对中 4 转向 5 出料 6 回位
+      GREEN : Bool;   // 台上零件是绿色
+   END_VAR
+
+
+BEGIN
+   STEP := 0;
+
+END_DATA_BLOCK
+

@@ -1,0 +1,62 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案（梯形图）'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+   VAR_TEMP 
+      vfP1 : Bool;
+   END_VAR
+
+
+BEGIN
+	
+	    // 程序段 1
+	    // 启停自锁：启动并联自锁触点，串常闭停止和急停
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	
+	    // 程序段 2
+	    // 运行指示灯
+	    "LAMP_RUN" := "Main_Data".RUN;
+	
+	    // 程序段 3
+	    // 输送带
+	    "C1_FWD" := "Main_Data".RUN;
+	
+	    // 程序段 4
+	    // 视觉识别到绿色：置位"绿色"标志
+	    IF "V1_DETECT" AND "V1_CODE" = 2 THEN
+	        "Main_Data".IS_GREEN := TRUE;
+	    END_IF;
+	
+	    // 程序段 5
+	    // 视觉识别到其他颜色：复位标志
+	    IF "V1_DETECT" AND "V1_CODE" <> 2 THEN
+	        "Main_Data".IS_GREEN := FALSE;
+	    END_IF;
+	
+	    // 程序段 6
+	    // S1 上升沿 + 绿色：推杆动作
+	    #vfP1 := "S1" AND NOT "Main_Data".vfEdge1;
+	    "Main_Data".vfEdge1 := "S1";
+	    IF #vfP1 AND "Main_Data".IS_GREEN AND "Main_Data".RUN THEN
+	        "Main_Data".PUSH := TRUE;
+	    END_IF;
+	
+	    // 程序段 7
+	    // 推杆动作后清掉颜色标志
+	    IF "Main_Data".PUSH THEN
+	        "Main_Data".IS_GREEN := FALSE;
+	    END_IF;
+	
+	    // 程序段 8
+	    // 伸出到位或停机：推杆缩回
+	    IF "P1_FRONT" OR NOT "Main_Data".RUN THEN
+	        "Main_Data".PUSH := FALSE;
+	    END_IF;
+	
+	    // 程序段 9
+	    // 推杆电磁阀
+	    "P1_EXTEND" := "Main_Data".PUSH;
+	
+END_ORGANIZATION_BLOCK
+

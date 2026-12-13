@@ -1,11 +1,22 @@
 <template>
   <div class="plc-root pw">
+    <!-- 7.0 project view: blocks / DBs / data types / device in a project tree (the classic view below edits OB1 only) -->
+    <ProjectWorkbench v-if="projView && bid" :key="'pj' + bid" :pid="pid" :bid="bid" :ro="ro" @classic="toClassic">
+      <template #lead>
+        <el-select v-model="bid" size="small" class="cellsel" data-tour="plc-select" :teleported="true" placeholder="PLC">
+          <el-option v-for="o in options" :key="o.id" :value="o.id" :label="o.label" />
+        </el-select>
+      </template>
+      <template #tail><GuideButton area="plc" size="sm" /></template>
+    </ProjectWorkbench>
+    <template v-else>
     <!-- Toolbar -->
     <div class="pw-bar" data-tour="plc-bar">
       <el-select v-model="bid" size="small" class="cellsel" data-tour="plc-select" :teleported="true" placeholder="PLC">
         <el-option v-for="o in options" :key="o.id" :value="o.id" :label="o.label" />
       </el-select>
       <span v-if="sess" class="plc-chip lang" :title="sess.lang === 'LD' ? $t('plcSide.ladderDiagram') : $t('plcWorkbench.structuredText')">{{ sess.lang === 'LD' ? $t('plcWorkbench.ldLadderDiagram') : $t('plcWorkbench.stStructuredText') }}</span>
+      <button v-if="sess" class="plc-btn" data-act="project-view" :title="$t('plcProject.projectViewTip')" @click="toProject">{{ $t('plcProject.projectView') }}</button>
       <i class="plc-sep" />
       <template v-if="sess">
         <button class="plc-btn" :title="$t('plcWorkbench.saveTheProjectCtrlS')" :disabled="!!SS.busy || ro" @click="sess.save()"><el-icon><DocumentChecked /></el-icon>{{ $t('common.save') }}<b v-if="sess.dirty" class="dot" /></button>
@@ -127,6 +138,7 @@
       </div>
     </div>
     <div v-else class="pad muted">{{ $t('plcWorkbench.loadingPlcProgram') }}</div>
+    </template>
     <input ref="fileIn" type="file" accept=".xml" style="display: none" @change="doImport" />
   </div>
 </template>
@@ -154,6 +166,8 @@ import { C } from './plcApi';
 import { reactive } from 'vue';
 import RunLog from '../panels/teach/RunLog.vue';
 import { useCoach } from '../panels/teach/coach';
+import ProjectWorkbench from './project/ProjectWorkbench.vue';
+import { useProject } from './project';
 
 const props = defineProps<{ pid: string; bid?: string; tab?: string }>();
 const { bid, options, noCells, running, cells } = useCells(() => props.pid, () => props.bid);
@@ -200,7 +214,10 @@ const overrun = computed(() => {
       (heavy ? $t('plcWorkbench.theProgramMayContainLengthy') : $t('plcWorkbench.anOccasionalOverrunUsuallyMeans')) };
 });
 // ---- Preserve changes before leaving (S41): autosave the project on window close/page navigation (no download to PLC); prompt on refresh/browser close
-function beforeUnload(e: BeforeUnloadEvent) { if (sessRef.value?.dirty && !ro.value) { e.preventDefault(); e.returnValue = ''; } }
+function beforeUnload(e: BeforeUnloadEvent) {
+  const dirty = projView.value && bid.value ? useProject(props.pid, bid.value).dirty : !!sessRef.value?.dirty;
+  if (dirty && !ro.value) { e.preventDefault(); e.returnValue = ''; }
+}
 window.addEventListener('beforeunload', beforeUnload);
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeUnload);
@@ -215,15 +232,37 @@ const stRef = ref<any>();
 const fileIn = ref<HTMLInputElement>();
 let release: (() => void) | null = null;
 
+/** 7.0: a PLC whose project is no longer 6.0-shaped (more blocks, DBs, device) opens in the project view. */
+const projView = ref(false);
 watch(bid, async (b) => {
   release?.(); release = null;
   if (!b) return;
   const s = useSession(props.pid, b);
   sessRef.value = s;
-  release = s.use();
   try { await s.load(); } catch { /* Already notified */ }
+  if (b !== bid.value) return;
+  projView.value = (s.s as any).legacy === false;
+  syncPoll();
 }, { immediate: true });
+/** Only the visible view polls the PLC. */
+function syncPoll() {
+  const s = sessRef.value;
+  if (projView.value || !s) { release?.(); release = null; } else if (!release) release = s.use();
+}
+watch(projView, syncPoll);
 onBeforeUnmount(() => release?.());
+async function toProject() {
+  const s = sessRef.value; if (!s || !bid.value) return;
+  if (s.dirty && !ro.value) { try { await s.save(true); } catch { return; } }
+  try { await useProject(props.pid, bid.value).load(true); } catch { return; }
+  projView.value = true;
+}
+async function toClassic() {
+  const P = useProject(props.pid, bid.value);
+  if (P.dirty && !ro.value) { try { await P.save(true); } catch { return; } }
+  projView.value = false;
+  try { await sessRef.value?.load(true); sessRef.value?.clearCompile(); } catch { /* Already notified */ }
+}
 
 const Sx = computed(() => sessRef.value?.s as any);
 // Use S in the template (switches with the session)

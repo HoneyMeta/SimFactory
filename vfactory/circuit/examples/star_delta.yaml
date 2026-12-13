@@ -1,0 +1,146 @@
+# 三相异步电动机星形—三角形降压起动（时间继电器自动切换）。电动机六个出线端 U1 V1 W1 U2 V2 W2。
+format: vf-circuit
+version: 1
+id: star_delta
+kind: example
+level: 3
+name: 电动机星形—三角形降压起动
+desc: 按 SB2，KM 与 KMY 吸合，电动机接成星形降压起动；KT 延时到后 KMY 释放、KMΔ 吸合，电动机接成三角形运行。KMY 与 KMΔ 互锁。
+sheets:
+  - {id: main, name: 主电路, size: [32, 52], zones: 3, zone_labels: [主电路 KM, 三角形 KMΔ, 星形 KMY]}
+  - {id: ctrl, name: 控制电路, size: [50, 44], zones: 5, zone_labels: [控制电源, 起动 KM, 时间继电器, 星形 KMY, 三角形 KMΔ]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 40}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM
+    type: contactor
+    label: 主接触器
+    params: {vn: 380, contacts: ['13-14:NO']}
+    draw:
+      - {part: main, sheet: main, at: [4, 19]}
+      - {part: coil, sheet: ctrl, at: [10, 35]}
+      - {part: '13-14', sheet: ctrl, at: [15, 15]}
+  - id: KMY
+    type: contactor
+    label: 星形接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [24, 34]}
+      - {part: coil, sheet: ctrl, at: [30, 35]}
+      - {part: '21-22', sheet: ctrl, at: [40, 29]}
+  - id: KMD
+    type: contactor
+    label: 三角形接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC', '31-32:NC']}
+    draw:
+      - {part: main, sheet: main, at: [14, 34]}
+      - {part: coil, sheet: ctrl, at: [40, 35]}
+      - {part: '13-14', sheet: ctrl, at: [45, 23]}
+      - {part: '21-22', sheet: ctrl, at: [30, 29]}
+      - {part: '31-32', sheet: ctrl, at: [20, 23]}
+  - id: KT
+    type: timer
+    label: 时间继电器（通电延时）
+    params: {vn: 380, mode: 'on', delay: 5, contacts: ['15-16:TNC', '17-18:TNO']}
+    draw:
+      - {part: coil, sheet: ctrl, at: [20, 35]}
+      - {part: '15-16', sheet: ctrl, at: [30, 23]}
+      - {part: '17-18', sheet: ctrl, at: [40, 23]}
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 15}
+    draw:
+      - {part: heater, sheet: main, at: [4, 26]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 电动机 7.5kW（Δ 运行）, params: {conn: YD, kw: 7.5, rpm: 1450}, draw: [{part: main, sheet: main, at: [6, 36]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [12, 9]}]}
+  - {id: SB2, type: button, label: 起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [10, 15]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM:1', no: U12}
+  - {from: 'FU1:4', to: 'KM:3', no: V12}
+  - {from: 'FU1:6', to: 'KM:5', no: W12}
+  - {from: 'KM:2', to: 'FR1:1', no: U13}
+  - {from: 'KM:4', to: 'FR1:3', no: V13}
+  - {from: 'KM:6', to: 'FR1:5', no: W13}
+  - {from: 'FR1:2', to: 'M1:U1', no: U1}
+  - {from: 'FR1:4', to: 'M1:V1', no: V1}
+  - {from: 'FR1:6', to: 'M1:W1', no: W1}
+  - {from: 'FR1:2', to: 'KMD:1', no: U1, via: [[4, 31], [14, 31]]}
+  - {from: 'FR1:4', to: 'KMD:3', no: V1, via: [[6, 32], [16, 32]]}
+  - {from: 'FR1:6', to: 'KMD:5', no: W1, via: [[8, 33], [18, 33]]}
+  - {from: 'KMD:2', to: 'M1:W2', no: W2, via: [[14, 44], [8, 44]]}
+  - {from: 'KMD:4', to: 'M1:U2', no: U2, via: [[16, 46], [4, 46]]}
+  - {from: 'KMD:6', to: 'M1:V2', no: V2, via: [[18, 45], [6, 45]]}
+  - {from: 'M1:U2', to: 'KMY:1', no: U2, via: [[4, 47], [24, 47]]}
+  - {from: 'M1:V2', to: 'KMY:3', no: V2, via: [[6, 48], [26, 48]]}
+  - {from: 'M1:W2', to: 'KMY:5', no: W2, via: [[8, 49], [28, 49]]}
+  - {from: 'KMY:2', to: 'KMY:4', no: Y}
+  - {from: 'KMY:4', to: 'KMY:6', no: Y}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:11', no: '2'}
+  - {from: 'SB1:12', to: 'SB2:13', no: '3', via: [[12, 14], [10, 14]]}
+  - {from: 'SB1:12', to: 'KM:13', no: '3', via: [[12, 14], [15, 14]]}
+  - {id: C4, from: 'SB2:14', to: 'KM:A1', no: '4'}
+  - {from: 'KM:14', to: 'KM:A1', no: '4', via: [[15, 20], [10, 20]]}
+  - {from: 'SB2:14', to: 'KMD:31', no: '4', via: [[10, 21], [20, 21]]}
+  - {from: 'SB2:14', to: 'KT:15', no: '4', via: [[10, 21], [30, 21]]}
+  - {from: 'SB2:14', to: 'KT:17', no: '4', via: [[10, 21], [40, 21]]}
+  - {from: 'SB2:14', to: 'KMD:13', no: '4', via: [[10, 21], [45, 21]]}
+  - {from: 'KMD:32', to: 'KT:A1', no: '5'}
+  - {from: 'KT:16', to: 'KMD:21', no: '6'}
+  - {from: 'KMD:22', to: 'KMY:A1', no: '7'}
+  - {from: 'KT:18', to: 'KMY:21', no: '8'}
+  - {from: 'KMD:14', to: 'KMY:21', no: '8', via: [[45, 28], [40, 28]]}
+  - {from: 'KMY:22', to: 'KMD:A1', no: '9'}
+  - {from: 'KM:A2', to: 'FU2:4', no: '0', via: [[10, 41], [8, 41], [8, 5]]}
+  - {from: 'KT:A2', to: 'FU2:4', no: '0', via: [[20, 41], [8, 41], [8, 5]]}
+  - {from: 'KMY:A2', to: 'FU2:4', no: '0', via: [[30, 41], [8, 41], [8, 5]]}
+  - {from: 'KMD:A2', to: 'FU2:4', no: '0', via: [[40, 41], [8, 41], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 接法, src: M1.mode}
+  - {label: 电动机电流, src: M1.i, unit: A}
+panel:
+  size: [16, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB1, at: [9, 1]}
+    - {dev: FR1, at: [12, 1]}
+fault_points:
+  - {no: 1, kind: coil_open, target: KT, symptom: 电动机星形起动后一直不切换到三角形。}
+  - {no: 2, kind: contact_no_close, target: 'KMD:13-14', symptom: 切换到三角形后 KMΔ 吸合一下就释放，电动机停转。}
+  - {no: 3, kind: contact_no_close, target: 'KMY:21-22', symptom: 星形起动正常，延时到后 KMY 释放，KMΔ 不吸合，电动机停转。}
+  - {no: 4, kind: open_wire, target: C4, symptom: 按起动按钮 KM 不吸合，但 KT、KMY 吸合。}
+tests:
+  - name: 星形起动、延时切换三角形
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM: true, KMY: true, KT: true, KMD: false}}
+      - {wait: 3}
+      - {expect: {M1.mode: 'Y', M1.running: true}}
+      - {wait: 2.5}
+      - {expect: {KM: true, KMY: false, KMD: true, KT: false, FU1: false}}
+      - {wait: 1}
+      - {expect: {M1.mode: D, M1.running: true, M1.dir: 1}}
+  - name: 停止
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 7}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM: false, KMY: false, KMD: false, KT: false}}

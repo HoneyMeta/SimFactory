@@ -434,9 +434,11 @@ class Cell(Block):
         exit_busy = any(getattr(c, 'busy', False) for c in sim.comps.values())
         plc_st = self.plc_state()
         has_entry = any(c.type == 'cell_entry' for c in sim.comps.values())
+        # a relay-contactor circuit without PLC terminals (no cell I/O) works without a PLC: no "no PLC" alarm for it
+        needs_plc = bool(sim.io) or not any(c.type == 'circuit' for c in sim.comps.values())
         if estop:
             self.state, self.alarm = 'Stopped', _tr('急停已按下')
-        elif plc_st not in ('RUN', 'NONE') or (plc_st == 'NONE' and self.mode() == 'internal' and self.controller is None):
+        elif needs_plc and (plc_st not in ('RUN', 'NONE') or (plc_st == 'NONE' and self.mode() == 'internal' and self.controller is None)):
             self.state = 'Idle'
             if plc_st == 'STOP' and not self.plc_error and not self.plc_has_program():
                 # 控制它的 PLC 还没有程序：实训课刚开始的正常状态，不算报警，给一句"下一步做什么"

@@ -6,8 +6,9 @@ PLC 块参数 s7_server: {port: 102, rack: 0, slot: 1, host: '0.0.0.0'}；空或
   - 带 %I / %Q / %M 地址的变量和程序里直接用的地址 → I / Q / M 区同一位置（%IX0.0 → I0.0，%QW2 → QW2，%MD10 → MD10）；
   - 全部全局变量（不含功能块实例、数组、STRING、LREAL）另外依次排进 DB1（非优化块的排法：BOOL 按位紧排，其余按字节、2 / 4 字节的对齐到偶数），
     排法见 layout()，GET /api/p/<厂>/cells/<块>/plc/s7server/layout.csv 下载给组态软件导入。
-同步：每次扫描后把 PLC 内存推进 S7 映像（I 区是 PLC 读到的输入映像）；客户端写了 Q / M / DB1 → 下一次扫描前写进 PLC 内存（一次写入，
-程序还可以再改它，和真 PLC 一样）；客户端写 I 区会被下一次读输入覆盖（也和真 PLC 一样）。
+    7.0：项目里自己建了非优化的 DB1 时，这张表排到没用过的下一个 DB 号（layout_db()）；项目里的非优化 DB 按自己的号原样可读写。
+同步：每次扫描后把 PLC 的 I / Q / M 字节映像、非优化 DB 和 DB1 表推进 S7 映像（I 区是 PLC 读到的输入映像）；客户端写了 Q / M / DB → 下一次
+扫描前写进 PLC 内存（一次写入，程序还可以再改它，和真 PLC 一样）；客户端写 I 区会被下一次读输入覆盖（也和真 PLC 一样）。
 有客户端连着时登记实时锁（devio/plantio.py）：组态软件连的是一台"真"PLC，不能让仿真忽快忽慢。
 服务端只在运行中的工厂里开（PlantIO 管生命周期，见 PlantIO.s7_tick）；推演、实验里的工厂副本没有。
 """
@@ -21,7 +22,6 @@ from ..devio.faces.s7 import S7Face, S7Memory
 from ..i18n import _tr
 from .compiler import tname
 from .drivers.s7 import parse_addr
-from .fb import FB_DEFS
 from .st import norm_addr
 
 log = logging.getLogger('vfactory.plc')
@@ -58,17 +58,27 @@ class Entry:
         return {'name': self.name, 'type': self.type, 'db': self.db, 's7': self.s7, 'iec': self.iec, 'comment': self.comment}
 
 
+def layout_db(prog):
+    """变量表排进哪个 DB：一般是 DB1；项目里自己有非优化的 DB1 时用没用过的下一个号。"""
+    own = {d['number'] for d in getattr(prog, 'dbs', None) or [] if not d.get('optimized')}
+    if DB not in own:
+        return DB
+    return max(own) + 1
+
+
 def layout(prog) -> list:
     """编译结果 → 映射表（Entry 列表，DB1 地址按声明顺序分配）。"""
     out, seen = [], set()
     byte, bit = 0, 0
+    dbn = layout_db(prog)
+    defs = prog.reg.defs if getattr(prog, 'reg', None) is not None else {}
     for s in prog.syms:
         t = tname(s.type) if not isinstance(s.type, tuple) else ''
-        if s.implicit or s.type in FB_DEFS or isinstance(s.type, tuple) or t not in SIZE_OF:
+        if s.implicit or s.type in defs or isinstance(s.type, tuple) or t not in SIZE_OF:
             continue                                   # 没声明的地址（implicit）在后面按 used_addrs 只排 I / Q / M
         size = SIZE_OF[t]
         if size == 'X':
-            db = f'DB{DB}.DBX{byte}.{bit}'
+            db = f'DB{dbn}.DBX{byte}.{bit}'
             bit += 1
             if bit == 8:
                 byte, bit = byte + 1, 0
@@ -78,7 +88,7 @@ def layout(prog) -> list:
             n = NBYTES[size]
             if n > 1 and byte % 2:
                 byte += 1
-            db = f'DB{DB}.DB{size}{byte}'
+            db = f'DB{dbn}.DB{size}{byte}'
             byte += n
         s7 = iec_to_s7(s.addr or s.key)
         if s7 and NBYTES[parse_addr(s7)[4]] != NBYTES[size]:      # 地址宽度和类型不一致（例如 INT 放在 %IX）：只进 DB1
@@ -124,6 +134,7 @@ class PlcS7Server:
         self.face = S7Face(mem=self.mem, port=int(port), rack=int(rack), slot=int(slot), host=host, on_write=self._wrote)
         self.entries: list = []
         self.prog = None
+        self.db = DB
         self.snap = None
         self.dirty = False
         self.error = ''
@@ -156,10 +167,18 @@ class PlcS7Server:
         if plc.prog is not self.prog:
             self.prog = plc.prog
             self.entries = layout(plc.prog) if plc.prog is not None else []
-            self.mem.areas.pop((0x84, DB), None)
-            self.mem.declare_db(DB, db_size(self.entries))
-            if self.snap is not None:                  # DB1 换了排法，旧快照对不上；I / Q / M 按地址，客户端刚写的照样认
-                self.snap.pop((0x84, DB), None)
+            for k in [k for k in self.mem.areas if k[0] == 0x84]:
+                self.mem.areas.pop(k, None)
+                if self.snap is not None:              # DB 换了排法，旧快照对不上；I / Q / M 按地址，客户端刚写的照样认
+                    self.snap.pop(k, None)
+            self.db = layout_db(plc.prog) if plc.prog is not None else DB
+            self.mem.declare_db(self.db, db_size(self.entries))
+            self.ro_bytes = set()                      # 常量占的 Q / M 字节：客户端写了也不进 PLC
+            for e in self.entries:
+                if e.ro and e.s7:
+                    a, _db, b, _bit, sz = parse_addr(e.s7)
+                    for i in range(max(1, NBYTES[sz])):
+                        self.ro_bytes.add((a, b + i))
 
     def _changed(self, addr):
         a, db, byte, bit, size = parse_addr(addr)
@@ -173,7 +192,7 @@ class PlcS7Server:
         return cur[byte:byte + n] != old[byte:byte + n]
 
     def pull(self, plc):
-        """客户端写过的 Q / M / DB1 → PLC 内存（扫描前）。"""
+        """客户端写过的 Q / M / DB → PLC 内存（扫描前）。"""
         if not self.dirty or plc.prog is None or plc.mem is None:
             return
         self.dirty = False
@@ -181,35 +200,50 @@ class PlcS7Server:
         if self.snap is None:
             return
         from .runtime import _coerce
-        for e in self.entries:
-            if e.ro:
+        pm = plc.mem
+        ro = getattr(self, 'ro_bytes', set())
+        for k, cur in self.mem.areas.items():          # Q / M 和项目里的非优化 DB：按字节，客户端改了哪个字节就写哪个
+            if k[0] == 0x81 or k == (0x84, self.db):
                 continue
-            for addr in (e.db, e.s7):
-                if not addr or addr[0] == 'I' or not self._changed(addr):
-                    continue
-                try:
-                    v = self.mem.get(addr, e.dt)
-                    plc._poke(e.key, _coerce(e.type, v))
-                except (TypeError, ValueError, KeyError):
-                    pass
-                break
+            old = self.snap.get(k)
+            dst = pm.A.get(k)
+            if old is None or dst is None or len(old) != len(cur):
+                continue
+            for i in range(min(len(cur), len(dst))):
+                if cur[i] != old[i] and (k[0], i) not in ro:
+                    dst[i] = cur[i]
+        for e in self.entries:                         # DB1 表：按变量
+            if e.ro or not e.db or not self._changed(e.db):
+                continue
+            try:
+                v = self.mem.get(e.db, e.dt)
+                plc._poke(e.key, _coerce(e.type, v))
+            except (TypeError, ValueError, KeyError):
+                pass
 
     def push(self, plc):
         """PLC 内存 → S7 映像（扫描后），并记下快照（下次 pull 比较哪些是客户端改的）。"""
         if plc.prog is None or plc.mem is None:
             return
         self._relayout(plc)
-        v = plc.mem.v
+        pm, prog = plc.mem, plc.prog
+        for k, b in pm.A.items():                      # I / Q / M 字节映像和非优化 DB 原样
+            if k == (0x84, self.db):
+                continue
+            dst = self.mem.areas.get(k)
+            if dst is None or len(dst) != len(b):
+                self.mem.areas[k] = dst = bytearray(len(b))
+            dst[:] = b
         for e in self.entries:
-            x = v.get(e.key)
+            if not e.db:
+                continue
+            x = prog.get(pm, e.key)
             if x is None:
                 continue
-            for addr in (e.s7, e.db):
-                if addr:
-                    try:
-                        self.mem.set(addr, e.dt if e.type != 'BOOL' else 'BOOL', x)
-                    except (TypeError, ValueError, OverflowError):
-                        pass
+            try:
+                self.mem.set(e.db, e.dt if e.type != 'BOOL' else 'BOOL', x)
+            except (TypeError, ValueError, OverflowError):
+                pass
         self.snap = {k: bytes(b) for k, b in self.mem.areas.items()}
 
     def view(self):

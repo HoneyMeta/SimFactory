@@ -1,0 +1,76 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '分拣段主程序'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+   VAR_TEMP 
+      vfP1 : Bool;
+   END_VAR
+
+
+BEGIN
+	
+	    // 程序段 1
+	    // 启保停：上电即运行（RUN 初值为 1）；停止、急停是常闭触点
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	
+	    // 程序段 2
+	    // 输送带
+	    "C1_FWD" := "Main_Data".RUN;
+	
+	    // 程序段 3
+	    // 运行指示灯
+	    "LAMP_RUN" := "Main_Data".RUN;
+	
+	    // 程序段 4
+	    // 视觉复检：识别到缺陷（红色码 4）置位 NG 标志
+	    IF "V1_DETECT" AND "V1_CODE" = 4 THEN
+	        "Main_Data".IS_NG := TRUE;
+	    END_IF;
+	
+	    // 程序段 5
+	    // 视觉看到合格件：复位 NG 标志
+	    IF "V1_DETECT" AND "V1_CODE" <> 4 THEN
+	        "Main_Data".IS_NG := FALSE;
+	    END_IF;
+	
+	    // 程序段 6
+	    // NG 件到推杆前（S1 上升沿）：推杆动作
+	    #vfP1 := "S1" AND NOT "Main_Data".vfEdge1;
+	    "Main_Data".vfEdge1 := "S1";
+	    IF #vfP1 AND "Main_Data".IS_NG AND "Main_Data".RUN THEN
+	        "Main_Data".PUSH := TRUE;
+	    END_IF;
+	
+	    // 程序段 7
+	    // 推杆动作后清掉 NG 标志
+	    IF "Main_Data".PUSH THEN
+	        "Main_Data".IS_NG := FALSE;
+	    END_IF;
+	
+	    // 程序段 8
+	    // 伸出到位或停机：推杆缩回
+	    IF "P1_FRONT" OR NOT "Main_Data".RUN THEN
+	        "Main_Data".PUSH := FALSE;
+	    END_IF;
+	
+	    // 程序段 9
+	    // 推杆电磁阀
+	    "P1_EXTEND" := "Main_Data".PUSH;
+	
+	    // 程序段 10
+	    // 剔除指示灯：剔除后亮 3 秒
+	    "T_NG".TOF(IN := "Main_Data".PUSH, PT := T#3s);
+	    "LAMP_NG" := "T_NG".Q;
+	
+	    // 程序段 11
+	    // 合格件计数（线尾光电）
+	    "C_OK".CTU(CU := "S_END", R := FALSE, PV := 32767);
+	    "Main_Data".OK_FULL := "C_OK".QU;
+	
+	    // 程序段 12
+	    // 数码管显示合格数
+	    "D1" := "C_OK".CV;
+	
+END_ORGANIZATION_BLOCK
+

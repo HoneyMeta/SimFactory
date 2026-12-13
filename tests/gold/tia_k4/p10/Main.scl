@@ -1,0 +1,29 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;
+	    IF "IND1" THEN
+	        "Main_Data".IS_METAL := TRUE;          (* 金属件经过电感开关 *)
+	    END_IF;
+	    "TRIG"(CLK := "S1");
+	    IF "TRIG".Q THEN
+	        IF "Main_Data".IS_METAL AND "Main_Data".RUN THEN
+	            "Main_Data".PUSH := TRUE;
+	        END_IF;
+	        "Main_Data".IS_METAL := FALSE;          (* 每个零件到推杆前都清一次 *)
+	    END_IF;
+	    IF "P1_FRONT" OR NOT "Main_Data".RUN THEN
+	        "Main_Data".PUSH := FALSE;
+	    END_IF;
+	    "P1_EXTEND" := "Main_Data".PUSH;
+	
+END_ORGANIZATION_BLOCK
+

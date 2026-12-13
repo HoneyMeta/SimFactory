@@ -1,0 +1,26 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C2_FWD" := "Main_Data".RUN;
+	    "TM".TON(IN := "Main_Data".STEP = 1, PT := T#600MS);
+	    CASE "Main_Data".STEP OF
+	        0:  IF "L1_PART" THEN "Main_Data".STEP := 1; END_IF;
+	        1:  IF "TM".Q THEN "Main_Data".STEP := 2; END_IF;
+	        2:  IF "L1_TOP" THEN "Main_Data".STEP := 3; END_IF;
+	        3:  IF "S_TOP" THEN "Main_Data".STEP := 4; END_IF;
+	        4:  IF "L1_BOTTOM" THEN "Main_Data".STEP := 0; END_IF;
+	    END_CASE;
+	    "C1_FWD" := "Main_Data".RUN AND "Main_Data".STEP = 0 AND "L1_BOTTOM";
+	    "L1_ROLL_FWD" := "Main_Data".RUN AND (("Main_Data".STEP = 0 AND "L1_BOTTOM") OR "Main_Data".STEP = 1 OR "Main_Data".STEP = 3);
+	    "L1_UP" := "Main_Data".STEP = 2 OR "Main_Data".STEP = 3;
+	
+END_ORGANIZATION_BLOCK
+

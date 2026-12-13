@@ -11,6 +11,8 @@
       </el-select>
       <el-button v-if="curAssign?.course" size="small" :type="view === 'course' ? 'primary' : 'default'" plain @click="view = view === 'course' ? 'lesson' : 'course'">
         <el-icon><Grid /></el-icon>{{ view === 'course' ? $t('teacherConsole.viewLesson') : $t('sections.courseOverview') }}</el-button>
+      <el-button v-if="assigns.length" size="small" :type="view === 'board' ? 'primary' : 'default'" plain data-k="tc-board" @click="view = view === 'board' ? 'lesson' : 'board'">
+        <el-icon><DataBoard /></el-icon>{{ $t('classBoard.title') }}</el-button>
       <el-button size="small" type="primary" data-tour="tc-lesson" @click="lessonWiz = true"><el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.startALesson') }}</el-button>
       <el-button size="small" data-tour="tc-publish" @click="coursePub = true"><el-icon><Collection /></el-icon>{{ $t('common.publishCourse') }}</el-button>
       <el-button size="small" @click="wizard = true"><el-icon><Plus /></el-icon>{{ $t('teach.individualAssignments') }}</el-button>
@@ -19,10 +21,13 @@
         <template #dropdown><el-dropdown-menu>
           <el-dropdown-item command="edit">{{ $t('teacherConsole.editTaskNameInstructionsTime') }}</el-dropdown-item>
           <el-dropdown-item command="analytics">{{ $t('teacherConsole.learningAnalyticsScoreRateFor') }}</el-dropdown-item>
+          <el-dropdown-item command="rubric" data-k="tc-rubric">{{ $t('rubric.menu') }}</el-dropdown-item>
           <el-dropdown-item command="toggle" divided>{{ prog.assignment.status === 'published' ? $t('teacherConsole.closeTaskStudentsCanNo') : $t('teacherConsole.reopen') }}</el-dropdown-item>
           <el-dropdown-item command="tutor">{{ prog.assignment.tutor ? $t('teacherConsole.disableAiTutor') : $t('teacherConsole.enableAiTutor') }}</el-dropdown-item>
           <el-dropdown-item command="hints">{{ prog.assignment.hints ? $t('teacherConsole.hideHints') : $t('teacherConsole.showHints') }}</el-dropdown-item>
           <el-dropdown-item v-if="!isFactory && !saas" command="preview" divided>{{ $t('teacherConsole.tryItMyselfTeacherSandbox') }}</el-dropdown-item>
+          <el-dropdown-item command="sheet" divided data-k="tc-sheet">{{ $t('sheet.blank') }}</el-dropdown-item>
+          <el-dropdown-item command="sheetAll" data-k="tc-sheet-all">{{ $t('sheet.all') }}</el-dropdown-item>
           <el-dropdown-item command="delete" divided>{{ $t('teacherConsole.deleteTask') }}</el-dropdown-item>
         </el-dropdown-menu></template>
       </el-dropdown>
@@ -58,6 +63,10 @@
         <div v-if="!saas" class="vp-small vp-muted" style="margin-top: 10px">{{ $t('teacherConsole.demoClass6DemoStudents') }}</div>
       </div>
     </div>
+    <div class="vp-body" v-else-if="view === 'board'" data-k="tc-board-body">
+      <div v-if="!saas" class="vp-row" style="margin-bottom: 8px"><ClassControl :class-id="boardCidNow" :aid="curAssign?.class_id === boardCidNow ? aid : null" :title="curAssign?.title" /></div>
+      <TeacherBoard :class-id="boardClass" :classes="boardClasses" @open="openFromBoard" @cls="boardCid = $event" />
+    </div>
     <div class="vp-body" v-else-if="view === 'course' && curAssign?.course" data-tour="tc-body">
       <CourseProgress :course="curAssign.course" :class-id="curAssign.class_id" @lesson="gotoLesson" />
     </div>
@@ -80,14 +89,17 @@
           </tr>
         </table>
       </div>
+      <WoRuns v-if="isWo" :aid="aid!" :name-of="nameOf" />
       <div class="vp-split">
         <div class="main grid-wrap">
-          <div class="vp-row" style="margin-bottom: 8px">
+          <div class="vp-row" style="margin-bottom: 8px; flex-wrap: wrap">
             <el-input v-model="filter" size="small" :placeholder="$t('teacherConsole.searchStudents')" clearable style="width: 160px" />
             <el-radio-group v-model="stateFilter" size="small">
               <el-radio-button value="">{{ $t('common.all') }}</el-radio-button>
               <el-radio-button v-for="k in Object.keys(stuCounts)" :key="k" :value="k">{{ stuStateLabel(k) }}</el-radio-button>
             </el-radio-group>
+            <span class="vp-grow" />
+            <ClassControl v-if="!saas && !isFactory" :class-id="curAssign?.class_id ?? null" :aid="aid" :title="prog.assignment.title" :faults="!isWo" @faults="fdOpen = true" />
           </div>
           <div class="grid" data-tour="tc-grid">
             <div v-for="r in rows" :key="r.username" class="stu" :class="{ on: sel === r.username }" :style="{ borderLeftColor: STU_STATE_COLOR[stuState(r)] }"
@@ -171,16 +183,8 @@
                   <pre class="prog">{{ progText(watch.program) }}</pre></div>
               </template>
             </el-tab-pane>
-            <el-tab-pane v-if="!isFactory && !saas" :label="$t('common.injectFailure')" name="fault">
-              <div class="vp-small vp-muted" style="margin-bottom: 8px">{{ $t('teacherConsole.onlyAffectsThisStudentS') }}</div>
-              <div class="vp-list">
-                <div v-for="(f, i) in faults" :key="i" class="vp-row sp vp-card fault">
-                  <span>{{ faultLabel(f) }}</span>
-                  <el-button size="small" type="danger" plain :loading="busy === 'f' + i" @click="inject(f, i)">{{ $t('common.inject') }}</el-button>
-                </div>
-              </div>
-              <div v-if="!faults.length" class="vp-small vp-muted">{{ $t('teacherConsole.noInjectableFailuresConfiguredFor') }}</div>
-              <el-button size="small" style="margin-top: 10px" @click="clearFaults">{{ $t('cellEditor.clearAllFaults') }}</el-button>
+            <el-tab-pane v-if="!isFactory && !saas && !isWo" :label="$t('common.injectFailure')" name="fault">
+              <FaultDispatch v-if="dtab === 'fault' && aid" :aid="aid" :user="sel" :user-name="selRow?.name" :name-of="nameOf" @changed="loadProgress" />
             </el-tab-pane>
             <el-tab-pane :label="$t('teacherConsole.submissionsReview')" name="subs">
               <div class="vp-row" style="margin-bottom: 8px">
@@ -202,6 +206,9 @@
                 </div>
                 <div class="vp-small vp-muted">{{ $t('teacherConsole.automatic0', [s.auto_score ?? '—']) }}<template v-if="s.override_score !== null && s.override_score !== undefined"> {{ $t('teacherConsole.changedTo01', [s.override_score, s.reviewed_by]) }}</template>
                   <template v-if="s.error"> · <span class="vp-fail">{{ s.error }}</span></template></div>
+                <div v-if="s.audit && s.audit.length" class="tsa-audit" data-k="sub-audit">
+                  <div v-for="e in s.audit" :key="e.id" class="vp-small"><span class="mono vp-muted">{{ (e.at || '').slice(5, 16) }}</span> {{ auditText(e) }}<span v-if="e.reason" class="vp-muted"> · {{ e.reason }}</span></div>
+                </div>
                 <template v-if="s._open">
                   <div v-for="(d, j) in s.details" :key="j" class="det" :class="d.ok === false || d.pass === false ? 'bad' : 'good'">
                     <div class="vp-row sp"><span>{{ d.ok === false || d.pass === false ? '✗' : '✓' }} {{ d.label || d.key }}</span>
@@ -247,6 +254,10 @@
                   <el-input-number v-model="s._score" size="small" :min="0" :max="100" :precision="1" controls-position="right" style="width: 110px" :placeholder="s.auto_score === null || s.auto_score === undefined ? $t('taskPanel.grade') : $t('taskPanel.changeGrade')" data-k="review-score" />
                   <el-input v-model="s._comment" size="small" :placeholder="$t('teacherConsole.overallComments')" class="vp-grow" />
                 </div>
+                <div v-if="needReason(s)" class="vp-row" style="margin-top: 4px">
+                  <el-input v-model="s._reason" size="small" maxlength="200" class="vp-grow tsa-reason" data-k="review-reason"
+                            :placeholder="$t('rubric.reviewReasonPh', [fmtNum(s.override_score ?? s.auto_score), fmtNum(s._score)])" />
+                </div>
                 <div class="vp-row" style="margin-top: 4px">
                   <el-button size="small" type="primary" @click="review(s)">{{ $t('teacherConsole.saveReview') }}</el-button>
                   <el-button size="small" text @click="review(s, true)" v-if="s.override_score !== null && s.override_score !== undefined">{{ $t('teacherConsole.restoreAutoScore') }}</el-button>
@@ -254,6 +265,7 @@
                   <span class="vp-grow" />
                   <el-button v-if="!saas" size="small" text @click="openReviewSandbox(s)" :loading="busy === 'rv' + s.id" :title="$t('teacherConsole.createAReviewSandboxFrom')"><el-icon><VideoPlay /></el-icon>{{ $t('sections.openAndRun') }}</el-button>
                   <el-button size="small" text @click="downloadPkg(s)" :title="$t('teacherConsole.downloadTheAssignmentPackageVfhw')"><el-icon><Download /></el-icon>{{ $t('packageOpen.assignmentPackage') }}</el-button>
+                  <el-button size="small" text data-k="sub-sheet" :title="$t('sheet.tip')" @click="download(`/api/teach/assignments/${aid}/scoresheet?username=${encodeURIComponent(s.username)}&sub=${s.id}`)"><el-icon><Printer /></el-icon>{{ $t('sheet.one') }}</el-button>
                 </div>
               </div>
             </el-tab-pane>
@@ -294,6 +306,10 @@
         <div v-if="ana.notsubmitted.length" class="vp-small vp-muted" style="margin-top: 8px">{{ $t('teacherConsole.notYetSubmitted0', [ana.notsubmitted.join($t('common.k360'))]) }}</div>
       </div>
     </el-dialog>
+    <el-dialog v-model="fdOpen" :title="$t('classCtl.sendFaults') + ' · ' + (prog?.assignment?.title || '')" width="660px" append-to-body destroy-on-close data-k="fd-dialog">
+      <FaultDispatch v-if="aid" :aid="aid" :name-of="nameOf" @changed="loadProgress" />
+    </el-dialog>
+    <RubricDialog v-model="rubOpen" :aid="aid" :title="prog?.assignment?.title" @saved="onRubric" />
     <el-dialog v-model="lessonWiz" :title="$t('teacherConsole.startALesson')" width="860px" append-to-body destroy-on-close class="fit-dialog">
       <LessonWizard @done="onCoursePublished($event); lessonWiz = false" @cancel="lessonWiz = false" />
     </el-dialog>
@@ -307,18 +323,23 @@
 </template>
 
 <script setup lang="ts">
+import WoRuns from './WoRuns.vue';
 import { $t, matches } from '../../i18n';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch as vwatch } from 'vue';
-import { del, desk, get, patch, post, saasServer, session } from '../../api';
+import { del, desk, download, get, patch, post, saasServer, session } from '../../api';
 import { ed } from '../../editor/store';
 import CourseProgress from './CourseProgress.vue';
+import TeacherBoard from './TeacherBoard.vue';
+import ClassControl from './ClassControl.vue';
+import FaultDispatch from './FaultDispatch.vue';
+import RubricDialog from './RubricDialog.vue';
 import LessonWizard from './LessonWizard.vue';
 import CoursePublish from './CoursePublish.vue';
 import QuizReveal from './QuizReveal.vue';
 import GuideButton from '../../components/GuideButton.vue';
 import PublishWizard from './PublishWizard.vue';
-import { faultLabel, fmtNum, metricRows, fmtVal, humanRule, humanValue, lineDiff, PLC_CN, poll, programText, REVEAL_OPTS, revealHint, saveFile, STU_STATE_COLOR, stuState, stuStateLabel, teachBus } from './util';
+import { fmtNum, metricRows, fmtVal, humanRule, humanValue, lineDiff, PLC_CN, poll, programText, REVEAL_OPTS, revealHint, saveFile, STU_STATE_COLOR, stuState, stuStateLabel, teachBus } from './util';
 import { ENV_TAG, envText } from './env';
 import { reqBody, reqModel, reqText, type ReqModel } from './requires';
 import AddonSlot from '../../addons/AddonSlot.vue';
@@ -348,7 +369,25 @@ const anaOpen = ref(false);
 const ana = ref<any>(null);
 const takeover = ref<any>(null);
 let noticeSince = -1;
-const view = ref<'lesson' | 'course'>('lesson');
+const view = ref<'lesson' | 'course' | 'board'>('lesson');
+// 7.0 T1 class board: the classes of my tasks; the board opens on the class of the selected task
+const boardClasses = computed(() => {
+  const m = new Map<number, string>();
+  for (const a of assigns.value) if (!m.has(a.class_id)) m.set(a.class_id, a.class_name || String(a.class_id));
+  return [...m].map(([id, name]) => ({ id, name }));
+});
+const boardClass = computed<number | null>(() => curAssign.value?.class_id ?? boardClasses.value[0]?.id ?? null);
+/** 7.0 T6: the class the board shows (the board has its own class picker) gets the class-control bar. */
+const boardCid = ref<number | null>(null);
+const boardCidNow = computed(() => boardCid.value ?? boardClass.value);
+const fdOpen = ref(false);
+const rubOpen = ref(false);         // 7.0 T3 scoring weights + score log
+function openFromBoard(v: { aid: number; username: string }) {
+  aid.value = v.aid;
+  onPickAssign();
+  pick(v.username);
+  if (!saas.value) dtab.value = 'watch';
+}
 const filter = ref('');
 const stateFilter = ref('');
 // state counts: by code when the server sends counts_code, else by display text
@@ -364,6 +403,7 @@ const groups = computed(() => {
 const curAssign = computed(() => assigns.value.find((a) => a.id === aid.value));
 /** Factory assignment submissions: no sandbox (no observation or fault injection); view submissions, open runs, and grade. */
 const isFactory = computed(() => (prog.value?.assignment?.kind || curAssign.value?.kind) === 'factory');
+const isWo = computed(() => (prog.value?.assignment?.kind || curAssign.value?.kind) === 'workorder');
 const allSubs = ref<any[]>([]);
 const SUB_ST: Record<string, string> = { submitted: $t('teacherConsole.awaitingGrading'), scored: $t('teacherConsole.autoChecked'), reviewed: $t('teacherConsole.graded'), error: $t('teacherConsole.checkFailed'), scoring: $t('teacherConsole.checking') };
 const nameOf = (u: string) => (prog.value?.rows || []).find((r: any) => r.username === u)?.name || u;
@@ -371,7 +411,6 @@ function pickSub(s: any) { pick(s.username); dtab.value = 'subs'; }
 const rows = computed(() => (prog.value?.rows || []).filter((r: any) => (!stateFilter.value || (prog.value?.counts_code ? stuState(r) : r.state) === stateFilter.value)
   && (!filter.value || r.username.includes(filter.value) || (r.name || '').includes(filter.value))));
 const selRow = computed(() => (prog.value?.rows || []).find((r: any) => r.username === sel.value));
-const faults = computed(() => prog.value?.assignment?.faults || []);
 /** Metrics follow the current lesson: control units use the scenario's stats.metrics (no sorting accuracy in motor start/stop lessons). */
 const ruleKeys = computed<string[]>(() => prog.value?.rule_keys || []);
 
@@ -471,7 +510,7 @@ async function loadSubs() {
     get(`/api/teach/assignments/${aid.value}/ai_suggestions`, true).catch(() => ({ items: [] }))]);
   const by: Record<number, any> = {};
   for (const x of ai.items || []) by[x.sub_id] = x;
-  subs.value = r.map((s: any, i: number) => ({ ...s, _score: s.override_score ?? s.auto_score ?? undefined, _comment: s.comment || '', _rc: { ...(s.rule_comments || {}) },
+  subs.value = r.map((s: any, i: number) => ({ ...s, _score: s.override_score ?? s.auto_score ?? undefined, _comment: s.comment || '', _reason: '', _rc: { ...(s.rule_comments || {}) },
     _open: i === 0, _view: 'code', _ai: by[s.id] && by[s.id].status !== 'running' ? by[s.id] : null, _aiTaken: false }));
 }
 // ---- 4.6 AI-assisted grading ----
@@ -491,6 +530,7 @@ function aiAccept(s: any) {
   s._score = a.score; s._comment = a.comment || s._comment;
   for (const c of a.criteria || []) if (c.comment) s._rc[c.key] = c.comment;
   s._aiTaken = true;
+  if (!s._reason) s._reason = $t('rubric.reasonAi', [fmtNum(a.score)]);
   ElMessage.info($t('teacherConsole.reviewFieldsFilledInCheck'));
 }
 let stopJob: any = null;
@@ -512,19 +552,28 @@ vwatch([sel, dtab, aid], () => {
   if (sel.value && dtab.value === 'watch' && !saas.value) stopWatch = poll(loadWatch, 2000);
 });
 
-async function inject(f: any, i: number) {
-  busy.value = 'f' + i;
-  try {
-    await post(`/api/teach/assignments/${aid.value}/students/${encodeURIComponent(sel.value)}/faults`, { comp: f.comp, kind: f.kind });
-    ElMessage.success($t('teacherConsole.injectedInto01', [sel.value, faultLabel(f)]));
-  } finally { busy.value = ''; }
+/** 7.0 T3: changing an existing score (automatic, or an earlier change) needs a reason; going back to the automatic score does not. */
+function needReason(s: any) {
+  const old = isFactory.value ? s.override_score : s.override_score ?? s.auto_score;   // factory: automatic checks are an estimate; the first teacher score is the grade
+  if (old === null || old === undefined || s._score === null || s._score === undefined) return false;
+  if (s.auto_score !== null && s.auto_score !== undefined && Number(s._score) === Number(s.auto_score)) return false;
+  return Math.abs(Number(s._score) - Number(old)) > 0.05;
 }
-async function clearFaults() {
-  await del(`/api/teach/assignments/${aid.value}/students/${encodeURIComponent(sel.value)}/faults`);
-  ElMessage.success($t('teacherConsole.cleared'));
+const AUDIT: Record<string, (a: any[]) => string> = {
+  override: (a) => $t('rubric.aOverride', a), restore: (a) => $t('rubric.aRestore', a), grade: (a) => $t('rubric.aGrade', a), regrade: (a) => $t('rubric.aRegrade', a),
+};
+function auditText(e: any) {
+  const f = (v: any) => (v === null || v === undefined ? '—' : fmtNum(v));
+  return (AUDIT[e.kind] || AUDIT.override)([e.by_name || e.by, f(e.old), f(e.new)]);
+}
+async function onRubric() {
+  await loadProgress();
+  if (sel.value) await loadSubs();
 }
 async function review(s: any, restore = false) {
+  if (!restore && needReason(s) && !(s._reason || '').trim()) { ElMessage.warning($t('rubric.reviewNeedReason')); return; }
   const body: any = { comment: s._comment, rule_comments: s._rc };
+  if ((s._reason || '').trim()) body.reason = s._reason.trim();
   if (s._ai && s._ai.status === 'ok' && !restore) {                         // Record how the teacher handled AI suggestions (accepted / edited)
     const same = s._aiTaken && Number(s._score) === Number(s._ai.score) && s._comment === s._ai.comment;
     post(`/api/teach/submissions/${s.id}/ai_decision`, { decision: s._aiTaken ? (same ? 'accepted' : 'edited') : 'dismissed' }).catch(() => undefined);
@@ -554,6 +603,8 @@ async function assignCmd(cmd: string) {
     return;
   }
   if (cmd === 'analytics') { ana.value = await get(`/api/teach/assignments/${a.id}/analytics`); anaOpen.value = true; return; }
+  if (cmd === 'rubric') { rubOpen.value = true; return; }
+  if (cmd === 'sheet' || cmd === 'sheetAll') { download(`/api/teach/assignments/${a.id}/scoresheet${cmd === 'sheetAll' ? '?all=1' : ''}`); return; }   // 7.0 paper score sheets with signature lines
   if (cmd === 'toggle') await patch(`/api/teach/assignments/${a.id}`, { status: a.status === 'published' ? 'closed' : 'published' });
   else if (cmd === 'tutor') await patch(`/api/teach/assignments/${a.id}`, { tutor: !a.tutor });
   else if (cmd === 'hints') await patch(`/api/teach/assignments/${a.id}`, { hints: !a.hints });
@@ -663,4 +714,6 @@ onBeforeUnmount(() => { stopProg?.(); stopWatch?.(); stopNotice?.(); stopJob?.()
 .ai-cm { color: var(--el-text-color-regular); line-height: 1.5; }
 .ai-tot { border-top: 1px solid var(--el-border-color-lighter); padding-top: 5px; margin-top: 2px; }
 .fs-row:hover td { background: var(--el-fill-color-light); }
+.tsa-audit { margin: 3px 0 2px; padding: 2px 8px; border-left: 2px solid var(--el-color-warning); background: var(--el-color-warning-light-9); line-height: 1.6; }
+.tsa-reason :deep(.el-input__wrapper) { box-shadow: 0 0 0 1px var(--el-color-warning) inset; }
 </style>

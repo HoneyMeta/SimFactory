@@ -29,6 +29,17 @@
         <svg viewBox="0 0 40 24" width="36" height="22"><g v-html="glyph('MATH')" /></svg><span>{{ $t('ladderEditor.arithmetic') }}</span></button>
       <button class="tb" :title="$t('ladderEditor.moveMove')" draggable="true" data-tool="MOVE" @dragstart="startDrag($event, 'MOVE')" @dragend="drag = ''" @click="tool('MOVE')">
         <svg viewBox="0 0 40 24" width="36" height="22"><g v-html="glyph('MOVE')" /></svg><span>{{ $t('ladderEditor.move') }}</span></button>
+      <el-dropdown v-if="isProj" trigger="click" max-height="420px" @command="(c: string) => tool(c)">
+        <button class="tb" :title="$t('ld.moreInstructions')" data-tool="more"><svg viewBox="0 0 40 24" width="36" height="22"><g v-html="glyph('CALL')" /></svg><span>{{ $t('ld.more') }}</span></button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="b in callable" :key="'c' + b.name" :command="'CALL:' + b.name"><b class="mono">{{ b.name }}</b>&nbsp;&nbsp;<span class="muted">{{ b.kind }}</span></el-dropdown-item>
+            <el-dropdown-item v-for="(k, i) in ['SR', 'RS', 'CONV', 'NORM_X', 'SCALE_X']" :key="k" :command="k" :divided="i === 0 && callable.length > 0"><b class="mono">{{ k }}</b>&nbsp;&nbsp;<span class="muted">{{ T_CN[k] }}</span></el-dropdown-item>
+            <el-dropdown-item v-for="(d, k, i) in FUNC_DEFS" :key="'f' + k" :command="'FUNC:' + k" :divided="i === 0"><b class="mono">{{ k }}</b></el-dropdown-item>
+            <el-dropdown-item v-for="(k, i) in JUMPS" :key="k" :command="k" :divided="i === 0"><b class="mono">{{ k }}</b>&nbsp;&nbsp;<span class="muted">{{ T_CN[k] }}</span></el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <i class="tsep" />
       <button class="tb" :title="$t('ladderEditor.addAParallelBranchAround')" data-tool="PAR" @click="tool('PAR')"><svg viewBox="0 0 40 24" width="36" height="22"><g v-html="glyph('PAR')" /></svg><span>{{ $t('ladderEditor.parallel') }}</span></button>
       <button class="tb" :title="$t('ladderEditor.newRungCtrlEnter')" data-tool="RUNG" @click="newRung()"><svg viewBox="0 0 40 24" width="36" height="22"><g v-html="glyph('RUNG')" /></svg><span>{{ $t('ladderEditor.rung') }}</span></button>
@@ -44,6 +55,8 @@
         <div class="rh" @mousedown="selectRung(ri, $event)" @contextmenu.prevent="menuRung($event, ri)">
           <span class="bpdot" :title="bps.has(ri + 1) ? $t('ladderEditor.removeBreakpoint') : $t('ladderEditor.setABreakpointPauseBefore')" @mousedown.stop @click.stop="toggleBp(ri)" />
           <b class="rn">{{ $t('common.rung0', [ri + 1]) }}</b>
+          <span v-if="r.label" class="rlbl mono" data-k="rung-label">{{ r.label }}:</span>
+          <span v-if="isProj && (r.title || !ro)" class="rtitle" :class="{ empty: !r.title }" data-k="rung-title" @dblclick.stop="editRungText(ri, 'title')" @mousedown.stop="selectRung(ri, $event)">{{ r.title || $t('ld.rungTitle') }}</span>
           <span v-if="haltRung === ri" class="haltb">{{ $t('ladderEditor.pausedHere') }}</span>
           <span v-if="isOnline" class="rpow" :class="{ on: S.online?.rungs?.[ri] }">{{ S.online?.rungs?.[ri] ? $t('ladderEditor.true') : $t('ladderEditor.false') }}</span>
           <span v-if="diag && diag.rung === ri" class="rdiag" :title="diag.msg" data-k="rung-diag">{{ $t('ladderEditor.diagnosticsPowerFlowStopsHere') }}</span>
@@ -78,17 +91,18 @@
                   <line class="wire" :class="pw(p.pin)" :x1="p.x" :y1="p.y + p.wy" :x2="p.x + p.w / 2 - 11" :y2="p.y + p.wy" />
                   <line class="wire" :class="pw(p.pout)" :x1="p.x + p.w / 2 + 11" :y1="p.y + p.wy" :x2="p.x + p.w" :y2="p.y + p.wy" />
                   <g :transform="`translate(${p.x + p.w / 2},${p.y + p.wy})`" class="sym" :class="{ closed: p.c === true, open: p.c === false }" v-html="symbol(p.el)" />
-                  <text class="opnd" :class="{ ph: !p.el.var, forced: isForced(p.el.var) }" :x="p.x + p.w / 2" :y="p.y + p.wy - 21" text-anchor="middle"
-                    @mousedown.stop="selectEl(p.el.id, $event)" @dblclick.stop="startEdit(p, 'var', ri)">{{ clip(p.el.var || '<??>', 13) }}</text>
-                  <text class="addr" :x="p.x + p.w / 2" :y="p.y + p.wy + 27" text-anchor="middle">{{ subLabel(p.el.var) }}</text>
+                  <text class="opnd" :class="{ ph: !opnd(p.el) && p.el.t !== 'RET', forced: isForced(p.el.var) }" :x="p.x + p.w / 2" :y="p.y + p.wy - 21" text-anchor="middle"
+                    @mousedown.stop="selectEl(p.el.id, $event)" @dblclick.stop="p.el.t !== 'RET' && startEdit(p, 'var', ri)">{{ clip(opnd(p.el) || (p.el.t === 'RET' ? '' : '<??>'), 13) }}</text>
+                  <text class="addr" :class="{ mem: isEdge(p.el) }" :x="p.x + p.w / 2" :y="p.y + p.wy + 27" text-anchor="middle"
+                    @dblclick.stop="isEdge(p.el) && isProj && startEdit(p, 'mem', ri)">{{ subOf(p.el) }}</text>
                   <g v-if="isForced(p.el.var)"><rect class="fbadge" :x="p.x + p.w - 20" :y="p.y + p.wy - 33" width="14" height="13" rx="2" /><text class="fbt" :x="p.x + p.w - 13" :y="p.y + p.wy - 23" text-anchor="middle">F</text></g>
                 </template>
                 <!-- Boxes: function blocks / comparisons / arithmetic / moves -->
                 <template v-else>
                   <line class="wire" :class="pw(p.pin)" :x1="p.x" :y1="p.y + p.wy" :x2="bx(p)" :y2="p.y + p.wy" />
                   <line class="wire" :class="pw(p.pout)" :x1="bx(p) + G.boxW" :y1="p.y + p.wy" :x2="p.x + p.w" :y2="p.y + p.wy" />
-                  <text v-if="p.el.t === 'FB'" class="inst" :class="{ ph: !p.el.inst }" :x="bx(p) + G.boxW / 2" :y="p.y + 15" text-anchor="middle"
-                    @dblclick.stop="startEdit(p, 'inst', ri)">{{ p.el.inst || $t('ladderEditor.instance') }}</text>
+                  <text v-if="aboveOf(p.el)" class="inst" :class="{ ph: !aboveText(p.el) }" :x="bx(p) + G.boxW / 2" :y="p.y + 15" text-anchor="middle"
+                    @dblclick.stop="startEdit(p, aboveKey(p.el), ri)">{{ aboveText(p.el) || (aboveKey(p.el) === 'var' ? $t('ld.stateBit') : $t('ladderEditor.instance')) }}</text>
                   <rect class="box" :x="bx(p)" :y="p.y + 22" :width="G.boxW" :height="boxH(p.el)" rx="3" />
                   <rect class="boxh" :x="bx(p)" :y="p.y + 22" :width="G.boxW" height="22" rx="3" />
                   <text class="btitle" :x="bx(p) + G.boxW / 2" :y="p.y + 37" text-anchor="middle" @dblclick.stop="startEdit(p, 'title', ri)">{{ boxTitle(p.el) }}</text>
@@ -165,7 +179,8 @@
 import { $t } from '../i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { BOXES, boxPins, COILS, CONTACTS, flatten, G, insert, isEl, layoutRung, locate, makeEl, MATH_OPS, CMP_OPS, newId, removeIds, reId, addParallel, T_CN } from './ld';
+import { BOXES, boxPins, COILS, CONTACTS, flatten, G, insert, isEl, layoutRung, locate, makeEl, MATH_OPS, CMP_OPS, newId, removeIds, reId, addParallel, T_CN,
+  BOXES7, JUMPS, FUNC_DEFS, CONV_TYPES, blockIfaces, pinGet, pinSet, boxTitle7, aboveOf } from './ld';
 import { canEdit, get } from '../api';
 import { C } from './plcApi';
 import { FB_FIELD_TYPE, FB_TYPES, fmtVal } from './plcApi';
@@ -177,6 +192,14 @@ const emit = defineEmits<{ (e: 'xref', name: string): void }>();
 const ro = computed(() => !!props.readonly || !canEdit());
 const sess = props.sess;
 const S = sess.s;
+/** 7.0 project mode (block adapter from project.ts): extra instructions, rung titles and labels, edge memory bits. */
+const isProj = computed(() => !!(sess as any).isProject);
+const callable = computed(() => [...blockIfaces.entries()].filter(([n, d]) => d.kind !== 'OB' && n !== S.program?.name).map(([name, d]) => ({ name, kind: d.kind })));
+const opnd = (el: any) => (JUMPS.includes(el.t) ? el.label || '' : el.var || '');
+const isEdge = (el: any) => el.t === 'P' || el.t === 'N';
+const subOf = (el: any) => (isEdge(el) && isProj.value ? el.mem || $t('ld.edgeBit') : subLabel(el.var));
+const aboveText = (el: any) => aboveOf(el)?.text || '';
+const aboveKey = (el: any) => aboveOf(el)?.key || 'inst';
 
 const TOOL_GROUPS = [
   { name: $t('common.contact'), items: [{ k: 'NO', cn: $t('ladderEditor.noContact'), short: $t('common.no3'), key: 'C' }, { k: 'NC', cn: $t('ladderEditor.ncContact'), short: $t('common.nc'), key: 'X' },
@@ -185,7 +208,7 @@ const TOOL_GROUPS = [
     { k: 'SET', cn: $t('common.setCoil'), short: $t('ladderEditor.set'), key: 'S' }, { k: 'RESET', cn: $t('common.resetCoil'), short: $t('common.reset'), key: 'R' }] },
 ];
 
-const rungs = computed(() => S.program?.source?.rungs || []);
+const rungs = computed<any[]>(() => S.program?.source?.rungs || []);
 const scroller = ref<HTMLElement>();
 const width = ref(900);
 const drag = ref('');
@@ -236,17 +259,20 @@ const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…'
 const pw = (v: boolean | null | undefined) => (v === true ? 'p' : v === false ? 'np' : '');
 
 function boxTitle(el: any) {
+  if (BOXES7.includes(el.t)) return boxTitle7(el);
   if (el.t === 'FB') return el.fb;
   if (el.t === 'CMP') return 'CMP ' + (el.op || '');
   if (el.t === 'MATH') return el.op || 'ADD';
   return 'MOVE';
 }
 function inVal(el: any, pin: string) {
+  if (BOXES7.includes(el.t)) return pinGet(el, pin, 'in');
   if (el.t === 'FB') return el.in?.[pin] || '';
   if (el.t === 'CMP' || el.t === 'MATH') return pin === 'IN1' ? el.a : el.b;
   return el.in;
 }
 function outVal(el: any, pin: string) {
+  if (BOXES7.includes(el.t)) return pinGet(el, pin, 'out');
   if (el.t === 'FB') return el.out?.[pin] || '';
   return el.out;
 }
@@ -274,6 +300,11 @@ function liveIn(el: any, pin: string) {
   return /^[A-Za-z_%]/.test(x || '') ? liveVar(x) : null;
 }
 function liveOut(el: any, pin: string) {
+  if (el.t === 'CALL' && el.inst && pin !== 'ENO') {
+    const iv = S.online?.vars?.[Object.keys(S.online?.vars || {}).find((k) => k.toUpperCase() === String(el.inst).toUpperCase()) || ''];
+    const mk = iv && typeof iv === 'object' ? Object.keys(iv).find((k) => k.toUpperCase() === pin.toUpperCase()) : undefined;
+    if (mk !== undefined) return fmtVal(iv[mk]);
+  }
   if (el.t === 'FB') {
     const v = S.online?.vars?.[el.inst]?.[pin];
     if (v === undefined || (FB_FIELD_TYPE[pin] === 'BOOL' && pin === FB_TYPES[el.fb]?.pout)) return null;
@@ -330,6 +361,9 @@ const SYM: Record<string, string> = {
   SET: '<path class="fillc" d="M-5,-12 A17,17 0 0 0 -5,12 L5,12 A17,17 0 0 0 5,-12 Z"/><path d="M-5,-12 A17,17 0 0 0 -5,12"/><path d="M5,-12 A17,17 0 0 1 5,12"/><text x="0" y="5" text-anchor="middle">S</text>',
   RESET: '<path class="fillc" d="M-5,-12 A17,17 0 0 0 -5,12 L5,12 A17,17 0 0 0 5,-12 Z"/><path d="M-5,-12 A17,17 0 0 0 -5,12"/><path d="M5,-12 A17,17 0 0 1 5,12"/><text x="0" y="5" text-anchor="middle">R</text>',
 };
+SYM.JMP = '<path class="fillc" d="M-14,-10 L6,-10 L13,0 L6,10 L-14,10 Z"/><text x="-3" y="4" text-anchor="middle" style="font-size:8px">JMP</text>';
+SYM.JMPN = '<path class="fillc" d="M-14,-10 L6,-10 L13,0 L6,10 L-14,10 Z"/><text x="-3" y="4" text-anchor="middle" style="font-size:7px">JMPN</text>';
+SYM.RET = '<path class="fillc" d="M-13,-10 L13,-10 L13,10 L-13,10 Z"/><text x="0" y="4" text-anchor="middle" style="font-size:8px">RET</text>';
 function symbol(el: any) { return SYM[el.t] || ''; }
 function glyph(k: string) {
   const w = '<line x1="0" y1="12" x2="13" y2="12"/><line x1="27" y1="12" x2="40" y2="12"/>';
@@ -339,6 +373,7 @@ function glyph(k: string) {
   if (k === 'CMP') return '<line x1="0" y1="12" x2="8" y2="12"/><line x1="32" y1="12" x2="40" y2="12"/><rect x="8" y="3" width="24" height="18" rx="2"/><text x="20" y="16" text-anchor="middle" style="font-size:9px">&gt;=</text>';
   if (k === 'MATH') return '<line x1="0" y1="12" x2="8" y2="12"/><line x1="32" y1="12" x2="40" y2="12"/><rect x="8" y="3" width="24" height="18" rx="2"/><text x="20" y="16" text-anchor="middle" style="font-size:9px">+−</text>';
   if (k === 'MOVE') return '<line x1="0" y1="12" x2="8" y2="12"/><line x1="32" y1="12" x2="40" y2="12"/><rect x="8" y="3" width="24" height="18" rx="2"/><text x="20" y="16" text-anchor="middle" style="font-size:8px">MOV</text>';
+  if (BOXES7.includes(k)) return `<line x1="0" y1="12" x2="8" y2="12"/><line x1="32" y1="12" x2="40" y2="12"/><rect x="8" y="3" width="24" height="18" rx="2"/><text x="20" y="15" text-anchor="middle" style="font-size:6.5px">${k === 'SCALE_X' ? 'SCALE' : k === 'NORM_X' ? 'NORM' : k}</text>`;
   if (k === 'PAR') return '<line x1="0" y1="6" x2="40" y2="6"/><line x1="6" y1="6" x2="6" y2="19"/><line x1="34" y1="6" x2="34" y2="19"/><line x1="6" y1="19" x2="15" y2="19"/><line x1="25" y1="19" x2="34" y2="19"/><line x1="15" y1="14" x2="15" y2="23"/><line x1="25" y1="14" x2="25" y2="23"/>';
   if (k === 'RUNG') return '<line x1="3" y1="2" x2="3" y2="22"/><line x1="37" y1="2" x2="37" y2="22"/><line x1="3" y1="12" x2="37" y2="12" stroke-dasharray="3 3"/><line x1="20" y1="6" x2="20" y2="18"/><line x1="14" y1="12" x2="26" y2="12"/>';
   return '';
@@ -381,6 +416,12 @@ function uniqueInst(fb: string) {
   return pre + i;
 }
 function makeFromTool(k: string) {
+  if (k.startsWith('CALL:')) {
+    const b = k.slice(5);
+    const inst = blockIfaces.get(b)?.kind === 'FB' ? (sess as any).newInstance?.(b) || '' : '';
+    return makeEl('CALL', { block: b, inst });
+  }
+  if (k.startsWith('FUNC:')) return makeEl('FUNC', { fn: k.slice(5) });
   if (k.startsWith('FB:')) {
     const fb = k.slice(3);
     const inst = uniqueInst(fb);
@@ -573,6 +614,8 @@ function editDefault(p: any, ri: number) {
   if (CONTACTS.includes(t) || COILS.includes(t)) startEdit(p, 'var', ri);
   else if (t === 'FB') startEdit(p, p.el.inst ? 'in:' + (boxPins(p.el).ins[1] || 'PT') : 'inst', ri);
   else if (t === 'CMP' || t === 'MATH') startEdit(p, 'in:IN1', ri);
+  else if (t === 'SR' || t === 'RS') startEdit(p, p.el.var ? 'in:' + boxPins(p.el).ins[1] : 'var', ri);
+  else if (BOXES7.includes(t)) { const pin = boxPins(p.el).ins[1]; if (pin) startEdit(p, 'in:' + pin, ri); else startEdit(p, 'out:' + (boxPins(p.el).outs[1] || 'OUT'), ri); }
   else startEdit(p, 'in:IN', ri);
 }
 function startEdit(p: any, key: string, ri: number) {
@@ -580,13 +623,17 @@ function startEdit(p: any, key: string, ri: number) {
   S.sel = [p.el.id];
   const el = p.el;
   let x = p.x + p.w / 2 - 70, y = p.y + p.wy - 36, w = 140, value = '', kind = 'text', options: any[] = [], ph = $t('ladderEditor.variableNameOrAddress');
-  if (key === 'var') value = el.var || '';
+  if (key === 'var') { value = JUMPS.includes(el.t) ? el.label || '' : el.var || ''; if (JUMPS.includes(el.t)) ph = $t('ld.labelName'); }
+  else if (key === 'mem') { value = el.mem || ''; y = p.y + p.wy + 12; ph = '%M10.0'; }
   else if (key === 'inst') { value = el.inst || ''; x = bx(p) + G.boxW / 2 - 70; y = p.y + 2; ph = $t('ladderEditor.instanceNameEGT1'); }
   else if (key === 'title') {
     kind = 'select'; x = bx(p) + 10; y = p.y + 22; w = G.boxW - 20;
     if (el.t === 'FB') { value = el.fb; options = Object.entries(FB_TYPES).map(([k, d]) => [k, `${k} ${d.cn}`]); }
     else if (el.t === 'CMP') { value = el.op; options = CMP_OPS.map((o) => [o, o]); }
     else if (el.t === 'MATH') { value = el.op; options = Object.entries(MATH_OPS).map(([k, v]) => [k, $t('common.n012', [k, v])]); }
+    else if (el.t === 'CALL') { value = el.block; options = callable.value.map((b) => [b.name, `${b.name} (${b.kind})`]); }
+    else if (el.t === 'FUNC') { value = el.fn; options = Object.keys(FUNC_DEFS).map((k) => [k, k]); }
+    else if (el.t === 'CONV') { value = `${el.from}>${el.to}`; options = CONV_TYPES.flatMap((a) => CONV_TYPES.filter((b) => b !== a).map((b) => [`${a}>${b}`, `${a} → ${b}`])); }
     else return;
   } else if (key.startsWith('in:')) {
     const pin = key.slice(3);
@@ -604,7 +651,7 @@ function startEdit(p: any, key: string, ri: number) {
 }
 const acList = computed(() => {
   const e = ed.value;
-  if (!e || e.kind !== 'text' || e.key === 'inst') return [];
+  if (!e || e.kind !== 'text' || e.key === 'inst' || (e.key === 'var' && JUMPS.includes(e.type))) return [];
   const q = String(e.value || '').trim().toUpperCase();
   const wantBool = e.key === 'var';
   let list = sess.symbols();
@@ -655,6 +702,27 @@ function commitEdit() {
     const h = locate(rs, e.id);
     if (!h) return;
     const el = h.el;
+    if (e.key === 'var' && JUMPS.includes(el.t)) { el.label = v; return; }
+    if (e.key === 'mem') { if (v) el.mem = v; else delete el.mem; return; }
+    if (e.key === 'title' && BOXES7.includes(el.t)) {
+      if (el.t === 'CALL') {
+        el.block = v;
+        const pins = boxPins(el);
+        for (const k of ['in', 'out', 'inout']) for (const x of Object.keys(el[k] || {})) if (![...pins.ins, ...pins.outs].includes(x)) delete el[k][x];
+        if (blockIfaces.get(v)?.kind === 'FB' && !el.inst) el.inst = (sess as any).newInstance?.(v) || '';
+        if (blockIfaces.get(v)?.kind !== 'FB') el.inst = '';
+      } else if (el.t === 'FUNC') {
+        el.fn = v;
+        for (const x of Object.keys(el.in || {})) if (!(FUNC_DEFS[v]?.in || []).includes(x)) delete el.in[x];
+      } else if (el.t === 'CONV') { const [a, b] = v.split('>'); el.from = a; el.to = b; }
+      return;
+    }
+    if ((e.key.startsWith('in:') || e.key.startsWith('out:')) && BOXES7.includes(el.t)) {
+      const dir = e.key.startsWith('in:') ? 'in' : 'out';
+      pinSet(el, e.key.slice(dir === 'in' ? 3 : 4), dir, v);
+      return;
+    }
+    if (e.key === 'inst' && el.t === 'CALL') { el.inst = v; if (v) (sess as any).ensureInstance?.(el.block, v); return; }
     if (e.key === 'var') {
       el.var = v;
       if (v && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) && !sess.typeOf(v)) {
@@ -767,12 +835,23 @@ function menuRung(e: MouseEvent, ri: number) {
     { label: $t('ladderEditor.insertRungBelow'), key: 'Ctrl+Enter', run: () => newRung(ri) },
     { label: $t('ladderEditor.insertRungAbove'), run: () => { change((rs) => rs.splice(ri, 0, { comment: '', elements: [] })); S.selRung = ri; } },
     { label: $t('ladderEditor.editComment'), run: () => startComment(ri) },
+    ...(isProj.value ? [{ label: $t('ld.editRungTitle'), run: () => editRungText(ri, 'title') }, { label: $t('ld.editRungLabel'), run: () => editRungText(ri, 'label') }] : []),
     { label: $t('ladderEditor.copyRung'), key: 'Ctrl+C', run: () => copy() },
     { label: $t('contextMenu.paste'), key: 'Ctrl+V', dis: !S.clip, run: () => paste() },
     { label: $t('ladderEditor.deleteRung'), key: 'Del', run: () => del() },
     '-',
     { label: bps.value.has(ri + 1) ? $t('ladderEditor.removeBreakpoint') : $t('graphdebug.setBreakpoint'), run: () => toggleBp(ri) },
   ]);
+}
+/** Rung title (shown next to the rung number) or jump label (target of JMP / JMPN). */
+async function editRungText(ri: number, key: 'title' | 'label') {
+  if (ro.value) return;
+  try {
+    const r: any = await ElMessageBox.prompt(key === 'title' ? $t('ld.rungTitlePrompt') : $t('ld.rungLabelPrompt'), key === 'title' ? $t('ld.editRungTitle') : $t('ld.editRungLabel'),
+      { inputValue: rungs.value[ri]?.[key] || '', inputPattern: key === 'label' ? /^([A-Za-z_][A-Za-z0-9_]{0,7})?$/ : undefined, inputErrorMessage: $t('ld.labelRule') });
+    const v = String(r.value || '').trim();
+    change((rs) => { if (v) rs[ri][key] = v; else delete rs[ri][key]; });
+  } catch { /* Cancel */ }
 }
 function openMenu(e: MouseEvent, items: any[]) {
   const host = (e.currentTarget as Element).closest('.lde') as HTMLElement;
@@ -822,6 +901,10 @@ void newId;
 .rpow.on { background: var(--ld-pow-bg); color: var(--ld-pow); }
 .cmt { color: var(--ld-cmt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; flex: 1; min-width: 40px; }
 .cmt.empty { color: var(--ld-mu); opacity: .5; font-style: italic; }
+.rlbl { color: var(--el-color-primary); font-weight: 600; white-space: nowrap; }
+.rtitle { font-weight: 600; color: var(--ld-tx); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+.rtitle.empty { color: var(--ld-mu); opacity: .5; font-weight: 400; font-style: italic; }
+.addr.mem { fill: var(--el-color-warning-dark-2, #b88230); cursor: text; }
 .cmt-in { flex: 1; height: 20px; border: 1px solid var(--ld-sel); border-radius: 3px; background: var(--ld-card); color: var(--ld-tx); padding: 0 6px; font: inherit; outline: none; }
 .rmsg { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .rmsg.err { color: var(--ld-bad); } .rmsg.warn { color: var(--ld-warn); }

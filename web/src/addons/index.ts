@@ -4,12 +4,14 @@
 //
 // An add-on is a folder web/src/addons/<name>/ whose index.ts default-exports an Addon:
 //   slots     { 'teach.tabs': [{ key: 'benches', component, order }] }    rendered by <AddonSlot name="teach.tabs" ...props />
-//   routes    extra pages under the main layout ({ path: 'pro', component })
+//   routes    extra pages under the main layout ({ path: 'pro', component }); meta.student lets student accounts open them,
+//             meta.title (() => string) names the page (breadcrumb and window title)
 //   messages  { en: {...}, 'zh-CN': {...} } merged into the UI messages (namespaced, e.g. "benches.title")
 // Slots used by the core pages (props passed to every component of the slot):
 //   teach.tabs       Teach page (teacher view), inside <el-tabs>: components render an <el-tab-pane>    { tab }
 //   task.requires    assignment editors (publish wizard, console "edit")                                { m: ReqModel (reactive) }
 //   task.status      student task panel, under the lesson status line                                 { aid, requires, sandbox }
+//   task.group       student task panel, an item of a grouped assignment (spec.parent, e.g. an exam)   { aid, parent }
 //   device.actions   device block actions (workbench device pane, factory device page)                 { pid, block, mode, conns }
 //   user.menu        web user menu (self-hosted server), inside <el-dropdown-menu>                     { }
 //   settings.sections  desktop client settings page, cards                                            { }
@@ -17,6 +19,7 @@
 //   ops.org.features platform ops: organization form, extra feature fields (edit features in place)    { features }
 //   ops.org          platform ops: organization form (existing organization)                           { org, ops: fetch helper }
 // The server tells which add-ons are installed and which of their features are active: GET /api/ext → ext (below).
+// Shell state add-ons may change: shell.hideAssistant > 0 hides the AI assistant dock (an exam room counts it up while shown).
 import { markRaw, reactive, type App, type Component } from 'vue';
 import type { Router, RouteRecordRaw } from 'vue-router';
 
@@ -40,6 +43,9 @@ export function slotItems(name: string): SlotItem[] {
 export function hasSlot(name: string): boolean {
   return slotItems(name).length > 0;
 }
+
+/** Shell state add-on components may change (see the header). */
+export const shell = reactive({ hideAssistant: 0 });
 
 /** Installed add-ons and their active features (GET /api/ext; loaded once, reload with loadExt(true)). */
 export const ext = reactive({ loaded: false, plugins: [] as { name: string; version: string }[], features: [] as string[] });

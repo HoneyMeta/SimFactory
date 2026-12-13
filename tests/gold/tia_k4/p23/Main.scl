@@ -1,0 +1,47 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '示范：启停 + 定时 + 计数'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+   VAR_TEMP 
+      vfP1 : Bool;
+      vfP2 : Bool;
+   END_VAR
+
+
+BEGIN
+	
+	    // 程序段 1
+	    // 启停自锁：按启动电机运行并保持，按停止（或液位超限）停机
+	    #vfP1 := ("Start" OR "Motor") AND NOT "Stop" AND NOT "Lamp_Fault";
+	    "Motor" := #vfP1;
+	    "Lamp_Run" := #vfP1;
+	
+	    // 程序段 2
+	    // 电机运行 3 秒后打开电磁阀
+	    "T1".TON(IN := "Motor", PT := T#3s);
+	    "Valve" := "T1".Q;
+	
+	    // 程序段 3
+	    // 光电 1 每检测到一件计数一次，停止按钮清零
+	    #vfP2 := "Sensor1" AND NOT "Main_Data".vfEdge1;
+	    "Main_Data".vfEdge1 := "Sensor1";
+	    "C1".CTU(CU := #vfP2, R := "Stop", PV := 10, CV => "Main_Data".Cnt);
+	
+	    // 程序段 4
+	    // 数码管显示件数
+	    "Display" := "Main_Data".Cnt;
+	
+	    // 程序段 5
+	    // 液位超过 80 报警（停机），低于 60 自动解除
+	    IF "Level" > 80 THEN
+	        "Lamp_Fault" := TRUE;
+	    END_IF;
+	
+	    // 程序段 6
+	    IF "Level" < 60 THEN
+	        "Lamp_Fault" := FALSE;
+	    END_IF;
+	
+END_ORGANIZATION_BLOCK
+

@@ -5,6 +5,7 @@ class_members    班级学生名单
 assignments      实训任务：来自场景库的一个场景，截止时间、允许注入的故障、开局故障、提示/AI 助教开关
 sandboxes        学生沙箱登记：沙箱编号 sb-<账号>-<任务号> → 学生、任务
 submissions      提交记录：自动评分（得分 + 每项明细）、程序快照、老师复核（改分 + 评语）
+score_audit      7.0 改分留痕：改分、恢复自动分、老师评分、改评分权重和由此重算的分数（谁、什么时候、几分到几分、原因）
 """
 import json
 import threading
@@ -31,14 +32,22 @@ create table if not exists fault_log(id integer primary key, assignment_id integ
 create table if not exists client_links(local_aid integer primary key, server text, remote_aid integer, remote_class text, remote_title text,
   remote_due text, fetched text);
 create table if not exists notices(id integer primary key, class_id integer, assignment_id integer, username text, at text, kind text, msg text);
+create table if not exists fault_queue(id integer primary key, assignment_id integer, username text, comp text, kind text, label text, by text, at text,
+  batch text);
+create table if not exists score_audit(id integer primary key, assignment_id integer, submission_id integer, username text, at text, by text, kind text,
+  old real, new real, reason text, data text);
+create index if not exists ix_score_audit on score_audit(assignment_id, username);
 """
 # 课程化以后 assignments 多出的列（旧库自动补上）
 COLUMNS = {'assignments': [('course', 'text'), ('lesson', 'text'), ('kind', 'text'), ('seq', 'integer'), ('start_at', 'text'), ('max_subs', 'integer'),
                            ('allow_late', 'integer default 1'), ('show_details', 'integer default 1'),
                            ('spec', 'text'),           # 4.4 提交工厂作业：要求（markdown）+ 自动检查项，JSON
                            ('reveal', "text default 'submit'"),   # 4.6.2 作答题的正确答案和解析：submit 提交后显示 / due 截止后显示 / never 不显示
-                           ('requires', 'text')],                 # 6.0 要实体设备：{template, gate: virtual_pass, pass}（实训版 simfactory_pro/classroom.py 用）   # 4.6.2 作答题的正确答案和解析：submit 提交后显示 / due 截止后显示 / never 不显示
-           'submissions': [('rule_comments', 'text'), ('trial', 'integer default 0'), ('source', "text default 'sandbox'"), ('package', 'text')]}
+                           ('requires', 'text'),
+                           ('rubric', 'text'),        # 7.0 T3 老师调过的评分权重 {评分项: 权重}（只存和默认不同的），JSON（rubric.py）
+                           ('lint', 'text')],                     # 7.0 规范检查的规则设置 {规则号: {enabled, severity}}（vfactory/plc/lint.py），JSON                 # 6.0 要实体设备：{template, gate: virtual_pass, pass}（实训版 simfactory_pro/classroom.py 用）   # 4.6.2 作答题的正确答案和解析：submit 提交后显示 / due 截止后显示 / never 不显示
+           'submissions': [('rule_comments', 'text'), ('trial', 'integer default 0'), ('source', "text default 'sandbox'"), ('package', 'text')],
+           'fault_log': [('batch', 'text')]}           # 7.0 T5 远程设故障：第几轮下发（s3 = 第 3 轮同一个故障，v4 = 第 4 轮每人不同）
 REVEAL = ('submit', 'due', 'never')       # 作答题的正确答案什么时候给学生看
 _ready = False
 _lock = threading.Lock()
@@ -91,7 +100,26 @@ def assignment(aid):
         a['spec'] = jl(a.get('spec'), None)
         a['reveal'] = a.get('reveal') if a.get('reveal') in REVEAL else 'submit'
         a['requires'] = jl(a.get('requires'), None)
+        a['lint'] = jl(a.get('lint'), None)
+        a['rubric'] = jl(a.get('rubric'), None)
     return a
+
+
+def spec_of(a):
+    sp = (a or {}).get('spec')
+    if isinstance(sp, str):
+        sp = jl(sp, None)
+    return sp if isinstance(sp, dict) else {}
+
+
+def is_child(a):
+    """7.0 X：成组的任务里的一项（考试里的实操题）：spec.parent = 所属的组（考试）的任务号。只在组里出现，不单独列出。"""
+    return bool(spec_of(a).get('parent'))
+
+
+def is_container(a):
+    """7.0 X：组（考试）本身：没有场景和沙箱，由扩展包（实训版考试模块）管理。"""
+    return bool(spec_of(a).get('container'))
 
 
 def members(cid):

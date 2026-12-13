@@ -1,0 +1,23 @@
+﻿DATA_BLOCK "Main_Data"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Main 的静态变量（西门子的 OB 没有静态变量）
+   VAR 
+      RUN : Bool;
+      ALM : Bool;   // 报警（灯）
+      F_STEP : Int;   // 灌装：0 等瓶 1 灌装 2 放行
+      C_STEP : Int;   // 旋盖：0 等瓶 1 旋盖 2 放行
+      LB_ARM : Bool;
+      LB_FEED : Bool;
+      LB_SEEN : Bool;   // 送标后已经看到标签（GAP = 0）
+      NG_MEM : Bool;
+      PUSH : Bool;
+   END_VAR
+
+
+BEGIN
+   F_STEP := 0;
+   C_STEP := 0;
+
+END_DATA_BLOCK
+

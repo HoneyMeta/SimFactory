@@ -113,7 +113,9 @@ class PlantIO:
         try:
             from ..plc.station import controllers
             for p in controllers(st):
-                prog = getattr(getattr(getattr(p, 'plc', None), 'prog', None), 'program', None) or p.cfg.get('program')
+                pr = getattr(getattr(p, 'plc', None), 'prog', None)      # 7.0 多块项目：整个项目（改了任何块都要重新授权）
+                prog = (pr.program if getattr(pr, 'legacy', True) else pr.project) if pr is not None else None
+                prog = prog or p.cfg.get('program')
                 progs.append(prog)
         except Exception:                            # noqa: BLE001
             return ''

@@ -1,0 +1,36 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;
+	    "C2_FWD" := "Main_Data".RUN;
+	    "C3_FWD" := "Main_Data".RUN;
+	    "TC".TON(IN := "Main_Data".STEP = 3, PT := T#400MS);
+	    "TL".TON(IN := "Main_Data".STEP = 5 AND NOT "T1_PART", PT := T#1500MS);
+	    CASE "Main_Data".STEP OF
+	        0:  "Main_Data".GREEN := FALSE;
+	            IF "Main_Data".RUN AND "T1_HOME" AND NOT "T1_PART" THEN "Main_Data".STEP := 1; END_IF;
+	        1:  IF "V1_DETECT" AND "V1_CODE" = 2 THEN "Main_Data".GREEN := TRUE; END_IF;
+	            IF "S_ST" THEN "Main_Data".STEP := 2; END_IF;                             (* 零件刚过挡板 *)
+	        2:  IF "V1_DETECT" AND "V1_CODE" = 2 THEN "Main_Data".GREEN := TRUE; END_IF;
+	            IF "T1_PART" THEN "Main_Data".STEP := 3; END_IF;
+	        3:  IF "TC".Q THEN
+	                IF "Main_Data".GREEN THEN "Main_Data".STEP := 4; ELSE "Main_Data".STEP := 5; END_IF;
+	            END_IF;
+	        4:  IF "T1_TURNED" THEN "Main_Data".STEP := 5; END_IF;
+	        5:  IF "TL".Q THEN "Main_Data".STEP := 6; END_IF;
+	        6:  IF "T1_HOME" THEN "Main_Data".STEP := 0; END_IF;
+	    END_CASE;
+	    "ST1_RAISE" := NOT ("Main_Data".STEP = 1);
+	    "T1_TURN" := "Main_Data".RUN AND ("Main_Data".STEP = 4 OR "Main_Data".STEP = 5) AND "Main_Data".GREEN;
+	    "T1_ROLL_FWD" := "Main_Data".RUN AND ("Main_Data".STEP = 1 OR "Main_Data".STEP = 2 OR ("Main_Data".STEP = 3 AND NOT "TC".Q) OR "Main_Data".STEP = 5);
+	
+END_ORGANIZATION_BLOCK
+

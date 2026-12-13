@@ -40,13 +40,20 @@ def load(pid, kind, xid, default=None):
         return default
     try:
         with open(f, encoding='utf-8') as fh:
-            return json.load(fh)
+            d = json.load(fh)
     except (OSError, ValueError):
         return default
+    if kind == 'cells' and isinstance(d, dict):
+        from .project import migrate_record
+        d = migrate_record(d)
+    return d
 
 
 def save(pid, kind, xid, data):
     d, f = _path(pid, kind, xid)
+    if kind == 'cells' and isinstance(data, dict):
+        from .project import migrate_record          # 6.0 写法只改了 program / downloaded 时，项目跟着换
+        data = migrate_record(dict(data))
     os.makedirs(d, exist_ok=True)
     tmp = f + '.tmp'
     with _lock:

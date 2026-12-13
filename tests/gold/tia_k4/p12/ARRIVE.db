@@ -1,0 +1,15 @@
+﻿DATA_BLOCK "ARRIVE"
+{InstructionName := 'R_TRIG';
+ LibVersion := '1.0';
+ S7_Optimized_Access := 'TRUE' }
+AUTHOR : SIMATIC
+FAMILY : BIT
+NAME : R_TRIG
+VERSION : 1.0
+// Main 的静态变量 ARRIVE
+R_TRIG
+
+BEGIN
+
+END_DATA_BLOCK
+

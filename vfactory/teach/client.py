@@ -301,6 +301,7 @@ def register(app, mgr):
             for ch in c.get('chapters') or []:
                 for l in ch.get('lessons') or []:
                     l['local_aid'] = links.get(l.get('aid'))
+        d['tasks'] = [t for t in d.get('tasks') or [] if not t.get('route')]       # 7.0 X：考试只在学校服务器上考（网页里进考场）
         for t in d.get('tasks') or []:
             t['local_aid'] = links.get(t.get('id'))
         d['server'] = url
@@ -355,6 +356,7 @@ def register(app, mgr):
             laid = db.x('insert into assignments(class_id, scene, title, descr, due, faults, start_faults, hints, tutor, course, lesson, kind, seq, '
                         'spec, status, teacher, created, updated) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                         vals + ('published', SCHOOL_TEACHER, store.now(), store.now()))
+        db.x('update assignments set lint=? where id=?', (json.dumps(st['lint'], ensure_ascii=False) if isinstance(st.get('lint'), dict) and st['lint'] else None, laid))
         db.x('insert or replace into client_links(local_aid, server, remote_aid, remote_class, remote_title, remote_due, fetched) values(?,?,?,?,?,?,?)',
              (laid, url, raid, c.get('class_name'), a.get('title'), st.get('due'), store.now()))
         return {'local_aid': laid, 'remote_aid': raid, 'title': st.get('title') or a.get('title')}

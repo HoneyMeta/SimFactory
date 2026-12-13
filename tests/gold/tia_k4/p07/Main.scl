@@ -1,0 +1,26 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案（梯形图）'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    // 程序段 1
+	    // 启停自锁：启动并联自锁触点，串常闭停止和急停
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	
+	    // 程序段 2
+	    // 运行指示灯
+	    "LAMP_RUN" := "Main_Data".RUN;
+	
+	    // 程序段 3
+	    // 输送带
+	    "C1_FWD" := "Main_Data".RUN;
+	
+	    // 程序段 4
+	    // 停止灯
+	    "LAMP_STOP" := NOT "Main_Data".RUN;
+	
+END_ORGANIZATION_BLOCK
+

@@ -16,10 +16,34 @@ export const plcApi = {
   download: (pid: string, bid: string, program: any, opts: any = {}) => post(C(pid, bid) + '/program/download', { program, ...opts }),
   online: (pid: string, bid: string, ld = true) => call('GET', C(pid, bid) + '/online' + (ld ? '' : '?ld=0'), undefined, true),
   action: (pid: string, bid: string, body: any) => post(C(pid, bid) + '/plc', body),
+  /** 7.0 multi-block project (K contract §3). */
+  project: (pid: string, bid: string) => get(C(pid, bid) + '/project'),
+  projectSave: (pid: string, bid: string, project: any) => put(C(pid, bid) + '/project', { project }),
+  projectCompile: (pid: string, bid: string, project: any, quiet = false) => call('POST', C(pid, bid) + '/project/compile', { project }, quiet),
+  projectPreview: (pid: string, bid: string, project: any) => call('POST', C(pid, bid) + '/project/preview', { project }, true),
+  projectDownload: (pid: string, bid: string, project: any, opts: any = {}) => post(C(pid, bid) + '/project/download', { project, ...opts }),
+  projectCompare: (pid: string, bid: string) => get(C(pid, bid) + '/project/compare', true),
+  diag: (pid: string, bid: string, since = 0) => get(C(pid, bid) + '/diag?since=' + since, true),
+  /** Online values in a call environment: block (omitted = OB1, 6.0 payload), FB instance, watch expressions. */
+  onlineIn: (pid: string, bid: string, q: { block?: string; instance?: string; watch?: string[]; ld?: boolean }) => {
+    const u = new URLSearchParams({ ld: q.ld === false ? '0' : '1' });
+    if (q.block) u.set('block', q.block);
+    if (q.instance) u.set('instance', q.instance);
+    if (q.watch?.length) u.set('watch', q.watch.join(','));
+    return call('GET', C(pid, bid) + '/online?' + u.toString(), undefined, true);
+  },
+  hw: () => get('/api/plc/hw', true),
+  hwLayout: (device: any) => call('POST', '/api/plc/hw/layout', { device }, true),
   importXml: (pid: string, bid: string, xml: string, save = false) => post(C(pid, bid) + '/program/import', { xml, save }),
   exportUrl: (pid: string, bid: string) => C(pid, bid) + '/program/export.xml',
   external: (pid: string, bid: string, protocol = '') => get(C(pid, bid) + '/plc/external' + (protocol ? '?protocol=' + protocol : '')),
   setExternal: (pid: string, bid: string, body: any) => put(C(pid, bid) + '/plc/external', body),
+  /** 7.0 B1: read-only S7 / PLCSIM connection test {ok, connect_ms, pdu, order, firmware, state, problems, error, peer}. */
+  testExternal: (pid: string, bid: string, body: any) => call('POST', C(pid, bid) + '/plc/external/test', body, true),
+  /** 7.0 B1: the cell's I/O as a PLC tag table (xlsx, table VF_IO) for the Siemens programming software. */
+  extTagsUrl: (pid: string, bid: string, protocol = '') => C(pid, bid) + '/plc/external/tags.xlsx' + (protocol ? '?protocol=' + protocol : ''),
+  /** 7.0 K4: saved project as an SCL source package (zip). */
+  projectExportUrl: (pid: string, bid: string) => C(pid, bid) + '/project/export.zip',
   /** 6.0 mode E: S7 server of the soft PLC {config, internal, status, layout} (config/status null when off). */
   s7server: (pid: string, bid: string) => get(C(pid, bid) + '/plc/s7server', true),
   s7CsvUrl: (pid: string, bid: string) => C(pid, bid) + '/plc/s7server/layout.csv',
@@ -69,7 +93,10 @@ export function fmtVal(v: any, t?: string) {
 
 export const STATE_CN: Record<string, string> = { RUN: $t('common.running'), STOP: $t('common.stop'), HALT: $t('common.pause'), ERROR: $t('common.error'), EXTERNAL: $t('plcApi.external') };
 export const TYPES = ['BOOL', 'INT', 'DINT', 'REAL', 'TIME', 'WORD', 'BYTE', 'DWORD', 'UINT', 'UDINT', 'SINT', 'LREAL', 'STRING',
-  'TON', 'TOF', 'TP', 'CTU', 'CTD', 'CTUD', 'R_TRIG', 'F_TRIG', 'SR', 'RS'];
+  'TON', 'TOF', 'TP', 'TONR', 'CTU', 'CTD', 'CTUD', 'R_TRIG', 'F_TRIG', 'SR', 'RS'];
+/** 7.0 Siemens-style data types (block interface, DB, tags); the kernel accepts either spelling. */
+export const TYPES7 = ['Bool', 'Byte', 'Word', 'DWord', 'SInt', 'Int', 'DInt', 'USInt', 'UInt', 'UDInt', 'Real', 'LReal', 'Time', 'String', 'Char',
+  'TON', 'TOF', 'TP', 'TONR', 'CTU', 'CTD', 'CTUD', 'R_TRIG', 'F_TRIG', 'PID_Compact'];
 export const FB_TYPES: Record<string, { cn: string; in: string[]; out: string[]; pin: string; pout: string; prefix: string }> = {
   TON: { cn: $t('plcApi.onDelay'), in: ['IN', 'PT'], out: ['Q', 'ET'], pin: 'IN', pout: 'Q', prefix: 'T' },
   TOF: { cn: $t('plcApi.offDelay'), in: ['IN', 'PT'], out: ['Q', 'ET'], pin: 'IN', pout: 'Q', prefix: 'T' },
@@ -77,6 +104,7 @@ export const FB_TYPES: Record<string, { cn: string; in: string[]; out: string[];
   CTU: { cn: $t('plcApi.countUp'), in: ['CU', 'R', 'PV'], out: ['Q', 'CV'], pin: 'CU', pout: 'Q', prefix: 'C' },
   CTD: { cn: $t('plcApi.countDown'), in: ['CD', 'LD', 'PV'], out: ['Q', 'CV'], pin: 'CD', pout: 'Q', prefix: 'C' },
   CTUD: { cn: $t('plcApi.upDownCounter'), in: ['CU', 'CD', 'R', 'LD', 'PV'], out: ['QU', 'QD', 'CV'], pin: 'CU', pout: 'QU', prefix: 'C' },
+  TONR: { cn: $t('plcApi.retentiveOnDelay'), in: ['IN', 'R', 'PT'], out: ['Q', 'ET'], pin: 'IN', pout: 'Q', prefix: 'T' },
   R_TRIG: { cn: $t('ladderEditor.risingEdge'), in: ['CLK'], out: ['Q'], pin: 'CLK', pout: 'Q', prefix: 'RT' },
   F_TRIG: { cn: $t('ladderEditor.fallingEdge'), in: ['CLK'], out: ['Q'], pin: 'CLK', pout: 'Q', prefix: 'FT' },
   SR: { cn: $t('plcApi.setDominant'), in: ['S1', 'R'], out: ['Q1'], pin: 'S1', pout: 'Q1', prefix: 'SR' },

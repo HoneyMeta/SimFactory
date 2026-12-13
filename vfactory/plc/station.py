@@ -254,7 +254,7 @@ class PlcStation(Station):
         p = self.plc
         if p is not None and not force:
             if hasattr(p, 'prog') and p.prog is not None:
-                p.load(p.prog.program, cold=False, io=io)
+                p.load(p.prog.program if getattr(p.prog, 'legacy', True) else p.prog.project, cold=False, io=io)
             else:
                 p.io = list(io)
                 if hasattr(p, 'mapping'):                 # 外接 PLC：重建映射

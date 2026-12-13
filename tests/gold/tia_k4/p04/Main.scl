@@ -1,0 +1,17 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 正转：启动并联自锁，串停止、热继电器和反转互锁 *)
+	    "M1_FWD" := ("FWD" OR "M1_FWD") AND "STOP" AND "M1_OL_OK" AND NOT "M1_REV";
+	    (* 反转：同样，串正转互锁 *)
+	    "M1_REV" := ("REV" OR "M1_REV") AND "STOP" AND "M1_OL_OK" AND NOT "M1_FWD";
+	    "LAMP_FWD" := "M1_FWD";
+	    "LAMP_REV" := "M1_REV";
+	
+END_ORGANIZATION_BLOCK
+

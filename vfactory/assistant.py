@@ -350,16 +350,21 @@ def register(app, mgr):
             if fn == 'get_plc':
                 p = svc.plc_of(rt.pid, st, cd)
                 prog = getattr(p, 'prog', None)
-                program = prog.program if prog is not None else None
+                program = prog.program if prog is not None else None          # OB1（6.0 视图）
+                whole = (program if getattr(prog, 'legacy', True) else prog.project) if prog is not None else None
                 on = {}
                 try:
                     on = p.online(ld=False)
                 except Exception:
                     pass
-                chk = compile_program(program, io).result() if program else {'ok': False, 'errors': [{'msg': _tr('还没有程序')}]}
+                chk = compile_program(whole, io).result() if whole else {'ok': False, 'errors': [{'msg': _tr('还没有程序')}]}
+                others = [{'name': b.get('name'), 'kind': b.get('kind'), 'number': b.get('number'), 'lang': b.get('lang'),
+                           'source': str(b.get('source'))[:2000]} for b in (whole or {}).get('blocks') or [] if isinstance(b, dict)
+                          and not (str(b.get('kind')).upper() == 'OB' and b.get('number') == 1)][:12] if whole is not program else []
                 return {'plc': st.id, 'cell': st.id, 'name': st.name, 'kind': _tr('PLC 块') if is_blk else _tr('控制单元内置 PLC（旧模型）'), 'controls': controls,
                         'note': _tr('{name}（{id}）是 PLC 块，通过信号线控制 {ctl_txt}；编程、下载都对这台 PLC', name=st.name, id=st.id, ctl_txt=ctl_txt) if is_blk else '',
                         'io': [{k: e.get(k) for k in ('name', 'dir', 'type', 'addr', 'comment', 'device', 'point') if e.get(k) is not None} for e in io], 'program': {'lang': (program or {}).get('lang'), 'source': str((program or {}).get('source'))[:6000]} if program else None,
+                        'blocks': others, 'dialect': getattr(prog, 'dialect', 'iec') if prog is not None else 'iec',
                         'state': getattr(p, 'state', None), 'online': {k: on.get(k) for k in ('state', 'vars', 'io', 'forced', 'scan') if k in on}, 'compile': {k: chk.get(k) for k in ('ok', 'errors', 'warnings')}}
             prog = {'lang': 'ST', 'name': _tr('主程序'), 'source': args.get('source') or ''}
             chk = compile_program(prog, io).result()

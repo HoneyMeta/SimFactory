@@ -1,0 +1,46 @@
+﻿FUNCTION_BLOCK "GoldSeq"
+TITLE = 'Gold reference: timers, counters, edges'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR 
+      tOn : TON_TIME;
+      tOf : TOF_TIME;
+      tP : TP_TIME;
+      tR : TONR_TIME;
+      cU : CTU_INT;
+      cD : CTD_INT;
+      cUD : CTUD_INT;
+      rT : R_TRIG;
+      fT : F_TRIG;
+   END_VAR
+
+BEGIN
+    #tOn(IN := "in_x1", PT := T#500MS, Q => "out_q_ton", ET => "out_et_ton");
+    #tOf(IN := "in_x1", PT := T#500MS);
+    #tP(IN := "in_x1", PT := T#500MS);
+    #tR(IN := "in_x1", R := "in_x2", PT := T#500MS);
+    #cU(CU := "in_x1", R := "in_x2", PV := 3);
+    #cD(CD := "in_x1", LD := "in_x2", PV := 3);
+    #cUD(CU := "in_x1", CD := "in_x3", R := "in_x2", LD := "in_x4", PV := 3);
+    #rT(CLK := "in_x1");
+    #fT(CLK := "in_x1");
+    "out_q_tof" := #tOf.Q;
+    "out_et_tof" := #tOf.ET;
+    "out_q_tp" := #tP.Q;
+    "out_et_tp" := #tP.ET;
+    "out_q_tonr" := #tR.Q;
+    "out_et_tonr" := #tR.ET;
+    "out_q_ctu" := #cU.QU;
+    "out_cv_ctu" := #cU.CV;
+    "out_q_ctd" := #cD.QD;
+    "out_cv_ctd" := #cD.CV;
+    "out_qu_ctud" := #cUD.QU;
+    "out_qd_ctud" := #cUD.QD;
+    "out_cv_ctud" := #cUD.CV;
+    IF #rT.Q THEN
+        "out_n_rt" := "out_n_rt" + 1;
+    END_IF;
+    IF #fT.Q THEN
+        "out_n_ft" := "out_n_ft" + 1;
+    END_IF;
+END_FUNCTION_BLOCK

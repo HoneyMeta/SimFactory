@@ -1,0 +1,30 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "S1_FALL"(CLK := "S1");
+	    "BOX_RISE"(CLK := "S_BOX");
+	    "BOX_FALL"(CLK := "S_BOX");
+	    "CNT".CTU(CU := "S1" AND "Main_Data".STEP = 2, R := "Main_Data".STEP <> 2, PV := 5);
+	    "Main_Data".REL := FALSE;
+	    CASE "Main_Data".STEP OF
+	        0:  IF "Main_Data".RUN THEN "Main_Data".REL := TRUE; "Main_Data".STEP := 1; END_IF;          (* 放第一个空箱 *)
+	        1:  IF "S_BOX" THEN "Main_Data".STEP := 2; END_IF;                       (* 空箱到装箱位 *)
+	        2:  IF "CNT".QU AND "S1_FALL".Q THEN "Main_Data".STEP := 3; "Main_Data".REL := TRUE; END_IF;   (* 第 5 个零件落下：放下一个空箱 *)
+	        3:  IF "BOX_FALL".Q THEN "Main_Data".STEP := 4; END_IF;                  (* 满箱离开光电 *)
+	        4:  IF "BOX_RISE".Q THEN "Main_Data".STEP := 2; END_IF;                  (* 新空箱到位 *)
+	    END_CASE;
+	    "E_BOX_RELEASE" := "Main_Data".REL;
+	    "C1_FWD" := "Main_Data".RUN AND "Main_Data".STEP = 2 AND NOT ("CNT".QU AND NOT "S1");
+	    "C2_FWD" := "Main_Data".RUN AND ("Main_Data".STEP = 1 OR "Main_Data".STEP = 3 OR "Main_Data".STEP = 4);
+	    "LAMP_FULL" := "Main_Data".STEP = 3 OR "Main_Data".STEP = 4;
+	
+END_ORGANIZATION_BLOCK
+

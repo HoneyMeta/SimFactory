@@ -1,0 +1,33 @@
+﻿ORGANIZATION_BLOCK "Main"
+TITLE = '参考答案'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// OB1
+
+BEGIN
+	
+	    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)
+	    "Main_Data".RUN := ("START" OR "Main_Data".RUN) AND "STOP" AND "ESTOP";
+	    "LAMP_RUN" := "Main_Data".RUN;
+	    "C1_FWD" := "Main_Data".RUN;
+	    "TM".TON(IN := "Main_Data".STEP = 3 OR "Main_Data".STEP = 8, PT := T#300MS);
+	    CASE "Main_Data".STEP OF
+	        0:  "PP1_X_SET" := 0; "PP1_Z_SET" := 0;
+	            IF "Main_Data".RUN AND "S1" AND "PP1_X_AT" AND "PP1_Z_AT" AND "Main_Data".N < 6 THEN "Main_Data".STEP := 1; END_IF;
+	        1:  "PP1_Z_SET" := 900; "Main_Data".STEP := 2;                               (* 下降到箱顶 *)
+	        2:  IF "PP1_Z_AT" THEN "PP1_GRIP" := TRUE; "Main_Data".STEP := 3; END_IF;
+	        3:  IF "PP1_GRIPPED" AND "TM".Q THEN "PP1_Z_SET" := 0; "Main_Data".STEP := 4; END_IF;
+	        4:  IF "PP1_Z_AT" AND "PP1_Z_POS" < 5 THEN
+	                "Main_Data".XP := 850 + ("Main_Data".N MOD 3) * 300;
+	                "PP1_X_SET" := "Main_Data".XP; "Main_Data".STEP := 5;
+	            END_IF;
+	        5:  IF "PP1_X_AT" AND "PP1_X_POS" = "Main_Data".XP THEN "PP1_Z_SET" := 900; "Main_Data".STEP := 6; END_IF;
+	        6:  "Main_Data".STEP := 7;
+	        7:  IF "PP1_Z_AT" THEN "PP1_GRIP" := FALSE; "Main_Data".STEP := 8; END_IF;    (* 放下 *)
+	        8:  IF "TM".Q THEN "PP1_Z_SET" := 0; "Main_Data".STEP := 9; END_IF;
+	        9:  IF "PP1_Z_AT" AND "PP1_Z_POS" < 5 THEN "PP1_X_SET" := 0; "Main_Data".STEP := 10; END_IF;
+	        10: IF "PP1_X_AT" AND "PP1_X_POS" = 0 THEN "Main_Data".N := "Main_Data".N + 1; "Main_Data".STEP := 0; END_IF;
+	    END_CASE;
+	
+END_ORGANIZATION_BLOCK
+
