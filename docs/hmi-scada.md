@@ -119,9 +119,70 @@ Modbus TCP (the usual path for MCGS):
 S7: if your MCGS version has a Siemens S7-300/400 Ethernet (ISO-on-TCP) driver, connect it to the soft PLC's S7
 server as to an S7-300: rack 0, slot 1, port 102, addresses from the layout CSV.
 
+## Built-in HMI screens
+
+Every plant also has its own HMI documents, edited and run in the PLC workbench (**HMI Screens**). They need no
+external product. Since 7.0 a document has several screens, screen-change buttons, an alarm table and an alarm view.
+
+Format 2 (`data/plc/<plant>/hmi/<id>.json`, or `hmi: [...]` in a cell definition):
+
+```json
+{"id": "water", "name": "Water supply", "cell": "PLC1", "version": 2, "size": [700, 400], "start": "main",
+ "screens": [{"id": "main", "name": "Overview", "widgets": [...]}, {"id": "trend", "name": "Trend", "widgets": [...]}],
+ "alarms": [{"id": "A1", "tag": "AlarmWord", "bit": 0, "class": "alarm", "text": "Network pressure low"}]}
+```
+
+- Widgets: button, switch, lamp, number, input, bar, trend, text, rect, plus `goto` (screen change, `target` = screen
+  id) and `alarms` (alarm view: `show` = `active` or `history`, `ack: true` shows the acknowledge button).
+- Editor: a tab per screen (add, rename, set as start screen, delete), place widgets from the palette, drag to move,
+  bind them in the property panel. The tag picker lists the cell's I/O and the PLC tag table as separate groups. The
+  editor warns about screens that cannot be reached from the start screen. At most 20 screens and 200 alarms.
+- A 6.x document (one screen, widgets at the top level) is turned into format 2 when it is loaded: its widgets become
+  the start screen `main`. `GET` returns format 2 and, for older clients, a copy of the start screen's widgets under
+  `widgets`. Invalid documents (duplicate screen ids, a screen-change button without a valid target, bad alarm rows)
+  are refused with a message.
+
+Alarms: each row of the alarm table watches one bit, either a word tag with a bit number counted from the least
+significant bit, or a bit tag or bit address with the bit number left empty. With the Siemens byte order, bit 0 of
+`%MW100` is `%M101.0` and bit 8 is `%M100.0`. Class **alarm** needs acknowledgement: it stays in the list after it
+went until it is acknowledged. Class **warning** needs none: it leaves the list when it goes. The alarm view shows the
+active alarms (state, came / went / acknowledged times) or the history of events (last 500). On the server the PLC
+service evaluates the table every 0.1 s while an HMI view has asked for its alarms in the last 10 minutes; with no view
+open, nothing is evaluated.
+
+| Route | |
+|---|---|
+| `GET /api/p/{pid}/hmi` | documents with their number of screens and widgets |
+| `GET` / `PUT` / `DELETE /api/p/{pid}/hmi/{id}` | one document (format 2) |
+| `GET /api/p/{pid}/hmi/{id}/alarms?cell=&hist=` | alarm view `{active, history, unacked}` |
+| `POST /api/p/{pid}/hmi/{id}/alarms/ack` | `{ids?}` acknowledge (no ids: all) |
+
+Scene s17 (constant-pressure water supply) ships with an HMI: overview (pressure, frequency, setpoint, start / stop),
+trend and alarm screens, and an alarm table on the alarm word `%MW100` (bit 0 low pressure, bit 1 high pressure,
+bit 2 drive fault).
+
+### HMI tasks
+
+Four auto-graded scenes on the water supply. The PLC program is given (the s17 reference plus two momentary bits
+`HMI_START` `%M20.0` and `HMI_STOP` `%M20.1`); the student's work is the HMI document *Task screens* of the sandbox,
+submitted together with the program. Grading runs the document headless against the cell (`vfactory/plc/hmi.py`,
+`Grader`): buttons and inputs are operated the way the HMI panel does it, the alarm table is evaluated every scan, and
+the checks look at the document and the alarm states.
+
+| Scene | Task |
+|---|---|
+| `hmi_screens` | at least two screens, all reachable from the start screen and with a way back; pressure display in bar; start and stop buttons that work |
+| `hmi_alarms` | alarm table on the alarm word: low pressure and drive fault as alarms, high pressure as a warning; alarm view with acknowledge button; came, acknowledged, went |
+| `hmi_operate` | start / stop buttons, setpoint input (pressure follows to 3 bar), run lamp, frequency bar graph 0–50 Hz |
+| `hmi_trend` | separate trend screen with pressure and setpoint, range from 0 to 6–16 bar; frequency display in Hz |
+
+The water-supply HMI of s17 is the full-marks reference of all four; an empty document scores 0.
+
 ## Checks
 
-`tests/plc_s7server.py` (python-snap7 client against the S7 server: %Q matches the online view, writing an %M start
+`tests/hmi_check.py` (format, migration, alarm engine, the four HMI tasks: reference full marks, empty document 0,
+one deduction per missing piece; with `--api`: migration of a 6.x document, saving format 2, refused documents, alarm
+came / acknowledged / went with history, changing the alarm table), `tests/plc_s7server.py` (python-snap7 client against the S7 server: %Q matches the online view, writing an %M start
 bit sets the motor output, DB1 matches the layout CSV, a connected client takes the real-time lock), and the protocol
 checks `tests/check_protocols.py`, `tests/protocol_check2.py` and `tests/protocol_check3.py` (asyncua and pymodbus
 clients). The Training Edition's end-to-end demo also drives these endpoints with pymodbus and asyncua as stand-ins for

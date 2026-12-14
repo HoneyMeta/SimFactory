@@ -967,9 +967,16 @@ class _Lint:
             if not temps:
                 continue
             order = _ld_order((b.src or {}).get('source')) if b.lang != 'ST' else {}
+            src = (b.src or {}).get('source') if b.lang == 'ST' else None
+            lines = src.split('\n') if isinstance(src, str) else []
             for nm, refs in (b.xref or {}).items():
                 if nm.upper() not in temps or not refs:
                     continue
+                if lines:                    # FOR #i := …：循环头给 i 赋值，它的终值比较不算"先读"
+                    fx = re.compile(r'\s*FOR\s+#?' + re.escape(nm) + r'\s*:=', re.I)
+                    refs = [r for r in refs if not (r.get('k') == 'R' and 0 < (r.get('line') or 0) <= len(lines) and fx.match(lines[r['line'] - 1]))]
+                    if not refs:
+                        continue
 
                 def k(r):
                     if r.get('rung') is not None:

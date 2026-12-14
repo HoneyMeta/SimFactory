@@ -53,6 +53,8 @@ def _cond_outs(c):
         return list(c['all_off'] or [])
     if 'never_both' in c:
         return list(c['never_both'][:2])
+    if 'only_when' in c:
+        return [c['only_when'][0]]
     return []
 
 

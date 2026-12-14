@@ -5,7 +5,6 @@
 """
 from ..i18n import _tr
 import copy
-import glob
 import json
 import os
 
@@ -16,12 +15,15 @@ _cache: dict = {}
 
 # ---------------- 场景库 ----------------
 def _files():
-    return sorted(glob.glob(os.path.join(SCENE_DIR, '*.json')))
+    """场景文件：核心自带的（SCENE_DIR）和扩展包用 control.scenes.add_dir 加的目录（授权关掉时那些目录不出现）。"""
+    from ..control import scenes as cs
+    return list(cs.scene_files().values())
 
 
 def load_scene(sid):
-    path = os.path.join(SCENE_DIR, f'{os.path.basename(str(sid))}.json')
-    if not os.path.exists(path):
+    from ..control import scenes as cs
+    path = cs.scene_path(sid)
+    if not path:
         try:
             from ..control import scenes as cs          # 控制层也可以在代码里定义场景
             s = cs.get_scene(sid) if hasattr(cs, 'get_scene') else None
@@ -34,16 +36,27 @@ def load_scene(sid):
     c = _cache.get(path)
     from ..i18n import content                  # display texts in the current language (control/scenes/i18n/<scene>.en.json)
     if c and c[0] == mt:
-        return content(c[1], path)
+        return _layer(content(c[1], path))
     with open(path, encoding='utf-8') as f:
         s = json.load(f)
     s.setdefault('id', os.path.basename(path)[:-5])
     _cache[path] = (mt, s)
-    return content(s, path)
+    return _layer(content(s, path))
+
+
+def _layer(s):
+    """7.0 E2: a scene with the circuit layer on gets the PLC I/O wiring diagram in its cell (as control.scenes.get_scene does)."""
+    if not s.get('circuit_layer'):
+        return s
+    from ..circuit import iodiagram
+    s = {**s, 'cell': copy.deepcopy(s.get('cell') or {})}
+    iodiagram.add_layer(s['cell'], s['circuit_layer'])
+    return s
 
 
 def scene_ids():
-    return [os.path.basename(p)[:-5] for p in _files()]
+    from ..control import scenes as cs
+    return list(cs.scene_files())
 
 
 def _get(s, *keys, default=None):
@@ -122,6 +135,16 @@ def list_scenes():
             out.append(summary(s))
         except Exception as e:
             out.append({'id': sid, 'name': sid, 'error': str(e)})
+    try:                                                  # 7.0 变频器任务（vfactory/drive/tasks.py）也能发布成作业
+        from ..drive import tasks as drive_tasks
+        out += [summary(drive_tasks.get_scene(sid)) for sid in drive_tasks.scene_ids()]
+    except Exception:                                     # noqa: BLE001
+        pass
+    try:                                                  # 7.0 触摸屏任务（vfactory/plc/hmi_tasks.py）
+        from ..plc import hmi_tasks
+        out += [summary(hmi_tasks.get_scene(sid)) for sid in hmi_tasks.scene_ids()]
+    except Exception:                                     # noqa: BLE001
+        pass
     out.sort(key=lambda x: (x.get('level') if isinstance(x.get('level'), (int, float)) else 999, x['id']))
     return out
 
@@ -329,6 +352,46 @@ def clear_faults(rt, bid=None):
 
 
 def get_program(rt, bid=None):
+    """_get_program；单元里有变频器时，学生在变频器面板上设的参数也是作业的一部分：放在程序的 'vf_cell' 键里一起交
+    （评分时 control/scoring.py 把它写回单元，见 vfactory/drive/parts.py；程序哈希不含这个键）。"""
+    prog = _get_program(rt, bid)
+    if not isinstance(prog, dict):
+        return prog
+    try:
+        from ..drive.parts import capture
+        c = cell(rt, bid)
+        for st in ([c] if c is not None else cells(rt)):
+            vfc = capture(_sim(st))
+            if vfc:
+                prog = dict(prog)
+                prog['vf_cell'] = vfc
+                break
+    except Exception:                                     # noqa: BLE001  取不到变频器参数也照常交程序
+        pass
+    try:                                                  # 7.0 S9 传感器台：选的型号、调的距离和 PLC 接线图上的接线放在 'sensor_cell' 键里一起交
+        from ..sensors.bench import capture as _sensor_capture
+        c = cell(rt, bid)
+        for st in ([c] if c is not None else cells(rt)):
+            sc = _sensor_capture(getattr(st, 'cell_def', None))
+            if sc:
+                prog = dict(prog)
+                prog['sensor_cell'] = sc
+                break
+    except Exception:                                     # noqa: BLE001
+        pass
+    try:                                                  # 7.0 触摸屏任务：学生做的画面（'task'）放在 'hmi' 键里一起交
+        if str((getattr(rt, 'cfg', None) or {}).get('scene') or '').startswith('hmi_'):
+            from ..plc import hmi_tasks
+            doc = hmi_tasks.submitted(rt)
+            if doc:
+                prog = dict(prog)
+                prog['hmi'] = doc
+    except Exception:                                     # noqa: BLE001
+        pass
+    return prog
+
+
+def _get_program(rt, bid=None):
     """学生当前的 PLC 程序（bid：控制单元或 PLC 块编号，不给时第一个控制单元的 PLC）：
     优先取最后下载到 PLC 的那份（软 PLC 的存储 data/plc/<沙箱>/cells/<PLC 块>.json；迁移来的 PLC 还没有自己的记录时读原单元的），
     没下载过取工程里保存的程序，再没有取 PLC 块里的内联程序（场景自带的）。"""

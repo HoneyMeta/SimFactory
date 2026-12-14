@@ -72,10 +72,18 @@ jobs:
       - name: Control layer (components, scenes, reference solutions)
         run: python tests/control_check.py
 
-      - name: Electrical circuits (solver, devices, faults, multimeter, wiring tasks)
+      - name: Electrical circuits (solver, devices, faults, multimeter, wiring tasks, motor control circuits, PLC I/O diagram)
         run: |
           python tests/circuit_check.py
           python tests/wiring_task_check.py
+          python tests/motor_circuits_check.py
+          python tests/io_diagram_check.py
+          python tests/sensor_bench_check.py
+
+      - name: Drive and HMI (drive model, parameter styles, keypad, drive tasks; HMI screens, alarms, HMI tasks)
+        run: |
+          python tests/drive_check.py
+          python tests/hmi_check.py
 
       - name: Analysis (statistics, experiments, optimisation, energy, data tables, sub-models, DXF, fork)
         run: python tests/analysis_check.py --quick
@@ -83,6 +91,7 @@ jobs:
       - name: Courses (starting models, reference solutions, rules, sealed answers, signed packages, tutor pointers)
         run: |
           python tests/course_check.py --offline
+          python tests/course_dirs_check.py
           python tests/courses_check.py --offline
           python tests/tutor_point_check.py
 
@@ -130,6 +139,7 @@ jobs:
         run: |
           python tests/devio_api.py
           python tests/adapter_conformance.py
+          python tests/plugins_check.py   # add-on hooks: auth.request / auth.login_block / auth.login, open prefixes (own temp server)
           python tests/edge_agent.py
           python tests/plc_s7server.py
 
@@ -208,6 +218,9 @@ jobs:
           python tests/coach_overlay_check.py
           python tests/package_check.py
           python tests/report_check2.py
+          python tests/drive_api_check.py
+          python tests/hmi_check.py --api
+          VF_WO=wo_water_01 python tests/wo_check.py
 
       - name: First run on a production server (no demo accounts, create the administrator)
         if: matrix.group == 'teaching'

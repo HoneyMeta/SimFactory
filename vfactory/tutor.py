@@ -295,7 +295,7 @@ def _busy(hints, cat=None):
     tip = _tr('先看看提示 1：{v}', v=h[0]) if h else _tr('先对照任务书再检查一遍，看看哪个信号或动作和要求不一样。')
     pts = [p for p in (point_of(cat, 'tab:task', _tr('任务书')), point_of(cat, 'checklist')) if p]     # 没有大模型也能"看这里"：任务书、检查表
     if not copilot.llm_cfg().get('api_key'):
-        return {'answer': _tr('AI 助教还没有接上大模型（请老师在系统设置里配置）。{tip}', tip=tip), 'filtered': False, 'fallback': True, 'points': pts}
+        return {'answer': _tr('AI 助教还没有接上大模型：要由管理员在服务器上配置（config/llm.local.json 或环境变量 VF_LLM_*），可以告诉老师。{tip}', tip=tip), 'filtered': False, 'fallback': True, 'points': pts}
     return {'answer': _tr('助教这会儿有点忙，没来得及看完你的情况。{tip}', tip=tip) + _tr('\n\n过一会儿再问我一次。'), 'filtered': False, 'fallback': True, 'points': pts}
 
 

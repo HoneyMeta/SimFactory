@@ -2,7 +2,9 @@
   <div class="course-progress">
     <div class="vp-row" style="margin-bottom: 8px">
       <b>{{ data?.course.name }}</b>
-      <el-switch v-if="data" :model-value="data.open_all" size="small" :active-text="$t('sections.openAll')" :inactive-text="$t('courseProgress.unlockInOrder')" @change="toggleOpen" />
+      <el-tooltip v-if="data" :content="$t('courseProgress.unlockTip')" placement="bottom">
+        <el-switch :model-value="data.open_all" size="small" :active-text="$t('sections.openAll')" :inactive-text="$t('courseProgress.unlockInOrder')" data-k="cp-open-all" @change="toggleOpen" />
+      </el-tooltip>
       <span class="vp-grow" />
       <span class="vp-small vp-muted">{{ $t('courseProgress.cellsShowTheHighestScore') }}</span>
       <el-button size="small" text @click="load"><el-icon><Refresh /></el-icon></el-button>
@@ -41,7 +43,7 @@ import './panel.css';
 
 const props = defineProps<{ course: string; classId: number }>();
 const emit = defineEmits<{ (e: 'lesson', aid: number, username?: string): void }>();
-const KIND_CN: Record<string, string> = { cell: 'PLC', plant: $t('common.line'), diagnose: $t('common.troubleshooting') };
+const KIND_CN: Record<string, string> = { cell: 'PLC', plant: $t('common.line'), diagnose: $t('common.troubleshooting'), workorder: $t('workOrder.kind') };
 const data = ref<any>(null);
 async function load() { data.value = await get(`/api/teach/courses/${props.course}/progress?class_id=${props.classId}`); }
 async function toggleOpen(v: any) {
@@ -67,6 +69,6 @@ defineExpose({ load });
 .mx .cell:hover { outline: 1px solid var(--el-color-primary); }
 .kind { font-size: 10px; padding: 0 4px; border-radius: 3px; background: var(--el-fill-color); color: var(--el-text-color-secondary); }
 .kind.plant { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
-.kind.diagnose { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
+.kind.diagnose, .kind.workorder { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
 .avg td { border-top: 2px solid var(--el-border-color); }
 </style>

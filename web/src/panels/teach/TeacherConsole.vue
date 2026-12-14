@@ -15,7 +15,7 @@
         <el-icon><DataBoard /></el-icon>{{ $t('classBoard.title') }}</el-button>
       <el-button size="small" type="primary" data-tour="tc-lesson" @click="lessonWiz = true"><el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.startALesson') }}</el-button>
       <el-button size="small" data-tour="tc-publish" @click="coursePub = true"><el-icon><Collection /></el-icon>{{ $t('common.publishCourse') }}</el-button>
-      <el-button size="small" @click="wizard = true"><el-icon><Plus /></el-icon>{{ $t('teach.individualAssignments') }}</el-button>
+      <el-button size="small" @click="wizard = true"><el-icon><Plus /></el-icon>{{ $t('teacherConsole.publishSingle') }}</el-button>
       <el-dropdown v-if="prog" size="small" trigger="click" @command="assignCmd">
         <el-button size="small">{{ $t('teacherConsole.task') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
         <template #dropdown><el-dropdown-menu>
@@ -119,8 +119,8 @@
                 <template v-else-if="r.reported.elsewhere"> {{ $t('teacherConsole.workingOn0', [r.reported.elsewhere.title]) }}</template></div>
               <div v-if="r.faults?.length" class="vp-small vp-fail ell" :title="r.faults.map((f: any) => f.label).join($t('common.k360'))">{{ $t('teacherConsole.activeFailure01Min', [r.faults[0].label, r.faults[0].since_min, r.faults[0].attempts]) }}</div>
               <div v-else-if="r.alarm && (r.state_code === 'stuck' || matches(r.state, 'common.stuck'))" class="vp-small vp-fail ell">{{ r.alarm }}</div>
-              <div v-else-if="r.stats && r.stats.good_per_h === undefined && metricRows(r.stats, ruleKeys).length" class="vp-small vp-muted ell">{{ metricRows(r.stats, ruleKeys).filter((m) => m.key !== 'faults').slice(0, 3).map((m) => `${m.label} ${m.text}`).join(' · ') }}</div>
-              <div v-else-if="r.stats && r.stats.good_per_h !== undefined" class="vp-small vp-muted ell">{{ $t('teacherConsole.throughput0Pcs1Pcs', [r.stats.good, r.stats.good_per_h, r.edited ? $t('teacherConsole.modelModified') : '']) }}</div>
+              <div v-else-if="!isWo && r.stats && r.stats.good_per_h === undefined && metricRows(r.stats, ruleKeys).length" class="vp-small vp-muted ell">{{ metricRows(r.stats, ruleKeys).filter((m) => m.key !== 'faults').slice(0, 3).map((m) => `${m.label} ${m.text}`).join(' · ') }}</div>
+              <div v-else-if="!isWo && r.stats && r.stats.good_per_h !== undefined" class="vp-small vp-muted ell">{{ $t('teacherConsole.throughput0Pcs1Pcs', [r.stats.good, r.stats.good_per_h, r.edited ? $t('teacherConsole.modelModified') : '']) }}</div>
             </div>
           </div>
         </div>

@@ -566,6 +566,368 @@
    "lang": "ST",
    "vars": [],
    "source": "PROGRAM CountBox\nVAR\n    RUN : BOOL;\n    STEP : INT := 0;        (* 0 放空箱  1 空箱到位中  2 装箱  3 等满箱离开  4 等新箱到位 *)\n    CNT : CTU;\n    S1_FALL : F_TRIG;\n    BOX_RISE : R_TRIG;\n    BOX_FALL : F_TRIG;\n    REL : BOOL;\nEND_VAR\n    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)\n    RUN := (START OR RUN) AND STOP AND ESTOP;\n    LAMP_RUN := RUN;\n    S1_FALL(CLK := S1);\n    BOX_RISE(CLK := S_BOX);\n    BOX_FALL(CLK := S_BOX);\n    CNT(CU := S1 AND STEP = 2, R := STEP <> 2, PV := 5);\n    REL := FALSE;\n    CASE STEP OF\n        0:  IF RUN THEN REL := TRUE; STEP := 1; END_IF;          (* 放第一个空箱 *)\n        1:  IF S_BOX THEN STEP := 2; END_IF;                       (* 空箱到装箱位 *)\n        2:  IF CNT.Q AND S1_FALL.Q THEN STEP := 3; REL := TRUE; END_IF;   (* 第 5 个零件落下：放下一个空箱 *)\n        3:  IF BOX_FALL.Q THEN STEP := 4; END_IF;                  (* 满箱离开光电 *)\n        4:  IF BOX_RISE.Q THEN STEP := 2; END_IF;                  (* 新空箱到位 *)\n    END_CASE;\n    E_BOX_RELEASE := REL;\n    C1_FWD := RUN AND STEP = 2 AND NOT (CNT.Q AND NOT S1);\n    C2_FWD := RUN AND (STEP = 1 OR STEP = 3 OR STEP = 4);\n    LAMP_FULL := STEP = 3 OR STEP = 4;\nEND_PROGRAM\n"
+  },
+  "ld": {
+   "id": "reference_ld",
+   "name": "参考答案（梯形图）",
+   "lang": "LD",
+   "vars": [
+    {
+     "name": "RUN",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "STEP",
+     "type": "INT",
+     "comment": "步号：0 放空箱  1 空箱到位中  2 装箱  3 等满箱离开  4 等新箱到位",
+     "init": 0
+    },
+    {
+     "name": "CNT_R",
+     "type": "BOOL",
+     "comment": "计数器复位信号"
+    }
+   ],
+   "source": {
+    "rungs": [
+     {
+      "comment": "启停自锁：启动并联自锁触点，串常闭停止和急停",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "START"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "RUN"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "NO",
+        "var": "STOP"
+       },
+       {
+        "t": "NO",
+        "var": "ESTOP"
+       },
+       {
+        "t": "COIL",
+        "var": "RUN"
+       }
+      ]
+     },
+     {
+      "comment": "运行指示灯",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_RUN"
+       }
+      ]
+     },
+     {
+      "comment": "计数器复位信号：不在装箱步（2）时计数清零",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "<>",
+        "a": "STEP",
+        "b": "2"
+       },
+       {
+        "t": "COIL",
+        "var": "CNT_R"
+       }
+      ]
+     },
+     {
+      "comment": "计数：装箱步里 S1 每检测到一个零件加 1，计满 5 个 CNT.Q = 1",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "2"
+       },
+       {
+        "t": "NO",
+        "var": "S1"
+       },
+       {
+        "t": "FB",
+        "fb": "CTU",
+        "inst": "CNT",
+        "in": {
+         "R": "CNT_R",
+         "PV": "5"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "放空箱（一个扫描周期的脉冲）：启动时放第一个空箱，第 5 个零件落下时放下一个；条件和下面的步转换一样，所以写在步转换前面",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "0"
+          },
+          {
+           "t": "NO",
+           "var": "RUN"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "2"
+          },
+          {
+           "t": "NO",
+           "var": "CNT.Q"
+          },
+          {
+           "t": "N",
+           "var": "S1"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "COIL",
+        "var": "E_BOX_RELEASE"
+       }
+      ]
+     },
+     {
+      "comment": "步 0 → 1：按启动后放出第一个空箱",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "0"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "MOVE",
+        "in": "1",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 1 → 2：空箱到装箱位（S_BOX）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "1"
+       },
+       {
+        "t": "NO",
+        "var": "S_BOX"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 2 → 3：装满 5 个，第 5 个零件完全掉进箱子（S1 下降沿）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "2"
+       },
+       {
+        "t": "NO",
+        "var": "CNT.Q"
+       },
+       {
+        "t": "N",
+        "var": "S1"
+       },
+       {
+        "t": "MOVE",
+        "in": "3",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 3 → 4：满箱离开光电（S_BOX 下降沿）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "3"
+       },
+       {
+        "t": "N",
+        "var": "S_BOX"
+       },
+       {
+        "t": "MOVE",
+        "in": "4",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 4 → 2：新空箱到位（S_BOX 上升沿）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "4"
+       },
+       {
+        "t": "P",
+        "var": "S_BOX"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "零件输送带 C1：装箱步里运行；装满 5 个并且第 5 个零件已经掉下去（S1 = 0）就停",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "2"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "NC",
+           "var": "CNT.Q"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "S1"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "COIL",
+        "var": "C1_FWD"
+       }
+      ]
+     },
+     {
+      "comment": "装箱输送带 C2：送空箱（步 1）、送走满箱并等新箱（步 3、4）",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "1"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "3"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "4"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "COIL",
+        "var": "C2_FWD"
+       }
+      ]
+     },
+     {
+      "comment": "满箱灯",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "3"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "4"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_FULL"
+       }
+      ]
+     }
+    ]
+   }
   }
  },
  "faults": [

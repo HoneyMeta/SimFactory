@@ -1,0 +1,1502 @@
+{
+ "id": "s23_sensor_distance",
+ "name": "传感器调距离（灵敏度、安装间隙）",
+ "level": 23,
+ "order": 23,
+ "desc": "三个工位的型号已经选好：调漫反射光电的检测距离（看到纸箱、看不到导轨和旁边一条线）和电感开关的安装间隙（铝件也要检测、又不能被擦到）。",
+ "cell": {
+  "size": [
+   8,
+   5.6
+  ],
+  "components": [
+   {
+    "id": "E1",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     2.05,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 1.0,
+     "sequence": [
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      }
+     ]
+    }
+   },
+   {
+    "id": "C1",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     2.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.6
+    ],
+    "label": "纸箱输送线（带导轨）",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R1",
+    "type": "remover",
+    "pos": [
+     3.35,
+     2.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.7
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B1",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.0,
+     2.35,
+     0.35
+    ],
+    "rot": 0.0,
+    "label": "纸箱检测",
+    "params": {
+     "model": "PD-1000",
+     "range_max": 1.0,
+     "out": "pnp",
+     "range": 0.3,
+     "bg": 0.55,
+     "bg_refl": 0.9,
+     "nc": false
+    }
+   },
+   {
+    "id": "E2",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     0.7,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 1.0,
+     "sequence": [
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      }
+     ]
+    }
+   },
+   {
+    "id": "C2",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     0.65,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.5
+    ],
+    "label": "本线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R2",
+    "type": "remover",
+    "pos": [
+     3.35,
+     0.65,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.6
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B2",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.0,
+     1.1,
+     0.35
+    ],
+    "rot": 0.0,
+    "label": "本线纸箱检测",
+    "params": {
+     "model": "PD-1000",
+     "range_max": 1.0,
+     "out": "pnp",
+     "range": 1.0,
+     "nc": false
+    }
+   },
+   {
+    "id": "E3",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     0.0,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 2.5,
+     "sequence": [
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      }
+     ]
+    }
+   },
+   {
+    "id": "C3",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     0.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.5
+    ],
+    "label": "旁边一条线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R3",
+    "type": "remover",
+    "pos": [
+     3.35,
+     0.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.6
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "E4",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     -1.47,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 1.0,
+     "sequence": [
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "steel"
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "aluminium",
+       "dy": -0.0008
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "steel",
+       "dy": 0.0008
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "aluminium",
+       "dy": 0.0004
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "aluminium",
+       "dy": -0.0006
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "steel",
+       "dy": -0.0008
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "aluminium",
+       "dy": 0.0008
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "steel",
+       "dy": 0.0002
+      }
+     ]
+    }
+   },
+   {
+    "id": "C4",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     -1.6,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.4
+    ],
+    "label": "金属件输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R4",
+    "type": "remover",
+    "pos": [
+     3.35,
+     -1.6,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.6
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B3",
+    "type": "inductive",
+    "pos": [
+     0.0,
+     -1.365,
+     0.29
+    ],
+    "rot": 0.0,
+    "label": "金属件检测",
+    "params": {
+     "range": 0.008,
+     "model": "IND-M18-8",
+     "out": "pnp",
+     "gap": 0.005,
+     "nc": false
+    }
+   }
+  ],
+  "sensor_bench": {
+   "stations": [
+    {
+     "comp": "B1",
+     "job": "漫反射光电 0–1000 mm，离纸箱 200 mm：灰色、白色纸箱都要检测；纸箱后面 550 mm 处是白色导轨（反射率约 0.9），不能看到导轨。",
+     "fields": [
+      "range"
+     ],
+     "start": {
+      "model": "PD-1000",
+      "range": 0.3
+     },
+     "models": [
+      "PD-1000"
+     ],
+     "pos": [
+      0.0,
+      2.35,
+      0.35
+     ],
+     "rot": 0,
+     "bg": 0.55,
+     "bg_refl": 0.9
+    },
+    {
+     "comp": "B2",
+     "job": "漫反射光电 0–1000 mm，离本线纸箱 300 mm：本线的灰色纸箱要检测；旁边一条线的白色纸箱离传感器约 1 m，不能检测到。",
+     "fields": [
+      "range"
+     ],
+     "start": {
+      "model": "PD-1000",
+      "range": 1.0
+     },
+     "models": [
+      "PD-1000"
+     ],
+     "pos": [
+      0.0,
+      1.1,
+      0.35
+     ],
+     "rot": 0
+    },
+    {
+     "comp": "B3",
+     "job": "电感接近开关 M18（Sn = 8 mm）：钢件和铝件都要检测；零件在输送线上有 ±0.8 mm 的横向晃动，间隙太小会被擦到。",
+     "fields": [
+      "gap"
+     ],
+     "start": {
+      "model": "IND-M18-8",
+      "gap": 0.005
+     },
+     "models": [
+      "IND-M18-8"
+     ],
+     "pos": [
+      0.0,
+      -1.368,
+      0.29
+     ],
+     "rot": 0,
+     "ref": [
+      0.0,
+      -1.42
+     ],
+     "gap_max": 0.01
+    }
+   ]
+  },
+  "io": [
+   {
+    "name": "C1_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "C1",
+    "signal": "fwd",
+    "comment": "纸箱输送线（带导轨） C1 正转",
+    "idle": false
+   },
+   {
+    "name": "B1",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "B1",
+    "signal": "detect",
+    "comment": "纸箱检测 B1 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "C2_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "C2",
+    "signal": "fwd",
+    "comment": "本线 C2 正转",
+    "idle": false
+   },
+   {
+    "name": "B2",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "B2",
+    "signal": "detect",
+    "comment": "本线纸箱检测 B2 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "C3_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "C3",
+    "signal": "fwd",
+    "comment": "旁边一条线 C3 正转",
+    "idle": false
+   },
+   {
+    "name": "C4_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "C4",
+    "signal": "fwd",
+    "comment": "金属件输送线 C4 正转",
+    "idle": false
+   },
+   {
+    "name": "B3",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "B3",
+    "signal": "detect",
+    "comment": "金属件检测 B3 检测到",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "sensors.B3.hits"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20,
+  "program": {
+   "id": "reference",
+   "name": "传感器台",
+   "lang": "ST",
+   "vars": [],
+   "source": "PROGRAM SensorBench\n    (* 四条输送线一直运行：这一课只调传感器，不用改程序 *)\n    C1_FWD := TRUE;\n    C2_FWD := TRUE;\n    C3_FWD := TRUE;\n    C4_FWD := TRUE;\nEND_PROGRAM\n"
+  }
+ },
+ "io": [
+  {
+   "name": "C1_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "C1",
+   "signal": "fwd",
+   "comment": "纸箱输送线（带导轨） C1 正转",
+   "idle": false
+  },
+  {
+   "name": "B1",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "B1",
+   "signal": "detect",
+   "comment": "纸箱检测 B1 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "C2_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "C2",
+   "signal": "fwd",
+   "comment": "本线 C2 正转",
+   "idle": false
+  },
+  {
+   "name": "B2",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "B2",
+   "signal": "detect",
+   "comment": "本线纸箱检测 B2 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "C3_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "C3",
+   "signal": "fwd",
+   "comment": "旁边一条线 C3 正转",
+   "idle": false
+  },
+  {
+   "name": "C4_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "C4",
+   "signal": "fwd",
+   "comment": "金属件输送线 C4 正转",
+   "idle": false
+  },
+  {
+   "name": "B3",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "B3",
+   "signal": "detect",
+   "comment": "金属件检测 B3 检测到",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：调检测距离和安装间隙\n\n三个工位的型号已经选好，要调的是检测距离（漫反射光电的灵敏度）和安装间隙（接近开关的感应面离零件多远）。打开**传感器台**面板调整：\n\n| 工位 | 传感器 | 要求 |\n|---|---|---|\n| `B1` | 漫反射光电 0–1000 mm，离纸箱 200 mm | 灰色、白色纸箱都要检测；纸箱后面 550 mm 处是白色导轨（反射率约 0.9），不能看到导轨 |\n| `B2` | 漫反射光电 0–1000 mm，离本线纸箱 300 mm | 本线的灰色纸箱要检测；旁边一条线的白色纸箱离传感器约 1 m，不能检测到旁边一条线 |\n| `B3` | 电感接近开关 M18，Sn = 8 mm | 钢件和铝件都要检测；零件在输送线上有 ±0.8 mm 的横向晃动，感应面离零件太近会被擦到 |\n\n调整方法：\n\n- 漫反射光电的设定距离按白纸标定，灰色、深色物体要打折：能检测到的距离 = 设定距离 × 反射率（白 1、灰 0.5）。背景（导轨、旁边一条线的纸箱）也按同样的算法：设定距离 × 背景反射率 ≥ 背景距离时，没有零件也会输出 1。\n- 设在临界附近（差 10% 以内）时输出不稳定、会抖动，传感器台上的稳定灯不亮：目标和背景两头都要留出余量。\n- 电感接近开关实际能检测的距离 = Sn × 材质系数 × 0.81（铝 0.4、钢 1）。间隙要同时满足：离得最远的铝件也能检测到，离得最近的零件也碰不到感应面。\n\n评分时零件从头再走一遍：B1、B2、B3 在检测对象经过时为 1、其余时间为 0；零件不能擦到 B3。\n\n> 触点说明：本单元的按钮和传感器都是**常开触点**，未按下 / 没检测到时为 0，按下 / 检测到时为 1。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `C1_FWD` | 输出 | BOOL | %Q0.0 | — | 0 | 纸箱输送线（带导轨） C1 正转 |\n| `B1` | 输入 | BOOL | %I0.0 | 常开 | 0 | 纸箱检测 B1 检测到 |\n| `C2_FWD` | 输出 | BOOL | %Q0.1 | — | 0 | 本线 C2 正转 |\n| `B2` | 输入 | BOOL | %I0.1 | 常开 | 0 | 本线纸箱检测 B2 检测到 |\n| `C3_FWD` | 输出 | BOOL | %Q0.2 | — | 0 | 旁边一条线 C3 正转 |\n| `C4_FWD` | 输出 | BOOL | %Q0.3 | — | 0 | 金属件输送线 C4 正转 |\n| `B3` | 输入 | BOOL | %I0.2 | 常开 | 0 | 金属件检测 B3 检测到 |\n\n### 评分标准（满分 100 分）\n\n- B1：灰色、白色纸箱都检测到，看不到导轨（做到）：**25 分**\n  - 怎么试：调 B1 的检测距离：灰色纸箱经过时输出灯亮且稳定灯亮，纸箱之间（只对着导轨）输出灯灭\n- B2：只检测本线纸箱（做到）：**25 分**\n  - 怎么试：调 B2 的检测距离：本线纸箱经过时亮，旁边一条线的纸箱经过时不亮也不闪\n- B3：钢件、铝件都检测到（做到）：**30 分**\n  - 怎么试：调 B3 的安装间隙：每个铝件经过时 B3 都亮（看传感器台上的距离）\n- B3 被零件擦到的次数：必须为 0（不能出现）：**20 分**\n  - 怎么试：间隙要大于零件的横向晃动（这里显示被擦到的次数）\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "B1：灰色纸箱在 200 mm，至少要 200 ÷ 0.5 = 400 mm 再加 10% 余量；导轨在 550 mm、反射率 0.9，设定不能超过 550 ÷ 0.9 再减 10%。",
+  "B2：旁边一条线的纸箱是白色的（反射率 1），在 1 m 处；设定距离要明显小于 1 m。",
+  "B3：铝件最远的那一个在间隙 + 0.8 mm 处，要 ≤ 8 × 0.4 × 0.81 ≈ 2.6 mm；最近的那一个在间隙 − 0.8 mm 处，要 > 0。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "b1_ok",
+    "label": "B1：灰色、白色纸箱都检测到，看不到导轨",
+    "op": "==",
+    "value": 1,
+    "weight": 25,
+    "how": "调 B1 的检测距离：灰色纸箱经过时输出灯亮且稳定灯亮，纸箱之间（只对着导轨）输出灯灭"
+   },
+   {
+    "key": "b2_ok",
+    "label": "B2：只检测本线纸箱",
+    "op": "==",
+    "value": 1,
+    "weight": 25,
+    "how": "调 B2 的检测距离：本线纸箱经过时亮，旁边一条线的纸箱经过时不亮也不闪"
+   },
+   {
+    "key": "b3_ok",
+    "label": "B3：钢件、铝件都检测到",
+    "op": "==",
+    "value": 1,
+    "weight": 30,
+    "how": "调 B3 的安装间隙：每个铝件经过时 B3 都亮（看传感器台上的距离）"
+   },
+   {
+    "key": "sensors.B3.hits",
+    "label": "B3 被零件擦到的次数",
+    "op": "==",
+    "value": 0,
+    "weight": 20,
+    "how": "间隙要大于零件的横向晃动（这里显示被擦到的次数）"
+   }
+  ]
+ },
+ "test": {
+  "duration": 36,
+  "steps": [
+   {
+    "t": 5.83,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 5.83,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 5.96,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 10.52,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 10.99,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 10.99,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 12.49,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 12.49,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 12.5,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 12.5,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 12.51,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 13.56,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 13.99,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 13.99,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 15.48,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 15.5,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 15.5,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 15.52,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 15.52,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 16.54,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 17.01,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 17.01,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 18.52,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 18.52,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 18.53,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 18.54,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 18.54,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 19.58,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.9,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 20.03,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 20.03,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 21.54,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 21.54,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 21.55,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 21.56,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 21.56,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 22.62,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 23.05,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 23.05,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 24.54,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 24.56,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 24.56,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 24.58,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 24.58,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 25.6,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 26.07,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 26.07,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 27.58,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 27.58,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 27.59,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 27.6,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 27.6,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 28.64,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.9,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 29.09,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 29.09,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 30.59,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 30.6,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 30.6,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 30.62,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 30.62,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 31.64,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 32.11,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 32.11,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 33.62,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 33.62,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 33.62,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 33.64,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 33.64,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 34.66,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 35.13,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 35.13,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   },
+   {
+    "t": 35.6,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个钢件、铝件经过时为 1、零件之间为 0"
+   },
+   {
+    "t": 35.73,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该在每个纸箱经过时为 1、纸箱之间（只对着导轨）为 0"
+   },
+   {
+    "t": 35.73,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该只在本线纸箱经过时为 1，旁边一条线的纸箱经过时为 0"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "id": "reference",
+   "name": "参考答案",
+   "lang": "ST",
+   "vars": [],
+   "source": "PROGRAM SensorBench\n    (* 四条输送线一直运行：这一课只调传感器，不用改程序 *)\n    C1_FWD := TRUE;\n    C2_FWD := TRUE;\n    C3_FWD := TRUE;\n    C4_FWD := TRUE;\nEND_PROGRAM\n",
+   "sensor_cell": {
+    "v": 1,
+    "set": {
+     "B1": {
+      "model": "PD-1000",
+      "out": "pnp",
+      "range": 0.5,
+      "mode": "L"
+     },
+     "B2": {
+      "model": "PD-1000",
+      "out": "pnp",
+      "range": 0.78,
+      "mode": "L"
+     },
+     "B3": {
+      "model": "IND-M18-8",
+      "out": "pnp",
+      "gap": 0.0013,
+      "nc": false
+     }
+    },
+    "edits": {}
+   }
+  }
+ },
+ "faults": [
+  {
+   "comp": "B1",
+   "kind": "sensor_stuck_on",
+   "label": "B1 传感器常通（一直为 1）",
+   "symptom": "B1 一直为 1（像是看到了导轨）"
+  },
+  {
+   "comp": "B3",
+   "kind": "sensor_flicker",
+   "label": "B3 传感器信号抖动",
+   "symptom": "B3 信号抖动"
+  }
+ ],
+ "version": 1
+}

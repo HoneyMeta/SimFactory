@@ -56,6 +56,8 @@ const login = async (u, p) => (await api('', 'POST', '/api/login', { username: u
   await p.locator('[data-k="pw-wo-new"]').click();
   const dlg = dlgOf(p);
   await dlg.waitFor({ state: 'visible', timeout: 10000 }); await p.waitForTimeout(1500);
+  // the first draft of a scene waits for the scene's no-fault trial run (simulated once on the server, ~2 s on a busy machine)
+  await dlg.locator('.woe-var').first().waitFor({ timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(300);
   const heads = await dlg.locator('.woe-h').allInnerTexts();
   ok('新建工单：编辑器打开，三块（工单和报修单 / 试车验收 / 故障变体），已经有一个空变体', heads.length === 3 && /工单和报修单/.test(heads[0]) && /试车验收/.test(heads[1])
      && /故障变体/.test(heads[2]) && (await dlg.locator('.woe-var').count()) === 1, heads.join(' | ').replace(/\n/g, ' '));

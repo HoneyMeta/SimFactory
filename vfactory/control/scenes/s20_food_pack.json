@@ -1,0 +1,3877 @@
+{
+ "id": "s20_food_pack",
+ "name": "饮料包装线（多个 FB + 装箱机）",
+ "level": 20,
+ "order": 20,
+ "desc": "饮料灌装包装线的线尾加了装箱机；程序按工位拆成 5 个功能块（FB），Main 只管启停和接线：学会用 FB 搭一条线的程序。",
+ "cell": {
+  "size": [
+   11,
+   4
+  ],
+  "components": [
+   {
+    "id": "E1",
+    "type": "emitter",
+    "pos": [
+     -4.6,
+     0,
+     0.27
+    ],
+    "rot": 0,
+    "label": "理瓶机出瓶",
+    "params": {
+     "interval": "uniform(7.5,8.5)",
+     "parts": [
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08
+      }
+     ]
+    }
+   },
+   {
+    "id": "C1",
+    "type": "belt_conveyor",
+    "pos": [
+     -0.3,
+     0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     9.0,
+     0.3
+    ],
+    "label": "主输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "ST1",
+    "type": "stopper",
+    "pos": [
+     -2.6,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "灌装挡瓶",
+    "params": {
+     "width": 0.3
+    }
+   },
+   {
+    "id": "S_FILL",
+    "type": "diffuse_sensor",
+    "pos": [
+     -2.658,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "灌装位光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "F1",
+    "type": "filler",
+    "pos": [
+     -2.658,
+     0,
+     0.5
+    ],
+    "rot": 0,
+    "label": "灌装阀"
+   },
+   {
+    "id": "ST2",
+    "type": "stopper",
+    "pos": [
+     -1.2,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "旋盖挡瓶",
+    "params": {
+     "width": 0.3
+    }
+   },
+   {
+    "id": "S_CAP",
+    "type": "diffuse_sensor",
+    "pos": [
+     -1.258,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "旋盖位光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "CP1",
+    "type": "capper",
+    "pos": [
+     -1.258,
+     0,
+     0.55
+    ],
+    "rot": 0,
+    "label": "旋盖机"
+   },
+   {
+    "id": "S_LB",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.14,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "贴标物料电眼",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "LB1",
+    "type": "labeler",
+    "pos": [
+     0.4,
+     0.16,
+     0.35
+    ],
+    "rot": 0,
+    "label": "贴标机"
+   },
+   {
+    "id": "VC1",
+    "type": "check_sensor",
+    "pos": [
+     1.6,
+     0,
+     0.6
+    ],
+    "rot": 0,
+    "label": "视觉检测",
+    "params": {
+     "check": "all"
+    }
+   },
+   {
+    "id": "S_NG",
+    "type": "diffuse_sensor",
+    "pos": [
+     2.2,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "剔除位光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "P_NG",
+    "type": "pusher",
+    "pos": [
+     2.2,
+     0.22,
+     0.35
+    ],
+    "rot": 0,
+    "label": "剔除气缸",
+    "params": {
+     "stroke": 0.45,
+     "speed": 1.0,
+     "head": 0.3
+    }
+   },
+   {
+    "id": "R_NG",
+    "type": "remover",
+    "pos": [
+     2.2,
+     -0.45,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.5,
+     0.5
+    ],
+    "label": "剔除筐"
+   },
+   {
+    "id": "ST3",
+    "type": "stopper",
+    "pos": [
+     3.3,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "装箱挡瓶",
+    "params": {
+     "width": 0.3
+    }
+   },
+   {
+    "id": "S_PK",
+    "type": "diffuse_sensor",
+    "pos": [
+     3.97,
+     0.2,
+     0.35
+    ],
+    "rot": 0,
+    "label": "进箱光电",
+    "params": {
+     "range": 0.4
+    }
+   },
+   {
+    "id": "PK1",
+    "type": "case_packer",
+    "pos": [
+     4.6,
+     0,
+     0.25
+    ],
+    "rot": 0,
+    "size": [
+     1.2,
+     0.8
+    ],
+    "label": "装箱机",
+    "params": {
+     "accept": {
+      "fill": "ok",
+      "cap": "ok",
+      "label": "ok"
+     }
+    }
+   },
+   {
+    "id": "START",
+    "type": "button",
+    "pos": [
+     -4.6,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "启动",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "STOP",
+    "type": "button",
+    "pos": [
+     -4.3999999999999995,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "停止",
+    "params": {
+     "color": "red",
+     "nc": true
+    }
+   },
+   {
+    "id": "ESTOP",
+    "type": "estop",
+    "pos": [
+     -4.1499999999999995,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "急停"
+   },
+   {
+    "id": "LAMP_RUN",
+    "type": "lamp",
+    "pos": [
+     -3.8999999999999995,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "运行",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "LAMP_ALM",
+    "type": "lamp",
+    "pos": [
+     -3.6999999999999997,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "报警",
+    "params": {
+     "color": "red"
+    }
+   },
+   {
+    "id": "RESET",
+    "type": "button",
+    "pos": [
+     -3.4999999999999996,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "复位",
+    "params": {
+     "color": "blue"
+    }
+   }
+  ],
+  "io": [
+   {
+    "name": "C1_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "C1",
+    "signal": "fwd",
+    "comment": "主输送线 C1 正转",
+    "idle": false
+   },
+   {
+    "name": "ST1_RAISE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "ST1",
+    "signal": "raise",
+    "comment": "灌装挡瓶 ST1 升起挡料",
+    "idle": false
+   },
+   {
+    "name": "S_FILL",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "S_FILL",
+    "signal": "detect",
+    "comment": "灌装位光电 S_FILL 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "F1_LEVEL",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "F1",
+    "signal": "level",
+    "comment": "灌装阀 F1 液位到位",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "F1_TANK_OK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "F1",
+    "signal": "tank_ok",
+    "comment": "灌装阀 F1 储液罐液位正常",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "F1_VALVE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "F1",
+    "signal": "valve",
+    "comment": "灌装阀 F1 灌装阀",
+    "idle": false
+   },
+   {
+    "name": "ST2_RAISE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "ST2",
+    "signal": "raise",
+    "comment": "旋盖挡瓶 ST2 升起挡料",
+    "idle": false
+   },
+   {
+    "name": "S_CAP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "S_CAP",
+    "signal": "detect",
+    "comment": "旋盖位光电 S_CAP 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_READY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.4",
+    "comp": "CP1",
+    "signal": "ready",
+    "comment": "旋盖机 CP1 就绪",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "CP1_BUSY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.5",
+    "comp": "CP1",
+    "signal": "busy",
+    "comment": "旋盖机 CP1 旋盖中",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_DONE",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.6",
+    "comp": "CP1",
+    "signal": "done",
+    "comment": "旋盖机 CP1 完成",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_ALARM",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.7",
+    "comp": "CP1",
+    "signal": "alarm",
+    "comment": "旋盖机 CP1 报警",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "CP1_START",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.4",
+    "comp": "CP1",
+    "signal": "start",
+    "comment": "旋盖机 CP1 启动旋盖（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "CP1_RESET",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.5",
+    "comp": "CP1",
+    "signal": "reset",
+    "comment": "旋盖机 CP1 报警复位",
+    "idle": false
+   },
+   {
+    "name": "S_LB",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.0",
+    "comp": "S_LB",
+    "signal": "detect",
+    "comment": "贴标物料电眼 S_LB 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "LB1_GAP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.1",
+    "comp": "LB1",
+    "signal": "gap",
+    "comment": "贴标机 LB1 标签电眼（间隙）",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "LB1_LOW",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.2",
+    "comp": "LB1",
+    "signal": "low",
+    "comment": "贴标机 LB1 标签将尽",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "LB1_FEED",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.6",
+    "comp": "LB1",
+    "signal": "feed",
+    "comment": "贴标机 LB1 送标",
+    "idle": false
+   },
+   {
+    "name": "VC1_DETECT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.3",
+    "comp": "VC1",
+    "signal": "detect",
+    "comment": "视觉检测 VC1 有瓶",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "VC1_OK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.4",
+    "comp": "VC1",
+    "signal": "ok",
+    "comment": "视觉检测 VC1 检测合格",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "S_NG",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.5",
+    "comp": "S_NG",
+    "signal": "detect",
+    "comment": "剔除位光电 S_NG 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "P_NG_FRONT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.6",
+    "comp": "P_NG",
+    "signal": "front",
+    "comment": "剔除气缸 P_NG 伸出到位",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "P_NG_BACK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.7",
+    "comp": "P_NG",
+    "signal": "back",
+    "comment": "剔除气缸 P_NG 缩回到位",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "P_NG_EXTEND",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.7",
+    "comp": "P_NG",
+    "signal": "extend",
+    "comment": "剔除气缸 P_NG 伸出",
+    "idle": false
+   },
+   {
+    "name": "ST3_RAISE",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.0",
+    "comp": "ST3",
+    "signal": "raise",
+    "comment": "装箱挡瓶 ST3 升起挡料",
+    "idle": false
+   },
+   {
+    "name": "S_PK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.0",
+    "comp": "S_PK",
+    "signal": "detect",
+    "comment": "进箱光电 S_PK 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "PK1_READY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.1",
+    "comp": "PK1",
+    "signal": "ready",
+    "comment": "装箱机 PK1 空纸箱到位、可以进瓶",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "PK1_BUSY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.2",
+    "comp": "PK1",
+    "signal": "busy",
+    "comment": "装箱机 PK1 装箱中",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "PK1_DONE",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.3",
+    "comp": "PK1",
+    "signal": "done",
+    "comment": "装箱机 PK1 完成",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "PK1_ALARM",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.4",
+    "comp": "PK1",
+    "signal": "alarm",
+    "comment": "装箱机 PK1 报警",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "PK1_PACK",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.1",
+    "comp": "PK1",
+    "signal": "pack",
+    "comment": "装箱机 PK1 启动装箱（上升沿，保持到完成）",
+    "idle": false
+   },
+   {
+    "name": "PK1_RESET",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.2",
+    "comp": "PK1",
+    "signal": "reset",
+    "comment": "装箱机 PK1 报警复位（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "START",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.5",
+    "comp": "START",
+    "signal": "value",
+    "comment": "启动 START 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "STOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.6",
+    "comp": "STOP",
+    "signal": "value",
+    "comment": "停止 STOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "ESTOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I2.7",
+    "comp": "ESTOP",
+    "signal": "value",
+    "comment": "急停 ESTOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "LAMP_RUN",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.3",
+    "comp": "LAMP_RUN",
+    "signal": "on",
+    "comment": "运行 LAMP_RUN 点亮",
+    "idle": false
+   },
+   {
+    "name": "LAMP_ALM",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.4",
+    "comp": "LAMP_ALM",
+    "signal": "on",
+    "comment": "报警 LAMP_ALM 点亮",
+    "idle": false
+   },
+   {
+    "name": "RESET",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I3.0",
+    "comp": "RESET",
+    "signal": "value",
+    "comment": "复位 RESET 触点",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "packers.PK1.cases_ok",
+   "packers.PK1.cases_bad",
+   "packers.PK1.tipped",
+   "packers.PK1.short",
+   "spilled",
+   "labels_wasted",
+   "collisions",
+   "part_contacts"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20,
+  "program": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": null,
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    }
+   ],
+   "udts": [],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [],
+     "source": "// 启停：启动自锁，停止、急停是常闭按钮\n\"RUN\" := (\"START\" OR \"RUN\") AND \"STOP\" AND \"ESTOP\";\n\"LAMP_RUN\" := \"RUN\";\n\"C1_FWD\" := \"RUN\";\n\n// 每个工位一个 FB、一个背景数据块；I/O 在这里接到 FB 的引脚上（输入 :=，输出 =>）\n\"Fill_DB\"(Run := \"RUN\", Present := \"S_FILL\", Level := \"F1_LEVEL\", Ack := \"RESET\",\n          Valve => \"F1_VALVE\", Hold => \"ST1_RAISE\");\n\n// ---- 在这里调用其它工位的 FB（Cap_DB、Label_DB、Reject_DB、Pack_DB），再写报警灯 ----\n"
+    },
+    {
+     "name": "Fill",
+     "kind": "FB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Present",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "灌装位有瓶（光电）"
+      },
+      {
+       "name": "Level",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "液位开关"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Valve",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "灌装阀"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：灌装超时"
+      },
+      {
+       "name": "Step",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "0 等瓶  1 灌装  2 放行"
+      },
+      {
+       "name": "TSet",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TTmo",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TPass",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 灌装工位：0 等瓶 → 1 灌装 → 2 放行。FB 里只用自己的引脚（#…），不直接读写 I/O，换一条线也能直接用\n#TSet(IN := #Present AND #Step = 0, PT := T#300MS);       // 瓶子挡停后等 0.3 s 停稳\n#TTmo(IN := #Step = 1, PT := T#8S);\n#TPass(IN := #Step = 2, PT := T#800MS);\nCASE #Step OF\n    0:  IF #Run AND #TSet.Q THEN\n            #Step := 1;\n        END_IF;\n    1:  IF #Level THEN\n            #Step := 2;\n        ELSIF #TTmo.Q THEN                                 // 8 s 液位还没到：报警并放行\n            #Fault := TRUE;\n            #Step := 2;\n        END_IF;\n    2:  IF #TPass.Q THEN\n            #Step := 0;\n        END_IF;\nEND_CASE;\nIF #Ack THEN\n    #Fault := FALSE;\nEND_IF;\n#Valve := #Run AND #Step = 1 AND NOT #Level AND #Present;\n#Hold := #Step <> 2;\n"
+    },
+    {
+     "name": "Cap",
+     "kind": "FB",
+     "number": 2,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Present",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖位有瓶（光电）"
+      },
+      {
+       "name": "Ready",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机就绪"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机完成"
+      },
+      {
+       "name": "McAlarm",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机报警"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Start",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "启动旋盖（保持到完成）"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：旋盖机报警或超时"
+      },
+      {
+       "name": "Step",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "0 等瓶  1 旋盖  2 放行"
+      },
+      {
+       "name": "TSet",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TTmo",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TPass",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 旋盖工位：照着 Fill 写（0 等瓶 → 1 和旋盖机握手 → 2 放行）\n"
+    },
+    {
+     "name": "Label",
+     "kind": "FB",
+     "number": 3,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Product",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "物料电眼（看到瓶子）"
+      },
+      {
+       "name": "Gap",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "标签电眼（对准间隙 = 1）"
+      },
+      {
+       "name": "Delay",
+       "type": "Time",
+       "section": "VAR_INPUT",
+       "comment": "看到瓶子到开始送标的延时"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Feed",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "送标"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：送标 1 s 没停到间隙"
+      },
+      {
+       "name": "Trig",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Dly",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "Arm",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "看到瓶子，正在延时"
+      },
+      {
+       "name": "Seen",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "送标后已经看到标签"
+      },
+      {
+       "name": "GapRise",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Tmo",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 贴标：物料电眼看到瓶子 → 延时 #Delay → 送标，直到标签电眼看到下一个间隙\n"
+    },
+    {
+     "name": "Reject",
+     "kind": "FB",
+     "number": 4,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Detect",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "视觉：有瓶"
+      },
+      {
+       "name": "Ok",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "视觉：合格"
+      },
+      {
+       "name": "AtPusher",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "剔除位光电"
+      },
+      {
+       "name": "Front",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "剔除气缸伸出到位"
+      },
+      {
+       "name": "Push",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "剔除气缸伸出"
+      },
+      {
+       "name": "VcRise",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Ng",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "这个瓶子不合格，到剔除位要推出"
+      },
+      {
+       "name": "NgTrig",
+       "type": "R_TRIG",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 检测剔除：经过视觉时记下合格与否，到剔除位把不合格的推出\n"
+    },
+    {
+     "name": "Pack",
+     "kind": "FB",
+     "number": 5,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Arrived",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "进箱光电（下降沿 = 瓶子上了分组台）"
+      },
+      {
+       "name": "Ready",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机就绪"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机完成"
+      },
+      {
+       "name": "McAlarm",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机报警"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "PerCase",
+       "type": "Int",
+       "section": "VAR_INPUT",
+       "comment": "每箱瓶数"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Pack",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "启动装箱（保持到完成）"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：装箱机报警或超时"
+      },
+      {
+       "name": "Count",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "这一箱已经上了分组台的瓶数"
+      },
+      {
+       "name": "ArrTrig",
+       "type": "F_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Tmo",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 装箱：数进了装箱机的瓶子（#Arrived 下降沿），够一箱启动装箱机；装箱机没就绪或已经进够一箱时挡住后面的瓶子（#Hold）\n"
+    }
+   ],
+   "dbs": [
+    {
+     "name": "Fill_DB",
+     "number": 1,
+     "kind": "instance",
+     "of": "Fill"
+    },
+    {
+     "name": "Cap_DB",
+     "number": 2,
+     "kind": "instance",
+     "of": "Cap"
+    },
+    {
+     "name": "Label_DB",
+     "number": 3,
+     "kind": "instance",
+     "of": "Label"
+    },
+    {
+     "name": "Reject_DB",
+     "number": 4,
+     "kind": "instance",
+     "of": "Reject"
+    },
+    {
+     "name": "Pack_DB",
+     "number": 5,
+     "kind": "instance",
+     "of": "Pack"
+    }
+   ],
+   "watch": [],
+   "force": []
+  }
+ },
+ "io": [
+  {
+   "name": "C1_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "C1",
+   "signal": "fwd",
+   "comment": "主输送线 C1 正转",
+   "idle": false
+  },
+  {
+   "name": "ST1_RAISE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "ST1",
+   "signal": "raise",
+   "comment": "灌装挡瓶 ST1 升起挡料",
+   "idle": false
+  },
+  {
+   "name": "S_FILL",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "S_FILL",
+   "signal": "detect",
+   "comment": "灌装位光电 S_FILL 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "F1_LEVEL",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "F1",
+   "signal": "level",
+   "comment": "灌装阀 F1 液位到位",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "F1_TANK_OK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "F1",
+   "signal": "tank_ok",
+   "comment": "灌装阀 F1 储液罐液位正常",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "F1_VALVE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "F1",
+   "signal": "valve",
+   "comment": "灌装阀 F1 灌装阀",
+   "idle": false
+  },
+  {
+   "name": "ST2_RAISE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "ST2",
+   "signal": "raise",
+   "comment": "旋盖挡瓶 ST2 升起挡料",
+   "idle": false
+  },
+  {
+   "name": "S_CAP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "S_CAP",
+   "signal": "detect",
+   "comment": "旋盖位光电 S_CAP 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_READY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.4",
+   "comp": "CP1",
+   "signal": "ready",
+   "comment": "旋盖机 CP1 就绪",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "CP1_BUSY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.5",
+   "comp": "CP1",
+   "signal": "busy",
+   "comment": "旋盖机 CP1 旋盖中",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_DONE",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.6",
+   "comp": "CP1",
+   "signal": "done",
+   "comment": "旋盖机 CP1 完成",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_ALARM",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.7",
+   "comp": "CP1",
+   "signal": "alarm",
+   "comment": "旋盖机 CP1 报警",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "CP1_START",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.4",
+   "comp": "CP1",
+   "signal": "start",
+   "comment": "旋盖机 CP1 启动旋盖（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "CP1_RESET",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.5",
+   "comp": "CP1",
+   "signal": "reset",
+   "comment": "旋盖机 CP1 报警复位",
+   "idle": false
+  },
+  {
+   "name": "S_LB",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.0",
+   "comp": "S_LB",
+   "signal": "detect",
+   "comment": "贴标物料电眼 S_LB 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "LB1_GAP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.1",
+   "comp": "LB1",
+   "signal": "gap",
+   "comment": "贴标机 LB1 标签电眼（间隙）",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "LB1_LOW",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.2",
+   "comp": "LB1",
+   "signal": "low",
+   "comment": "贴标机 LB1 标签将尽",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "LB1_FEED",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.6",
+   "comp": "LB1",
+   "signal": "feed",
+   "comment": "贴标机 LB1 送标",
+   "idle": false
+  },
+  {
+   "name": "VC1_DETECT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.3",
+   "comp": "VC1",
+   "signal": "detect",
+   "comment": "视觉检测 VC1 有瓶",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "VC1_OK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.4",
+   "comp": "VC1",
+   "signal": "ok",
+   "comment": "视觉检测 VC1 检测合格",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "S_NG",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.5",
+   "comp": "S_NG",
+   "signal": "detect",
+   "comment": "剔除位光电 S_NG 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "P_NG_FRONT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.6",
+   "comp": "P_NG",
+   "signal": "front",
+   "comment": "剔除气缸 P_NG 伸出到位",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "P_NG_BACK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.7",
+   "comp": "P_NG",
+   "signal": "back",
+   "comment": "剔除气缸 P_NG 缩回到位",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "P_NG_EXTEND",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.7",
+   "comp": "P_NG",
+   "signal": "extend",
+   "comment": "剔除气缸 P_NG 伸出",
+   "idle": false
+  },
+  {
+   "name": "ST3_RAISE",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.0",
+   "comp": "ST3",
+   "signal": "raise",
+   "comment": "装箱挡瓶 ST3 升起挡料",
+   "idle": false
+  },
+  {
+   "name": "S_PK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.0",
+   "comp": "S_PK",
+   "signal": "detect",
+   "comment": "进箱光电 S_PK 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "PK1_READY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.1",
+   "comp": "PK1",
+   "signal": "ready",
+   "comment": "装箱机 PK1 空纸箱到位、可以进瓶",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "PK1_BUSY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.2",
+   "comp": "PK1",
+   "signal": "busy",
+   "comment": "装箱机 PK1 装箱中",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "PK1_DONE",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.3",
+   "comp": "PK1",
+   "signal": "done",
+   "comment": "装箱机 PK1 完成",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "PK1_ALARM",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.4",
+   "comp": "PK1",
+   "signal": "alarm",
+   "comment": "装箱机 PK1 报警",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "PK1_PACK",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.1",
+   "comp": "PK1",
+   "signal": "pack",
+   "comment": "装箱机 PK1 启动装箱（上升沿，保持到完成）",
+   "idle": false
+  },
+  {
+   "name": "PK1_RESET",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.2",
+   "comp": "PK1",
+   "signal": "reset",
+   "comment": "装箱机 PK1 报警复位（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "START",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.5",
+   "comp": "START",
+   "signal": "value",
+   "comment": "启动 START 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "STOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.6",
+   "comp": "STOP",
+   "signal": "value",
+   "comment": "停止 STOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "ESTOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I2.7",
+   "comp": "ESTOP",
+   "signal": "value",
+   "comment": "急停 ESTOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "LAMP_RUN",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.3",
+   "comp": "LAMP_RUN",
+   "signal": "on",
+   "comment": "运行 LAMP_RUN 点亮",
+   "idle": false
+  },
+  {
+   "name": "LAMP_ALM",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.4",
+   "comp": "LAMP_ALM",
+   "signal": "on",
+   "comment": "报警 LAMP_ALM 点亮",
+   "idle": false
+  },
+  {
+   "name": "RESET",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I3.0",
+   "comp": "RESET",
+   "signal": "value",
+   "comment": "复位 RESET 触点",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：饮料包装线（多个 FB + 装箱机）\n\n「饮料灌装包装线」的线尾加了一台 **装箱机** `PK1`，每 6 瓶装一箱。这一次程序要按工位拆成 **功能块（FB）**：\n每个工位一个 FB、一个背景数据块，FB 里只用自己的引脚（输入、输出参数），**不直接读写 I/O**；Main（OB1）只管启停，并把 I/O 接到各个 FB 的引脚上。\n\n项目里已经建好 5 个 FB 和它们的背景数据块，引脚也定义好了：\n\n| FB | 背景数据块 | 工位 |\n|---|---|---|\n| `Fill` | `Fill_DB` | 灌装（**已经写好，做示范**；Main 里也已经调用了） |\n| `Cap` | `Cap_DB` | 旋盖 |\n| `Label` | `Label_DB` | 贴标 |\n| `Reject` | `Reject_DB` | 视觉检测剔除 |\n| `Pack` | `Pack_DB` | 装箱 |\n\n1. 启停与急停：按 **启动** 运行，按 **停止** 停止；按下 **急停** 所有运动立即停止，急停复位后设备不能自己恢复，必须重新按启动；急停拍下后会一直保持（操作台上的按钮变成\"复位\"），再点一下才复位；运行时 C1 一直转；任何一个工位报警、标签将尽（`LB1_LOW`）或储液罐空（`F1_TANK_OK` = 0）时报警灯 `LAMP_ALM` 亮，按 **复位** 清除报警；\n2. 灌装、旋盖、贴标、检测剔除的要求和「饮料灌装包装线」一样：不空灌、不掉标、不碰撞、不追尾，旋盖机报警时按复位用 `CP1_RESET` 复位；\n3. **装箱**：进箱光电 `S_PK` 的下降沿表示一个瓶子已经整个进了装箱机、上了分组台，PLC 要数着；6 瓶都上了分组台、装箱机就绪（`PK1_READY`）时，\n   `PK1_PACK` 置 1 并保持，等 `PK1_DONE` = 1 后断开；装箱机没就绪（装箱中、换箱、报警）或者已经进够 6 瓶时，挡瓶器 `ST3` 升起挡住后面的瓶子，\n   装箱机换好空纸箱、重新就绪后再落下放行；\n4. 装箱机没就绪时进到进口的瓶子会被**挡倒**，分组台上已经有 6 瓶时再进来的瓶子也会被挡倒；分组台上**不够一箱**就给 `PK1_PACK`，装箱机报警；\n5. 装箱机报警（`PK1_ALARM`）或 15 s 还没装完时报警灯亮；按复位时 `PK1_RESET` 复位装箱机报警；\n6. 正常生产时**不合格品不能装箱**，4 分 20 秒内**至少装 4 箱**（每箱 6 瓶）。\n\n> 触点说明：`STOP`、`ESTOP` 是**常闭触点**，未按下（未动作）时为 **1**，按下（动作）时为 0——梯形图里用**常开触点**串联它们（ST 里直接 AND），不要取反；其余按钮和传感器是常开触点，未动作时为 0。例外：`F1_TANK_OK`、`CP1_READY`、`LB1_GAP`、`P_NG_BACK`、`PK1_READY` 是\"在原位/到位\"信号，设备停在初始位置时就是 1。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `C1_FWD` | 输出 | BOOL | %Q0.0 | — | 0 | 主输送线 C1 正转 |\n| `ST1_RAISE` | 输出 | BOOL | %Q0.1 | — | 0 | 灌装挡瓶 ST1 升起挡料 |\n| `S_FILL` | 输入 | BOOL | %I0.0 | 常开 | 0 | 灌装位光电 S_FILL 检测到 |\n| `F1_LEVEL` | 输入 | BOOL | %I0.1 | 常开 | 0 | 灌装阀 F1 液位到位 |\n| `F1_TANK_OK` | 输入 | BOOL | %I0.2 | 常开 | 1 | 灌装阀 F1 储液罐液位正常 |\n| `F1_VALVE` | 输出 | BOOL | %Q0.2 | — | 0 | 灌装阀 F1 灌装阀 |\n| `ST2_RAISE` | 输出 | BOOL | %Q0.3 | — | 0 | 旋盖挡瓶 ST2 升起挡料 |\n| `S_CAP` | 输入 | BOOL | %I0.3 | 常开 | 0 | 旋盖位光电 S_CAP 检测到 |\n| `CP1_READY` | 输入 | BOOL | %I0.4 | 常开 | 1 | 旋盖机 CP1 就绪 |\n| `CP1_BUSY` | 输入 | BOOL | %I0.5 | 常开 | 0 | 旋盖机 CP1 旋盖中 |\n| `CP1_DONE` | 输入 | BOOL | %I0.6 | 常开 | 0 | 旋盖机 CP1 完成 |\n| `CP1_ALARM` | 输入 | BOOL | %I0.7 | 常开 | 0 | 旋盖机 CP1 报警 |\n| `CP1_START` | 输出 | BOOL | %Q0.4 | — | 0 | 旋盖机 CP1 启动旋盖（上升沿） |\n| `CP1_RESET` | 输出 | BOOL | %Q0.5 | — | 0 | 旋盖机 CP1 报警复位 |\n| `S_LB` | 输入 | BOOL | %I1.0 | 常开 | 0 | 贴标物料电眼 S_LB 检测到 |\n| `LB1_GAP` | 输入 | BOOL | %I1.1 | 常开 | 1 | 贴标机 LB1 标签电眼（间隙） |\n| `LB1_LOW` | 输入 | BOOL | %I1.2 | 常开 | 0 | 贴标机 LB1 标签将尽 |\n| `LB1_FEED` | 输出 | BOOL | %Q0.6 | — | 0 | 贴标机 LB1 送标 |\n| `VC1_DETECT` | 输入 | BOOL | %I1.3 | 常开 | 0 | 视觉检测 VC1 有瓶 |\n| `VC1_OK` | 输入 | BOOL | %I1.4 | 常开 | 0 | 视觉检测 VC1 检测合格 |\n| `S_NG` | 输入 | BOOL | %I1.5 | 常开 | 0 | 剔除位光电 S_NG 检测到 |\n| `P_NG_FRONT` | 输入 | BOOL | %I1.6 | 常开 | 0 | 剔除气缸 P_NG 伸出到位 |\n| `P_NG_BACK` | 输入 | BOOL | %I1.7 | 常开 | 1 | 剔除气缸 P_NG 缩回到位 |\n| `P_NG_EXTEND` | 输出 | BOOL | %Q0.7 | — | 0 | 剔除气缸 P_NG 伸出 |\n| `ST3_RAISE` | 输出 | BOOL | %Q1.0 | — | 0 | 装箱挡瓶 ST3 升起挡料 |\n| `S_PK` | 输入 | BOOL | %I2.0 | 常开 | 0 | 进箱光电 S_PK 检测到 |\n| `PK1_READY` | 输入 | BOOL | %I2.1 | 常开 | 1 | 装箱机 PK1 空纸箱到位、可以进瓶 |\n| `PK1_BUSY` | 输入 | BOOL | %I2.2 | 常开 | 0 | 装箱机 PK1 装箱中 |\n| `PK1_DONE` | 输入 | BOOL | %I2.3 | 常开 | 0 | 装箱机 PK1 完成 |\n| `PK1_ALARM` | 输入 | BOOL | %I2.4 | 常开 | 0 | 装箱机 PK1 报警 |\n| `PK1_PACK` | 输出 | BOOL | %Q1.1 | — | 0 | 装箱机 PK1 启动装箱（上升沿，保持到完成） |\n| `PK1_RESET` | 输出 | BOOL | %Q1.2 | — | 0 | 装箱机 PK1 报警复位（上升沿） |\n| `START` | 输入 | BOOL | %I2.5 | 常开 | 0 | 启动 START 触点 |\n| `STOP` | 输入 | BOOL | %I2.6 | **常闭** | 1 | 停止 STOP 触点 |\n| `ESTOP` | 输入 | BOOL | %I2.7 | **常闭** | 1 | 急停 ESTOP 触点 |\n| `LAMP_RUN` | 输出 | BOOL | %Q1.3 | — | 0 | 运行 LAMP_RUN 点亮 |\n| `LAMP_ALM` | 输出 | BOOL | %Q1.4 | — | 0 | 报警 LAMP_ALM 点亮 |\n| `RESET` | 输入 | BOOL | %I3.0 | 常开 | 0 | 复位 RESET 触点 |\n\n### 评分标准（满分 100 分）\n\n- 装好的合格箱数 ≥ 4：**30 分**\n  - 怎么试：按启动连续运行，这里显示装好的合格箱数（每箱 6 瓶）\n- 装进了不合格品的箱数：必须为 0（不能出现）：**10 分**\n  - 怎么试：不合格品要在剔除位推出，不能装进纸箱（这里显示装进了不合格品的箱数）\n- 在装箱机进口被挡倒的瓶数：必须为 0（不能出现）：**10 分**\n  - 怎么试：装箱机没就绪、或者已经进够 6 瓶时，挡瓶器 ST3 要挡住后面的瓶子（这里显示在进口被挡倒的瓶数）\n- 不够一箱就启动装箱的次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：6 瓶都上了分组台（S_PK 下降沿）再给 PK1_PACK（这里显示不够一箱就启动的次数）\n- 空灌 / 洒料量：必须为 0（不能出现）：**5 分**\n  - 怎么试：阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）\n- 掉标张数：必须为 0（不能出现）：**5 分**\n  - 怎么试：每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）\n- 碰撞次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：连续运行时不能出现碰撞（这里显示当前次数）\n- 追尾次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：零件之间不能追尾（这里显示当前次数）\n- 启动正常（做到）：**5 分**\n  - 怎么试：按一下启动，主输送带（评分看 C1_FWD）开始运行\n- 急停：立即停止且复位后不自启（做到）：**15 分**\n  - 怎么试：运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动\n- 急停复位后可以重新启动（做到）：**5 分**\n  - 怎么试：急停复位后按启动，C1_FWD 重新运行\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "先看 Fill 怎么写：引脚是 Run、Present、Level、Ack 和 Valve、Hold、Fault，FB 里的变量都带 #；Main 里这样调用：\"Fill_DB\"(Run := \"RUN\", Present := \"S_FILL\", Level := \"F1_LEVEL\", Ack := \"RESET\", Valve => \"F1_VALVE\", Hold => \"ST1_RAISE\");",
+  "Cap、Label、Reject 可以照「饮料灌装包装线」的参考程序改：全局变量换成引脚（#Present、#Ready …），定时器、边沿放在 FB 的静态变量里。",
+  "Pack 里数 S_PK 的下降沿（F_TRIG），数到 6 就让挡瓶器升起、启动装箱；装完一箱计数减 6。",
+  "看到 S_PK 的上升沿就启动装箱太早了：那时第 6 个瓶子还在进口，分组台上只有 5 瓶，装箱机会报\"不够一箱\"。",
+  "FB 里直接写 \"S_PK\" 这种全局 I/O 也能运行，但程序检查会提示\"FB 里直接用全局 I/O\"：这个 FB 就不能拿到别的线上重用了。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "packers.PK1.cases_ok",
+    "label": "装好的合格箱数",
+    "op": ">=",
+    "value": 4,
+    "weight": 30,
+    "mention": [
+     "至少装 4 箱"
+    ],
+    "how": "按启动连续运行，这里显示装好的合格箱数（每箱 6 瓶）"
+   },
+   {
+    "key": "packers.PK1.cases_bad",
+    "label": "装进了不合格品的箱数",
+    "op": "==",
+    "value": 0,
+    "weight": 10,
+    "mention": [
+     "不合格品不能装箱"
+    ],
+    "how": "不合格品要在剔除位推出，不能装进纸箱（这里显示装进了不合格品的箱数）"
+   },
+   {
+    "key": "packers.PK1.tipped",
+    "label": "在装箱机进口被挡倒的瓶数",
+    "op": "==",
+    "value": 0,
+    "weight": 10,
+    "mention": [
+     "挡倒"
+    ],
+    "how": "装箱机没就绪、或者已经进够 6 瓶时，挡瓶器 ST3 要挡住后面的瓶子（这里显示在进口被挡倒的瓶数）"
+   },
+   {
+    "key": "packers.PK1.short",
+    "label": "不够一箱就启动装箱的次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "mention": [
+     "不够一箱"
+    ],
+    "how": "6 瓶都上了分组台（S_PK 下降沿）再给 PK1_PACK（这里显示不够一箱就启动的次数）"
+   },
+   {
+    "key": "spilled",
+    "label": "空灌 / 洒料量",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "mention": [
+     "空灌"
+    ],
+    "how": "阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）"
+   },
+   {
+    "key": "labels_wasted",
+    "label": "掉标张数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "mention": [
+     "掉标"
+    ],
+    "how": "每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）"
+   },
+   {
+    "key": "collisions",
+    "label": "碰撞次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "how": "连续运行时不能出现碰撞（这里显示当前次数）"
+   },
+   {
+    "key": "part_contacts",
+    "label": "追尾次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "how": "零件之间不能追尾（这里显示当前次数）"
+   },
+   {
+    "key": "start_ok",
+    "label": "启动正常",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "按一下启动，主输送带（评分看 C1_FWD）开始运行"
+   },
+   {
+    "key": "estop_ok",
+    "label": "急停：立即停止且复位后不自启",
+    "op": "==",
+    "value": 1,
+    "weight": 15,
+    "how": "运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动"
+   },
+   {
+    "key": "restart_ok",
+    "label": "急停复位后可以重新启动",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "急停复位后按启动，C1_FWD 重新运行"
+   }
+  ]
+ },
+ "test": {
+  "duration": 272,
+  "steps": [
+   {
+    "t": 1.0,
+    "press": "START"
+   },
+   {
+    "t": 2.0,
+    "key": "start_ok",
+    "check": {
+     "out": "C1_FWD",
+     "eq": true
+    },
+    "desc": "按启动 1 秒后 C1_FWD 还是 0（没有运行）"
+   },
+   {
+    "t": 260.0,
+    "snapshot": true
+   },
+   {
+    "t": 261.0,
+    "press": "ESTOP"
+   },
+   {
+    "t": 261.2,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "C1_FWD",
+      "F1_VALVE",
+      "LB1_FEED"
+     ]
+    },
+    "desc": "按下急停后运动输出没有立即断开"
+   },
+   {
+    "t": 262.0,
+    "release": "ESTOP"
+   },
+   {
+    "t": 264.0,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "C1_FWD",
+      "F1_VALVE",
+      "LB1_FEED"
+     ]
+    },
+    "desc": "急停复位后设备自己重新启动了（必须再按启动）"
+   },
+   {
+    "t": 265.0,
+    "press": "START"
+   },
+   {
+    "t": 266.0,
+    "key": "restart_ok",
+    "check": {
+     "out": "C1_FWD",
+     "eq": true
+    },
+    "desc": "急停复位后按启动不能恢复运行"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": null,
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    }
+   ],
+   "udts": [],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [],
+     "source": "// 启停：启动自锁，停止、急停是常闭按钮\n\"RUN\" := (\"START\" OR \"RUN\") AND \"STOP\" AND \"ESTOP\";\n\"LAMP_RUN\" := \"RUN\";\n\"C1_FWD\" := \"RUN\";\n\n// 每个工位一个 FB、一个背景数据块；I/O 在这里接到 FB 的引脚上（输入 :=，输出 =>）\n\"Fill_DB\"(Run := \"RUN\", Present := \"S_FILL\", Level := \"F1_LEVEL\", Ack := \"RESET\",\n          Valve => \"F1_VALVE\", Hold => \"ST1_RAISE\");\n\"Cap_DB\"(Run := \"RUN\", Present := \"S_CAP\", Ready := \"CP1_READY\", Done := \"CP1_DONE\", McAlarm := \"CP1_ALARM\", Ack := \"RESET\",\n         Start => \"CP1_START\", Hold => \"ST2_RAISE\");\n\"CP1_RESET\" := \"RESET\";\n\"Label_DB\"(Run := \"RUN\", Product := \"S_LB\", Gap := \"LB1_GAP\", Delay := T#950MS, Ack := \"RESET\",\n           Feed => \"LB1_FEED\");\n\"Reject_DB\"(Run := \"RUN\", Detect := \"VC1_DETECT\", Ok := \"VC1_OK\", AtPusher := \"S_NG\", Front := \"P_NG_FRONT\",\n            Push => \"P_NG_EXTEND\");\n\"Pack_DB\"(Run := \"RUN\", Arrived := \"S_PK\", Ready := \"PK1_READY\", Done := \"PK1_DONE\", McAlarm := \"PK1_ALARM\",\n          Ack := \"RESET\", PerCase := 6, Hold => \"ST3_RAISE\", Pack => \"PK1_PACK\");\n\"PK1_RESET\" := \"RESET\";\n\n// 报警灯：任何一个工位报警，或者标签将尽、储液罐空\n\"LAMP_ALM\" := \"Fill_DB\".Fault OR \"Cap_DB\".Fault OR \"Label_DB\".Fault OR \"Pack_DB\".Fault OR \"LB1_LOW\" OR NOT \"F1_TANK_OK\";\n"
+    },
+    {
+     "name": "Fill",
+     "kind": "FB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Present",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "灌装位有瓶（光电）"
+      },
+      {
+       "name": "Level",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "液位开关"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Valve",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "灌装阀"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：灌装超时"
+      },
+      {
+       "name": "Step",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "0 等瓶  1 灌装  2 放行"
+      },
+      {
+       "name": "TSet",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TTmo",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TPass",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 灌装工位：0 等瓶 → 1 灌装 → 2 放行。FB 里只用自己的引脚（#…），不直接读写 I/O，换一条线也能直接用\n#TSet(IN := #Present AND #Step = 0, PT := T#300MS);       // 瓶子挡停后等 0.3 s 停稳\n#TTmo(IN := #Step = 1, PT := T#8S);\n#TPass(IN := #Step = 2, PT := T#800MS);\nCASE #Step OF\n    0:  IF #Run AND #TSet.Q THEN\n            #Step := 1;\n        END_IF;\n    1:  IF #Level THEN\n            #Step := 2;\n        ELSIF #TTmo.Q THEN                                 // 8 s 液位还没到：报警并放行\n            #Fault := TRUE;\n            #Step := 2;\n        END_IF;\n    2:  IF #TPass.Q THEN\n            #Step := 0;\n        END_IF;\nEND_CASE;\nIF #Ack THEN\n    #Fault := FALSE;\nEND_IF;\n#Valve := #Run AND #Step = 1 AND NOT #Level AND #Present;\n#Hold := #Step <> 2;\n"
+    },
+    {
+     "name": "Cap",
+     "kind": "FB",
+     "number": 2,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Present",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖位有瓶（光电）"
+      },
+      {
+       "name": "Ready",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机就绪"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机完成"
+      },
+      {
+       "name": "McAlarm",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机报警"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Start",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "启动旋盖（保持到完成）"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：旋盖机报警或超时"
+      },
+      {
+       "name": "Step",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "0 等瓶  1 旋盖  2 放行"
+      },
+      {
+       "name": "TSet",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TTmo",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TPass",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 旋盖工位：0 等瓶 → 1 和旋盖机握手 → 2 放行\n#TSet(IN := #Present AND #Step = 0, PT := T#300MS);\n#TTmo(IN := #Step = 1, PT := T#6S);\n#TPass(IN := #Step = 2, PT := T#800MS);\nCASE #Step OF\n    0:  IF #Run AND #TSet.Q AND #Ready THEN\n            #Step := 1;\n        END_IF;\n    1:  IF #Done THEN\n            #Step := 2;\n        ELSIF #McAlarm OR #TTmo.Q THEN                     // 旋盖机报警或 6 s 没完成：报警，放行这个瓶子\n            #Fault := TRUE;\n            #Step := 2;\n        END_IF;\n    2:  IF #TPass.Q THEN\n            #Step := 0;\n        END_IF;\nEND_CASE;\nIF #Ack THEN\n    #Fault := FALSE;\nEND_IF;\n#Start := #Step = 1;\n#Hold := #Step <> 2;\n"
+    },
+    {
+     "name": "Label",
+     "kind": "FB",
+     "number": 3,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Product",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "物料电眼（看到瓶子）"
+      },
+      {
+       "name": "Gap",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "标签电眼（对准间隙 = 1）"
+      },
+      {
+       "name": "Delay",
+       "type": "Time",
+       "section": "VAR_INPUT",
+       "comment": "看到瓶子到开始送标的延时"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Feed",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "送标"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：送标 1 s 没停到间隙"
+      },
+      {
+       "name": "Trig",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Dly",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "Arm",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "看到瓶子，正在延时"
+      },
+      {
+       "name": "Seen",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "送标后已经看到标签"
+      },
+      {
+       "name": "GapRise",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Tmo",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 贴标（不停瓶）：物料电眼看到瓶子 → 延时 → 送标，直到标签电眼看到下一个间隙\n#Trig(CLK := #Product);\nIF #Trig.Q AND #Run THEN\n    #Arm := TRUE;\nEND_IF;\n#Dly(IN := #Arm, PT := #Delay);\nIF #Dly.Q THEN\n    #Arm := FALSE;\n    #Feed := TRUE;\n    #Seen := FALSE;\nEND_IF;\nIF #Feed AND NOT #Gap THEN\n    #Seen := TRUE;                                         // 先看到标签（间隙电眼 = 0）\nEND_IF;\n#GapRise(CLK := #Gap);\nIF #Feed AND #Seen AND #GapRise.Q THEN\n    #Feed := FALSE;                                        // 再看到下一个间隙就停\nEND_IF;\n#Tmo(IN := #Feed, PT := T#1S);\nIF #Tmo.Q THEN\n    #Feed := FALSE;\n    #Fault := TRUE;\nEND_IF;\nIF NOT #Run THEN\n    #Feed := FALSE;\n    #Arm := FALSE;\nEND_IF;\nIF #Ack THEN\n    #Fault := FALSE;\nEND_IF;\n"
+    },
+    {
+     "name": "Reject",
+     "kind": "FB",
+     "number": 4,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Detect",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "视觉：有瓶"
+      },
+      {
+       "name": "Ok",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "视觉：合格"
+      },
+      {
+       "name": "AtPusher",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "剔除位光电"
+      },
+      {
+       "name": "Front",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "剔除气缸伸出到位"
+      },
+      {
+       "name": "Push",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "剔除气缸伸出"
+      },
+      {
+       "name": "VcRise",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Ng",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "这个瓶子不合格，到剔除位要推出"
+      },
+      {
+       "name": "NgTrig",
+       "type": "R_TRIG",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 检测剔除：经过视觉时记下合格与否，到剔除位把不合格的推出\n#VcRise(CLK := #Detect);\nIF #VcRise.Q THEN\n    #Ng := NOT #Ok;\nEND_IF;\n#NgTrig(CLK := #AtPusher);\nIF #NgTrig.Q AND #Ng AND #Run THEN\n    #Push := TRUE;\n    #Ng := FALSE;\nEND_IF;\nIF #Front OR NOT #Run THEN\n    #Push := FALSE;\nEND_IF;\n"
+    },
+    {
+     "name": "Pack",
+     "kind": "FB",
+     "number": 5,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Arrived",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "进箱光电（下降沿 = 瓶子上了分组台）"
+      },
+      {
+       "name": "Ready",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机就绪"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机完成"
+      },
+      {
+       "name": "McAlarm",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机报警"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "PerCase",
+       "type": "Int",
+       "section": "VAR_INPUT",
+       "comment": "每箱瓶数"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Pack",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "启动装箱（保持到完成）"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：装箱机报警或超时"
+      },
+      {
+       "name": "Count",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "这一箱已经上了分组台的瓶数"
+      },
+      {
+       "name": "ArrTrig",
+       "type": "F_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Tmo",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 装箱：数进了装箱机的瓶子，够一箱启动装箱机\n#ArrTrig(CLK := #Arrived);                                 // 下降沿：瓶子已经整个进了装箱机、上了分组台\nIF #ArrTrig.Q THEN\n    #Count := #Count + 1;\nEND_IF;\n#Tmo(IN := #Pack, PT := T#15S);\nIF #Pack THEN\n    IF #Done THEN                                          // 装完：撤掉装箱信号，这一箱的计数减掉\n        #Pack := FALSE;\n        #Count := #Count - #PerCase;\n    ELSIF #McAlarm OR #Tmo.Q THEN                          // 装箱机报警或 15 s 没装完：报警，计数清零，复位后重新数\n        #Pack := FALSE;\n        #Fault := TRUE;\n        #Count := 0;\n    END_IF;\nELSIF #Run AND #Ready AND NOT #Fault AND #Count >= #PerCase THEN\n    #Pack := TRUE;\nEND_IF;\nIF #Ack THEN\n    #Fault := FALSE;\nEND_IF;\n// 装箱机没就绪（装箱中、换箱、报警），或者已经进够一箱：挡住后面的瓶子\n#Hold := NOT #Ready OR #Count >= #PerCase;\n"
+    }
+   ],
+   "dbs": [
+    {
+     "name": "Fill_DB",
+     "number": 1,
+     "kind": "instance",
+     "of": "Fill"
+    },
+    {
+     "name": "Cap_DB",
+     "number": 2,
+     "kind": "instance",
+     "of": "Cap"
+    },
+    {
+     "name": "Label_DB",
+     "number": 3,
+     "kind": "instance",
+     "of": "Label"
+    },
+    {
+     "name": "Reject_DB",
+     "number": 4,
+     "kind": "instance",
+     "of": "Reject"
+    },
+    {
+     "name": "Pack_DB",
+     "number": 5,
+     "kind": "instance",
+     "of": "Pack"
+    }
+   ],
+   "watch": [],
+   "force": []
+  },
+  "ld": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": null,
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    }
+   ],
+   "udts": [],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "LAD",
+     "vars": [],
+     "source": {
+      "rungs": [
+       {
+        "comment": "启停自锁：启动并联自锁触点，串常闭的停止和急停",
+        "elements": [
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "\"START\""
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"RUN\""
+            }
+           ]
+          ]
+         },
+         {
+          "t": "NO",
+          "var": "\"STOP\""
+         },
+         {
+          "t": "NO",
+          "var": "\"ESTOP\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"RUN\""
+         }
+        ]
+       },
+       {
+        "comment": "运行灯、主输送线",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"RUN\""
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "COIL",
+             "var": "\"LAMP_RUN\""
+            }
+           ],
+           [
+            {
+             "t": "COIL",
+             "var": "\"C1_FWD\""
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "灌装：调用 FB \"Fill\"，背景数据块 Fill_DB（I/O 接到 FB 的引脚上）",
+        "elements": [
+         {
+          "t": "CALL",
+          "block": "Fill",
+          "inst": "Fill_DB",
+          "in": {
+           "Run": "\"RUN\"",
+           "Present": "\"S_FILL\"",
+           "Level": "\"F1_LEVEL\"",
+           "Ack": "\"RESET\""
+          },
+          "out": {
+           "Valve": "\"F1_VALVE\"",
+           "Hold": "\"ST1_RAISE\""
+          }
+         }
+        ]
+       },
+       {
+        "comment": "旋盖：调用 FB \"Cap\"，背景数据块 Cap_DB",
+        "elements": [
+         {
+          "t": "CALL",
+          "block": "Cap",
+          "inst": "Cap_DB",
+          "in": {
+           "Run": "\"RUN\"",
+           "Present": "\"S_CAP\"",
+           "Ready": "\"CP1_READY\"",
+           "Done": "\"CP1_DONE\"",
+           "McAlarm": "\"CP1_ALARM\"",
+           "Ack": "\"RESET\""
+          },
+          "out": {
+           "Start": "\"CP1_START\"",
+           "Hold": "\"ST2_RAISE\""
+          }
+         }
+        ]
+       },
+       {
+        "comment": "复位按钮同时复位旋盖机报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"RESET\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"CP1_RESET\""
+         }
+        ]
+       },
+       {
+        "comment": "贴标：调用 FB \"Label\"，背景数据块 Label_DB，延时 0.95 s",
+        "elements": [
+         {
+          "t": "CALL",
+          "block": "Label",
+          "inst": "Label_DB",
+          "in": {
+           "Run": "\"RUN\"",
+           "Product": "\"S_LB\"",
+           "Gap": "\"LB1_GAP\"",
+           "Delay": "T#950MS",
+           "Ack": "\"RESET\""
+          },
+          "out": {
+           "Feed": "\"LB1_FEED\""
+          }
+         }
+        ]
+       },
+       {
+        "comment": "检测剔除：调用 FB \"Reject\"，背景数据块 Reject_DB",
+        "elements": [
+         {
+          "t": "CALL",
+          "block": "Reject",
+          "inst": "Reject_DB",
+          "in": {
+           "Run": "\"RUN\"",
+           "Detect": "\"VC1_DETECT\"",
+           "Ok": "\"VC1_OK\"",
+           "AtPusher": "\"S_NG\"",
+           "Front": "\"P_NG_FRONT\""
+          },
+          "out": {
+           "Push": "\"P_NG_EXTEND\""
+          }
+         }
+        ]
+       },
+       {
+        "comment": "装箱：调用 FB \"Pack\"，背景数据块 Pack_DB，每箱 6 瓶",
+        "elements": [
+         {
+          "t": "CALL",
+          "block": "Pack",
+          "inst": "Pack_DB",
+          "in": {
+           "Run": "\"RUN\"",
+           "Arrived": "\"S_PK\"",
+           "Ready": "\"PK1_READY\"",
+           "Done": "\"PK1_DONE\"",
+           "McAlarm": "\"PK1_ALARM\"",
+           "Ack": "\"RESET\"",
+           "PerCase": "6"
+          },
+          "out": {
+           "Hold": "\"ST3_RAISE\"",
+           "Pack": "\"PK1_PACK\""
+          }
+         }
+        ]
+       },
+       {
+        "comment": "复位按钮同时复位装箱机报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"RESET\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"PK1_RESET\""
+         }
+        ]
+       },
+       {
+        "comment": "报警灯：任何一个工位报警，或者标签将尽、储液罐空",
+        "elements": [
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "\"Fill_DB\".Fault"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"Cap_DB\".Fault"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"Label_DB\".Fault"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"Pack_DB\".Fault"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"LB1_LOW\""
+            }
+           ],
+           [
+            {
+             "t": "NC",
+             "var": "\"F1_TANK_OK\""
+            }
+           ]
+          ]
+         },
+         {
+          "t": "COIL",
+          "var": "\"LAMP_ALM\""
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "Fill",
+     "kind": "FB",
+     "number": 1,
+     "lang": "LAD",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Present",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "灌装位有瓶（光电）"
+      },
+      {
+       "name": "Level",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "液位开关"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Valve",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "灌装阀"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：灌装超时"
+      },
+      {
+       "name": "Step",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "0 等瓶  1 灌装  2 放行"
+      },
+      {
+       "name": "TSet",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TTmo",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TPass",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": {
+      "rungs": [
+       {
+        "comment": "瓶子挡停后等 0.3 s 停稳（步 0）",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Present"
+         },
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "0"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#TSet",
+          "in": {
+           "PT": "T#300MS"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "灌装超时 8 s（步 1）",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#TTmo",
+          "in": {
+           "PT": "T#8S"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "放行 0.8 s（步 2）",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "2"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#TPass",
+          "in": {
+           "PT": "T#800MS"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "步 0 → 1：瓶子停稳，开始灌装",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "0"
+         },
+         {
+          "t": "NO",
+          "var": "#Run"
+         },
+         {
+          "t": "NO",
+          "var": "#TSet.Q"
+         },
+         {
+          "t": "MOVE",
+          "in": "1",
+          "out": "#Step"
+         }
+        ]
+       },
+       {
+        "comment": "步 1 → 2：液位到，放行",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "NO",
+          "var": "#Level"
+         },
+         {
+          "t": "MOVE",
+          "in": "2",
+          "out": "#Step"
+         }
+        ]
+       },
+       {
+        "comment": "步 1 → 2：8 s 液位还没到，报警并放行",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "NC",
+          "var": "#Level"
+         },
+         {
+          "t": "NO",
+          "var": "#TTmo.Q"
+         },
+         {
+          "t": "MOVE",
+          "in": "2",
+          "out": "#Step"
+         },
+         {
+          "t": "SET",
+          "var": "#Fault"
+         }
+        ]
+       },
+       {
+        "comment": "步 2 → 0：放行时间到",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "2"
+         },
+         {
+          "t": "NO",
+          "var": "#TPass.Q"
+         },
+         {
+          "t": "MOVE",
+          "in": "0",
+          "out": "#Step"
+         }
+        ]
+       },
+       {
+        "comment": "复位报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Ack"
+         },
+         {
+          "t": "RESET",
+          "var": "#Fault"
+         }
+        ]
+       },
+       {
+        "comment": "灌装阀：灌装步里有瓶、液位没到才开",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Run"
+         },
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "NC",
+          "var": "#Level"
+         },
+         {
+          "t": "NO",
+          "var": "#Present"
+         },
+         {
+          "t": "COIL",
+          "var": "#Valve"
+         }
+        ]
+       },
+       {
+        "comment": "挡瓶器：放行步落下",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "<>",
+          "a": "#Step",
+          "b": "2"
+         },
+         {
+          "t": "COIL",
+          "var": "#Hold"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "Cap",
+     "kind": "FB",
+     "number": 2,
+     "lang": "LAD",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Present",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖位有瓶（光电）"
+      },
+      {
+       "name": "Ready",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机就绪"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机完成"
+      },
+      {
+       "name": "McAlarm",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "旋盖机报警"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Start",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "启动旋盖（保持到完成）"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：旋盖机报警或超时"
+      },
+      {
+       "name": "Step",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "0 等瓶  1 旋盖  2 放行"
+      },
+      {
+       "name": "TSet",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TTmo",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "TPass",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": {
+      "rungs": [
+       {
+        "comment": "瓶子挡停后等 0.3 s 停稳（步 0）",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Present"
+         },
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "0"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#TSet",
+          "in": {
+           "PT": "T#300MS"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "旋盖超时 6 s（步 1）",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#TTmo",
+          "in": {
+           "PT": "T#6S"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "放行 0.8 s（步 2）",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "2"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#TPass",
+          "in": {
+           "PT": "T#800MS"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "步 0 → 1：瓶子停稳、旋盖机就绪，启动旋盖",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "0"
+         },
+         {
+          "t": "NO",
+          "var": "#Run"
+         },
+         {
+          "t": "NO",
+          "var": "#TSet.Q"
+         },
+         {
+          "t": "NO",
+          "var": "#Ready"
+         },
+         {
+          "t": "MOVE",
+          "in": "1",
+          "out": "#Step"
+         }
+        ]
+       },
+       {
+        "comment": "步 1 → 2：旋盖完成，放行",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "NO",
+          "var": "#Done"
+         },
+         {
+          "t": "MOVE",
+          "in": "2",
+          "out": "#Step"
+         }
+        ]
+       },
+       {
+        "comment": "步 1 → 2：旋盖机报警或 6 s 没完成，报警并放行这个瓶子",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "NC",
+          "var": "#Done"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "#McAlarm"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "#TTmo.Q"
+            }
+           ]
+          ]
+         },
+         {
+          "t": "MOVE",
+          "in": "2",
+          "out": "#Step"
+         },
+         {
+          "t": "SET",
+          "var": "#Fault"
+         }
+        ]
+       },
+       {
+        "comment": "步 2 → 0：放行时间到",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "2"
+         },
+         {
+          "t": "NO",
+          "var": "#TPass.Q"
+         },
+         {
+          "t": "MOVE",
+          "in": "0",
+          "out": "#Step"
+         }
+        ]
+       },
+       {
+        "comment": "复位报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Ack"
+         },
+         {
+          "t": "RESET",
+          "var": "#Fault"
+         }
+        ]
+       },
+       {
+        "comment": "启动旋盖：旋盖步里一直保持，等旋盖机完成",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "=",
+          "a": "#Step",
+          "b": "1"
+         },
+         {
+          "t": "COIL",
+          "var": "#Start"
+         }
+        ]
+       },
+       {
+        "comment": "挡瓶器：放行步落下",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": "<>",
+          "a": "#Step",
+          "b": "2"
+         },
+         {
+          "t": "COIL",
+          "var": "#Hold"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "Label",
+     "kind": "FB",
+     "number": 3,
+     "lang": "LAD",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Product",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "物料电眼（看到瓶子）"
+      },
+      {
+       "name": "Gap",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "标签电眼（对准间隙 = 1）"
+      },
+      {
+       "name": "Delay",
+       "type": "Time",
+       "section": "VAR_INPUT",
+       "comment": "看到瓶子到开始送标的延时"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "Feed",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "送标"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：送标 1 s 没停到间隙"
+      },
+      {
+       "name": "ProductMem",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "沿存储位：物料电眼"
+      },
+      {
+       "name": "Dly",
+       "type": "TON",
+       "section": "VAR"
+      },
+      {
+       "name": "Arm",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "看到瓶子，正在延时"
+      },
+      {
+       "name": "Seen",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "送标后已经看到标签"
+      },
+      {
+       "name": "GapMem",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "沿存储位：标签电眼"
+      },
+      {
+       "name": "Tmo",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": {
+      "rungs": [
+       {
+        "comment": "物料电眼看到瓶子（上升沿），开始延时",
+        "elements": [
+         {
+          "t": "P",
+          "var": "#Product",
+          "mem": "#ProductMem"
+         },
+         {
+          "t": "NO",
+          "var": "#Run"
+         },
+         {
+          "t": "SET",
+          "var": "#Arm"
+         }
+        ]
+       },
+       {
+        "comment": "延时 #Delay：瓶子中心到剥标板尖时标签正好出来",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Arm"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#Dly",
+          "in": {
+           "PT": "#Delay"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "延时到：开始送标",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Dly.Q"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "RESET",
+             "var": "#Arm"
+            }
+           ],
+           [
+            {
+             "t": "SET",
+             "var": "#Feed"
+            }
+           ],
+           [
+            {
+             "t": "RESET",
+             "var": "#Seen"
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "送标后先看到标签（标签电眼 = 0）",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Feed"
+         },
+         {
+          "t": "NC",
+          "var": "#Gap"
+         },
+         {
+          "t": "SET",
+          "var": "#Seen"
+         }
+        ]
+       },
+       {
+        "comment": "再看到下一个间隙（标签电眼上升沿）：停送标",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Feed"
+         },
+         {
+          "t": "NO",
+          "var": "#Seen"
+         },
+         {
+          "t": "P",
+          "var": "#Gap",
+          "mem": "#GapMem"
+         },
+         {
+          "t": "RESET",
+          "var": "#Feed"
+         }
+        ]
+       },
+       {
+        "comment": "送标超过 1 s 还没停到间隙：停送标并报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Feed"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#Tmo",
+          "in": {
+           "PT": "T#1S"
+          }
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "RESET",
+             "var": "#Feed"
+            }
+           ],
+           [
+            {
+             "t": "SET",
+             "var": "#Fault"
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "停机：停止送标，取消延时",
+        "elements": [
+         {
+          "t": "NC",
+          "var": "#Run"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "RESET",
+             "var": "#Feed"
+            }
+           ],
+           [
+            {
+             "t": "RESET",
+             "var": "#Arm"
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "复位报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Ack"
+         },
+         {
+          "t": "RESET",
+          "var": "#Fault"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "Reject",
+     "kind": "FB",
+     "number": 4,
+     "lang": "LAD",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Detect",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "视觉：有瓶"
+      },
+      {
+       "name": "Ok",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "视觉：合格"
+      },
+      {
+       "name": "AtPusher",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "剔除位光电"
+      },
+      {
+       "name": "Front",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "剔除气缸伸出到位"
+      },
+      {
+       "name": "Push",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "剔除气缸伸出"
+      },
+      {
+       "name": "DetectMem",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "沿存储位：视觉有瓶"
+      },
+      {
+       "name": "Ng",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "这个瓶子不合格，到剔除位要推出"
+      },
+      {
+       "name": "AtPusherMem",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "沿存储位：剔除位光电"
+      }
+     ],
+     "source": {
+      "rungs": [
+       {
+        "comment": "瓶子经过视觉（上升沿）：记下合格与否",
+        "elements": [
+         {
+          "t": "P",
+          "var": "#Detect",
+          "mem": "#DetectMem"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "NC",
+             "var": "#Ok"
+            },
+            {
+             "t": "SET",
+             "var": "#Ng"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "#Ok"
+            },
+            {
+             "t": "RESET",
+             "var": "#Ng"
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "不合格的瓶子到剔除位（上升沿）：推出，清掉记忆",
+        "elements": [
+         {
+          "t": "P",
+          "var": "#AtPusher",
+          "mem": "#AtPusherMem"
+         },
+         {
+          "t": "NO",
+          "var": "#Ng"
+         },
+         {
+          "t": "NO",
+          "var": "#Run"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "SET",
+             "var": "#Push"
+            }
+           ],
+           [
+            {
+             "t": "RESET",
+             "var": "#Ng"
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "伸出到位或停机：剔除气缸缩回",
+        "elements": [
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "#Front"
+            }
+           ],
+           [
+            {
+             "t": "NC",
+             "var": "#Run"
+            }
+           ]
+          ]
+         },
+         {
+          "t": "RESET",
+          "var": "#Push"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "Pack",
+     "kind": "FB",
+     "number": 5,
+     "lang": "LAD",
+     "vars": [
+      {
+       "name": "Run",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "线体运行"
+      },
+      {
+       "name": "Arrived",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "进箱光电（下降沿 = 瓶子上了分组台）"
+      },
+      {
+       "name": "Ready",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机就绪"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机完成"
+      },
+      {
+       "name": "McAlarm",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "装箱机报警"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool",
+       "section": "VAR_INPUT",
+       "comment": "复位报警"
+      },
+      {
+       "name": "PerCase",
+       "type": "Int",
+       "section": "VAR_INPUT",
+       "comment": "每箱瓶数"
+      },
+      {
+       "name": "Hold",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "挡瓶器升起"
+      },
+      {
+       "name": "Pack",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "启动装箱（保持到完成）"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool",
+       "section": "VAR_OUTPUT",
+       "comment": "报警：装箱机报警或超时"
+      },
+      {
+       "name": "Count",
+       "type": "Int",
+       "section": "VAR",
+       "comment": "这一箱已经上了分组台的瓶数"
+      },
+      {
+       "name": "ArrivedMem",
+       "type": "Bool",
+       "section": "VAR",
+       "comment": "沿存储位：进箱光电"
+      },
+      {
+       "name": "Tmo",
+       "type": "TON",
+       "section": "VAR"
+      }
+     ],
+     "source": {
+      "rungs": [
+       {
+        "comment": "进箱光电下降沿：瓶子已经整个进了装箱机、上了分组台，计数加 1",
+        "elements": [
+         {
+          "t": "N",
+          "var": "#Arrived",
+          "mem": "#ArrivedMem"
+         },
+         {
+          "t": "MATH",
+          "op": "ADD",
+          "a": "#Count",
+          "b": "1",
+          "out": "#Count"
+         }
+        ]
+       },
+       {
+        "comment": "装箱超时 15 s",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Pack"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "#Tmo",
+          "in": {
+           "PT": "T#15S"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "装完：撤掉装箱信号，这一箱的计数减掉",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Pack"
+         },
+         {
+          "t": "NO",
+          "var": "#Done"
+         },
+         {
+          "t": "MATH",
+          "op": "SUB",
+          "a": "#Count",
+          "b": "#PerCase",
+          "out": "#Count"
+         },
+         {
+          "t": "RESET",
+          "var": "#Pack"
+         }
+        ]
+       },
+       {
+        "comment": "装箱机报警或 15 s 没装完：报警，计数清零，复位后重新数",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Pack"
+         },
+         {
+          "t": "NC",
+          "var": "#Done"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "#McAlarm"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "#Tmo.Q"
+            }
+           ]
+          ]
+         },
+         {
+          "t": "MOVE",
+          "in": "0",
+          "out": "#Count"
+         },
+         {
+          "par": [
+           [
+            {
+             "t": "RESET",
+             "var": "#Pack"
+            }
+           ],
+           [
+            {
+             "t": "SET",
+             "var": "#Fault"
+            }
+           ]
+          ]
+         }
+        ]
+       },
+       {
+        "comment": "够一箱、装箱机就绪、没有报警：启动装箱（保持到完成）",
+        "elements": [
+         {
+          "t": "NC",
+          "var": "#Pack"
+         },
+         {
+          "t": "NO",
+          "var": "#Run"
+         },
+         {
+          "t": "NO",
+          "var": "#Ready"
+         },
+         {
+          "t": "NC",
+          "var": "#Fault"
+         },
+         {
+          "t": "CMP",
+          "op": ">=",
+          "a": "#Count",
+          "b": "#PerCase"
+         },
+         {
+          "t": "SET",
+          "var": "#Pack"
+         }
+        ]
+       },
+       {
+        "comment": "复位报警",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "#Ack"
+         },
+         {
+          "t": "RESET",
+          "var": "#Fault"
+         }
+        ]
+       },
+       {
+        "comment": "挡瓶器：装箱机没就绪（装箱中、换箱、报警），或者已经进够一箱",
+        "elements": [
+         {
+          "par": [
+           [
+            {
+             "t": "NC",
+             "var": "#Ready"
+            }
+           ],
+           [
+            {
+             "t": "CMP",
+             "op": ">=",
+             "a": "#Count",
+             "b": "#PerCase"
+            }
+           ]
+          ]
+         },
+         {
+          "t": "COIL",
+          "var": "#Hold"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "dbs": [
+    {
+     "name": "Fill_DB",
+     "number": 1,
+     "kind": "instance",
+     "of": "Fill"
+    },
+    {
+     "name": "Cap_DB",
+     "number": 2,
+     "kind": "instance",
+     "of": "Cap"
+    },
+    {
+     "name": "Label_DB",
+     "number": 3,
+     "kind": "instance",
+     "of": "Label"
+    },
+    {
+     "name": "Reject_DB",
+     "number": 4,
+     "kind": "instance",
+     "of": "Reject"
+    },
+    {
+     "name": "Pack_DB",
+     "number": 5,
+     "kind": "instance",
+     "of": "Pack"
+    }
+   ],
+   "watch": [],
+   "force": []
+  }
+ },
+ "faults": [
+  {
+   "comp": "PK1",
+   "kind": "actuator_jam",
+   "label": "PK1 执行器卡滞",
+   "symptom": "装箱机卡住：一直在装箱中，15 s 后报警，瓶子停在挡瓶器 ST3 前"
+  },
+  {
+   "comp": "PK1",
+   "kind": "consumable_out",
+   "label": "PK1 物料用完（料液 / 瓶盖 / 标签）",
+   "symptom": "空纸箱用完：装箱机报警、不就绪，瓶子停在挡瓶器 ST3 前"
+  },
+  {
+   "comp": "S_PK",
+   "kind": "sensor_stuck_off",
+   "label": "S_PK 传感器常断（一直为 0）",
+   "symptom": "进箱光电坏：瓶子上了分组台也不计数，装箱机一直不启动，后面的瓶子停在 ST3 前"
+  },
+  {
+   "comp": "S_PK",
+   "kind": "sensor_flicker",
+   "label": "S_PK 传感器信号抖动",
+   "symptom": "进箱光电抖动：一个瓶子数成两个，分组台上不够 6 瓶就启动装箱，装箱机报警"
+  },
+  {
+   "comp": "ST3",
+   "kind": "actuator_jam",
+   "label": "ST3 执行器卡滞",
+   "symptom": "装箱挡瓶器卡住升不起来：装箱时后面的瓶子冲进装箱机进口被挡倒"
+  },
+  {
+   "comp": "CP1",
+   "kind": "torque_low",
+   "label": "CP1 旋盖扭矩不足（离合器打滑）",
+   "symptom": "旋盖机扭矩不足报警，盖子是松的，这个瓶子在剔除位被推出"
+  },
+  {
+   "comp": "LB1_GAP",
+   "kind": "sensor_stuck_off",
+   "label": "LB1_GAP 传感器常断（一直为 0）",
+   "symptom": "贴标机出标不停，地上很多标签，报警"
+  },
+  {
+   "comp": "VC1",
+   "kind": "sensor_stuck_on",
+   "label": "VC1 传感器常通（一直为 1）",
+   "symptom": "视觉检测失效：不合格品被装进纸箱"
+  }
+ ],
+ "version": 1
+}

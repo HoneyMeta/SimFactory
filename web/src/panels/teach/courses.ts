@@ -3,8 +3,8 @@ import { $t } from '../../i18n';
 import { brandUrl } from '../../brand';
 import { session } from '../../api';
 
-export const KIND_CN: Record<string, string> = { cell: $t('common.plcLab'), plant: $t('courseEditor.lineTask'), diagnose: $t('common.troubleshooting'), factory: $t('common.factoryDesign'), quiz: $t('common.quiz'), point: $t('courses.selectEquipment'), mes: $t('courseEditor.mesTask') };
-export const KIND_ICON: Record<string, string> = { cell: 'Cpu', plant: 'DataLine', diagnose: 'WarningFilled', factory: 'OfficeBuilding', quiz: 'EditPen', point: 'Aim', mes: 'Tickets' };
+export const KIND_CN: Record<string, string> = { cell: $t('common.plcLab'), plant: $t('courseEditor.lineTask'), diagnose: $t('common.troubleshooting'), factory: $t('common.factoryDesign'), quiz: $t('common.quiz'), point: $t('courses.selectEquipment'), mes: $t('courseEditor.mesTask'), workorder: $t('workOrder.kind') };
+export const KIND_ICON: Record<string, string> = { cell: 'Cpu', plant: 'DataLine', diagnose: 'WarningFilled', factory: 'OfficeBuilding', quiz: 'EditPen', point: 'Aim', mes: 'Tickets', workorder: 'Tools' };
 const BY_ID: Record<string, string> = { machining: 'course-machining.png', foundry: 'course-foundry.png', plc_basics: 'course-plc.png' };
 
 /** Course cover URL: explicit cover (/brand/… or assets/… from a course package or teacher upload) > built-in course cover > generic cover by lesson type. */

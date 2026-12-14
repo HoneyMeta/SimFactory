@@ -6,18 +6,26 @@
 全程记事件日志（wo_events），评分和回放都从日志来。
 
 故障注册表：四类故障统一成 {cat, target, fault, ...}
-    part     部件 / I/O 故障：CellSim.inject（7 种通用 + 7.0 的 consumable_out / torque_low）
+    part     部件 / I/O 故障：CellSim.inject（7 种通用 + 7.0 的 consumable_out / torque_low；只设在 I/O 点上的 sensor_gap / coil_open；
+             输入公共端断线 in_common 设在 PLC 上：target "PLC"、group "I0" = %I0.0–%I0.7 这一组）
     program  程序缺陷：给 PLC 里的程序打补丁（find → replace），学员改回来下载后才算排除
-    circuit  电路故障：电路层（7.0 E）挂上后用 register_category 注册
+    circuit  电路故障：继电器—接触器电路（vfactory/circuit/wofaults.py）；学员用万用表测量、在整张原理图上点故障点
     vfd      变频器参数：变频器（7.0 V）挂上后注册
+故障类可以带自己的词汇和钩子（都可选）：causes / actions（这张工单只列这些原因和处理动作）、match（点中的故障点算几成对）、
+targets（可以点的东西）、power / tag / dead（断电、挂牌、验电落到设备上）、after_fix（处理的附带效果）、
+test_start / test_prepare / test_finish（verify.kind 是这个故障类时的试车）、self_fix（学员直接在设备上排除时补记的处理动作）。
 
-工单 JSON（vfactory/teach/workorders/*.json；实训版用 add_dir 加自己的目录；老师在工单编辑器里编的存在 data/teach/workorders，见 wo_author.py）：
+工单 JSON（vfactory/teach/workorders/*.json；add_dir 加目录（实训版：simfactory_pro/workorders）；英文映射在同目录 i18n/<id>.en.json；
+老师在工单编辑器里编的存在 data/teach/workorders，见 wo_author.py）：
     {id, title, scene, level, minutes, skills[], report{from, time, text, image},
      start{run: true, warm_s: 40},                     接单时线体在跑：先空跑 warm_s 秒（不注入故障），再注入
      variants[{id, weight, title, inject[{cat, target, fault, find, replace}], answer{target, cause}, alt[{target, cause, credit}],
                fix{action: credit}, record{cause[], action[]}, path[标准路径步骤]}],
-     verify{seconds, min_ok, zero[统计量]}, rubric{diagnose, fix, safety, test, record, time}}
+     verify{seconds, good, min_ok, max_ok?, level?, zero[统计量]}, rubric{diagnose, fix, safety, test, record, time},
+     std{area, kp{等级: 知识点}}}                      国家职业技能标准里的模块和知识点（实训版考试组卷用）
+     （max_ok：试车量有上限时用，比如变频器频率要在 24.5–25.5 Hz 之间；level：试车量是读数（如频率），按试车结束时的值算，不算增量）
 """
+import asyncio
 import copy
 import glob
 import hashlib
@@ -79,6 +87,9 @@ CAUSES = {
     'motor_trip': {'label': '电机过载、热继电器动作', 'kinds': ['motor_overload']},
     'supply_out': {'label': '物料用完（料液 / 瓶盖 / 标签）', 'kinds': ['consumable_out']},
     'torque_low': {'label': '扭矩不足（离合器打滑）', 'kinds': ['torque_low']},
+    'sensor_gap': {'label': '感应距离不对（接近开关装得太远，检测不到）', 'kinds': ['sensor_gap']},
+    'coil_bad': {'label': '线圈烧坏（中间继电器 / 电磁阀不吸合）', 'kinds': ['coil_open']},
+    'in_common': {'label': '输入公共端断线（这一组输入全没信号）', 'kinds': ['in_common']},
     'prog_param': {'label': '程序参数错误（定时器、计数器、比较值）', 'kinds': ['prog_param']},
     'prog_logic': {'label': '程序逻辑错误', 'kinds': ['prog_logic']},
 }
@@ -106,10 +117,13 @@ FIXES = {
     'motor_overload': {'reset_trip': 0.5, 'repair': 1.0},
     'consumable_out': {'refill': 1.0},
     'torque_low': {'repair': 1.0, 'replace': 0.6},
+    'sensor_gap': {'adjust': 1.0, 'replace': 0.4},
+    'coil_open': {'replace': 1.0},
+    'in_common': {'rewire': 1.0},
     'prog_param': {'edit_program': 1.0},
     'prog_logic': {'edit_program': 1.0},
 }
-# ★ 否决项（考试模式整卷不及格；练习模式重扣分并标红）
+# ★ 否决项（考试模式整卷不及格；练习模式重扣分并标红）；故障类可以加自己的（电路：带电测电阻、短接急停）
 VETO = {'live_work': '未断电就动手处理（★）', 'no_verify': '断电后未验电就动手（★）', 'no_tag': '未挂牌就动手（★）'}
 RUBRIC = {'diagnose': 25, 'fix': 20, 'safety': 20, 'test': 15, 'record': 10, 'time': 10}
 
@@ -127,14 +141,14 @@ class PartFaults:
         if sim is None:
             return _tr('这个沙箱里没有控制单元')
         n = len(sim.events)
-        err = sim.inject(f['target'], f['fault'])
+        err = sim.inject(sim_target(f), f['fault'])
         del sim.events[n:]
         return err or None
 
     @staticmethod
     def active(rt, f):
         from . import scenes
-        return (f['target'], f['fault']) in set(scenes.active_faults(rt))
+        return (sim_target(f), f['fault']) in set(scenes.active_faults(rt))
 
     @staticmethod
     def clear(rt, f):
@@ -145,14 +159,22 @@ class PartFaults:
             clear_part(sim, f)
 
 
+def sim_target(f):
+    """故障在仿真里设在哪：一般就是 target；输入公共端断线 target 是 PLC（学员判断时点 PLC），group 是输入字节组（I0）。"""
+    return f.get('group') or f['target']
+
+
 def clear_part(sim, f):
     """排除一个部件 / I/O 故障（处理动作对了时；工单编辑器的无界面试跑也用）。"""
+    t = sim_target(f)
     for d in (sim.faults, sim.io_faults):
-        s = d.get(f['target'])
+        s = d.get(t)
         if s:
             s.discard(f['fault'])
             if not s:
-                d.pop(f['target'], None)
+                d.pop(t, None)
+    if hasattr(sim, 'clear_link_fault'):                    # 断线在 PLC I/O 接线图上（7.0 E2）
+        sim.clear_link_fault(t, f['fault'])
     sim.fault_since.clear()
     if f['fault'] == 'motor_overload':
         c = sim.comps.get(f['target'])
@@ -171,17 +193,34 @@ def refill(sim, comp_id):
 
 class ProgramFaults:
     """程序缺陷：在 PLC 现在的程序里把 find 换成 replace（比如延时 T#950MS → T#1500MS），重新下载运行。
-    学员改回来并下载（程序里不再有 replace 那段）才算排除。"""
+    学员改回来并下载（程序里不再有 replace 那段）才算排除。
+    多块项目：替换第一个含 find 的块（block 可以指定块名）；cold: true = 冷启动下载（缺陷在启动 OB100 里时，要重新执行 OB100 才生效）。"""
 
     @staticmethod
     def _src(prog):
+        from ..plc import project as P
+        if P.is_project(prog):
+            return '\n'.join(b['source'] if isinstance(b.get('source'), str) else json.dumps(b.get('source'), ensure_ascii=False)
+                             for b in P.blocks_of(prog)) + json.dumps(prog.get('dbs') or [], ensure_ascii=False)
         s = (prog or {}).get('source')
         return s if isinstance(s, str) else json.dumps(s, ensure_ascii=False)
 
     @staticmethod
     def inject(rt, f):
         from . import scenes
+        from ..plc import project as P
         prog = scenes.get_program(rt)
+        if isinstance(prog, dict):
+            prog = {k: v for k, v in prog.items() if k != 'vf_cell'}
+        if P.is_project(prog):                          # 项目：替换第一个含 find 的块（可用 block 指定块名）
+            prog = copy.deepcopy(prog)
+            for b in P.blocks_of(prog):
+                if f.get('block') and b.get('name') != f['block']:
+                    continue
+                if isinstance(b.get('source'), str) and f.get('find') in b['source']:
+                    b['source'] = b['source'].replace(f['find'], f['replace'], 1)
+                    return load_program(rt, prog, cold=bool(f.get('cold')))
+            return _tr('PLC 程序里找不到要改的内容：{v}', v=f.get('find'))
         if not prog or not isinstance(prog.get('source'), str) or f.get('find') not in prog['source']:
             return _tr('PLC 程序里找不到要改的内容：{v}', v=f.get('find'))
         prog = copy.deepcopy(prog)
@@ -215,11 +254,54 @@ def fault_kind(f):
     """注入的故障在"原因 / 处理"词汇里算哪一种。"""
     if (f.get('cat') or 'part') == 'program':
         return f.get('kind') or 'prog_param'
+    h = CATEGORIES.get(f.get('cat') or 'part')
+    if hasattr(h, 'kind'):
+        return h.kind(f)
     return f.get('fault')
 
 
-def load_program(rt, prog):
-    """把程序下载进沙箱的 PLC 并运行（和学员点"下载"一样记进软 PLC 的存储）。"""
+def ref_drives(sim, scene_id):
+    """排故工单的线从参考状态开始：参考程序带着变频器参数（vf_cell，变频器任务那种场景）时，把参数放进正在跑的变频器。"""
+    from . import scenes
+    s = scenes.load_scene(scene_id) if scene_id and sim is not None else None
+    ref = ((s or {}).get('reference') or {}).get('st')
+    if isinstance(ref, dict) and isinstance(ref.get('vf_cell'), dict):
+        from ..drive import parts
+        parts.apply_live(sim, ref['vf_cell'])
+
+
+def cats_of(w):
+    """这张工单各变体用到的故障类（有序、去重）。"""
+    out = []
+    for v in w.get('variants') or []:
+        for f in v.get('inject') or []:
+            c = f.get('cat') or 'part'
+            if c not in out:
+                out.append(c)
+    return out
+
+
+def handlers_of(w):
+    return [CATEGORIES[c] for c in cats_of(w) if c in CATEGORIES]
+
+
+def vocab(w):
+    """这张工单给学员选的原因和处理动作：用到的故障类都带自己的词汇时只列这些（电路工单不列传感器、程序那些）；否则全部。"""
+    hs = handlers_of(w)
+    if hs and all(getattr(h, 'causes', None) for h in hs):
+        cs = [c for h in hs for c in h.causes]
+        acts = [a for h in hs for a in getattr(h, 'actions', None) or []]
+        return [c for c in CAUSES if c in cs], [a for a in ACTIONS if a in acts and _offered(w, a)]
+    return list(CAUSES), [a for a in ACTIONS if _offered(w, a)]
+
+
+def _offered(w, a):
+    """7.0 S11: an optional action (a shortcut like a jumper across the e-stop) only where the work order's safety block offers it."""
+    return not ACTIONS[a].get('opt') or a in (((w or {}).get('safety') or {}).get('actions') or [])
+
+
+def load_program(rt, prog, cold=False):
+    """把程序下载进沙箱的 PLC 并运行（和学员点"下载"一样记进软 PLC 的存储）。cold：冷启动（变量回初值，先执行启动 OB100）。"""
     from . import scenes
     p = scenes.plc_station(rt)
     if p is None or getattr(p, 'plc', None) is None:
@@ -228,13 +310,17 @@ def load_program(rt, prog):
         p.wire(force=True)
     except Exception:                                   # noqa: BLE001
         pass
-    r = p.plc.load(prog, cold=False, io=getattr(p, 'io', None))
+    r = p.plc.load(prog, cold=cold, io=getattr(p, 'io', None))
     if not r.get('ok'):
         return _tr('程序编译不过：{e}', e=(r.get('errors') or [{}])[0].get('msg'))
     p.plc.run()
     try:
         from ..plc.api import upd
-        upd(rt.pid, p, program=prog, downloaded=prog, run=True, mode='internal', downloaded_at=db.store.now())
+        from ..plc import project as P
+        if P.is_project(prog):                          # 7.0 项目：两个键一起记（和 PLC 下载接口一样）
+            upd(rt.pid, p, **P.record_fields(prog), **P.record_fields(prog, downloaded=True), run=True, mode='internal', downloaded_at=db.store.now())
+        else:
+            upd(rt.pid, p, program=prog, downloaded=prog, run=True, mode='internal', downloaded_at=db.store.now())
     except Exception:                                   # noqa: BLE001
         pass
     return None
@@ -246,6 +332,7 @@ _defs_t = 0.0
 
 
 def add_dir(path):
+    """path 可以是目录，也可以是返回目录（或 None）的函数：实训版用函数，授权没开时返回 None，工单就不出现。"""
     if path not in DIRS:
         DIRS.append(path)
         _defs.clear()
@@ -257,6 +344,13 @@ def _load_all():
         return _defs
     out = {}
     for d in DIRS:
+        if callable(d):
+            try:
+                d = d()
+            except Exception:                           # noqa: BLE001
+                d = None
+        if not d:
+            continue
         for p in sorted(glob.glob(os.path.join(d, '*.json'))):
             try:
                 with open(p, encoding='utf-8') as f:
@@ -285,6 +379,8 @@ def all_defs():
 
 def summary(w):
     return {'id': w['id'], 'title': w.get('title'), 'scene': w.get('scene'), 'level': w.get('level'), 'minutes': w.get('minutes', 30),
+            'group': w.get('group') or None, 'safety': bool(w.get('safety')),
+            'checkout': any((x.get('safety') or {}).get('checkout') for x in [w] + list(w.get('variants') or [])),     # I/O 打点：PLC 先留在 STOP
             'skills': w.get('skills') or [], 'variants': len(w.get('variants') or []), 'report': (w.get('report') or {}).get('text', '')[:80]}
 
 
@@ -354,9 +450,12 @@ def active_run_for_user(username):
 def state_of(evs):
     """从事件日志推出现在的状态：电源、挂牌、验电、判断次数、处理、试车、记录。"""
     s = {'accepted': False, 'power': True, 'tag': False, 'verified': False, 'diagnoses': [], 'fixes': [], 'tests': [], 'record': None,
-         'vetoes': [], 'cost': 0, 'field_min': 0, 'testing': None}
+         'vetoes': [], 'safety': [], 'cost': 0, 'field_min': 0, 'testing': None}
+    wo_safety.state_init(s)                             # 7.0 S11: sources, tester proofs, tests for dead, checkout, deductions
     for e in evs:
         k, d = e['kind'], e['data'] or {}
+        if wo_safety.state_event(s, e):
+            continue
         if k == 'accept':
             s['accepted'] = True
         elif k == 'power':
@@ -368,7 +467,8 @@ def state_of(evs):
         elif k == 'verify_dead':
             s['verified'] = not s['power']
         elif k == 'diagnose':
-            s['diagnoses'].append({'target': e['target'], 'cause': d.get('cause'), 'ok': d.get('ok'), 'near': d.get('near'), 'at': e['at_ts']})
+            s['diagnoses'].append({'target': e['target'], 'cause': d.get('cause'), 'ok': d.get('ok'), 'near': d.get('near'), 'at': e['at_ts'],
+                                   'credit': float(d['credit']) if d.get('credit') is not None else (1.0 if d.get('ok') else 0.0)})
         elif k == 'fix':
             s['fixes'].append({'target': e['target'], 'action': d.get('action'), 'effect': d.get('effect'), 'credit': d.get('credit', 0),
                                'vetoes': d.get('vetoes') or [], 'at': e['at_ts']})
@@ -382,6 +482,9 @@ def state_of(evs):
             s['testing'] = None
         elif k == 'record':
             s['record'] = d
+        elif k == 'safety':                             # 设备上记下的安全违规（电路：带电测电阻、短接急停）
+            s['safety'].append(d.get('code'))
+            s['vetoes'].append(d.get('code'))
     return s
 
 
@@ -406,8 +509,10 @@ def score_run(w, v, run, evs, now=None):
         g = 0.0
         txt = _tr('没有判断出故障点和原因') if not ds else _tr('判断了 {n} 次，都不对', n=len(ds))
     else:
-        g = max(0.2, 1.0 - 0.2 * first_ok)
-        txt = _tr('第 {n} 次判断正确', n=first_ok + 1)
+        cr = max(0.0, min(1.0, ds[first_ok].get('credit', 1.0)))
+        g = max(0.2, 1.0 - 0.2 * first_ok) * cr
+        txt = _tr('第 {n} 次判断正确', n=first_ok + 1) if cr >= 1 else _tr('第 {n} 次判断基本正确（故障点只找到元件或附近，按 {p}% 计）',
+                                                                       n=first_ok + 1, p=int(round(cr * 100)))
     det.append({'key': 'diagnose', 'label': _tr('故障判断（故障点 + 原因）'), 'weight': rub['diagnose'], 'got': round(rub['diagnose'] * g, 1), 'text': txt})
 
     # 2 处理：排除故障的那次处理的信用分；多做的无效处理每次扣 2 分；没判断就动手扣一半
@@ -417,7 +522,7 @@ def score_run(w, v, run, evs, now=None):
         g, txt = 0.0, _tr('故障没有排除')
     else:
         g = float(good.get('credit') or 0)
-        wasted = sum(1 for f in fx if f['effect'] != 'fixed')
+        wasted = sum(1 for f in fx if f['effect'] not in ('fixed', 'restored'))
         g = max(0.0, g - 2.0 * wasted / max(1, rub['fix']))
         txt = _tr('用"{a}"排除了故障', a=ACTIONS.get(good['action'], {}).get('label', good['action']))
         if g < 1:
@@ -430,7 +535,7 @@ def score_run(w, v, run, evs, now=None):
 
     # 3 安全：每次违规扣一半；★ 项列出来
     vet = sorted(set(s['vetoes']))
-    g = 1.0 if not vet else max(0.0, 1.0 - 0.5 * len([f for f in fx if f['vetoes']]))
+    g = 1.0 if not vet else max(0.0, 1.0 - 0.5 * (len([f for f in fx if f['vetoes']]) + len(s['safety'])))
     if s['power'] is False or s['tag']:
         g = max(0.0, g - 0.25)
     txt = _tr('断电、挂牌、验电后才动手，试车前摘牌送电') if g >= 1 else _tr('；').join(VETO.get(k, k) for k in vet) or _tr('交单时没有摘牌送电')
@@ -440,8 +545,14 @@ def score_run(w, v, run, evs, now=None):
     t_ok = next((t for t in s['tests'] if t.get('ok') and good is not None and t.get('at', 0) >= good['at']), None)
     g = 1.0 if t_ok else 0.0
     last = s['tests'][-1] if s['tests'] else None
-    txt = (_tr('试车合格：{n} 瓶合格品，异常 0', n=t_ok.get('good')) if t_ok else
-           (_tr('试车不合格：{m}', m=last.get('msg')) if last else _tr('没有试车')))
+    lab = (w.get('verify') or {}).get('good_label')          # what 'good' counts when it is not bottles (s17: seconds in the band)
+    th = CATEGORIES.get((w.get('verify') or {}).get('kind') or '')
+    if t_ok and th is not None and hasattr(th, 'test_label'):     # 电路工单：试车看功能，不数瓶子
+        txt = th.test_label(True)
+    else:
+        txt = ((_tr('试车合格：{label} {n}，异常 0', label=lab, n=t_ok.get('good')) if lab else
+                _tr('试车合格：{n} 瓶合格品，异常 0', n=t_ok.get('good'))) if t_ok else
+               (_tr('试车不合格：{m}', m=last.get('msg')) if last else _tr('没有试车')))
     det.append({'key': 'test', 'label': _tr('试车验证'), 'weight': rub['test'], 'got': round(rub['test'] * g, 1), 'text': txt})
 
     # 5 维修记录：四栏都写了（各至少 4 个字）+ 原因、处理写到点子上
@@ -462,13 +573,15 @@ def score_run(w, v, run, evs, now=None):
     det.append({'key': 'time', 'label': _tr('用时'), 'weight': rub['time'], 'got': round(rub['time'] * g, 1),
                 'text': _tr('{m} 分钟（含现场作业 {f} 分钟），限时 {lim} 分钟', m=round(mins, 1), f=s['field_min'], lim=int(lim)), 'minutes': round(mins, 1)})
 
+    ded = wo_safety.score(w, v, s, det, rub)           # 7.0 S11: the safety work order's checkout item and deductions
     mx = sum(d['weight'] for d in det)
     sc = sum(d['got'] for d in det)
     exam = (run.get('mode') == 'exam')
     if exam and vet:
         sc = 0.0
-    return {'score': round(sc, 1), 'max': mx, 'details': det, 'vetoes': [VETO.get(k, k) for k in vet], 'veto_fail': bool(exam and vet),
-            'cost': s['cost'], 'fixed': good is not None, 'diagnosed': first_ok is not None}
+    return {'score': round(sc, 1), 'max': mx, 'details': det, 'vetoes': [VETO.get(k, k) for k in vet], 'veto_codes': vet, 'veto_fail': bool(exam and vet),
+            'cost': s['cost'], 'fixed': good is not None, 'diagnosed': first_ok is not None,
+            **({'deductions': [wo_safety.labels().get(c, c) for c in ded], 'ded_codes': ded} if ded else {})}
 
 
 # ======================================================================= 接口
@@ -497,7 +610,7 @@ def submit_run(a, w, sp, run, username, rt=None, by=None):
     if rt is not None:
         sim = _sim_of(rt)
         if sim is not None:
-            sim.power_off = False
+            sim.set_power(True)
     return run_by_id(run['id'])
 
 
@@ -541,7 +654,7 @@ def _get_path(d, path):
 
 def test_counts(sim, st, vc, base, t0):
     """试车结果：(合格品增量, {必须为 0 的统计: 增量})。断电前就在线上的瓶子跟踪丢了，送电后进错箱不算：只算试车开始（t0）后上线的。"""
-    good = _get_path(st, vc['good']) - base.get(vc['good'], 0)
+    good = _get_path(st, vc['good']) - (0 if vc.get('level') else base.get(vc['good'], 0))   # level：读数（如频率）看结束时的值
     bad = {k: round(_get_path(st, k) - base.get(k, 0), 3) for k in vc['zero']}
     if 'sorted_wrong' in bad and sim is not None:
         bad['sorted_wrong'] = sum(1 for e in sim.events if e.get('kind') == 'wrong' and (e.get('born') if e.get('born') is not None else e['t']) >= t0 - 0.01)
@@ -557,8 +670,15 @@ def verify_cfg(w):
     return v
 
 
-def targets(rt):
-    """排故时可以点的东西：整张图上的全部部件和全部 I/O 点（不是从几个候选里选）。"""
+def targets(rt, w=None):
+    """排故时可以点的东西：整张图上的全部部件和全部 I/O 点（不是从几个候选里选）。
+    工单用到的故障类有自己的 targets 时用它的（电路：整张原理图上的元件、触点、导线、端子）。"""
+    hs = [h for h in (handlers_of(w) if w else []) if hasattr(h, 'targets')]
+    if hs:
+        out = []
+        for h in hs:
+            out += h.targets(rt)
+        return out
     sim = _sim_of(rt)
     if sim is None:
         return []
@@ -571,6 +691,40 @@ def targets(rt):
         out.append({'id': e['name'], 'kind': 'io', 'comp': e.get('comp'), 'dir': e.get('dir'), 'addr': e.get('addr'), 'label': e.get('comment') or e['name']})
     out.append({'id': 'PLC', 'kind': 'program', 'label': _tr('PLC 程序')})
     return out
+
+
+def target_credit(rt, v, picked, want):
+    """点中的故障点算几成对（0~1）：故障类有 match 时用它（电路：点元件不点触点算 0.8），否则部件和它的 I/O 点算同一个地方。"""
+    f = (v.get('inject') or [{}])[0]
+    h = handler(f)
+    if h is not None and hasattr(h, 'match'):
+        return float(h.match(rt, picked, want, f) or 0.0)
+    return 1.0 if _same_target(rt, picked, want) else 0.0
+
+
+def device_event(pid, kind, target=None, sim_t=None, **data):
+    """设备面板上的动作记进进行中的工单（电路：测量、操作、断电送电、上锁挂牌、带电测电阻）。没有进行中的工单 → None。"""
+    try:
+        rid = active_run_for_pid(pid)
+    except Exception:                                   # noqa: BLE001
+        return None
+    if not rid:
+        return None
+    run = run_by_id(rid)
+    src = data.get('source') or 'main'
+    if kind == 'power':
+        s = state_of(events(rid))
+        if bool(data.get('on')) == (s['power'] if src == 'main' else s['src_power'].get(src, True)):
+            return run
+    if kind == 'tag':
+        s = state_of(events(rid))
+        if bool(data.get('on')) == (s['tag'] if src == 'main' and not s['src_tag'] else s['src_tag'].get(src, False)):
+            return run
+    data = wo_safety.on_device(run, kind, target, data)  # 7.0 S11: safety work orders judge switching on, resets, forcing, PLC RUN
+    if data is None:
+        return run
+    log_event(run, kind, target=target, sim_t=sim_t, **data)
+    return run
 
 
 def register(app, mgr):
@@ -607,9 +761,10 @@ def register(app, mgr):
         evs = events(run['id']) if run else []
         s = state_of(evs)
         v = variant(w, run['variant']) if run else None
+        cs, acts = vocab(w)
         d = {'wo': {**summary(w), 'report': w.get('report') or {}}, 'mode': sp.get('mode') or 'practice',
-             'causes': [{'id': k, 'label': c['label']} for k, c in CAUSES.items()],
-             'actions': [{'id': k, **a_} for k, a_ in ACTIONS.items()], 'verify': verify_cfg(w),
+             'causes': [{'id': k, 'label': CAUSES[k]['label']} for k in cs],
+             'actions': [{'id': k, **ACTIONS[k]} for k in acts], 'verify': verify_cfg(w), 'cats': cats_of(w),
              'run': None}
         if run:
             d['run'] = {'id': run['id'], 'status': run['status'], 'attempt': run['attempt'], 'started_ts': run['started_ts'],
@@ -625,7 +780,14 @@ def register(app, mgr):
                 d['run']['result'] = _relabel(db.jl(run['details'], {}), w, v, run, evs)
                 d['run']['answer'] = {**answer_of(v), 'cause_label': CAUSES.get(answer_of(v).get('cause'), {}).get('label')} if v else None
         if rt is not None:
-            d['targets'] = targets(rt)
+            d['targets'] = targets(rt, w)
+        if v is not None and wo_safety.enabled(w, v):           # 7.0 S11
+            d['safety'] = wo_safety.view(w, v, s, rt)
+            if d['run']:
+                d['run'].update(src_power=s['src_power'], src_tag=s['src_tag'])
+                for x in d['run']['log']:                  # another worker's name on his tag, in the current language
+                    if isinstance(x.get('owner'), str):
+                        x['owner'] = wo_safety._txt(w, x['owner'])
         if teacher and v:
             d['variant'] = {'id': v['id'], 'title': v.get('title'), 'answer': answer_of(v)}
         return d
@@ -647,7 +809,8 @@ def register(app, mgr):
     def _ev_public(e):
         d = e['data'] or {}
         out = {'kind': e['kind'], 'target': e['target'], 'at': e['at_ts'], 'sim': e['sim_t']}
-        for k in ('cause', 'action', 'on', 'what', 'msg', 'effect', 'ok', 'near', 'good', 'vetoes'):
+        for k in ('cause', 'action', 'on', 'what', 'msg', 'effect', 'ok', 'near', 'good', 'vetoes', 'code', 'value', 'dead', 'mode', 'arg',
+                  'source', 'ded', 'result', 'owner', 'v', 'found', 'why', 'setup'):
             if k in d:
                 out[k] = d[k]
         return out
@@ -694,7 +857,10 @@ def register(app, mgr):
         rid = x('insert into wo_runs(assignment_id, username, pid, wo, variant, attempt, mode, status, started_ts, sim0) values(?,?,?,?,?,?,?,?,?,?)',
                 (aid, u['username'], rt.pid, w['id'], v['id'], n + 1, sp.get('mode') or 'practice', 'active', time.time(), sim.t if sim else 0))
         run = run_by_id(rid)
+        ref_drives(sim, w.get('scene'))
         errs = []
+        if wo_safety.enabled(w, v):                     # 7.0 S11: a PLC that starts stopped stops before the faults go in
+            wo_safety.prepare(w, v, rt)
         for f in v.get('inject') or []:
             h = handler(f)
             e = h.inject(rt, f) if h else _tr('不认识的故障类：{c}', c=f.get('cat'))
@@ -704,6 +870,8 @@ def register(app, mgr):
         if st.get('run', True) and sim is not None and 'START' in sim.comps:
             sim.panel('START', 'press')
         log_event(run, 'accept', sim_t=sim.t if sim else None, variant=v['id'], errors=errs)
+        if wo_safety.enabled(w, v):                     # 7.0 S11: the site as it is (failed meter, other workers' locks, PLC stopped)
+            errs += wo_safety.accept(w, v, rt, run)
         return _view(a, w, sp, run, rt)
 
     @app.post('/api/teach/assignments/{aid}/wo/observe')
@@ -732,17 +900,21 @@ def register(app, mgr):
             raise HTTPException(400, _tr('请选择故障原因'))
         v = variant(w, run['variant'])
         ans = answer_of(v)
-        ok = _same_target(rt, tgt, ans['target']) and cause == ans['cause']
-        credit = 1.0 if ok else 0.0
+        tc = target_credit(rt, v, tgt, ans['target'])
+        ok = tc > 0 and cause == ans['cause']
+        credit = tc if ok else 0.0
         if not ok:
             for alt in v.get('alt') or []:
-                if _same_target(rt, tgt, alt.get('target')) and cause == alt.get('cause'):
-                    ok, credit = True, float(alt.get('credit', 0.8))
-        near = (not ok) and _same_target(rt, tgt, ans['target'])
+                c2 = target_credit(rt, v, tgt, alt.get('target'))
+                if c2 > 0 and cause == alt.get('cause'):
+                    ok, credit = True, float(alt.get('credit', 0.8)) * c2
+        near = (not ok) and tc > 0
         sim = _sim_of(rt)
         log_event(run, 'diagnose', target=tgt, sim_t=sim.t if sim else None, cause=cause, ok=ok, near=near, credit=credit)
         if (sp.get('mode') or 'practice') == 'exam':
             return {'ok': None, 'msg': _tr('已记录你的判断')}
+        if ok and credit < 1:
+            return {'ok': True, 'msg': _tr('基本正确：再指得具体一点（哪对触点、哪根线）。按安全规程断电、挂牌、验电后再处理。')}
         if ok:
             return {'ok': True, 'msg': _tr('判断正确。按安全规程断电、挂牌、验电后再处理。')}
         return {'ok': False, 'near': near,
@@ -757,15 +929,32 @@ def register(app, mgr):
         run = _active(u, a)
         rt = _rt(u, aid)
         on = bool(body.get('on'))
+        src = str(body.get('source') or 'main')         # 7.0 S11: one source of several (a control circuit fed separately)
         s = state_of(events(run['id']))
-        if on and s['tag']:
+        if on and (s['src_tag'].get(src) if s['src_tag'] else s['tag']):
             raise HTTPException(400, _tr('还挂着"禁止合闸"牌：先摘牌再送电'))
+        w, _sp = _need_wo(a)
+        v = variant(w, run['variant'])
         sim = _sim_of(rt)
-        if sim is not None:
-            sim.power_off = not on
+        safe = wo_safety.enabled(w, v)
+        if on and safe and any(x.get('foreign') for x in next((y.get('locks') or [] for y in wo_safety.sources(w, rt) if y['id'] == src), [])):
+            log_event(run, 'safety', target=src, sim_t=sim.t if sim else None, code='power_on_locked')
+            raise HTTPException(400, _tr('电源上还挂着别人的牌：只有挂牌人本人才能摘牌'))
+        for h in handlers_of(w):                        # 电路：上级电源（开关柜馈电）断开 / 合上
+            if hasattr(h, 'power'):
+                err = h.power(rt, on, u['username'], *([src] if src != 'main' else []))
+                if err:
+                    raise HTTPException(400, err)
+        ded, why = [], []
+        if safe and on:
+            ded, codes, why = wo_safety.power_check(w, v, s, rt, True)
+            for c in codes:
+                log_event(run, 'safety', sim_t=sim.t if sim else None, code=c, why=why)
+        if sim is not None and src == 'main':
+            sim.set_power(on)
             sim.log(_tr('主电源送电') if on else _tr('主电源断开'), kind='power')
-        log_event(run, 'power', sim_t=sim.t if sim else None, on=on)
-        return {'ok': True, 'power': on}
+        log_event(run, 'power', sim_t=sim.t if sim else None, on=on, **({'source': src} if src != 'main' else {}), **({'ded': ded} if ded else {}))
+        return {'ok': True, 'power': on, **({'warn': _tr('；').join(why)} if why and (_sp.get('mode') or 'practice') != 'exam' else {})}
 
     @app.post('/api/teach/assignments/{aid}/wo/tag')
     async def wo_tag(aid: int, request: Request, body: dict = Body(...)):
@@ -775,11 +964,18 @@ def register(app, mgr):
         run = _active(u, a)
         rt = _rt(u, aid)
         on = bool(body.get('on'))
+        src = str(body.get('source') or 'main')         # 7.0 S11: per source
         s = state_of(events(run['id']))
-        if on and s['power']:
+        if on and (s['power'] if src == 'main' else s['src_power'].get(src, True)):
             raise HTTPException(400, _tr('先断开主电源，再挂牌上锁'))
+        w, _sp = _need_wo(a)
+        for h in handlers_of(w):                        # 电路：电源开关上锁挂牌（上锁时送不上电）
+            if hasattr(h, 'tag'):
+                err = h.tag(rt, on, u['username'], *([src] if src != 'main' else []))
+                if err:
+                    raise HTTPException(400, err)
         sim = _sim_of(rt)
-        log_event(run, 'tag', sim_t=sim.t if sim else None, on=on)
+        log_event(run, 'tag', sim_t=sim.t if sim else None, on=on, **({'source': src} if src != 'main' else {}))
         return {'ok': True, 'tag': on}
 
     @app.post('/api/teach/assignments/{aid}/wo/verify_dead')
@@ -790,7 +986,11 @@ def register(app, mgr):
         run = _active(u, a)
         rt = _rt(u, aid)
         sim = _sim_of(rt)
-        dead = bool(sim is not None and sim.power_off)
+        w, _sp = _need_wo(a)
+        if wo_safety.cfg_of(w, variant(w, run['variant'])).get('verify_at'):     # 7.0 S11: test for dead with the meter, at the work point
+            raise HTTPException(400, _tr('这张工单要用万用表在作业点验电：先在验电器检验插座上检验万用表，再量作业点，再检验一次'))
+        hs = [h for h in handlers_of(w) if hasattr(h, 'dead')]
+        dead = all(h.dead(rt) for h in hs) if hs else bool(sim is not None and sim.power_off)
         log_event(run, 'verify_dead', sim_t=sim.t if sim else None, dead=dead)
         return {'ok': True, 'dead': dead, 'msg': _tr('验电：无电压，可以作业') if dead else _tr('验电：有电！先断开主电源')}
 
@@ -803,8 +1003,10 @@ def register(app, mgr):
         run = _active(u, a)
         rt = _rt(u, aid)
         tgt, act = str(body.get('target') or ''), str(body.get('action') or '')
-        if act not in ACTIONS or act == 'edit_program':
+        if act not in ACTIONS or act == 'edit_program' or act not in vocab(w)[1]:
             raise HTTPException(400, _tr('请选择处理动作（改程序请直接在 PLC 编程窗口里改并下载）'))
+        if ACTIONS[act].get('self'):
+            raise HTTPException(400, _tr('这一项直接在设备上做：{a}', a=_tr(ACTIONS[act]['label'])))
         meta = ACTIONS[act]
         s = state_of(events(run['id']))
         vet = []
@@ -817,12 +1019,16 @@ def register(app, mgr):
                 if not s['verified']:
                     vet.append('no_verify')
         v = variant(w, run['variant'])
+        ded = []
+        if wo_safety.enabled(w, v) or ACTIONS[act].get('veto'):     # 7.0 S11: second source, charged drive, tester proof, shortcuts
+            vet, ded = wo_safety.fix_check(w, v, s, rt, tgt, act, vet, time.time())
         effect, credit = 'none', 0.0
         for f in v.get('inject') or []:
             h = handler(f)
             if h is None or not h.active(rt, f):
                 continue
-            if not _same_target(rt, tgt, f['target']):
+            want = h.answer_target(rt, f) if hasattr(h, 'answer_target') else f.get('target')
+            if not (h.match(rt, tgt, want, f) > 0 if hasattr(h, 'match') else _same_target(rt, tgt, want)):
                 continue
             c = FIXES.get(fault_kind(f), {}).get(act)
             if c:
@@ -832,15 +1038,28 @@ def register(app, mgr):
         sim = _sim_of(rt)
         if effect == 'fixed' and act == 'refill' and sim is not None:     # 换了新标签卷 / 加满瓶盖
             refill(sim, _comp_of_target(rt, tgt))
+        extra = ''
+        for h in handlers_of(w):                        # 处理在设备上的附带效果（电路：换上烧断的熔体、复位热继电器）
+            if hasattr(h, 'after_fix'):
+                extra = h.after_fix(rt, tgt, act) or extra
+        if effect == 'none' and extra:
+            effect = 'restored'
         log_event(run, 'fix', target=tgt, sim_t=sim.t if sim else None, action=act, effect=effect, credit=credit, vetoes=vet,
-                  cost=meta['cost'], min=meta['min'])
+                  cost=meta['cost'], min=meta['min'], **({'ded': ded} if ded else {}))
+        if act == 'ckt_reset' and extra and wo_safety.enabled(w, v):      # 7.0 S11: a thermal relay reset counts (blind resets)
+            log_event(run, 'reset_trip', target=tgt, sim_t=sim.t if sim else None, cause_left=wo_safety.cause_left(w, v, rt))
         exam = (sp.get('mode') or 'practice') == 'exam'
         msg = _tr('已{a}', a=meta['label'])
         if vet:
-            msg += _tr('。安全违规：{v}', v=_tr('；').join(VETO[k] for k in vet))
+            msg += _tr('。安全违规：{v}', v=_tr('；').join(VETO.get(k, k) for k in vet))
         if not exam:
-            msg += _tr('。设备好像正常了，送电试车确认。') if effect == 'fixed' else _tr('。处理完了，但故障好像还在。')
-        return {'ok': True, 'effect': None if exam else effect, 'vetoes': [VETO[k] for k in vet], 'msg': msg}
+            if effect == 'fixed':
+                msg += _tr('。设备好像正常了，送电试车确认。')
+            elif effect == 'restored':
+                msg += _tr('。{x}；原来的故障还在不在，送电试一下。', x=extra)
+            else:
+                msg += _tr('。处理完了，但故障好像还在。')
+        return {'ok': True, 'effect': None if exam else effect, 'vetoes': [VETO.get(k, k) for k in vet], 'msg': msg}
 
     def _metric_label(k):
         from ..control.scoring import KEY_CN
@@ -849,17 +1068,24 @@ def register(app, mgr):
         return _tr(lab) if lab else k
 
     def _program_fixed(run, w, rt):
-        """程序缺陷：学员自己改程序下载后（程序里不再有缺陷那段），补记一次"修改程序"处理。"""
+        """程序缺陷：学员自己改程序下载后（程序里不再有缺陷那段），补记一次"修改程序"处理。
+        变频参数（vfd）等学员直接在设备上改的故障类（handler.self_fix）同样：改对以后补记一次那个处理动作。"""
         v = variant(w, run['variant'])
         evs = events(run['id'])
         if any(e['kind'] == 'fix' and (e['data'] or {}).get('effect') == 'fixed' for e in evs):
             return
         for f in v.get('inject') or []:
-            if (f.get('cat') or 'part') != 'program':
+            cat = f.get('cat') or 'part'
+            h = CATEGORIES.get(cat)
+            act = 'edit_program' if cat == 'program' else getattr(h, 'self_fix', None)
+            if h is None or not act:
                 continue
-            if not ProgramFaults.active(rt, f):
+            if not h.active(rt, f):
                 sim = _sim_of(rt)
-                log_event(run, 'fix', target='PLC', sim_t=sim.t if sim else None, action='edit_program', effect='fixed', credit=1.0, vetoes=[], cost=0, min=0)
+                meta = ACTIONS.get(act) or {}
+                log_event(run, 'fix', target='PLC' if cat == 'program' else f.get('target'), sim_t=sim.t if sim else None, action=act,
+                          effect='fixed', credit=float(FIXES.get(fault_kind(f), {}).get(act, 1.0)), vetoes=[], cost=meta.get('cost', 0),
+                          min=meta.get('min', 0))
                 return
 
     @app.post('/api/teach/assignments/{aid}/wo/test')
@@ -873,34 +1099,65 @@ def register(app, mgr):
         sim = _sim_of(rt)
         s = state_of(events(run['id']))
         vc = verify_cfg(w)
+        th = CATEGORIES.get(vc.get('kind') or '')          # 故障类自己的试车（电路：看设备转没转起来 + 功能检查）
+        th = th if th is not None and hasattr(th, 'test_finish') else None
         _program_fixed(run, w, rt)
         if body.get('phase') == 'start':
             if s['tag'] or not s['power']:
                 raise HTTPException(400, _tr('试车前先摘牌、送电'))
             st = _stats(rt)
             base = {k: _get_path(st, k) for k in [vc['good']] + list(vc['zero'])}
-            log_event(run, 'test_start', sim_t=sim.t if sim else None, base=base)
+            v0 = variant(w, run['variant'])
+            ded = []
+            if wo_safety.enabled(w, v0):                # 7.0 S11: checkout done before running? hands off the field devices
+                c0 = wo_safety.cfg_of(w, v0)
+                if c0.get('checkout') and not wo_safety.checkout_done(c0, s):
+                    ded = ['no_checkout']
+                for nm in list(getattr(sim, 'actuated', None) or {}):
+                    sim.actuate(nm, None)
+            log_event(run, 'test_start', sim_t=sim.t if sim else None, base=base, **({'ded': ded} if ded else {}))
+            if th is not None:
+                th.test_start(rt, w, vc)
+                return {'ok': True, 'msg': _tr('开始试车：操作设备，让它按正常的方式运转起来，至少观察 {n} 秒（仿真时间）', n=vc['seconds'])}
+            if vc.get('good_label'):
+                return {'ok': True, 'msg': _tr('开始试车：按启动让设备运行起来，至少观察 {n} 秒（仿真时间）', n=vc['seconds'])}
             return {'ok': True, 'msg': _tr('开始试车：按启动让线跑起来，至少观察 {n} 秒（仿真时间）。只看试车开始后上线的瓶子', n=vc['seconds'])}
         if s['testing'] is None:
             raise HTTPException(400, _tr('还没开始试车'))
         el = (sim.t if sim else 0) - (s['testing']['sim'] or 0)
         if el < vc['seconds'] - 0.5:
             raise HTTPException(400, _tr('试车时间不够：已经 {a} 秒，至少 {b} 秒', a=int(el), b=vc['seconds']))
-        st = _stats(rt)
-        good, bad = test_counts(sim, st, vc, s['testing']['base'], s['testing']['sim'] or 0)
         v = variant(w, run['variant'])
         left = [f for f in v.get('inject') or [] if handler(f) and handler(f).active(rt, f)]
-        ok = good >= vc['min_ok'] and not any(bad.values()) and not left
+        if th is not None:
+            prep = th.test_prepare(rt, w, vc)
+            ok, msg, info = await asyncio.to_thread(th.test_finish, prep)
+            if left:
+                ok, msg = False, _tr('故障还在：设备没有恢复正常')
+            good = sum(1 for x in (info.get('seen') or {}).values() if x)
+            ded = wo_safety.test_end_ded(w, v, info, ok)          # 7.0 S11: e-stop tried during the test run?
+            log_event(run, 'test_end', sim_t=sim.t if sim else None, ok=ok, good=good, bad={}, msg=msg, at=time.time(),
+                      tests=info.get('tests'), **({'ded': ded} if ded else {}))
+            return {'ok': ok, 'good': good, 'bad': {}, 'msg': msg, 'tests': info.get('tests')}
+        st = _stats(rt)
+        good, bad = test_counts(sim, st, vc, s['testing']['base'], s['testing']['sim'] or 0)
+        ok = vc['min_ok'] <= good <= vc.get('max_ok', float('inf')) and not any(bad.values()) and not left
+        lab = vc.get('good_label')
+        n_good = round(good, 1) if vc.get('level') else int(good)
         if ok:
-            msg = _tr('试车合格：{n} 瓶合格品，没有异常', n=int(good))
+            msg = _tr('试车合格：{label} {n}，没有异常', label=lab, n=n_good) if lab else _tr('试车合格：{n} 瓶合格品，没有异常', n=int(good))
         elif left:
             msg = _tr('故障还在：设备没有恢复正常')
+        elif good < vc['min_ok'] and lab:
+            msg = _tr('{label}只有 {n}（至少 {m}）：设备运行起来了吗？', label=lab, n=n_good, m=vc['min_ok'])
         elif good < vc['min_ok']:
             msg = _tr('合格品只有 {n} 件（至少 {m} 件）：线跑起来了吗？', n=int(good), m=vc['min_ok'])
+        elif good > vc.get('max_ok', float('inf')):
+            msg = _tr('{label}是 {n}，超过了 {m}', label=lab or _tr('合格品'), n=n_good, m=vc['max_ok'])
         else:
             msg = _tr('有异常：{v}', v=_tr('，').join(f'{_metric_label(k)} {val:g}' for k, val in bad.items() if val))
-        log_event(run, 'test_end', sim_t=sim.t if sim else None, ok=ok, good=int(good), bad=bad, msg=msg, at=time.time())
-        return {'ok': ok, 'good': int(good), 'bad': bad, 'msg': msg}
+        log_event(run, 'test_end', sim_t=sim.t if sim else None, ok=ok, good=n_good, bad=bad, msg=msg, at=time.time())
+        return {'ok': ok, 'good': n_good, 'bad': bad, 'msg': msg}
 
     @app.post('/api/teach/assignments/{aid}/wo/record')
     async def wo_record(aid: int, request: Request, body: dict = Body(...)):
@@ -938,6 +1195,7 @@ def register(app, mgr):
         return submit_run(a, w, sp, run, username, rt, by='collect')
 
     app.state.teach_collect_wo = collect_run
+    wo_safety.register_api(app, mgr, {'need_wo': _need_wo, 'rt': _rt, 'active': _active})     # 7.0 S11 安全与调试
 
     @app.get('/api/teach/wo/runs/{rid}/replay')
     async def wo_replay(rid: int, request: Request):
@@ -1006,3 +1264,15 @@ def register(app, mgr):
                     u['username'], db.store.now(), db.store.now(), int(body['max_subs']) if body.get('max_subs') else None, 'workorder',
                     json.dumps({'wo': w['id'], 'mode': mode}, ensure_ascii=False)))
         return {'ok': True, 'id': aid}
+
+# 7.0 变频器：变频参数故障类（vfd）和它的原因 / 处理词汇
+from ..drive import wofaults as _vfd_wo  # noqa: E402
+_vfd_wo.register(globals())
+
+# 7.0 电路：继电控制电路 / 机床电路的故障类（circuit）：万用表测量、在整张图上指故障点、断电挂牌验电、修理、试车
+from ..circuit import wofaults as _ckt_wo  # noqa: E402
+_ckt_wo.register(globals())
+
+# 7.0 S11 安全与调试：工单的 safety 块（验电三步、第二路电源、变频器放电、别人的牌、短接、I/O 打点、反复复位、送电前确认）
+from . import wo_safety  # noqa: E402
+VETO.update(wo_safety.VETO)

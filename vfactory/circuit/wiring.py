@@ -7,6 +7,10 @@
 
     task = make_task('start_stop', remove='ctrl')      # -> {'netlist', 'remove': [wire ids], 'edits': {'remove': [...]}}
     r = check(reference_netlist, student_netlist)      # -> {ok, equivalent, missing, extra, tests, tests_ok, blown, safety}
+
+Ready-made tasks are data in the netlists: `wiring_tasks: [{id, name, desc, remove: ctrl | main | all | [wire ids]}]`.
+tasks() lists them; each opens as the circuit scene 'circuit_<netlist>__<task id>' (circuit/scenes.py), whose circuit part
+carries the task's edits, so the student starts from the drawing with those wires missing.
 """
 from __future__ import annotations
 
@@ -64,6 +68,35 @@ def make_task(nl, remove='ctrl'):
     else:
         ids = [w['id'] for w in nl['wires'] if term_sheet(nl, w['from']) == remove and term_sheet(nl, w['to']) == remove]
     return {'netlist': nl['id'], 'remove': ids, 'edits': {'remove': ids}, 'n': len(ids)}
+
+
+TASK_SEP = '__'
+
+
+def tasks(nid=None):
+    """Wiring tasks declared by the netlists on the search path (one netlist with nid):
+    [{key: '<netlist>__<task id>', id, netlist, name, desc, level, remove: [wire ids], n}]."""
+    out = []
+    for x in N.library():
+        if nid and x['id'] != nid:
+            continue
+        try:
+            nl = N.load(x['id'])
+        except N.NetlistError:
+            continue
+        for t in nl.get('wiring_tasks') or []:
+            if not isinstance(t, dict) or not t.get('id'):
+                continue
+            tk = make_task(nl, remove=t.get('remove') or 'ctrl')
+            out.append({'key': f"{nl['id']}{TASK_SEP}{t['id']}", 'id': str(t['id']), 'netlist': nl['id'], 'name': t.get('name') or '',
+                        'desc': t.get('desc') or '', 'level': nl.get('level'), 'remove': tk['remove'], 'n': tk['n']})
+    return out
+
+
+def task(key):
+    """One task by key '<netlist>__<task id>' (None if there is none)."""
+    nid, _, tid = str(key or '').partition(TASK_SEP)
+    return next((t for t in tasks(nid) if t['id'] == tid), None) if nid and tid else None
 
 
 def _split(group, roots):

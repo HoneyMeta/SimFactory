@@ -33,8 +33,8 @@ ID_RE = re.compile(r'^[A-Za-z0-9_\-]{1,40}$')
 WARM_S = 55                       # 设故障后先跑多久再处理（和 wo_check 等现象的时间一样）
 MAX_VARIANTS = 12
 REC_KEYS = ('phenomenon', 'cause', 'action', 'prevention')
-IO_IN_FAULTS = ['sensor_stuck_off', 'sensor_flicker', 'sensor_stuck_on', 'wire_break']
-IO_OUT_FAULTS = ['wire_break']
+IO_IN_FAULTS = ['sensor_stuck_off', 'sensor_flicker', 'sensor_stuck_on', 'wire_break', 'sensor_gap']
+IO_OUT_FAULTS = ['wire_break', 'coil_open']
 PROG_KINDS = ('prog_param', 'prog_logic')
 
 
@@ -131,15 +131,24 @@ class Line:
             return {}
 
     def reload(self, program):
-        """学员把程序改回来下载：换一台装着这份程序的软 PLC（线不停）。"""
+        """学员把程序改好后下载：和编程界面的在线下载一样保留同名变量的值（cold=False），线不停；下载不了才换一台装了新程序的 PLC。"""
+        p = self.r.plc
+        if p is not None and hasattr(p, 'load'):
+            r = p.load(program, cold=False)
+            if r.get('ok'):
+                if hasattr(p, 'run'):
+                    p.run()
+                return
         from .. import plc as plcmod
         self.r.plc = plcmod.for_cell(self.r.cell, program)
 
 
-def service(line, vc, clear):
-    """标准处理流程：断电 2 秒 → 处理（clear）→ 送电 → 启动 → 试车 vc.seconds 秒。返回 (合格品, {必须为 0 的统计: 数})。"""
-    line.sim.power_off = True
-    line.adv(2)
+def service(line, vc, clear, power=True):
+    """标准处理流程：断电 2 秒 → 处理（clear）→ 送电 → 启动 → 试车 vc.seconds 秒。只改程序时（power=False）在线下载，不断电。
+    返回 (合格品, {必须为 0 的统计: 增量})。"""
+    if power:
+        line.sim.power_off = True
+        line.adv(2)
     clear()
     line.sim.power_off = False
     line.start()
@@ -438,6 +447,8 @@ def validate(w, info):
                 elif f['replace'] in src:
                     err(wh, _tr('程序缺陷：参考程序里本来就有"{v}"，没法判断学员改没改回来', v=f['replace'][:40]))
                 continue
+            if f.get('fault') == 'in_common' and f.get('target') == 'PLC' and f.get('group'):
+                continue                                   # 输入公共端断线：设在 PLC 的一组输入上（内置工单用，表单里还没有）
             t = tmap.get(f.get('target'))
             if t is None or t['kind'] == 'program':
                 err(wh, _tr('故障点"{v}"在这个场景里没有', v=f.get('target')))
@@ -569,7 +580,7 @@ def check(w, info):
     base.adv(WARM_S)
     st_base = base.stats()
     g, bad = service(base, vc, lambda: None)
-    b_ok = not base.error and g >= vc['min_ok'] and not any(bad.values())
+    b_ok = not base.error and vc['min_ok'] <= g <= vc.get('max_ok', float('inf')) and not any(bad.values())
     res['baseline'] = {'ok': b_ok, 'good': g, 'msg': _tr('无故障时按标准流程试车合格：合格品 {n} 件', n=int(g)) if b_ok else
                        (base.error or _tr('无故障时试车也不合格：合格品 {n} 件（要求至少 {m} 件）{x}', n=int(g), m=vc['min_ok'],
                                                     x=''.join(_tr('，{k} {v:g}', k=_stat_label(k), v=val) for k, val in bad.items() if val)))}
@@ -592,7 +603,7 @@ def check(w, info):
         if ln.error:
             items.append({'key': 'inject', 'ok': False, 'level': 'error', 'msg': _tr('改过的程序编译不过：{e}', e=ln.error)})
             continue
-        errs = [e for e in (ln.sim.inject(f['target'], f['fault']) for f in inj if f.get('cat') != 'program') if e]
+        errs = [e for e in (ln.sim.inject(W.sim_target(f), f['fault']) for f in inj if f.get('cat') != 'program') if e]
         if errs:
             items.append({'key': 'inject', 'ok': False, 'level': 'error', 'msg': _tr('设不上故障：{e}', e=errs[0])})
             continue
@@ -619,8 +630,8 @@ def check(w, info):
                     W.refill(ln.sim, (info.get('io_comp') or {}).get(f['target']) or f['target'])
             if prog:
                 ln.reload(copy.deepcopy(prog0))
-        g, bad = service(ln, vc, clear)
-        f_ok = not ln.error and g >= vc['min_ok'] and not any(bad.values())
+        g, bad = service(ln, vc, clear, power=any(f.get('cat') != 'program' for f in inj))
+        f_ok = not ln.error and vc['min_ok'] <= g <= vc.get('max_ok', float('inf')) and not any(bad.values())
         items.append({'key': 'fixed', 'ok': f_ok, 'level': 'ok' if f_ok else 'error',
                       'msg': _tr('按标准处理后试车合格：合格品 {n} 件', n=int(g)) if f_ok else
                       (ln.error or _tr('按标准处理后试车还是不合格：合格品 {n} 件（要求至少 {m} 件）{x}', n=int(g), m=vc['min_ok'],

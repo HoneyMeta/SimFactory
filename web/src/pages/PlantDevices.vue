@@ -1,7 +1,7 @@
 <template>
   <!-- Device access for one running factory (6.0): which blocks use which connections, live values, write permits, stop all writes, audit, traces. -->
   <div class="page pdev">
-    <div class="page-head"><h2>{{ $t('devio.deviceAccess') }}</h2><span class="sub">{{ $t('devio.plantSub') }}</span><span class="grow" />
+    <div class="page-head"><h2>{{ $t('devio.plantDeviceAccess') }}</h2><span class="sub">{{ $t('devio.plantSub') }}</span><span class="grow" />
       <span v-if="st?.locked?.locked" class="tag-st st-run" :title="$t('devio.lockedTip')" data-k="lock-chip">{{ $t('devio.realtimeLocked') }}</span>
       <span v-if="st && st.locked?.slip_s" class="small muted">{{ $t('devio.slip0', [st.locked.slip_s]) }}</span>
       <el-button v-if="manage" @click="permitOpen = true" :disabled="!connRows.length" data-k="permit-open"><el-icon><Key /></el-icon>{{ $t('devio.grantPermit') }}</el-button>

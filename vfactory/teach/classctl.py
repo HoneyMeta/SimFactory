@@ -139,6 +139,8 @@ def clear_one(t, rt, comp, kind):
             s.discard(kind)
             if not s:
                 d.pop(comp, None)
+    if hasattr(sim, 'clear_link_fault'):                    # 断线在 PLC I/O 接线图上（7.0 E2）
+        sim.clear_link_fault(comp, kind)
     fs = getattr(sim, 'fault_since', None)
     if isinstance(fs, dict):
         for k in [k for k in fs if isinstance(k, tuple) and k and k[0] == comp]:

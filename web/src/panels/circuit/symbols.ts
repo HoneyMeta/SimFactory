@@ -30,6 +30,7 @@ export function pinsOf(sym: string, terms: string[]): Record<string, Pt> {
       for (let k = 2; k + 1 < terms.length; k += 2) { const j = (k - 2) / 2; out[terms[k]] = [6 * j, 6]; out[terms[k + 1]] = [6 * j + 4, 6]; }
       break;
     case 'vc': out.AC1 = [0, 0]; out.AC2 = [4, 0]; out['+'] = [0, 6]; out['-'] = [4, 6]; break;
+    case 'prover': terms.forEach((t, i) => { out[t] = [2 * i, 0]; }); break;      // test socket: L N + - side by side, on top
     case 'term': case 'plc_t': case 'plc_di': case 'plc_dq': out[terms[0]] = [0, 0]; break;
     default:
       for (let k = 0; k < terms.length; k += 2) { out[terms[k]] = [k, 0]; if (terms[k + 1] !== undefined) out[terms[k + 1]] = [k, 4]; }
@@ -146,6 +147,14 @@ export function glyph(sym: string, terms: string[], st: any, cst: Record<string,
       }).join('');
     case 'term':
       return `<circle class="sy bg" cx="0" cy="0" r="0.32"/>` + P('M-0.22 0.22L0.22 -0.22');
+    case 'prover':                                    // XS: a known live point (230 V AC and 24 V DC) to check the meter on
+      return terms.map((_t, i) => P(`M${2 * i} 0V1.2`) + `<circle class="sy bg" cx="${2 * i}" cy="1.2" r="0.22"/>`).join('')
+        + `<rect class="sy bg" x="-0.8" y="1.42" width="${f(2 * (terms.length - 1) + 1.6)}" height="2.1" rx="0.2"/>`;
+    case 'bs3': case 'bs2': {                         // sensor of the PLC I/O diagram: square with a rhombus; bs3 BN top, BK bottom, BU top right
+      let s = P('M0 0V1.2M0 2.8V4') + `<rect class="sy ${st?.out ? 'on' : 'bg'}" x="-1" y="1.2" width="2" height="1.6"/>` + P('M0 1.45L0.55 2L0 2.55L-0.55 2Z');
+      if (sym === 'bs3') s += P('M2 0V2H1');
+      return s;
+    }
     case 'plc_t': case 'plc_di': case 'plc_dq': {
       const on = sym === 'plc_di' ? !!dev?.di?.[part.label] : sym === 'plc_dq' ? !!dev?.dq?.[part.label] : false;
       return P('M0 0V0.3') + `<rect class="sy ${on ? 'on' : 'bg'}" x="-1.3" y="0.3" width="2.6" height="1.4" rx="0.15"/>`;
@@ -168,12 +177,14 @@ function innerTexts(sym: string, terms: string[], st: any, part: any, comp: any)
       return out;
     }
     case 'ya': case 'yc': case 'yb': case 'yv': case 'yh': return [];
+    case 'bs3': return [[2.5, 3.3, String(part.out || '').toUpperCase(), 'ts']];
     case 'sa': {
       const pl = comp?.params?.pos_labels || {};
       return [[1.0, 2.2, (part.on || []).map((x: string) => pl[x] ?? x).join(','), 'ts']];
     }
     case 'plc_t': case 'plc_di': case 'plc_dq': return [[0, 1.25, part.label && part.label !== terms[0] ? `${terms[0]} ${part.label}` : terms[0], 'ts']];
     case 'supply3': return terms.map((t, i) => [2 * i, -2.0, t, 'tp'] as [number, number, string, string]);
+    case 'prover': return [[1, 2.5, `${comp?.params?.v ?? 230}V~`, 'ts'], [5, 2.5, `${comp?.params?.vdc ?? 24}V=`, 'ts']];
     default: return [];
   }
 }
@@ -262,6 +273,7 @@ export function drawSheet(c: DrawCtx, pins: PinMap, labels: { sheetOf: (id: stri
   const addSeg = (a: Pt, b: Pt) => { if (a[0] !== b[0] || a[1] !== b[1]) segList.push([a, b]); };
   const wireSvg: string[] = [], hit: string[] = [];
   const busy = new Set<string>();                    // terminals with a wire that stays on this sheet
+  const xsBoxes: number[][] = [];                    // [x0, y0, x1, y1] of the cross-sheet labels already placed
   for (const w of nl.wires || []) if (pins[w.from]?.sheet === sheet.id && pins[w.to]?.sheet === sheet.id) { busy.add(w.from); busy.add(w.to); }
   for (const w of nl.wires || []) {
     const a = pins[w.from], b = pins[w.to];
@@ -284,8 +296,16 @@ export function drawSheet(c: DrawCtx, pins: PinMap, labels: { sheetOf: (id: stri
       const d = `M${f(p.x)} ${f(p.y)}L${f(e[0])} ${f(e[1])}`;
       wireSvg.push(`<path class="${cls}" d="${d}"/>`);
       hit.push(`<path class="wh"${wa} d="${d}">${tip}</path>`);
-      const tx = e[0] + (p.out[0] ? p.out[0] * 0.3 : 0.25), ty = e[1] + (p.out[1] > 0 ? 0.7 : p.out[1] < 0 ? -0.2 : 0.3);
-      T('xs', tx, ty, `${w.no ?? ''} \u2192 ${where}`, `${wa} text-anchor="${p.out[0] < 0 ? 'end' : 'start'}"`);
+      const tx = e[0] + (p.out[0] ? p.out[0] * 0.3 : 0.25);
+      let ty = e[1] + (p.out[1] > 0 ? 0.7 : p.out[1] < 0 ? -0.2 : 0.3);
+      const s = `${w.no ?? ''} \u2192 ${where}`;
+      const tw = [...s].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e80 ? 0.57 : 0.32), 0);
+      for (let k = 0; k < 6; k++) {                    // labels of neighbouring stubs (a transformer primary, three phases) must not overlap: move on a line
+        const x0 = p.out[0] < 0 ? tx - tw : tx, box = [x0, ty - 0.5, x0 + tw, ty + 0.1];
+        if (!xsBoxes.some((q) => q[0] < box[2] && box[0] < q[2] && q[1] < box[3] && box[1] < q[3])) { xsBoxes.push(box); break; }
+        ty += p.out[1] < 0 ? -0.62 : 0.62;
+      }
+      T('xs', tx, ty, s, `${wa} text-anchor="${p.out[0] < 0 ? 'end' : 'start'}"`);
     };
     if (a && b && a.sheet === sheet.id && b.sheet === sheet.id) {
       const pts = ortho([[a.x, a.y], ...((w.via || []) as Pt[]), [b.x, b.y]]);
@@ -342,7 +362,8 @@ export function drawSheet(c: DrawCtx, pins: PinMap, labels: { sheetOf: (id: stri
       const xs = Object.values(lpins).map((q) => rotPt(r, q[0], q[1]));
       const big = p.sym === 'motor' || p.sym === 'motor6' ? 2.6 : 0;
       const minx = Math.min(...xs.map((q) => q[0])) - 1.6 - big, maxx = Math.max(...xs.map((q) => q[0])) + 1.0 + big;
-      const miny = Math.min(...xs.map((q) => q[1]), p.sym === 'supply3' ? -1.8 : 0) - 0.2, maxy = Math.max(...xs.map((q) => q[1]), big ? 6.6 : 0) + 0.2;
+      const miny = Math.min(...xs.map((q) => q[1]), p.sym === 'supply3' ? -1.8 : 0) - 0.2,
+        maxy = Math.max(...xs.map((q) => q[1]), big ? 6.6 : 0, p.sym === 'prover' ? 3.5 : 0) + 0.2;
       geo.push(`<g class="part${sel}"${da}><rect class="hit" x="${f(x + minx)}" y="${f(y + miny)}" width="${f(maxx - minx)}" height="${f(maxy - miny)}"/>`
         + `<g transform="translate(${f(x)} ${f(y)}) matrix(${MATRIX[r] || MATRIX[0]} 0 0)">${g}</g></g>`);
       for (const [lx, ly, s, cl] of innerTexts(p.sym, p.terms, dv, p, comp)) {

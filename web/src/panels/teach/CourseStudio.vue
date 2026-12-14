@@ -157,7 +157,7 @@ defineExpose({ load });
 .cc-foot { display: flex; align-items: center; gap: 6px; padding: 10px 16px 14px; }
 .kchip { font-size: var(--hm-fs-2xs); padding: 1px 7px; border-radius: var(--hm-r-xs); background: var(--hm-offline-soft); color: var(--hm-offline-ink); }
 .kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
-.kchip.diagnose { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
+.kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 .cs-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px; color: var(--hm-text-3); text-align: center; background: var(--hm-surface); border: 1px dashed var(--hm-border-strong); border-radius: var(--hm-r-lg); }
 .cs-empty img { width: 200px; } .cs-empty b { color: var(--hm-text); }
 @media (max-width: 900px) { .cs-art { opacity: .3; } .cs { padding: 12px; } }

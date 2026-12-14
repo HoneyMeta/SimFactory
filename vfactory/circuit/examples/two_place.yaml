@@ -1,0 +1,107 @@
+# 三相异步电动机两地控制：甲、乙两处都能起动和停止。两个停止按钮串联，两个起动按钮并联。主电路和起保停相同。
+format: vf-circuit
+version: 1
+id: two_place
+kind: example
+level: 2
+name: 电动机两地控制
+desc: 甲地按钮 SB2 起动、SB1 停止，乙地按钮 SB4 起动、SB3 停止。停止按钮的常闭触点串联，任何一个按下都能停；起动按钮的常开触点和 KM1 自锁触点并联，任何一个按下都能起动。
+sheets:
+  - {id: main, name: 主电路, size: [24, 40], zones: 2, zone_labels: [电源开关与短路保护, 电动机 M1]}
+  - {id: ctrl, name: 控制电路, size: [28, 38], zones: 3, zone_labels: [控制电源, 甲地、乙地按钮, 自锁]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 25}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 接触器
+    params: {vn: 380, va: 12, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 19]}
+      - {part: coil, sheet: ctrl, at: [12, 28]}
+      - {part: '13-14', sheet: ctrl, at: [22, 21]}
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 8.8}
+    draw:
+      - {part: heater, sheet: main, at: [4, 26]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 电动机 4kW, params: {conn: D, kw: 4, rpm: 1440}, draw: [{part: main, sheet: main, at: [6, 33]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: 甲地停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [12, 9]}]}
+  - {id: SB3, type: button, label: 乙地停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [12, 15]}]}
+  - {id: SB2, type: button, label: 甲地起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [12, 21]}]}
+  - {id: SB4, type: button, label: 乙地起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [17, 21]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {from: 'FR1:2', to: 'M1:U', no: U}
+  - {from: 'FR1:4', to: 'M1:V', no: V}
+  - {from: 'FR1:6', to: 'M1:W', no: W}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:11', no: '2'}
+  - {from: 'SB1:12', to: 'SB3:11', no: '3'}
+  - {from: 'SB3:12', to: 'SB2:13', no: '4'}
+  - {id: C4B, from: 'SB3:12', to: 'SB4:13', no: '4', via: [[12, 20], [17, 20]]}
+  - {from: 'SB3:12', to: 'KM1:13', no: '4', via: [[12, 20], [22, 20]]}
+  - {from: 'SB2:14', to: 'KM1:A1', no: '5'}
+  - {from: 'SB4:14', to: 'KM1:A1', no: '5', via: [[17, 26], [12, 26]]}
+  - {from: 'KM1:14', to: 'KM1:A1', no: '5', via: [[22, 26], [12, 26]]}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[12, 34], [8, 34], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 电动机电流, src: M1.i, unit: A}
+panel:
+  size: [24, 8]
+  frames:
+    - {at: [5, 0.5], size: [7, 6], label: 甲地}
+    - {at: [13, 0.5], size: [7, 6], label: 乙地}
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB1, at: [9, 1]}
+    - {dev: SB4, at: [14, 1]}
+    - {dev: SB3, at: [17, 1]}
+    - {dev: FR1, at: [21, 1]}
+fault_points:
+  - {no: 1, kind: contact_no_close, target: 'SB3:11-12', symptom: 甲地、乙地按起动都没反应；SB1 下端有电，SB3 下端没电。}
+  - {no: 2, kind: contact_welded, target: 'SB3:11-12', symptom: 两地都能起动，甲地能停，按乙地停止按钮电动机不停。}
+  - {no: 3, kind: open_wire, target: C4B, symptom: 甲地起停正常；按乙地起动按钮没有反应，乙地停止能停。}
+  - {no: 4, kind: contact_no_close, target: 'KM1:13-14', symptom: 两地起动都只能点动，松开起动按钮电动机就停。}
+  - {no: 5, kind: coil_open, target: KM1, symptom: 两地按起动按钮 KM1 都不吸合，线圈两端有 380V。}
+  - {no: 6, kind: fuse_blown, target: 'FU2:3-4', symptom: 按任何按钮都没有反应，控制电路没电。}
+tests:
+  - name: 甲地起动、乙地停止
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {expect: {KM1: true, M1.running: true}}
+      - {do: [SB3, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM1: false}}
+  - name: 乙地起动、甲地停止
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB4, press, null, 0.3]}
+      - {wait: 3}
+      - {expect: {KM1: true, M1.running: true}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM1: false}}
+wiring_tasks:
+  - {id: ctrl, name: 两地控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路：两个停止按钮串联，两个起动按钮和自锁触点并联。}

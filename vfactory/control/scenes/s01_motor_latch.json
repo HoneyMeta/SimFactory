@@ -566,5 +566,8 @@
    "symptom": "电机在转但运行灯不亮"
   }
  ],
- "version": 1
+ "version": 1,
+ "circuit_layer": {
+  "style": "pnp"
+ }
 }

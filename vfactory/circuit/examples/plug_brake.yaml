@@ -1,0 +1,142 @@
+# 三相异步电动机单向反接制动：停车时 KM2 把电源两相对调后经限流电阻接到电动机上，产生反向转矩；转速降到 100r/min 左右时
+# 速度继电器 KS 的常开触点断开，KM2 释放，电动机停下，不会反转。
+format: vf-circuit
+version: 1
+id: plug_brake
+kind: example
+level: 4
+name: 电动机反接制动控制（速度继电器）
+desc: 按 SB2 起动，转速超过 120r/min 后 KS 常开触点闭合。按下停止按钮 SB1：常闭触点断开 KM1，常开触点接通 KM2 并自锁，电动机反接制动；转速降到 100r/min 左右时 KS 触点断开，KM2 释放，制动结束。R1、R2 限制反接制动电流。KM1、KM2 互锁。
+review_notes:
+  - 反接制动电阻 R1、R2 取 2Ω（两相接入），按 4kW 电动机估的；请按实际电动机核对。
+  - 速度继电器动作转速 120r/min、复位转速 100r/min，是常见的整定值。
+sheets:
+  - {id: main, name: 主电路, size: [24, 48], zones: 2, zone_labels: [运行 KM1, 反接制动 KM2]}
+  - {id: ctrl, name: 控制电路, size: [36, 34], zones: 3, zone_labels: [控制电源, 起动 KM1, 反接制动 KM2]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 25}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 运行接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 20]}
+      - {part: coil, sheet: ctrl, at: [14, 27]}
+      - {part: '13-14', sheet: ctrl, at: [19, 15]}
+      - {part: '21-22', sheet: ctrl, at: [26, 21]}
+  - id: KM2
+    type: contactor
+    label: 反接制动接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [14, 20]}
+      - {part: coil, sheet: ctrl, at: [26, 27]}
+      - {part: '13-14', sheet: ctrl, at: [31, 9]}
+      - {part: '21-22', sheet: ctrl, at: [14, 21]}
+  - {id: R1, type: resistor, label: 制动电阻, params: {ohm: 2.0}, review: true, draw: [{part: main, sheet: main, at: [14, 27]}]}
+  - {id: R2, type: resistor, label: 制动电阻, params: {ohm: 2.0}, review: true, draw: [{part: main, sheet: main, at: [18, 27]}]}
+  - id: KS
+    type: speed_relay
+    label: 速度继电器
+    params: {src: M1, on_rpm: 120, off_rpm: 100}
+    review: true
+    draw: [{part: '1-2', sheet: ctrl, at: [26, 15]}]
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 8.8}
+    draw:
+      - {part: heater, sheet: main, at: [4, 35]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 电动机 4kW, params: {conn: D, kw: 4, rpm: 1440}, draw: [{part: main, sheet: main, at: [6, 42]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - id: SB1
+    type: button
+    label: 停止（反接制动）
+    params: {kind: combo, color: red}
+    draw:
+      - {part: '21-22', sheet: ctrl, at: [14, 9]}
+      - {part: '13-14', sheet: ctrl, at: [26, 9]}
+  - {id: SB2, type: button, label: 起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [14, 15]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'FU1:2', to: 'KM2:1', no: U12, via: [[4, 17], [14, 17]]}
+  - {from: 'FU1:4', to: 'KM2:3', no: V12, via: [[6, 18], [16, 18]]}
+  - {from: 'FU1:6', to: 'KM2:5', no: W12, via: [[8, 19], [18, 19]]}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {id: CR1, from: 'KM2:2', to: 'R1:1', no: U14}
+  - {from: 'KM2:6', to: 'R2:1', no: W14}
+  - {from: 'R1:2', to: 'FR1:5', no: W13, via: [[14, 32], [8, 32]], review: true}
+  - {from: 'KM2:4', to: 'FR1:3', no: V13, via: [[16, 33], [6, 33]]}
+  - {from: 'R2:2', to: 'FR1:1', no: U13, via: [[18, 34], [4, 34]], review: true}
+  - {from: 'FR1:2', to: 'M1:U', no: U}
+  - {from: 'FR1:4', to: 'M1:V', no: V}
+  - {from: 'FR1:6', to: 'M1:W', no: W}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:21', no: '2', via: [[12, 8], [14, 8]]}
+  - {from: 'FR1:96', to: 'SB1:13', no: '2', via: [[12, 8], [26, 8]]}
+  - {from: 'FR1:96', to: 'KM2:13', no: '2', via: [[12, 8], [31, 8]]}
+  - {from: 'SB1:22', to: 'SB2:13', no: '3'}
+  - {from: 'SB1:22', to: 'KM1:13', no: '3', via: [[14, 14], [19, 14]]}
+  - {from: 'SB2:14', to: 'KM2:21', no: '4'}
+  - {from: 'KM1:14', to: 'KM2:21', no: '4', via: [[19, 20], [14, 20]]}
+  - {from: 'KM2:22', to: 'KM1:A1', no: '5'}
+  - {from: 'SB1:14', to: 'KS:1', no: '6'}
+  - {from: 'KM2:14', to: 'KS:1', no: '6', via: [[31, 14], [26, 14]]}
+  - {from: 'KS:2', to: 'KM1:21', no: '7'}
+  - {from: 'KM1:22', to: 'KM2:A1', no: '8'}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[14, 33], [8, 33], [8, 5]]}
+  - {from: 'KM2:A2', to: 'FU2:4', no: '0', via: [[26, 33], [8, 33], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 电动机电流, src: M1.i, unit: A}
+  - {label: 速度继电器 KS, src: KS.fwd}
+panel:
+  size: [16, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB1, at: [9, 1]}
+    - {dev: FR1, at: [12, 1]}
+fault_points:
+  - {no: 1, kind: contact_no_close, target: 'KS:1-2', symptom: 按停止按钮 KM1 释放，KM2 不吸合，电动机自由停车，没有制动。}
+  - {no: 2, kind: contact_welded, target: 'KS:1-2', symptom: 按停止后电动机很快减速，但 KM2 不释放，电动机随后反向转起来。}
+  - {no: 3, kind: coil_open, target: KM2, symptom: 按停止按钮 KM2 不吸合（线圈两端有 380V），电动机自由停车。}
+  - {no: 4, kind: open_wire, target: CR1, symptom: 制动时 KM2 吸合，电动机缺相，几乎不减速，嗡嗡响、电流大。}
+  - {no: 5, kind: contact_no_close, target: 'KM1:21-22', symptom: 按停止按钮 KM2 不吸合，KS 下端有电，KM2 线圈没电，电动机自由停车。}
+  - {no: 6, kind: contact_no_close, target: 'KM1:13-14', symptom: 电动机只能点动，松开起动按钮就停（松手时速度高，还会反接制动一下）。}
+tests:
+  - name: 起动
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {expect: {KM1: true, KM2: false, M1.running: true, KS: true}}
+  - name: 反接制动停车
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.1}
+      - {expect: {KM1: false, KM2: true}}
+      - {wait: 1.9}
+      - {expect: {KM2: false, KS: false, M1.rpm: {lt: 120, gt: -30}}}
+      - {wait: 1.0}
+      - {expect: {KM2: false, M1.rpm: {lt: 100, gt: -30}, FU1: false}}
+wiring_tasks:
+  - {id: ctrl, name: 反接制动控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路。KS 的常开触点和 KM1 的常闭触点串在 KM2 线圈回路里，SB1 用复合按钮。}

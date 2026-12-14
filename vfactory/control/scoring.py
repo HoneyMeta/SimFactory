@@ -10,8 +10,12 @@
      {"t": 2, "key": "x", "check": {...}, "within": 0.5}                         0.5 s 内变成真即可
      {"t": 2, "key": "x", "check": {...}, "hold": 3}                             之后 3 s 一直为真
      {"t": 0, "until": 180, "key": "interlock_ok", "watch": {"never_both": ["KM1", "KM2"]}}  整段时间监视
+     {"t": 0, "until": 200, "key": "clear_ok", "watch": {"only_when": ["ST2_LOWER", "RB1_CLEAR"]}}  输出为 1 时输入必须为 1
      {"t": 180, "snapshot": true}                统计快照（评分规则里的统计量取这一刻的值）
      {"t": 50, "fault": {"comp": "S1", "kind": "sensor_stuck_off"}} / {"t": 60, "clear_faults": true}
+     {"t": 3, "vfd": {"comp": "VF1", "key": "run"}}   变频器面板按键（vfactory/drive/keypad.py）
+     {"t": 3, "hmi": {"press": "HMI_START"}}           触摸屏操作（交的程序里 'hmi' 是画面文档，见 vfactory/plc/hmi.py Grader）
+     {"t": 0, "op": ["EC1:QS1", "on"]} / {"t": 3, "op": ["EC1:H1", "select", "out"]}   电路里元件的任意操作（合闸、扳手柄、压行程开关…）
    ]}
 检查条件 check：{"out": 名, "eq": 值} / {"in": 名, "eq": 值} / {"all_off": [名…]}（空列表 = 全部 BOOL 输出）
           / {"stat": "removed", "op": ">=", "value": 3} / {"out": "D1", "eq_stat": "bins.R1.n"}
@@ -84,6 +88,9 @@ def eval_cond(c, sim, ins, stats_fn):
     if 'all_off' in c:
         names = c['all_off'] or [e['name'] for e in sim.io if e.get('dir') == 'out' and (e.get('type') or 'BOOL') == 'BOOL']
         return all(not sim.outputs.get(n) for n in names)
+    if 'only_when' in c:
+        a, b = c['only_when'][:2]
+        return not sim.outputs.get(a) or bool(ins.get(b))
     if 'never_both' in c:
         a, b = c['never_both'][:2]
         return not (sim.outputs.get(a) and sim.outputs.get(b))
@@ -119,6 +126,12 @@ class Run:
         self.cell = copy.deepcopy(scene.get('cell') or {})
         # 4.3：PLC 设置不在单元里（场景的 plc 段）；评分时按"单元 + 一台 PLC"直接建
         self.cell['plc'] = copy.deepcopy(scene.get('plc') or self.cell.get('plc') or {'mode': 'internal', 'scan_ms': 20})
+        if isinstance(program, dict) and isinstance(program.get('vf_cell'), dict):    # 7.0 学生在变频器面板上设的参数（vfactory/drive）
+            from ..drive.parts import apply_cell_state
+            apply_cell_state(self.cell, program['vf_cell'])
+        if isinstance(program, dict) and isinstance(program.get('sensor_cell'), dict):  # 7.0 S9 传感器台：学生选的型号、调的距离和接线
+            from ..sensors.bench import apply_cell_state as _sensor_apply
+            _sensor_apply(self.cell, program['sensor_cell'])
         import numpy as np
         test = scene.get('test') or {}
         self.seed = int(seed if seed is not None else test.get('seed', 1))
@@ -136,6 +149,8 @@ class Run:
         self.compile = None
         self.controller = controller
         self.plc = None
+        self.program = program if isinstance(program, dict) else None
+        self.hmi = None
         if controller is None:
             prog = _program_of(program)
             try:
@@ -151,6 +166,10 @@ class Run:
                     return
             self.plc = (plc_factory or plcmod.for_cell)(self.cell, prog)
         self._feed_setup()
+        doc = program.get('hmi') if isinstance(program, dict) else None
+        if isinstance(doc, dict) or any('hmi' in s or 'hmi' in (s.get('check') or {}) for s in self.steps):
+            from ..plc.hmi import Grader                # 7.0 触摸屏作业：交上来的画面文档（报警表每个扫描周期评估）
+            self.hmi = Grader(doc if isinstance(doc, dict) else None, self)
 
     # ---------------- 单元入口（模拟整厂上游） ----------------
     def _feed_setup(self):
@@ -175,6 +194,8 @@ class Run:
 
     # ---------------- 测试步骤 ----------------
     def _cond(self, c, ins):
+        if isinstance(c, dict) and isinstance(c.get('hmi'), dict):        # 7.0 触摸屏检查（vfactory/plc/hmi.py Grader.check）
+            return bool(self.hmi is not None and self.hmi.check(c['hmi'], self._stats() if 'near_stat' in c['hmi'] else None))
         return eval_cond(c, self.sim, ins, self._stats)
 
     def _record(self, key, ok, why=''):
@@ -198,11 +219,20 @@ class Run:
             v = s['set']
             comp, val = (v[0], v[1]) if isinstance(v, (list, tuple)) else (v.get('comp'), v.get('value'))
             sim.panel(comp, 'set', val)
+        if 'op' in s:                                   # 7.0 E2：电路元件的任意操作 [元件, 动作, 值?, 按住秒数?]
+            o = list(s['op']) + [None, None]
+            sim.panel(o[0], o[1], o[2], o[3] if o[3] is not None else s.get('hold', 0.3))
         if s.get('fault'):
             f = s['fault']
             sim.inject(f.get('comp'), f.get('kind'))
         if s.get('clear_faults'):
             sim.clear_faults()
+        if isinstance(s.get('vfd'), dict):              # 7.0 变频器面板按键：{"vfd": {"comp": "VF1", "key": "run", "n": 1}}
+            c = sim.comps.get(s['vfd'].get('comp'))
+            if c is not None and hasattr(c, 'keypad'):
+                c.keypad(s['vfd'].get('key'), s['vfd'].get('n', 1))
+        if isinstance(s.get('hmi'), dict) and self.hmi is not None:      # 7.0 触摸屏操作：{"hmi": {"press": "HMI_START"}}
+            self.hmi.do(s['hmi'])
         if s.get('snapshot'):
             self.snap = self._stats()
         if 'check' in s:
@@ -261,6 +291,8 @@ class Run:
                 outs = {}
             sim.apply_outputs(outs)
             sim.step(DT)
+            if self.hmi is not None:
+                self.hmi.tick()
             if self.pending:
                 self._tick_pending(sim.inputs())
             st = getattr(plc, 'state', None)

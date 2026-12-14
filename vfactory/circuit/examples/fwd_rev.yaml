@@ -139,3 +139,5 @@ tests:
       - {do: [SB1, press, null, 0.3]}
       - {wait: 0.2}
       - {expect: {KM1: false, KM2: false}}
+wiring_tasks:
+  - {id: ctrl, name: 正反转控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路，按钮互锁和接触器互锁都要接上。}

@@ -80,11 +80,11 @@ wires:
   - {from: 'KMD:2', to: 'M1:W2', no: W2, via: [[14, 44], [8, 44]]}
   - {from: 'KMD:4', to: 'M1:U2', no: U2, via: [[16, 46], [4, 46]]}
   - {from: 'KMD:6', to: 'M1:V2', no: V2, via: [[18, 45], [6, 45]]}
-  - {from: 'M1:U2', to: 'KMY:1', no: U2, via: [[4, 47], [24, 47]]}
-  - {from: 'M1:V2', to: 'KMY:3', no: V2, via: [[6, 48], [26, 48]]}
-  - {from: 'M1:W2', to: 'KMY:5', no: W2, via: [[8, 49], [28, 49]]}
-  - {from: 'KMY:2', to: 'KMY:4', no: Y}
-  - {from: 'KMY:4', to: 'KMY:6', no: Y}
+  - {from: 'M1:U2', to: 'KMY:2', no: U2, via: [[4, 47], [24, 47]]}
+  - {from: 'M1:V2', to: 'KMY:4', no: V2, via: [[6, 48], [26, 48]]}
+  - {from: 'M1:W2', to: 'KMY:6', no: W2, via: [[8, 49], [28, 49]]}
+  - {from: 'KMY:1', to: 'KMY:3', no: Y}
+  - {from: 'KMY:3', to: 'KMY:5', no: Y}
   - {from: 'FU1:2', to: 'FU2:1', no: U12}
   - {from: 'FU1:4', to: 'FU2:3', no: V12}
   - {from: 'FU2:2', to: 'FR1:95', no: '1'}
@@ -144,3 +144,5 @@ tests:
       - {do: [SB1, press, null, 0.3]}
       - {wait: 0.2}
       - {expect: {KM: false, KMY: false, KMD: false, KT: false}}
+wiring_tasks:
+  - {id: main, name: 星形—三角形降压起动主电路接线, remove: main, desc: 控制电路已经接好，按原理图接主电路：电动机六个出线端分别接到 KM、KMΔ 和 KMY，接错会短路或者转向不对。}

@@ -60,7 +60,9 @@ def scene_cell(scene_id):
     sid = str(scene_id or '')
     if not sid or not all(ch.isalnum() or ch in '-_' for ch in sid):
         raise ValueError(_tr('场景编号不对：{s}', s=sid))
-    with open(paths.app('vfactory', 'control', 'scenes', f'{sid}.json'), encoding='utf-8') as f:
+    from ..control import scenes as S
+    fn = S.scene_path(sid) or paths.app('vfactory', 'control', 'scenes', f'{sid}.json')     # 扩展包的场景目录也找（add_dir）
+    with open(fn, encoding='utf-8') as f:
         sc = json.load(f)
     cell = copy.deepcopy(sc.get('cell') or {})
     cell['plc'] = copy.deepcopy(sc.get('plc') or cell.get('plc') or {'mode': 'internal', 'scan_ms': 20})

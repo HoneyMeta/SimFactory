@@ -468,6 +468,11 @@ class Coach:
             self._diag({'msg': _tr('{a} 和 {b} 同时为 1（正反转同时得电会短路）：两个线圈要互锁——{a} 的梯级里串一个 {b} 的常闭触点，{b} 的梯级里串一个 {a} 的常闭触点。', a=a, b=b),
                         'cause': 'interlock', 'var': a}, sim, c, p, rp)
             return
+        if 'only_when' in cond:
+            a, b = cond['only_when'][:2]
+            self._diag({'msg': _tr('{b} = 0 时 {a} 为 1 了：{a} 只能在 {b} = 1 时接通——在 {a} 的条件里串上 {b}（安全联锁，任何时候都要满足）。', a=a, b=b),
+                        'cause': 'interlock', 'var': a}, sim, c, p, rp)
+            return
         if rp is None:
             return
         prog = getattr(getattr(rp, 'prog', None), 'program', None)

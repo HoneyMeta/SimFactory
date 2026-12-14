@@ -519,6 +519,8 @@ const nextStep = computed<any>(() => {
   if (!live.has_program) return { text: $t('taskPanel.nextProgramThePlcAnd'), btn: $t('taskPanel.openPlcPanel'), go: () => tourGo('plc') };
   if (live.plc && live.plc !== 'RUN') {
     if (live.plc === 'HALT') return { text: $t('taskPanel.thePlcIsPausedAt'), btn: $t('taskPanel.openPlcPanel'), go: () => tourGo('plc') };
+    // I/O checkout work order: the PLC stays in STOP until every point is checked ("run the PLC" would be the wrong advice here)
+    if (isWo.value && c.scene?.wo?.checkout) return { text: $t('workOrder.checkoutNextStep'), btn: $t('workOrder.tab'), go: () => { tab.value = 'wo'; } };
     return { text: live.hint || $t('taskPanel.thePlcIsNotRunning'), btn: $t('taskPanel.openPlcPanel'), go: () => tourGo('plc') };
   }
   return null;

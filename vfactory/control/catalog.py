@@ -92,6 +92,23 @@ COMP_TYPES = {
                               'x_stroke': P('水平行程', 'num', 1.2, 'm'), 'z_stroke': P('垂直行程', 'num', 0.6, 'm'), 'z_top': P('吸盘最高点高度', 'num', 1.1, 'm'),
                               'x_speed': P('水平速度', 'num', 0.8, 'm/s'), 'z_speed': P('垂直速度', 'num', 0.5, 'm/s')},
                    'help': '横梁沿局部 +x 布置，pos 是 X=0 时吸盘中心的地面投影；吸盘从上方吸住零件'},
+    'servo_axis': {'label': '伺服滑台', 'cat': '执行器', 'size': [1.2, 0.3],
+                   'params': {'vmax': P('最高速度', 'num', 0.5, 'm/s'), 'accel': P('加减速度', 'num', 1.0, 'm/s²'),
+                              'jog_speed': P('点动速度', 'num', 0.1, 'm/s'), 'home_speed': P('回原点速度', 'num', 0.1, 'm/s'),
+                              'start': P('上电时滑台离左端', 'num', 0.42, 'm'),
+                              'targets': P('打标目标位置', 'text', '200,500,800', 'mm', '打标头在这些位置（±0.5 mm）打的点算合格，用逗号分开')},
+                   'help': '伺服驱动器 + 电机 + 丝杠滑台，驱动器带基本定位器：on 使能，就绪后 ready = 1；home 上升沿回原点（找左端的原点开关，'
+                           '找到后实际位置 pos = 0）；go 上升沿按 vel_set（mm/s）走到 pos_set（µm），到位停稳后 in_pos = 1；jog_p / jog_n 按住点动；'
+                           'halt 减速停；ack 上升沿复位故障；tool 是滑台上的打标头。软限位 0 … 行程 − 100 mm。'
+                           '故障码 fault_code：1 正向硬限位、2 负向硬限位、3 没回原点就启动定位、4 目标超出软限位或速度为 0、5 跟随误差过大（卡住）'},
+    'robot': {'label': '码垛机器人', 'cat': '执行器', 'size': [0.5, 0.5],
+              'params': {'pick_x': P('取件点 x（相对底座）', 'num', 0.0, 'm'), 'pick_y': P('取件点 y（相对底座）', 'num', 1.1, 'm'),
+                         'pallet': P('托盘台编号', 'text', 'PL1'), 'cols': P('每层列数', 'int', 3), 'rows': P('每层行数', 'int', 1),
+                         'layers': P('层数', 'int', 2), 'speed': P('速度', 'num', 1.2, 'm/s'), 'z_safe': P('安全高度', 'num', 1.0, 'm'),
+                         'zone': P('输送线危险区半径', 'num', 0.5, 'm', '手爪离取件点的水平距离小于这个值时 clear = 0')},
+              'help': '自带控制器的码垛机器人，和线体 PLC 握手：就绪时 start 上升沿开始一个取放循环（取件点上方 → 下降吸取 → 抬起 → 放到托盘下一个位置 → 回原位），'
+                      'busy 循环中，done 完成（保持到 start 断开）；clear 手臂在输送线危险区外（这时才能往取件位送下一件）；full 托盘满（满了不接受新循环），'
+                      'swap 上升沿换托盘；alarm 报警（取件位没有零件、急停打断），reset 上升沿复位（急停打断的循环接着做完）'},
     'stacker_crane': {'label': '堆垛机', 'cat': '执行器', 'size': [3.0, 0.5],
                       'params': {'travel': P('行走长度', 'num', 3.0, 'm'), 'x_speed': P('行走速度', 'num', 1.0, 'm/s'), 'z_speed': P('升降速度', 'num', 0.6, 'm/s'),
                                  'fork_stroke': P('货叉行程', 'num', 0.7, 'm'), 'fork_speed': P('货叉速度', 'num', 0.5, 'm/s'),
@@ -138,6 +155,15 @@ COMP_TYPES = {
                      'params': {'radius': P('视野半径', 'num', 0.05, 'm'),
                                 'check': P('检测项', 'enum', 'all', options={'all': '灌装+盖+标签', 'fill': '灌装液位', 'cap': '瓶盖', 'label': '标签'})},
                      'help': '装在上方朝下看：detect 视野里有瓶子，ok 这个瓶子检测项都合格'},
+    'case_packer': {'label': '装箱机', 'cat': '工艺设备', 'size': [1.2, 0.8],
+                    'params': {'per_case': P('每箱瓶数', 'int', 6), 'time': P('装箱循环时间', 'num', 8.0, 's'),
+                               'change': P('换箱时间', 'num', 1.5, 's'), 'cases': P('空纸箱数', 'int', 200),
+                               'infeed': P('进瓶区长度', 'num', 0.2, 'm', '机器左端（局部 −x）这一段压在输送线末端上，瓶子进到这里就被推上分组台'),
+                               'accept': ACCEPT},
+                    'help': '自带控制器的装箱机，和线体 PLC 握手：ready（空纸箱到位）时，瓶子进到进瓶区就被推上分组台；'
+                            '没就绪（装箱中、完成信号没撤、换箱、报警、缺纸箱）或分组台已经放满一箱时，进来的瓶子在进口被挡倒。'
+                            'pack 上升沿：分组台上够一箱才开始装箱循环（抓起 → 放进纸箱 → 回位），不够就报警；busy 装箱中，'
+                            'done 完成（保持到 pack 断开，断开后换箱），alarm 报警（不够一箱、缺纸箱），reset 上升沿复位报警'},
     # ---------------- 电气 ----------------
     'circuit': {'label': '电气控制电路', 'cat': '电气', 'size': [1.0, 0.6],
                 'params': {'netlist': P('电路网表', 'text', 'start_stop', help='电路库里的网表编号（如 start_stop、fwd_rev、star_delta），也可以直接写网表内容'),
@@ -149,9 +175,9 @@ ID_PREFIX = {'belt_conveyor': 'C', 'roller_conveyor': 'C', 'curved_conveyor': 'C
              'cell_exit': 'OUT', 'diffuse_sensor': 'S', 'retro_sensor': 'S', 'capacitive': 'CAP', 'inductive': 'IND', 'vision_sensor': 'V', 'height_sensor': 'H',
              'encoder': 'ENC', 'pusher': 'P', 'stopper': 'ST', 'pivot_arm': 'PA', 'turntable': 'T', 'lift': 'L', 'pick_place': 'PP', 'stacker_crane': 'SC',
              'gripper': 'G', 'motor': 'M', 'button': 'B', 'switch': 'SW', 'estop': 'ES', 'lamp': 'LP', 'display': 'D', 'potentiometer': 'POT', 'rack': 'RK',
-             'pallet': 'PL', 'filler': 'FL', 'capper': 'CP', 'labeler': 'LB', 'check_sensor': 'VC', 'circuit': 'EC'}
+             'pallet': 'PL', 'filler': 'FL', 'capper': 'CP', 'labeler': 'LB', 'check_sensor': 'VC', 'circuit': 'EC', 'robot': 'RB', 'servo_axis': 'AX', 'case_packer': 'PK'}
 SENSORS = {'diffuse_sensor', 'retro_sensor', 'capacitive', 'inductive', 'vision_sensor', 'height_sensor', 'encoder', 'check_sensor'}
-PROCESS = {'filler', 'capper', 'labeler'}
+PROCESS = {'filler', 'capper', 'labeler', 'case_packer'}
 PANEL_IN = {'button', 'switch', 'estop', 'potentiometer'}
 CONVEYORS = {'belt_conveyor', 'roller_conveyor', 'curved_conveyor'}
 ACTUATORS = {'pusher', 'stopper', 'pivot_arm', 'turntable', 'lift', 'pick_place', 'stacker_crane', 'gripper', 'motor', 'chain_transfer'} | CONVEYORS
@@ -159,14 +185,24 @@ ACTUATORS = {'pusher', 'stopper', 'pivot_arm', 'turntable', 'lift', 'pick_place'
 FAULTS = {'sensor_stuck_on': '传感器常通（一直为 1）', 'sensor_stuck_off': '传感器常断（一直为 0）', 'sensor_flicker': '传感器信号抖动',
           'wire_break': '断线（信号恒为 0）', 'actuator_jam': '执行器卡滞', 'actuator_slow': '执行器动作变慢', 'motor_overload': '电机过载跳闸',
           'consumable_out': '物料用完（料液 / 瓶盖 / 标签）', 'torque_low': '旋盖扭矩不足（离合器打滑）'}
+# 7.0 工单：只设在 I/O 点上的故障（sensor_gap 输入、coil_open 输出）和设在输入字节组上的 in_common（见 sim.CellSim.inject）
+FAULTS.update({'sensor_gap': '感应距离不对（接近开关装得太远，检测不到）', 'coil_open': '线圈烧坏（中间继电器 / 电磁阀不吸合）', 'in_common': '输入公共端断线（这一组输入全没信号）'})
+
+
+EXT_SIGNALS: dict = {}       # 7.0 其他模块登记的部件类型 → signals(c)、可注入故障（变频器等，见文件末尾）
+EXT_FAULTS: dict = {}
 
 
 def faults_for(typ):
     """这类部件可以注入的故障。"""
+    if typ in EXT_FAULTS:
+        return list(EXT_FAULTS[typ])
     if typ in SENSORS or typ in PANEL_IN:
         return ['sensor_stuck_on', 'sensor_stuck_off', 'sensor_flicker', 'wire_break']
     if typ in ('motor',) or typ in CONVEYORS or typ == 'chain_transfer':
         return ['actuator_jam', 'actuator_slow', 'motor_overload', 'wire_break']
+    if typ in ('robot', 'servo_axis'):
+        return ['actuator_jam', 'actuator_slow', 'wire_break']
     if typ in ACTUATORS:
         return ['actuator_jam', 'actuator_slow', 'wire_break']
     if typ == 'capper':
@@ -190,6 +226,8 @@ def param(c, k):
 def signals(c):
     """部件的信号：{'in': [(信号, 类型, 说明)], 'out': [...]}，in/out 以 PLC 为准。"""
     t = c.get('type')
+    if t in EXT_SIGNALS:
+        return EXT_SIGNALS[t](c)
     g = lambda k: param(c, k)  # noqa: E731
     I, O = [], []
     if t in CONVEYORS:
@@ -246,6 +284,16 @@ def signals(c):
         O += [('target', 'INT', _tr('目标号')), ('fork_left', 'BOOL', _tr('货叉左伸（+y）')), ('fork_right', 'BOOL', _tr('货叉右伸（-y）')), ('lift', 'BOOL', _tr('货叉顶升'))]
         I += [('at_target', 'BOOL', _tr('到达目标')), ('moving', 'BOOL', _tr('行走/升降中')), ('fork_home', 'BOOL', _tr('货叉在中位')), ('fork_left_end', 'BOOL', _tr('左伸到位')),
               ('fork_right_end', 'BOOL', _tr('右伸到位')), ('loaded', 'BOOL', _tr('货叉上有货')), ('pos', 'INT', _tr('当前所在目标号（不在目标点为 -1）'))]
+    elif t == 'servo_axis':
+        O += [('on', 'BOOL', _tr('伺服使能')), ('ack', 'BOOL', _tr('故障复位（上升沿）')), ('home', 'BOOL', _tr('回原点（上升沿）')),
+              ('go', 'BOOL', _tr('启动定位（上升沿）')), ('pos_set', 'DINT', _tr('目标位置 µm')), ('vel_set', 'INT', _tr('定位速度 mm/s')),
+              ('jog_p', 'BOOL', _tr('正向点动')), ('jog_n', 'BOOL', _tr('反向点动')), ('halt', 'BOOL', _tr('减速停止')), ('tool', 'BOOL', _tr('打标头动作'))]
+        I += [('ready', 'BOOL', _tr('伺服就绪')), ('homed', 'BOOL', _tr('已回原点')), ('busy', 'BOOL', _tr('运动中')), ('in_pos', 'BOOL', _tr('定位完成')),
+              ('fault', 'BOOL', _tr('伺服故障')), ('fault_code', 'INT', _tr('故障码')), ('pos', 'DINT', _tr('实际位置 µm'))]
+    elif t == 'robot':
+        O += [('start', 'BOOL', _tr('启动取放循环（上升沿）')), ('swap', 'BOOL', _tr('换托盘（上升沿）')), ('reset', 'BOOL', _tr('报警复位（上升沿）'))]
+        I += [('ready', 'BOOL', _tr('就绪')), ('busy', 'BOOL', _tr('取放中')), ('done', 'BOOL', _tr('完成')), ('clear', 'BOOL', _tr('手臂在输送线危险区外')),
+              ('full', 'BOOL', _tr('托盘满')), ('alarm', 'BOOL', _tr('报警'))]
     elif t == 'gripper':
         O.append(('close', 'BOOL', _tr('夹紧')))
         I += [('closed', 'BOOL', _tr('已夹紧')), ('holding', 'BOOL', _tr('夹住零件'))]
@@ -261,6 +309,9 @@ def signals(c):
     elif t == 'capper':
         O += [('start', 'BOOL', _tr('启动旋盖（上升沿）')), ('reset', 'BOOL', _tr('报警复位'))]
         I += [('ready', 'BOOL', _tr('就绪')), ('busy', 'BOOL', _tr('旋盖中')), ('done', 'BOOL', _tr('完成')), ('alarm', 'BOOL', _tr('报警'))]
+    elif t == 'case_packer':
+        O += [('pack', 'BOOL', _tr('启动装箱（上升沿，保持到完成）')), ('reset', 'BOOL', _tr('报警复位（上升沿）'))]
+        I += [('ready', 'BOOL', _tr('空纸箱到位、可以进瓶')), ('busy', 'BOOL', _tr('装箱中')), ('done', 'BOOL', _tr('完成')), ('alarm', 'BOOL', _tr('报警'))]
     elif t == 'labeler':
         O.append(('feed', 'BOOL', _tr('送标')))
         I += [('gap', 'BOOL', _tr('标签电眼（间隙）')), ('low', 'BOOL', _tr('标签将尽'))]
@@ -287,7 +338,10 @@ def signals(c):
 
 
 def circuit_points(c):
-    """电路部件网表里的 PLC 端子：{'in': [(名, 建议地址, 说明)], 'out': [...]}；网表找不到时为空。"""
+    """电路部件网表里的 PLC 端子：{'in': [(名, 建议地址, 说明)], 'out': [...]}；网表找不到时为空。
+    PLC I/O 接线图（params.io_link）是按单元 I/O 表画出来的，自己不添 I/O。"""
+    if (c.get('params') or {}).get('io_link'):
+        return {'in': [], 'out': []}
     try:
         from ..circuit import netlist as N
         return N.plc_points(N.effective(c.get('params') or {}))
@@ -307,7 +361,7 @@ def io_name(c, sig, n_total):
 # 静止时为 1 的到位/状态信号（设备在初始位置时接通）
 IDLE_ON = {('pusher', 'back'), ('pivot_arm', 'home'), ('turntable', 'home'), ('lift', 'bottom'), ('stacker_crane', 'fork_home'),
            ('pick_place', 'x_back'), ('pick_place', 'z_top'), ('pick_place', 'x_at'), ('pick_place', 'z_at'), ('stacker_crane', 'at_target'),
-           ('motor', 'ol_ok'), ('filler', 'tank_ok'), ('capper', 'ready'), ('labeler', 'gap')}
+           ('motor', 'ol_ok'), ('filler', 'tank_ok'), ('capper', 'ready'), ('labeler', 'gap'), ('robot', 'ready'), ('robot', 'clear'), ('case_packer', 'ready')}
 
 
 def contact_of(c, sig, typ='BOOL', d='in'):
@@ -406,3 +460,12 @@ def public():
     return {'types': COMP_TYPES, 'cats': CATS, 'prefix': ID_PREFIX, 'faults': FAULTS,
             'signals': {t: signals({'type': t, 'id': 'X'}) for t in COMP_TYPES},
             'fault_kinds': {t: faults_for(t) for t in COMP_TYPES}}
+
+
+# 7.0 变频器、水泵、压力变送器（vfactory/drive/catalog_ext.py）登记到上面的表里
+from ..drive import catalog_ext as _drive_ext  # noqa: E402
+_drive_ext.register(globals())
+
+# 7.0 S9 传感器台：传感器型号、输出类型、背景参数，发料顺序（vfactory/sensors/catalog_ext.py）
+from ..sensors import catalog_ext as _sensor_ext  # noqa: E402
+_sensor_ext.register(globals())

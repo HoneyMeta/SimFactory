@@ -726,5 +726,8 @@
    "symptom": "反转时指示灯不亮"
   }
  ],
- "version": 1
+ "version": 1,
+ "circuit_layer": {
+  "style": "npn"
+ }
 }

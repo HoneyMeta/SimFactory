@@ -1,4 +1,4 @@
-"""生成场景库 vfactory/control/scenes/*.json（15 个由易到难的 PLC 实训场景）。
+"""生成场景库 vfactory/control/scenes/*.json（由易到难的 PLC 实训场景）。
 
     python -m vfactory.control.scenes.build      # 改了这里的定义后重新生成 JSON
 
@@ -85,6 +85,49 @@ def R(comment, *els):
     return {'comment': comment, 'elements': list(els)}
 
 
+# 7.0 梯形图参考答案用的盒子：比较、传送、运算、转换、定时器/计数器、用户块调用；西门子写法的沿触点要指定沿存储位
+NE = lambda v: {'t': 'N', 'var': v}            # noqa: E731
+
+
+def CMP(a, op, b):
+    return {'t': 'CMP', 'op': op, 'a': str(a), 'b': str(b)}
+
+
+def MOVE(src, dst):
+    return {'t': 'MOVE', 'in': str(src), 'out': dst}
+
+
+def MATH(op, a, b, out):
+    return {'t': 'MATH', 'op': op, 'a': str(a), 'b': str(b), 'out': out}
+
+
+def CONV(src, dst, frm, to):
+    return {'t': 'CONV', 'in': str(src), 'out': dst, 'from': frm, 'to': to}
+
+
+def SCALE(t, lo, value, hi, out):
+    return {'t': t, 'min': str(lo), 'value': value, 'max': str(hi), 'out': out}
+
+
+def TMR(fb, inst, out=None, **pins):
+    d = {'t': 'FB', 'fb': fb, 'inst': inst, 'in': {k: str(v) for k, v in pins.items()}}
+    if out:
+        d['out'] = dict(out)
+    return d
+
+
+def CALL(block, inst, ins, outs):
+    return {'t': 'CALL', 'block': block, 'inst': inst, 'in': dict(ins), 'out': dict(outs)}
+
+
+def EDGE(var, mem, falling=False):
+    return {'t': 'N' if falling else 'P', 'var': var, 'mem': mem}
+
+
+def STEP_IS(n, var='STEP'):
+    return CMP(var, '=', n)
+
+
 RUN_LD = [R('启停自锁：启动并联自锁触点，串常闭停止和急停', PAR(NO('START'), NO('RUN')), NO('STOP'), NO('ESTOP'), COIL('RUN')),
           R('运行指示灯', NO('RUN'), COIL('LAMP_RUN'))]
 
@@ -121,7 +164,7 @@ def scene(**kw):
 
 
 # ---------------------------------------------------------------- 1 电机启停自锁
-scene(id='s01_motor_latch', level=1, name='电机启停自锁',
+scene(id='s01_motor_latch', level=1, name='电机启停自锁', circuit_layer={'style': 'pnp'},
       desc='按钮控制一台三相电机：启动、自锁、停止、热过载保护。PLC 入门第一课。',
       cell={'size': [8, 4], 'components': [
           C('M1', 'motor', (-2.6, -1.0, 0), 0, label='输送电机', ramp=0.6, kw=1.5),
@@ -179,7 +222,7 @@ END_PROGRAM
               F('LAMP_RUN', 'wire_break', '电机在转但运行灯不亮')])
 
 # ---------------------------------------------------------------- 2 正反转互锁
-scene(id='s02_fwd_rev', level=2, name='电机正反转互锁',
+scene(id='s02_fwd_rev', level=2, name='电机正反转互锁', circuit_layer={'style': 'npn'},
       desc='正转、反转两个接触器绝不能同时吸合（会相间短路）：用 PLC 实现接触器互锁。',
       cell={'size': [8, 4], 'components': [
           C('M1', 'motor', (-2.6, -1.0, 0), 0, label='输送电机', reversible=True, ramp=0.8, kw=1.5),
@@ -511,6 +554,23 @@ END_VAR
     LAMP_FULL := STEP = 3 OR STEP = 4;
 END_PROGRAM
 """, ref_vars=[],
+      ref_ld=RUN_LD + [
+          R('计数器复位信号：不在装箱步（2）时计数清零', CMP('STEP', '<>', 2), COIL('CNT_R')),
+          R('计数：装箱步里 S1 每检测到一个零件加 1，计满 5 个 CNT.Q = 1', STEP_IS(2), NO('S1'),
+            TMR('CTU', 'CNT', R='CNT_R', PV=5)),
+          R('放空箱（一个扫描周期的脉冲）：启动时放第一个空箱，第 5 个零件落下时放下一个；条件和下面的步转换一样，所以写在步转换前面',
+            PAR([STEP_IS(0), NO('RUN')], [STEP_IS(2), NO('CNT.Q'), NE('S1')]), COIL('E_BOX_RELEASE')),
+          R('步 0 → 1：按启动后放出第一个空箱', STEP_IS(0), NO('RUN'), MOVE(1, 'STEP')),
+          R('步 1 → 2：空箱到装箱位（S_BOX）', STEP_IS(1), NO('S_BOX'), MOVE(2, 'STEP')),
+          R('步 2 → 3：装满 5 个，第 5 个零件完全掉进箱子（S1 下降沿）', STEP_IS(2), NO('CNT.Q'), NE('S1'), MOVE(3, 'STEP')),
+          R('步 3 → 4：满箱离开光电（S_BOX 下降沿）', STEP_IS(3), NE('S_BOX'), MOVE(4, 'STEP')),
+          R('步 4 → 2：新空箱到位（S_BOX 上升沿）', STEP_IS(4), PE('S_BOX'), MOVE(2, 'STEP')),
+          R('零件输送带 C1：装箱步里运行；装满 5 个并且第 5 个零件已经掉下去（S1 = 0）就停', NO('RUN'), STEP_IS(2), PAR(NC('CNT.Q'), NO('S1')),
+            COIL('C1_FWD')),
+          R('装箱输送带 C2：送空箱（步 1）、送走满箱并等新箱（步 3、4）', NO('RUN'), PAR(STEP_IS(1), STEP_IS(3), STEP_IS(4)), COIL('C2_FWD')),
+          R('满箱灯', PAR(STEP_IS(3), STEP_IS(4)), COIL('LAMP_FULL'))],
+      ld_vars=[V('RUN'), V('STEP', 'INT', 0, '步号：0 放空箱  1 空箱到位中  2 装箱  3 等满箱离开  4 等新箱到位'),
+               V('CNT_R', comment='计数器复位信号')],
       test={'duration': 186, 'steps': start_steps('LAMP_RUN') + [{'t': 175.0, 'snapshot': True}] + estop_steps(176.0, ['C1_FWD', 'C2_FWD'], 'LAMP_RUN')},
       rules=[{'key': 'bins.R_BOX.ok', 'label': '装满 5 个的箱数', 'op': '>=', 'value': 5, 'weight': 35},
              {'key': 'sorted_wrong', 'label': '数量不对的箱子', 'op': '==', 'value': 0, 'weight': 20},
@@ -623,6 +683,29 @@ END_VAR
     END_CASE;
 END_PROGRAM
 """, ref_vars=[],
+      ref_ld=RUN_LD + [
+          R('本周期步号：先把步号存进 CUR，下面的步都按 CUR 判断，一个扫描周期最多走一步（和 CASE 一样）。'
+            '步 1、6 要等一个周期，让机械手先收到新的目标位置，到位信号刷新了再判断', MOVE('STEP', 'CUR')),
+          R('来料输送带', NO('RUN'), COIL('C1_FWD')),
+          R('吸住 / 松开后等 0.3 s（步 3、8）', PAR(STEP_IS(3, 'CUR'), STEP_IS(8, 'CUR')), TMR('TON', 'TM', PT='T#300MS')),
+          R('步 0 原位：X、Z 目标都给 0', STEP_IS(0, 'CUR'), MOVE(0, 'PP1_X_SET'), MOVE(0, 'PP1_Z_SET')),
+          R('步 0 → 1：运行中、取料位有箱子、机械手在原位、还没码满 6 个', STEP_IS(0, 'CUR'), NO('RUN'), NO('S1'), NO('PP1_X_AT'), NO('PP1_Z_AT'),
+            CMP('N', '<', 6), MOVE(1, 'STEP')),
+          R('步 1 → 2：Z 下降到箱顶（目标给 900，碰到箱子就停）', STEP_IS(1, 'CUR'), MOVE(900, 'PP1_Z_SET'), MOVE(2, 'STEP')),
+          R('步 2 → 3：Z 到位，吸盘吸住', STEP_IS(2, 'CUR'), NO('PP1_Z_AT'), MOVE(3, 'STEP'), SET('PP1_GRIP')),
+          R('步 3 → 4：吸住 0.3 s 后 Z 升到顶', STEP_IS(3, 'CUR'), NO('PP1_GRIPPED'), NO('TM.Q'), MOVE(0, 'PP1_Z_SET'), MOVE(4, 'STEP')),
+          R('步 4 → 5：Z 到顶（< 5 mm）后才平移：放料位 XP = 850 + (N MOD 3) × 300', STEP_IS(4, 'CUR'), NO('PP1_Z_AT'), CMP('PP1_Z_POS', '<', 5),
+            MATH('MOD', 'N', 3, 'XP'), MATH('MUL', 'XP', 300, 'XP'), MATH('ADD', 'XP', 850, 'XP'), MOVE('XP', 'PP1_X_SET'), MOVE(5, 'STEP')),
+          R('步 5 → 6：X 到放料位，Z 下降（碰到托盘或下层箱子就停）', STEP_IS(5, 'CUR'), NO('PP1_X_AT'), CMP('PP1_X_POS', '=', 'XP'),
+            MOVE(900, 'PP1_Z_SET'), MOVE(6, 'STEP')),
+          R('步 6 → 7：等一个周期', STEP_IS(6, 'CUR'), MOVE(7, 'STEP')),
+          R('步 7 → 8：Z 到位，松开吸盘', STEP_IS(7, 'CUR'), NO('PP1_Z_AT'), MOVE(8, 'STEP'), RST('PP1_GRIP')),
+          R('步 8 → 9：松开 0.3 s 后 Z 升到顶', STEP_IS(8, 'CUR'), NO('TM.Q'), MOVE(0, 'PP1_Z_SET'), MOVE(9, 'STEP')),
+          R('步 9 → 10：Z 到顶后 X 回取料位', STEP_IS(9, 'CUR'), NO('PP1_Z_AT'), CMP('PP1_Z_POS', '<', 5), MOVE(0, 'PP1_X_SET'), MOVE(10, 'STEP')),
+          R('步 10 → 0：X 回到 0，码好一个，箱数加 1', STEP_IS(10, 'CUR'), NO('PP1_X_AT'), CMP('PP1_X_POS', '=', 0), MATH('ADD', 'N', 1, 'N'),
+            MOVE(0, 'STEP'))],
+      ld_vars=[V('RUN'), V('STEP', 'INT', 0, '步号'), V('CUR', 'INT', 0, '本周期开始时的步号'), V('N', 'INT', 0, '已码箱数'),
+               V('XP', 'INT', 0, '本次放料 X')],
       test={'duration': 112, 'steps': start_steps('C1_FWD') + [{'t': 100.0, 'snapshot': True}] + estop_steps(101.0, ['C1_FWD'], 'C1_FWD')},
       rules=[{'key': 'pallets.PL1.count', 'label': '托盘上的箱数', 'op': '==', 'value': 6, 'weight': 30},
              {'key': 'pallets.PL1.layers', 'label': '码垛层数', 'op': '==', 'value': 2, 'weight': 10},
@@ -793,6 +876,23 @@ END_VAR
     PP1_X_EXT := STEP >= 4 AND STEP <= 7;
 END_PROGRAM
 """, ref_vars=[],
+      ref_ld=RUN_LD + [
+          R('来料、出料输送带', NO('RUN'), PAR(COIL('C1_FWD'), COIL('C2_FWD'))),
+          R('吸取 / 松开后等 0.3 s（步 2、6）', PAR(STEP_IS(2), STEP_IS(6)), TMR('TON', 'TM', PT='T#300MS')),
+          R('步 0 → 1：运行中、取料位有零件、机械手在原位（缩回、上升到位）', STEP_IS(0), NO('RUN'), NO('S1'), NO('PP1_X_BACK'), NO('PP1_Z_TOP'),
+            MOVE(1, 'STEP')),
+          R('步 1 → 2：下降到零件', STEP_IS(1), NO('PP1_Z_BOTTOM'), MOVE(2, 'STEP')),
+          R('步 2 → 3：吸住 0.3 s', STEP_IS(2), NO('PP1_GRIPPED'), NO('TM.Q'), MOVE(3, 'STEP')),
+          R('步 3 → 4：上升到位', STEP_IS(3), NO('PP1_Z_TOP'), MOVE(4, 'STEP')),
+          R('步 4 → 5：伸出到位', STEP_IS(4), NO('PP1_X_FRONT'), MOVE(5, 'STEP')),
+          R('步 5 → 6：下降到出料线', STEP_IS(5), NO('PP1_Z_BOTTOM'), MOVE(6, 'STEP')),
+          R('步 6 → 7：松开 0.3 s', STEP_IS(6), NO('TM.Q'), MOVE(7, 'STEP')),
+          R('步 7 → 8：上升到位', STEP_IS(7), NO('PP1_Z_TOP'), MOVE(8, 'STEP')),
+          R('步 8 → 0：缩回到位，回到原位', STEP_IS(8), NO('PP1_X_BACK'), MOVE(0, 'STEP')),
+          R('垂直气缸下降：步 1、2（取料）和步 5、6（放料）', PAR(STEP_IS(1), STEP_IS(2), STEP_IS(5), STEP_IS(6)), COIL('PP1_Z_DOWN')),
+          R('吸盘：步 2–5 吸住', CMP('STEP', '>=', 2), CMP('STEP', '<=', 5), COIL('PP1_GRIP')),
+          R('水平气缸伸出：步 4–7', CMP('STEP', '>=', 4), CMP('STEP', '<=', 7), COIL('PP1_X_EXT'))],
+      ld_vars=[V('RUN'), V('STEP', 'INT', 0, '步号')],
       test={'duration': 192, 'steps': start_steps('C1_FWD') + [{'t': 180.0, 'snapshot': True}] + estop_steps(181.0, ['C1_FWD', 'C2_FWD'], 'C1_FWD')},
       rules=[{'key': 'removed', 'label': '搬运完成件数', 'op': '>=', 'value': 15, 'weight': 30},
              {'key': 'collisions', 'label': '碰撞次数', 'op': '==', 'value': 0, 'weight': 20},
@@ -1042,6 +1142,42 @@ END_VAR
     D1 := GOOD;
 END_PROGRAM
 """, ref_vars=[],
+      ref_ld=RUN_LD + [
+          R('三条输送带', NO('RUN'), PAR(COIL('C1_FWD'), COIL('C2_FWD'), COIL('C3_FWD'))),
+          # ---- 加工工位 ----
+          R('加工工位：零件到位、挡停升起，计时 2.2 s', NO('S1'), NO('H1'), TMR('TON', 'WT', PT='T#2200MS')),
+          R('加工中灯', NO('S1'), NO('H1'), COIL('LAMP_WORK')),
+          R('加工时间到：挡停落下放行', NO('WT.Q'), RST('H1')),
+          R('挡停落下 1 s（零件已经过去）', NC('H1'), TMR('TON', 'PT1', PT='T#1S')),
+          R('挡停重新升起', NO('PT1.Q'), SET('H1')),
+          R('加工工位挡停', NO('H1'), COIL('ST1_RAISE')),
+          # ---- 颜色剔除 ----
+          R('视觉识别到绿色（次品）：置位"次品"标志', NO('V1_DETECT'), CMP('V1_CODE', '=', 2), SET('IS_GREEN')),
+          R('视觉识别到其他颜色：复位标志', NO('V1_DETECT'), CMP('V1_CODE', '<>', 2), RST('IS_GREEN')),
+          R('次品到推杆前（S2 上升沿）：推杆动作，清掉标志', PE('S2'), NO('IS_GREEN'), NO('RUN'), PAR(SET('PUSH'), RST('IS_GREEN'))),
+          R('伸出到位或停机：推杆缩回', PAR(NO('P1_FRONT'), NC('RUN')), RST('PUSH')),
+          R('剔除推杆电磁阀', NO('PUSH'), COIL('P1_EXTEND')),
+          # ---- 转台分流 ----
+          R('零件到台面中央后停 0.4 s 再动（步 3）', STEP_IS(3), TMR('TON', 'TC', PT='T#400MS')),
+          R('送出：台面上没有零件 1.5 s 算送走（步 5）', STEP_IS(5), NC('T1_PART'), TMR('TON', 'TL', PT='T#1500MS')),
+          R('步 0 等料：清掉"金属"标志', STEP_IS(0), RST('METAL')),
+          R('步 0 → 1：转台在 0° 位并且台上没有零件，放行一个', STEP_IS(0), NO('RUN'), NO('T1_HOME'), NC('T1_PART'), MOVE(1, 'STEP')),
+          R('步 1、2：放行的零件经过电感开关时记下"是金属"', PAR(STEP_IS(1), STEP_IS(2)), NO('IND1'), SET('METAL')),
+          R('步 1 → 2：零件刚过挡板（S_ST），挡停升起', STEP_IS(1), NO('S_ST'), MOVE(2, 'STEP')),
+          R('步 2 → 3：零件到台面中央', STEP_IS(2), NO('T1_PART'), MOVE(3, 'STEP')),
+          R('步 3 → 4：金属件，转到 -90°', STEP_IS(3), NO('TC.Q'), NO('METAL'), MOVE(4, 'STEP')),
+          R('步 3 → 5：塑料件，直接送出', STEP_IS(3), NO('TC.Q'), NC('METAL'), MOVE(5, 'STEP')),
+          R('步 4 → 5：转到位，送出', STEP_IS(4), NO('T1_TURNED'), MOVE(5, 'STEP')),
+          R('步 6 → 0：转台回到 0°。写在步 5 → 6 前面：塑料件不转台，T1_HOME 一直是 1，写在后面会在同一个扫描周期里连走两步',
+            STEP_IS(6), NO('T1_HOME'), MOVE(0, 'STEP')),
+          R('步 5 → 6：送走了，合格数加 1', STEP_IS(5), NO('TL.Q'), MATH('ADD', 'GOOD', 1, 'GOOD'), MOVE(6, 'STEP')),
+          R('分离挡停：只在步 1 落下放行', CMP('STEP', '<>', 1), COIL('ST2_RAISE')),
+          R('转台转到 -90°：金属件在步 4、5', NO('RUN'), PAR(STEP_IS(4), STEP_IS(5)), NO('METAL'), COIL('T1_TURN')),
+          R('台面滚筒正转：进料（步 1、2，步 3 停稳前）和送出（步 5）', NO('RUN'), PAR(STEP_IS(1), STEP_IS(2), [STEP_IS(3), NC('TC.Q')], STEP_IS(5)),
+            COIL('T1_ROLL_FWD')),
+          R('数码管显示合格数', MOVE('GOOD', 'D1'))],
+      ld_vars=[V('RUN'), V('H1', init=True, comment='加工工位挡停升起'), V('IS_GREEN'), V('PUSH'), V('STEP', 'INT', 0, '转台步号'), V('METAL'),
+               V('GOOD', 'INT', 0, '合格数')],
       test={'duration': 252, 'feed': {'interval': 'uniform(8,9)', 'start': 1.0},
             'steps': start_steps('C1_FWD') + [{'t': 240.0, 'snapshot': True},
                                               {'t': 240.0, 'key': 'display_ok', 'check': {'out': 'D1', 'op': '>=', 'value': 1}}]
@@ -1060,7 +1196,7 @@ END_PROGRAM
 
 # ---------------------------------------------------------------- 16 食品包装线（7.0）
 BOTTLE = {'kind': 'bottle', 'color': 'white', 'material': 'plastic', 'h': 0.22, 'w': 0.08}
-scene(id='s16_food_line', level=16, name='饮料灌装包装线',
+scene(id='s16_food_line', level=16, name='饮料灌装包装线', circuit_layer={'style': 'pnp'},
       desc='灌装 → 旋盖 → 贴标 → 视觉检测剔除。三台工艺设备各有各的接口：灌装阀直接控制，旋盖机握手，贴标机靠标签电眼定位。',
       cell={'size': [10, 4], 'components': [
           C('E1', 'emitter', (-4.6, 0, EMIT), interval='uniform(7.5,8.5)', label='理瓶机出瓶', parts=[BOTTLE]),
@@ -1204,6 +1340,49 @@ END_VAR
     LAMP_ALM := ALM OR LB1_LOW OR NOT F1_TANK_OK;
 END_PROGRAM
 """, ref_vars=[],
+      ref_ld=RUN_LD + [
+          R('主输送线', NO('RUN'), COIL('C1_FWD')),
+          R('按复位：清除报警记忆', NO('RESET'), RST('ALM')),
+          R('复位按钮同时复位旋盖机报警', NO('RESET'), COIL('CP1_RESET')),
+          # ---- 灌装 ----
+          R('灌装：瓶子到灌装位后等 0.3 s 停稳（步 0）', NO('S_FILL'), STEP_IS(0, 'F_STEP'), TMR('TON', 'F_SET', PT='T#300MS')),
+          R('灌装超时 8 s（步 1）', STEP_IS(1, 'F_STEP'), TMR('TON', 'F_TMO', PT='T#8S')),
+          R('放行 0.8 s（步 2）', STEP_IS(2, 'F_STEP'), TMR('TON', 'F_PASS', PT='T#800MS')),
+          R('灌装步 0 → 1：瓶子停稳，开始灌装', STEP_IS(0, 'F_STEP'), NO('RUN'), NO('F_SET.Q'), MOVE(1, 'F_STEP')),
+          R('灌装步 1 → 2：液位到，放行', STEP_IS(1, 'F_STEP'), NO('F1_LEVEL'), MOVE(2, 'F_STEP')),
+          R('灌装步 1 → 2：8 s 液位还没到，报警并放行', STEP_IS(1, 'F_STEP'), NC('F1_LEVEL'), NO('F_TMO.Q'), MOVE(2, 'F_STEP'), SET('ALM')),
+          R('灌装步 2 → 0：放行时间到', STEP_IS(2, 'F_STEP'), NO('F_PASS.Q'), MOVE(0, 'F_STEP')),
+          R('灌装阀：灌装步里有瓶、液位没到才开', NO('RUN'), STEP_IS(1, 'F_STEP'), NC('F1_LEVEL'), NO('S_FILL'), COIL('F1_VALVE')),
+          R('灌装挡瓶：放行步落下', CMP('F_STEP', '<>', 2), COIL('ST1_RAISE')),
+          # ---- 旋盖 ----
+          R('旋盖：瓶子到旋盖位后等 0.3 s 停稳（步 0）', NO('S_CAP'), STEP_IS(0, 'C_STEP'), TMR('TON', 'C_SET', PT='T#300MS')),
+          R('旋盖超时 6 s（步 1）', STEP_IS(1, 'C_STEP'), TMR('TON', 'C_TMO', PT='T#6S')),
+          R('放行 0.8 s（步 2）', STEP_IS(2, 'C_STEP'), TMR('TON', 'C_PASS', PT='T#800MS')),
+          R('旋盖步 0 → 1：瓶子停稳、旋盖机就绪，启动旋盖', STEP_IS(0, 'C_STEP'), NO('RUN'), NO('C_SET.Q'), NO('CP1_READY'), MOVE(1, 'C_STEP')),
+          R('旋盖步 1 → 2：旋盖完成，放行', STEP_IS(1, 'C_STEP'), NO('CP1_DONE'), MOVE(2, 'C_STEP')),
+          R('旋盖步 1 → 2：旋盖机报警或 6 s 没完成，报警并放行这个瓶子', STEP_IS(1, 'C_STEP'), NC('CP1_DONE'), PAR(NO('CP1_ALARM'), NO('C_TMO.Q')),
+            MOVE(2, 'C_STEP'), SET('ALM')),
+          R('旋盖步 2 → 0：放行时间到', STEP_IS(2, 'C_STEP'), NO('C_PASS.Q'), MOVE(0, 'C_STEP')),
+          R('启动旋盖：旋盖步里一直保持，等旋盖机完成', STEP_IS(1, 'C_STEP'), COIL('CP1_START')),
+          R('旋盖挡瓶：放行步落下', CMP('C_STEP', '<>', 2), COIL('ST2_RAISE')),
+          # ---- 贴标 ----
+          R('贴标：物料电眼看到瓶子（上升沿），开始延时', PE('S_LB'), NO('RUN'), SET('LB_ARM')),
+          R('延时 0.95 s：瓶子中心到剥标板尖时标签正好出来', NO('LB_ARM'), TMR('TON', 'LB_DLY', PT='T#950MS')),
+          R('延时到：开始送标', NO('LB_DLY.Q'), PAR(RST('LB_ARM'), SET('LB_FEED'), RST('LB_SEEN'))),
+          R('送标后先看到标签（标签电眼 = 0）', NO('LB_FEED'), NC('LB1_GAP'), SET('LB_SEEN')),
+          R('再看到下一个间隙（标签电眼上升沿）：停送标', NO('LB_FEED'), NO('LB_SEEN'), PE('LB1_GAP'), RST('LB_FEED')),
+          R('送标超过 1 s 还没停到间隙：停送标并报警', NO('LB_FEED'), TMR('TON', 'LB_TMO', PT='T#1S'), PAR(RST('LB_FEED'), SET('ALM'))),
+          R('停机：停止送标，取消延时', NC('RUN'), PAR(RST('LB_FEED'), RST('LB_ARM'))),
+          R('送标电机', NO('LB_FEED'), COIL('LB1_FEED')),
+          # ---- 视觉检测 + 剔除 ----
+          R('瓶子经过视觉（上升沿）：记下合格与否', PE('VC1_DETECT'), PAR([NC('VC1_OK'), SET('NG_MEM')], [NO('VC1_OK'), RST('NG_MEM')])),
+          R('不合格的瓶子到剔除位（上升沿）：推出，清掉记忆', PE('S_NG'), NO('NG_MEM'), NO('RUN'), PAR(SET('PUSH'), RST('NG_MEM'))),
+          R('伸出到位或停机：剔除气缸缩回', PAR(NO('P_NG_FRONT'), NC('RUN')), RST('PUSH')),
+          R('剔除气缸', NO('PUSH'), COIL('P_NG_EXTEND')),
+          R('报警灯：工位报警、标签将尽、储液罐空', PAR(NO('ALM'), NO('LB1_LOW'), NC('F1_TANK_OK')), COIL('LAMP_ALM'))],
+      ld_vars=[V('RUN'), V('ALM', comment='报警（灯）'), V('F_STEP', 'INT', 0, '灌装：0 等瓶  1 灌装  2 放行'),
+               V('C_STEP', 'INT', 0, '旋盖：0 等瓶  1 旋盖  2 放行'), V('LB_ARM', comment='看到瓶子，正在延时'), V('LB_FEED', comment='送标'),
+               V('LB_SEEN', comment='送标后已经看到标签（GAP = 0）'), V('NG_MEM', comment='这个瓶子不合格，到剔除位要推出'), V('PUSH')],
       test={'duration': 212, 'steps': start_steps('C1_FWD') + [{'t': 200.0, 'snapshot': True}] + estop_steps(201.0, ['C1_FWD', 'F1_VALVE', 'LB1_FEED'], 'C1_FWD')},
       rules=[{'key': 'bins.R_OK.ok', 'label': '合格品装箱数', 'op': '>=', 'value': 18, 'weight': 30, 'mention': ['每分钟至少 6 瓶']},
              {'key': 'sorted_wrong', 'label': '混进合格品的不合格品', 'op': '==', 'value': 0, 'weight': 15, 'mention': ['混进合格品']},
@@ -1217,6 +1396,949 @@ END_PROGRAM
               F('LB1_GAP', 'sensor_stuck_off', '贴标机出标不停，地上很多标签，报警'), F('LB1', 'actuator_slow', '送标电机打滑：标签出得慢，追不上瓶子，掉标'),
               F('LB1', 'consumable_out', '标签用完，所有瓶子都没标签'), F('LB1_FEED', 'wire_break', '贴标机不出标'),
               F('VC1', 'sensor_stuck_on', '视觉检测失效：不合格品混进装箱位'), F('P_NG', 'actuator_jam', '剔除气缸不动，不合格品流到线尾')])
+
+# ---------------------------------------------------------------- 17 恒压供水（7.0：变频器 + 模拟量 + PID_Compact，多块项目）
+WATER_PINS = {('PT1', 'value'): '%IW96', ('VF1', 'ao'): '%IW98', ('VF1', 'ai'): '%QW96'}     # AI4/AQ2 模块在 2 号槽：IW96 起、QW96 起
+WATER_DEVICE = {'cpu': 'c14', 'board': None, 'modules': [{'slot': 2, 'type': 'ai4aq2'}],
+                'sysmem': {'enable': True, 'byte': 1}, 'clockmem': {'enable': True, 'byte': 0}}
+WATER_TAGS = [{'name': 'RUN', 'type': 'Bool', 'addr': '%M10.0', 'comment': '运行（启停自锁）'},
+              {'name': 'SP', 'type': 'Real', 'addr': '%MD20', 'comment': '压力设定值 bar'},
+              {'name': 'PV', 'type': 'Real', 'addr': '%MD24', 'comment': '管网压力 bar（换算后）'},
+              {'name': 'OUT', 'type': 'Real', 'addr': '%MD28', 'comment': 'PID 输出 %'},
+              {'name': 'FREQ', 'type': 'Real', 'addr': '%MD32', 'comment': '变频器输出频率 Hz（AO 换算）'},
+              {'name': 'AlarmWord', 'type': 'Word', 'addr': '%MW100', 'comment': '报警字：位 0 低压、位 1 高压、位 2 变频器故障（M101.0…）'}]
+WATER_OB1 = """// 启停：启动自锁，停止、急停是常闭按钮；变频器故障时停
+"RUN" := ("START" OR "RUN") AND "STOP" AND "ESTOP" AND NOT "VF1_FAULT";
+"VF1_DI1" := "RUN";                       // 变频器端子启动（DI1 = 正转运行）
+"VF1_DI6" := "RESET";                     // 复位按钮同时复位变频器故障（DI6 = 故障复位）
+"LAMP_RUN" := "VF1_RUN";
+
+// 压力变送器 4–20 mA、量程 0–10 bar：模块读数 0–27648
+"PV" := SCALE_X(MIN := 0.0, VALUE := NORM_X(MIN := 0, VALUE := "PT1_VALUE", MAX := 27648), MAX := 10.0);
+"FREQ" := SCALE_X(MIN := 0.0, VALUE := NORM_X(MIN := 0, VALUE := "VF1_AO", MAX := 27648), MAX := 50.0);
+
+// 报警字 MW100：位 0 低压持续 10 s、位 1 高压 > 5.5 bar、位 2 变频器故障（西门子字节顺序：字的第 0 位是 M101.0）
+"T_LOW"(IN := "RUN" AND "PV" < 3.0, PT := T#10S);
+"AlarmWord" := 16#0000;
+IF "T_LOW".Q THEN "AlarmWord" := "AlarmWord" OR 16#0001; END_IF;
+IF "PV" > 5.5 THEN "AlarmWord" := "AlarmWord" OR 16#0002; END_IF;
+IF "VF1_FAULT" THEN "AlarmWord" := "AlarmWord" OR 16#0004; END_IF;
+"LAMP_ALM" := "T_LOW".Q OR "VF1_FAULT";
+"""
+WATER_OB30 = """// 循环中断 100 ms：PID 的采样周期
+"PID_Pressure"(Setpoint := "SP", Input := "PV", Reset := NOT "RUN");
+"OUT" := "PID_Pressure".Output;
+IF "RUN" THEN
+    "VF1_AI" := "PID_Pressure".Output_PER;   // 0–27648 → 0–10 V → 0–50 Hz
+ELSE
+    "VF1_AI" := 0;
+END_IF;
+"""
+WATER_OB100 = """// 启动时：设定值和 PID 参数
+"SP" := 4.0;
+"PID_Pressure".Gain := 10.0;              // % 输出 / bar 偏差
+"PID_Pressure".Ti := 1.0;                // 积分时间 s
+"""
+
+
+def water_project(ob1, ob30, ob100, with_dbs=True):
+    return {'format': 'vf-plc-project', 'version': 1, 'dialect': 'siemens', 'device': copy.deepcopy(WATER_DEVICE),
+            'tags': copy.deepcopy(WATER_TAGS), 'udts': [],
+            'blocks': [{'name': 'Main', 'kind': 'OB', 'number': 1, 'lang': 'SCL', 'vars': [], 'source': ob1},
+                       {'name': 'Cyclic_interrupt', 'kind': 'OB', 'number': 30, 'lang': 'SCL', 'cycle_ms': 100, 'vars': [], 'source': ob30},
+                       {'name': 'Startup', 'kind': 'OB', 'number': 100, 'lang': 'SCL', 'vars': [], 'source': ob100}],
+            'dbs': [{'name': 'PID_Pressure', 'number': 1, 'kind': 'instance', 'of': 'PID_Compact'}] + ([
+                     {'name': 'T_LOW', 'number': 2, 'kind': 'instance', 'of': 'TON'}] if with_dbs else []),
+            'watch': [], 'force': []}
+
+
+# 梯形图参考答案：OB1、OB100 用梯形图；OB30 只调用 PID_Compact，梯形图编辑器没有 PID_Compact 盒子，保留 SCL
+WATER_OB1_LD = [
+    R('启停自锁：启动并联自锁触点，串常闭的停止、急停；变频器故障时停', PAR(NO('"START"'), NO('"RUN"')), NO('"STOP"'), NO('"ESTOP"'),
+      NC('"VF1_FAULT"'), COIL('"RUN"')),
+    R('变频器端子启动（DI1 = 正转运行）', NO('"RUN"'), COIL('"VF1_DI1"')),
+    R('复位按钮同时复位变频器故障（DI6 = 故障复位）', NO('"RESET"'), COIL('"VF1_DI6"')),
+    R('运行灯：变频器运行反馈', NO('"VF1_RUN"'), COIL('"LAMP_RUN"')),
+    R('压力换算：模块读数 0–27648 → 0.0–1.0 → 0–10 bar', SCALE('NORM_X', 0, '"PT1_VALUE"', 27648, '#Norm_PV'),
+      SCALE('SCALE_X', '0.0', '#Norm_PV', '10.0', '"PV"')),
+    R('频率换算：变频器模拟量输出 0–27648 → 0–50 Hz', SCALE('NORM_X', 0, '"VF1_AO"', 27648, '#Norm_FREQ'),
+      SCALE('SCALE_X', '0.0', '#Norm_FREQ', '50.0', '"FREQ"')),
+    R('低压计时：运行中压力低于 3.0 bar 持续 10 s', NO('"RUN"'), CMP('"PV"', '<', '3.0'), TMR('TON', '"T_LOW"', PT='T#10S')),
+    R('报警字：先清零，再按位加上（位 0 = 1、位 1 = 2、位 2 = 4）', MOVE(0, '#Alarm')),
+    R('位 0：低压持续 10 s', NO('"T_LOW".Q'), MATH('ADD', '#Alarm', 1, '#Alarm')),
+    R('位 1：高压 > 5.5 bar', CMP('"PV"', '>', '5.5'), MATH('ADD', '#Alarm', 2, '#Alarm')),
+    R('位 2：变频器故障', NO('"VF1_FAULT"'), MATH('ADD', '#Alarm', 4, '#Alarm')),
+    R('送报警字 MW100 给触摸屏（西门子字节顺序：字的第 0 位是 M101.0）', CONV('#Alarm', '"AlarmWord"', 'Int', 'Word')),
+    R('报警灯：低压报警或变频器故障', PAR(NO('"T_LOW".Q'), NO('"VF1_FAULT"')), COIL('"LAMP_ALM"'))]
+WATER_OB1_LD_VARS = [{'name': 'Norm_PV', 'type': 'Real', 'section': 'VAR_TEMP', 'comment': '压力读数归一化（0.0–1.0）'},
+                     {'name': 'Norm_FREQ', 'type': 'Real', 'section': 'VAR_TEMP', 'comment': '频率读数归一化（0.0–1.0）'},
+                     {'name': 'Alarm', 'type': 'Int', 'section': 'VAR_TEMP', 'comment': '报警字（按位相加）'}]
+WATER_OB100_LD = [
+    R('启动时：压力设定值 4.0 bar', MOVE('4.0', '"SP"')),
+    R('PID 参数：Gain 10（% 输出 / bar 偏差）、积分时间 Ti 1 s', MOVE('10.0', '"PID_Pressure".Gain'), MOVE('1.0', '"PID_Pressure".Ti'))]
+
+
+def water_project_ld():
+    p = water_project({'rungs': WATER_OB1_LD}, WATER_OB30, {'rungs': WATER_OB100_LD})
+    for b, vs in ((p['blocks'][0], WATER_OB1_LD_VARS), (p['blocks'][2], [])):
+        b['lang'] = 'LAD'
+        b['vars'] = copy.deepcopy(vs)
+    return p
+
+
+from ...plc.hmi_tasks import water_hmi  # noqa: E402  s17 自带的触摸屏画面（总览 / 趋势 / 报警，报警表在报警字 MW100 上）
+
+scene(id='s17_water_supply', level=17, name='恒压供水（变频器 + PID）',
+      desc='变频器拖动水泵，压力变送器 4–20 mA 进模拟量模块，PID_Compact 在循环中断里调节转速，用水量变化时管网压力稳定在 4 bar。',
+      cell={'size': [8, 4], 'components': [
+          C('VF1', 'vfd', (-2.3, -1.0, 0), label='水泵变频器', dialect='siemens', kw=4.0, rpm=2880, amps=8.8, inertia=0.05, load=0.05, quad=0.9,
+            pv={'P1120': 3.0, 'P1121': 3.0, 'P0706': 9},
+            starts={'generic': {'F00': 1, 'F01': 1, 'F05': 3.0, 'F06': 3.0}, 'siemens': {'P1120': 3.0, 'P1121': 3.0, 'P0706': 9},
+                    'mitsubishi': {'Pr.79': 2, 'Pr.73': 0, 'Pr.1': 50.0, 'Pr.7': 3.0, 'Pr.8': 3.0}}),
+          C('PU1', 'pump', (-0.7, -1.0, 0), label='供水泵', motor='VF1'),
+          C('PT1', 'pressure_tx', (1.2, -1.0, 0.6), label='出口压力变送器', src='PU1', range=10.0),
+          *panel(x0=-3.6, y=1.6, extra=[C('LAMP_ALM', 'lamp', (0, 0, 0), label='报警', color='red'),
+                                         C('RESET', 'button', (0, 0, 0), label='复位', color='blue')])],
+            'hmi': [water_hmi(console=True)]},
+      io_pins=WATER_PINS,
+      task="""## 任务：恒压供水（变频器 + PID）
+
+小区供水泵 PU1 由变频器 VF1 拖动。出口管网上装着压力变送器 PT1（4–20 mA，量程 0–10 bar），接在 PLC 的模拟量模块
+（AI4/AQ2，2 号槽）第一路输入 `PT1_VALUE`（%IW96，读数 0–27648）。模块第一路输出 `VF1_AI`（%QW96，0–10 V）接变频器的
+模拟量频率给定（0–10 V 对应 0–50 Hz）；变频器的模拟量输出（输出频率）接模块第二路输入 `VF1_AO`（%IW98）。
+用水量随时间变化（用水高峰、夜间低谷），要求管网压力稳定在 **4.0 bar**。
+
+1. 启停、急停同前；运行时 `VF1_DI1` = 1（变频器端子启动），停止、急停或变频器故障时为 0；
+2. 把 `PT1_VALUE`（0–27648）换算成压力（bar），用 NORM_X / SCALE_X；
+3. 在循环中断 OB30（100 ms）里调用 PID_Compact（背景数据块 `PID_Pressure` 已经建好）：设定值 4.0 bar，反馈是换算后的压力，
+   输出 `Output_PER` 送 `VF1_AI`；停机时 PID 复位、`VF1_AI` = 0；
+4. 启动 20 s 以后，管网压力在 **3.7–4.3 bar 合格带** 里的时间不少于 85 %；压力不能来回振荡（穿越设定值不超过 12 次）；
+   最高压力不超过 5.0 bar；
+5. 报警：运行中压力低于 3.0 bar 持续 10 s（水泵堵转、管网爆管），或变频器故障（`VF1_FAULT`）时，报警灯 `LAMP_ALM` 亮；
+   报警字 `AlarmWord`（%MW100）：位 0（%M101.0）低压、位 1（%M101.1）高压 > 5.5 bar、位 2（%M101.2）变频器故障，给触摸屏报警用；
+   按 **复位** 按钮时同时复位变频器（`VF1_DI6` = 故障复位端子）；
+6. 整个过程变频器不能跳故障（加减速时间 3 s 已经在变频器里设好）。
+""",
+      hints=['PID_Compact 放在 OB30 里调用：采样周期就是 OB30 的 100 ms。参数从 Gain 10、Ti 1 s 起步（在 OB100 里写 "PID_Pressure".Gain、.Ti；Gain 的意思是压力差 1 bar 时输出变化百分之几）。',
+             'NORM_X(MIN := 0, VALUE := "PT1_VALUE", MAX := 27648) 得到 0.0–1.0，再 SCALE_X(MIN := 0.0, VALUE := …, MAX := 10.0) 得到 bar。',
+             'PID 的 Reset 接"没在运行"：停机时输出回 0，下次启动从 0 开始升，不会一启动就满速冲高压。',
+             'Gain 太大或 Ti 太小，压力会围着 4 bar 来回振荡；Ti 太大，用水量变化以后压力很久才回来。'],
+      ref_project=water_project(WATER_OB1, WATER_OB30, WATER_OB100), ref_ld_project=water_project_ld(),
+      start_project=water_project('', '', '', with_dbs=False),
+      ref_st='', ref_vars=[],
+      test={'duration': 212, 'steps': start_steps('VF1_DI1') + [
+          {'t': 160.0, 'snapshot': True},
+          {'t': 161.0, 'fault': {'comp': 'PU1', 'kind': 'actuator_jam'}},
+          {'t': 175.0, 'key': 'alarm_ok', 'check': {'out': 'LAMP_ALM', 'eq': True}, 'desc': '水泵堵转、压力掉到 0 以后 14 s，报警灯 LAMP_ALM 还没亮'},
+          {'t': 176.0, 'clear_faults': True}] + estop_steps(200.0, ['VF1_DI1'], 'VF1_DI1')},
+      rules=[{'key': 'water.PU1.in_band', 'label': '压力在 3.7–4.3 bar 合格带内的时间比例', 'op': '>=', 'value': 0.85, 'weight': 35, 'mention': ['合格带']},
+             {'key': 'water.PU1.crossings', 'label': '压力穿越设定值的次数（振荡）', 'op': '<=', 'value': 12, 'weight': 10, 'mention': ['振荡']},
+             {'key': 'water.PU1.p_max', 'label': '最高压力 bar', 'op': '<=', 'value': 5.0, 'weight': 10, 'mention': ['最高压力']},
+             {'key': 'drives.VF1.trips', 'label': '变频器跳故障次数', 'op': '==', 'value': 0, 'weight': 10, 'mention': ['跳故障']},
+             {'key': 'alarm_ok', 'label': '低压报警：报警灯亮', 'op': '==', 'value': 1, 'weight': 10, 'mention': ['报警灯']}] + [dict(r) for r in STD_RULES],      # copies: _fix_45 writes 'how' into the rule dicts
+      faults=[F('PT1', 'tx_offset', '压力变送器零点漂移：读数比实际高约 1.2 bar，PID 把实际压力调到 2.8 bar 左右，用户水压不足'),
+              F('PT1', 'tx_damping', '取压管堵塞：压力读数反应慢，原来调好的 PID 开始来回振荡'),
+              F('PT1', 'wire_break', '变送器断线：读数为 0，PID 输出满，变频器 50 Hz，管网压力冲高'),
+              F('PU1', 'actuator_jam', '水泵叶轮卡住：压力掉到 0，低压报警'),
+              F('VF1', 'vfd_phase_loss', '变频器进线缺相：直流母线电压低，带载时跳欠压 / 缺相故障')])
+
+RB_BOX = {'kind': 'box', 'color': 'orange', 'h': 0.2, 'w': 0.25}
+scene(id='s18_robot_handshake', level=18, name='码垛机器人与输送线握手',
+      desc='输送线把箱子逐个送到取件位，码垛机器人（自带控制器）按 PLC 的启动信号取件、码到托盘上。PLC 和机器人用就绪 / 启动 / 完成 / 安全区信号握手，托盘满了等人换托盘。',
+      cell={'size': [8, 4.4], 'components': [
+          C('E1', 'emitter', (-3.6, 0, EMIT), interval='uniform(5,6)', label='来料', parts=[RB_BOX]),
+          belt('C1', -1.3, 0, 5.0, speed=0.3, label='来料输送带'),
+          C('ST2', 'stopper', (0.4, 0, 0), label='放行挡块', normally_up=True),
+          C('S2', 'diffuse_sensor', (0.27, 0.35, BEAM), label='等待位光电'),
+          C('S3', 'diffuse_sensor', (0.62, 0.35, BEAM), label='过挡块光电'),
+          C('ST1', 'stopper', (1.13, 0, 0), label='端头挡块', normally_up=True),
+          C('S1', 'diffuse_sensor', (1.0, 0.35, BEAM), label='取件位光电'),
+          C('RB1', 'robot', (1.0, -1.1, 0), label='码垛机器人', pick_x=0.0, pick_y=1.1, pallet='PL1', cols=3, rows=1, layers=2),
+          C('PL1', 'pallet', (2.2, -1.5, 0), size=(0.9, 0.5), label='托盘', height=0.3),
+          *panel(x0=-3.6, y=1.8, extra=[C('LAMP_ALM', 'lamp', (0, 0, 0), label='报警', color='red'),
+                                         C('LAMP_FULL', 'lamp', (0, 0, 0), label='托盘满', color='yellow'),
+                                         C('RESET', 'button', (0, 0, 0), label='复位', color='blue'),
+                                         C('PAL_OK', 'button', (0, 0, 0), label='托盘已换', color='green')])]},
+      task="""## 任务：码垛机器人与输送线握手
+
+箱子从来料输送带 C1 过来，先停在**等待位**（放行挡块 `ST2`、光电 `S2`），放行后经过过挡块光电 `S3`，走到线尾的**取件位**（端头挡块 `ST1`、光电 `S1`），
+码垛机器人 `RB1` 把它取走、码到托盘 `PL1` 上（一层 3 个、码 2 层，码法由机器人自己的程序决定）。
+
+机器人有自己的控制器，PLC 只和它**握手**：
+
+| 方向 | 信号 | 含义 |
+|---|---|---|
+| PLC → 机器人 | `RB1_START` | 启动一个取放循环：置 1 并保持，等到 `RB1_DONE` = 1 再断开 |
+| PLC → 机器人 | `RB1_SWAP` | 换托盘（上升沿，托盘满时才有效） |
+| PLC → 机器人 | `RB1_RESET` | 报警复位（上升沿） |
+| 机器人 → PLC | `RB1_READY` | 就绪：空闲、没有报警、托盘没满 |
+| 机器人 → PLC | `RB1_BUSY` / `RB1_DONE` | 取放中 / 循环完成（保持到 `RB1_START` 断开） |
+| 机器人 → PLC | `RB1_CLEAR` | 手臂在输送线**危险区**外 |
+| 机器人 → PLC | `RB1_FULL` / `RB1_ALARM` | 托盘满 / 报警（取件位没有箱子、急停打断） |
+
+1. 启停、急停同前；运行时 C1 一直转，箱子靠两个挡块停住（挡块平时升起，`ST2_LOWER` = 1 时 `ST2` 落下放行）；
+2. **放行**：取件位空（`S1` = 0）、机器人在危险区外（`RB1_CLEAR` = 1）、等待位有箱子时，落下 `ST2` 放行**一个**箱子，箱子刚过挡块（`S3` = 1）就升起，挡住后面的箱子；
+   机器人不在危险区外时，**任何时候**都不能落下 `ST2`；
+3. **取件**：箱子到取件位停稳（`S1` 接通后约 0.3 s）、机器人就绪（`RB1_READY`）时置 `RB1_START`，等到 `RB1_DONE` 再断开；
+   机器人没就绪时不能给启动；15 s 还没等到完成就算**握手超时**：报警灯 `LAMP_ALM` 亮，断开启动；
+4. **托盘满**（`RB1_FULL`）时托盘满灯 `LAMP_FULL` 亮；操作员换好托盘后按 **托盘已换**（`PAL_OK`），PLC 给 `RB1_SWAP` 一个脉冲；
+5. 机器人报警（`RB1_ALARM`）时报警灯亮；按 **复位**（`RESET`）时给 `RB1_RESET`，复位机器人报警、熄灭报警灯；
+6. 连续运行 3 分钟：机器人至少码 15 个箱子、换 2 次托盘，没有碰撞。
+""",
+      hints=['放行和取件各管各的：放行用一个"箱子在路上"的标志（放行时置位、S1 上升沿复位），S3 看到箱子就升起挡块；取件写成 CASE：0 等料 → 1 等完成 → 2 等完成信号消失。',
+             '握手的要点：RB1_START 置 1 以后一直保持，直到看到 RB1_DONE；断开 RB1_START 以后 RB1_DONE 才会回 0，这时才能开始下一个循环。',
+             '放行条件里一定要有 RB1_CLEAR：机器人手臂还在取件位附近时，下一个箱子不能往里送。',
+             '"托盘已换"按钮用上升沿（R_TRIG），只在 RB1_FULL = 1 时给 RB1_SWAP。'],
+      ref_st="""PROGRAM RobotCell
+VAR
+    RUN : BOOL;
+    ALM : BOOL;                 (* 报警（灯） *)
+    REL : BOOL;                 (* 正在放行一个箱子（ST2 落下） *)
+    TRANSIT : BOOL;             (* 放行的箱子还在去取件位的路上 *)
+    S1_RISE : R_TRIG;
+    R_STEP : INT := 0;          (* 取件：0 等料  1 等完成  2 等完成信号消失 *)
+    R_SET : TON;
+    R_TMO : TON;
+    PAL_TRIG : R_TRIG;
+    SWAP : BOOL;
+    SWAP_T : TON;
+END_VAR
+""" + RUN_ST + """    C1_FWD := RUN;
+    IF RESET THEN
+        ALM := FALSE;
+    END_IF;
+    RB1_RESET := RESET;
+
+    (* ---------- 放行：取件位空、机器人在危险区外、等待位有箱子 → ST2 落下，箱子过了 S3 就升起 ---------- *)
+    S1_RISE(CLK := S1);
+    IF S1_RISE.Q THEN
+        TRANSIT := FALSE;
+    END_IF;
+    IF RUN AND NOT REL AND NOT TRANSIT AND S2 AND NOT S1 AND RB1_CLEAR THEN
+        REL := TRUE;
+        TRANSIT := TRUE;
+    END_IF;
+    IF S3 OR NOT RB1_CLEAR OR NOT RUN THEN
+        REL := FALSE;
+    END_IF;
+    ST2_LOWER := REL AND RB1_CLEAR;
+
+    (* ---------- 取件：停稳、就绪 → 置 START 并保持，等 DONE ---------- *)
+    R_SET(IN := S1 AND R_STEP = 0, PT := T#300MS);
+    R_TMO(IN := R_STEP = 1, PT := T#15S);
+    CASE R_STEP OF
+        0: IF RUN AND R_SET.Q AND RB1_READY THEN R_STEP := 1; END_IF;
+        1: IF RB1_DONE THEN R_STEP := 2;
+           ELSIF R_TMO.Q THEN ALM := TRUE; R_STEP := 2;      (* 握手超时 *)
+           END_IF;
+        2: IF NOT RB1_DONE THEN R_STEP := 0; END_IF;
+    END_CASE;
+    RB1_START := R_STEP = 1;
+
+    (* ---------- 托盘满：灯亮；按"托盘已换"给换托盘脉冲 ---------- *)
+    PAL_TRIG(CLK := PAL_OK);
+    IF PAL_TRIG.Q AND RB1_FULL THEN
+        SWAP := TRUE;
+    END_IF;
+    SWAP_T(IN := SWAP, PT := T#500MS);
+    IF SWAP_T.Q THEN
+        SWAP := FALSE;
+    END_IF;
+    RB1_SWAP := SWAP;
+    LAMP_FULL := RB1_FULL;
+
+    IF RB1_ALARM THEN
+        ALM := TRUE;
+    END_IF;
+    LAMP_ALM := ALM;
+END_PROGRAM
+""", ref_vars=[],
+      test={'duration': 212, 'steps': [{'t': 0.0, 'until': 200.0, 'key': 'clear_ok', 'watch': {'only_when': ['ST2_LOWER', 'RB1_CLEAR']},
+                                        'desc': '机器人不在危险区外（RB1_CLEAR = 0）时放行挡块 ST2 落下了'}] + start_steps('C1_FWD') +
+            [{'t': 75.0, 'press': 'PAL_OK'}, {'t': 130.0, 'press': 'PAL_OK'}, {'t': 185.0, 'press': 'PAL_OK'}, {'t': 200.0, 'snapshot': True}] +
+            estop_steps(201.0, ['C1_FWD', 'ST2_LOWER'], 'C1_FWD')},
+      rules=[{'key': 'robots.RB1.placed', 'label': '码到托盘上的箱子数', 'op': '>=', 'value': 15, 'weight': 30, 'mention': ['至少码 15 个']},
+             {'key': 'robots.RB1.pallets', 'label': '换托盘次数', 'op': '>=', 'value': 2, 'weight': 10, 'mention': ['换 2 次托盘']},
+             {'key': 'robots.RB1.bad_start', 'label': '机器人没就绪时给启动的次数', 'op': '==', 'value': 0, 'weight': 15, 'mention': ['没就绪时不能给启动']},
+             {'key': 'clear_ok', 'label': '机器人不在危险区外时不放行', 'op': '==', 'value': 1, 'weight': 15, 'mention': ['任何时候']},
+             {'key': 'collisions', 'label': '碰撞次数', 'op': '==', 'value': 0, 'weight': 5}] + [dict(r) for r in STD_RULES],
+      faults=[F('RB1_DONE', 'wire_break', '机器人完成信号断线：机器人放完箱子回原位了，PLC 还在等完成，握手超时报警，线停住'),
+              F('RB1_CLEAR', 'wire_break', '安全区信号断线：PLC 认为机器人一直在危险区里，不再放行，取件位一直空着'),
+              F('RB1', 'actuator_slow', '机器人速度倍率被调低：码垛变慢，来料在等待位排队'),
+              F('RB1', 'actuator_jam', '机器人卡住不动：一直在取放中，握手超时报警'),
+              F('S1', 'sensor_stuck_off', '取件位光电坏：箱子到了也不启动机器人，后面的箱子不再放行'),
+              F('S3', 'sensor_stuck_off', '过挡块光电坏：挡块落下后不升起，箱子一个接一个冲向取件位'),
+              F('ST2', 'actuator_jam', '放行挡块卡住不落：箱子过不去，机器人一直空等')])
+
+# ---------------------------------------------------------------- 19 伺服单轴（MC_ 指令子集）
+AX_TAGS = [{'name': 'RUN', 'type': 'Bool', 'addr': '%M10.0', 'comment': '运行（启停自锁）'},
+           {'name': 'Step', 'type': 'Int', 'addr': '%MW20', 'comment': '自动顺序的步：0 等待、1 回原点、2 定位、3 打标、4 回零后等待'},
+           {'name': 'Idx', 'type': 'Int', 'addr': '%MW22', 'comment': '第几个点（0–2 打标点，3 = 回到 0 mm）'},
+           {'name': 'Pos', 'type': 'Real', 'addr': '%MD24', 'comment': '这一次定位的目标位置 mm'}]
+AX_UDT = {'name': 'Axis_Ref', 'members': [
+    {'name': 'Ready', 'type': 'Bool'}, {'name': 'Homed', 'type': 'Bool'}, {'name': 'Busy', 'type': 'Bool'}, {'name': 'InPos', 'type': 'Bool'},
+    {'name': 'Fault', 'type': 'Bool'}, {'name': 'FaultCode', 'type': 'Int'}, {'name': 'Pos', 'type': 'DInt'},
+    {'name': 'On', 'type': 'Bool'}, {'name': 'Ack', 'type': 'Bool'}, {'name': 'Home', 'type': 'Bool'}, {'name': 'Go', 'type': 'Bool'},
+    {'name': 'PosSet', 'type': 'DInt'}, {'name': 'VelSet', 'type': 'Int'}, {'name': 'JogP', 'type': 'Bool'}, {'name': 'JogN', 'type': 'Bool'},
+    {'name': 'Halt', 'type': 'Bool'}]}
+_AX = [{'name': 'Axis', 'type': '"Axis_Ref"', 'section': 'VAR_IN_OUT'}]
+_AX_EDGE = [{'name': 'Edge', 'type': 'R_TRIG', 'section': 'VAR'}, {'name': 'Active', 'type': 'Bool', 'section': 'VAR'},
+            {'name': 'Moved', 'type': 'Bool', 'section': 'VAR'}]
+AX_FBS = [
+    {'name': 'Ax_Power', 'kind': 'FB', 'number': 1, 'lang': 'SCL',
+     'vars': _AX + [{'name': 'Enable', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'Status', 'type': 'Bool', 'section': 'VAR_OUTPUT'},
+                    {'name': 'Error', 'type': 'Bool', 'section': 'VAR_OUTPUT'}, {'name': 'ErrorID', 'type': 'Int', 'section': 'VAR_OUTPUT'}],
+     'source': """// 用法同 MC_Power：Enable = 1 伺服使能，Status = 1 伺服就绪
+#Axis.On := #Enable;
+#Status := #Axis.Ready;
+#Error := #Axis.Fault;
+#ErrorID := #Axis.FaultCode;
+"""},
+    {'name': 'Ax_Reset', 'kind': 'FB', 'number': 2, 'lang': 'SCL',
+     'vars': _AX + [{'name': 'Execute', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'Done', 'type': 'Bool', 'section': 'VAR_OUTPUT'},
+                    {'name': 'Busy', 'type': 'Bool', 'section': 'VAR_OUTPUT'}],
+     'source': """// 用法同 MC_Reset：Execute 上升沿复位伺服故障
+#Axis.Ack := #Execute;
+#Done := #Execute AND NOT #Axis.Fault;
+#Busy := #Execute AND #Axis.Fault;
+"""},
+    {'name': 'Ax_Home', 'kind': 'FB', 'number': 3, 'lang': 'SCL',
+     'vars': _AX + [{'name': 'Execute', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'Done', 'type': 'Bool', 'section': 'VAR_OUTPUT'},
+                    {'name': 'Busy', 'type': 'Bool', 'section': 'VAR_OUTPUT'}, {'name': 'Error', 'type': 'Bool', 'section': 'VAR_OUTPUT'}] + _AX_EDGE,
+     'source': """// 用法同 MC_Home：Execute 上升沿开始回原点；找到原点开关后实际位置 = 0，Done = 1（Execute 保持为 1 期间一直为 1）
+#Edge(CLK := #Execute);
+IF #Edge.Q THEN
+    #Active := TRUE;
+    #Moved := FALSE;
+    #Done := FALSE;
+    #Error := FALSE;
+END_IF;
+IF #Active THEN
+    IF #Axis.Busy THEN
+        #Moved := TRUE;
+    END_IF;
+    IF #Axis.Fault OR NOT #Axis.Ready THEN
+        #Error := TRUE;
+        #Active := FALSE;
+    ELSIF #Moved AND NOT #Axis.Busy THEN
+        #Done := #Axis.Homed;
+        #Error := NOT #Axis.Homed;
+        #Active := FALSE;
+    END_IF;
+END_IF;
+IF NOT #Execute AND NOT #Active THEN
+    #Done := FALSE;
+    #Error := FALSE;
+END_IF;
+#Axis.Home := #Active;
+#Busy := #Active;
+"""},
+    {'name': 'Ax_MoveAbsolute', 'kind': 'FB', 'number': 4, 'lang': 'SCL',
+     'vars': _AX + [{'name': 'Execute', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'Position', 'type': 'Real', 'section': 'VAR_INPUT'},
+                    {'name': 'Velocity', 'type': 'Real', 'section': 'VAR_INPUT'}, {'name': 'Done', 'type': 'Bool', 'section': 'VAR_OUTPUT'},
+                    {'name': 'Busy', 'type': 'Bool', 'section': 'VAR_OUTPUT'}, {'name': 'CommandAborted', 'type': 'Bool', 'section': 'VAR_OUTPUT'},
+                    {'name': 'Error', 'type': 'Bool', 'section': 'VAR_OUTPUT'}] + _AX_EDGE,
+     'source': """// 用法同 MC_MoveAbsolute：Execute 上升沿按 Velocity（mm/s）走到 Position（mm），到位停稳后 Done = 1
+// 被点动、停止打断时 CommandAborted = 1；驱动器报故障时 Error = 1
+#Edge(CLK := #Execute);
+IF #Edge.Q THEN
+    #Axis.PosSet := REAL_TO_DINT(#Position * 1000.0);    // 驱动器的位置单位是 µm
+    #Axis.VelSet := REAL_TO_INT(#Velocity);
+    #Active := TRUE;
+    #Moved := FALSE;
+    #Done := FALSE;
+    #CommandAborted := FALSE;
+    #Error := FALSE;
+END_IF;
+IF #Active THEN
+    IF #Axis.Busy THEN
+        #Moved := TRUE;
+    END_IF;
+    IF #Axis.Fault THEN
+        #Error := TRUE;
+        #Active := FALSE;
+    ELSIF NOT #Axis.Ready THEN
+        #CommandAborted := TRUE;
+        #Active := FALSE;
+    ELSIF #Moved AND NOT #Axis.Busy THEN
+        #Done := #Axis.InPos;
+        #CommandAborted := NOT #Axis.InPos;
+        #Active := FALSE;
+    END_IF;
+END_IF;
+IF NOT #Execute AND NOT #Active THEN
+    #Done := FALSE;
+    #CommandAborted := FALSE;
+    #Error := FALSE;
+END_IF;
+#Axis.Go := #Active;
+#Busy := #Active;
+"""},
+    {'name': 'Ax_MoveJog', 'kind': 'FB', 'number': 5, 'lang': 'SCL',
+     'vars': _AX + [{'name': 'JogForward', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'JogBackward', 'type': 'Bool', 'section': 'VAR_INPUT'},
+                    {'name': 'Busy', 'type': 'Bool', 'section': 'VAR_OUTPUT'}, {'name': 'Error', 'type': 'Bool', 'section': 'VAR_OUTPUT'}],
+     'source': """// 用法同 MC_MoveJog：按住 JogForward / JogBackward 点动（点动速度在驱动器参数里，100 mm/s），松开减速停
+#Axis.JogP := #JogForward AND NOT #JogBackward;
+#Axis.JogN := #JogBackward AND NOT #JogForward;
+#Busy := (#JogForward XOR #JogBackward) AND #Axis.Busy;
+#Error := #Axis.Fault;
+"""},
+    {'name': 'Ax_Halt', 'kind': 'FB', 'number': 6, 'lang': 'SCL',
+     'vars': _AX + [{'name': 'Execute', 'type': 'Bool', 'section': 'VAR_INPUT'}, {'name': 'Done', 'type': 'Bool', 'section': 'VAR_OUTPUT'},
+                    {'name': 'Busy', 'type': 'Bool', 'section': 'VAR_OUTPUT'}, {'name': 'Edge', 'type': 'R_TRIG', 'section': 'VAR'},
+                    {'name': 'Active', 'type': 'Bool', 'section': 'VAR'}],
+     'source': """// 用法同 MC_Halt：Execute 上升沿减速停止，停住后 Done = 1
+#Edge(CLK := #Execute);
+IF #Edge.Q THEN
+    #Active := TRUE;
+    #Done := FALSE;
+END_IF;
+#Axis.Halt := #Active;
+IF #Active AND NOT #Axis.Busy THEN
+    #Active := FALSE;
+    #Done := TRUE;
+END_IF;
+IF NOT #Execute THEN
+    #Done := FALSE;
+END_IF;
+#Busy := #Active;
+"""}]
+AX_DBS = [{'name': 'Power_DB', 'number': 1, 'kind': 'instance', 'of': 'Ax_Power'},
+          {'name': 'Reset_DB', 'number': 2, 'kind': 'instance', 'of': 'Ax_Reset'},
+          {'name': 'Home_DB', 'number': 3, 'kind': 'instance', 'of': 'Ax_Home'},
+          {'name': 'Move_DB', 'number': 4, 'kind': 'instance', 'of': 'Ax_MoveAbsolute'},
+          {'name': 'Jog_DB', 'number': 5, 'kind': 'instance', 'of': 'Ax_MoveJog'},
+          {'name': 'Halt_DB', 'number': 6, 'kind': 'instance', 'of': 'Ax_Halt'},
+          {'name': 'Mark_T', 'number': 7, 'kind': 'instance', 'of': 'TON'},
+          {'name': 'Wait_T', 'number': 8, 'kind': 'instance', 'of': 'TON'},
+          {'name': 'Axes', 'number': 9, 'kind': 'global', 'vars': [{'name': 'AX1', 'type': '"Axis_Ref"', 'comment': '伺服滑台 AX1 的轴数据'}]}]
+AX_IO_IN = """// ---- 驱动器 → 轴数据 "Axes".AX1（已经写好；真实设备一般用 PROFINET 报文交换这些数据）
+"Axes".AX1.Ready := "AX1_READY";
+"Axes".AX1.Homed := "AX1_HOMED";
+"Axes".AX1.Busy := "AX1_BUSY";
+"Axes".AX1.InPos := "AX1_IN_POS";
+"Axes".AX1.Fault := "AX1_FAULT";
+"Axes".AX1.FaultCode := "AX1_FAULT_CODE";
+"Axes".AX1.Pos := "AX1_POS";
+
+"""
+AX_IO_OUT = """
+// ---- 轴数据 → 驱动器（已经写好）
+"AX1_ON" := "Axes".AX1.On;
+"AX1_ACK" := "Axes".AX1.Ack;
+"AX1_HOME" := "Axes".AX1.Home;
+"AX1_GO" := "Axes".AX1.Go;
+"AX1_POS_SET" := "Axes".AX1.PosSet;
+"AX1_VEL_SET" := "Axes".AX1.VelSet;
+"AX1_JOG_P" := "Axes".AX1.JogP;
+"AX1_JOG_N" := "Axes".AX1.JogN;
+"AX1_HALT" := "Axes".AX1.Halt;
+"""
+AX_OB1 = """// 启停：启动自锁，停止、急停是常闭按钮
+"RUN" := ("START" OR "RUN") AND "STOP" AND "ESTOP";
+"LAMP_RUN" := "RUN";
+
+// 伺服使能、故障复位、故障报警
+"Power_DB"(Axis := "Axes".AX1, Enable := "RUN");
+"Reset_DB"(Axis := "Axes".AX1, Execute := "RESET");
+"LAMP_ALM" := "Power_DB".Error;
+
+// 手动：旋钮打到手动时，按住点动按钮点动
+"Jog_DB"(Axis := "Axes".AX1, JogForward := "RUN" AND "MAN" AND "JOG_P", JogBackward := "RUN" AND "MAN" AND "JOG_N");
+
+// 自动：回原点 → 200 / 500 / 800 mm 各打一个点 → 回到 0 mm 等 1 s → 下一轮
+IF NOT "RUN" OR "MAN" OR "Power_DB".Error THEN
+    "Step" := 0;
+END_IF;
+"Mark_T"(IN := "Step" = 3, PT := T#500MS);
+"Wait_T"(IN := "Step" = 4, PT := T#1S);
+CASE "Step" OF
+    0:  IF "RUN" AND NOT "MAN" AND "Power_DB".Status THEN
+            "Idx" := 0;
+            IF "Axes".AX1.Homed THEN
+                "Step" := 2;
+            ELSE
+                "Step" := 1;
+            END_IF;
+        END_IF;
+    1:  IF "Home_DB".Done THEN
+            "Step" := 2;
+        END_IF;
+    2:  IF "Move_DB".Done THEN
+            IF "Idx" < 3 THEN
+                "Step" := 3;
+            ELSE
+                "Step" := 4;
+            END_IF;
+        END_IF;
+    3:  IF "Mark_T".Q THEN                   // 打标 0.5 s
+            "Idx" := "Idx" + 1;
+            "Step" := 2;
+        END_IF;
+    4:  IF "Wait_T".Q THEN                   // 回到 0 mm 等 1 s
+            "Idx" := 0;
+            "Step" := 2;
+        END_IF;
+END_CASE;
+
+// 目标位置在调用 Move_DB 之前算好（这一步刚换了点也能用上新的位置）
+CASE "Idx" OF
+    0: "Pos" := 200.0;
+    1: "Pos" := 500.0;
+    2: "Pos" := 800.0;
+    ELSE
+        "Pos" := 0.0;
+END_CASE;
+"Home_DB"(Axis := "Axes".AX1, Execute := "Step" = 1);
+"Move_DB"(Axis := "Axes".AX1, Execute := "Step" = 2, Position := "Pos", Velocity := 300.0);
+"AX1_TOOL" := "Step" = 3;
+"""
+
+
+def ax_project(ob1):
+    return {'format': 'vf-plc-project', 'version': 1, 'dialect': 'siemens', 'device': None, 'tags': copy.deepcopy(AX_TAGS),
+            'udts': [copy.deepcopy(AX_UDT)],
+            'blocks': [{'name': 'Main', 'kind': 'OB', 'number': 1, 'lang': 'SCL', 'vars': [], 'source': AX_IO_IN + ob1 + AX_IO_OUT}]
+            + copy.deepcopy(AX_FBS),
+            'dbs': copy.deepcopy(AX_DBS), 'watch': [], 'force': []}
+
+
+scene(id='s19_servo_axis', level=19, name='伺服单轴定位（回原点 + 绝对定位）',
+      desc='伺服滑台带打标头，在工件上 200、500、800 mm 三个位置打点：先回原点，再绝对定位；项目里的功能块用法同 MC_Power、MC_Home、MC_MoveAbsolute 等运动控制指令。',
+      cell={'size': [6, 3.6], 'components': [
+          C('AX1', 'servo_axis', (0.2, -0.3, 0.8), size=(1.2, 0.3), label='伺服滑台', targets='200,500,800'),
+          *panel(x0=-2.6, y=1.3, extra=[C('LAMP_ALM', 'lamp', (0, 0, 0), label='报警', color='red'),
+                                         C('RESET', 'button', (0, 0, 0), label='复位', color='blue'),
+                                         C('MAN', 'switch', (0, 0, 0), label='手动'),
+                                         C('JOG_N', 'button', (0, 0, 0), label='点动 −', color='white'),
+                                         C('JOG_P', 'button', (0, 0, 0), label='点动 +', color='white')])]},
+      task="""## 任务：伺服单轴定位（回原点 + 绝对定位）
+
+伺服滑台 `AX1`（行程 1.2 m）由伺服驱动器带动，驱动器自带基本定位器：PLC 给使能、回原点、目标位置和速度，位置曲线由驱动器自己走。
+滑台上装着打标头（`AX1_TOOL`），要在下面的工件上 **200 mm、500 mm、800 mm** 三个位置打点。
+
+项目里已经有 6 个功能块，**引脚和用法同西门子的 MC_ 运动控制指令**：Execute 上升沿启动，完成后 Done = 1（Execute 保持为 1 期间一直为 1），Busy 正在执行，Error 出错：
+
+| 功能块 | 对应指令 | 作用 |
+|---|---|---|
+| `Ax_Power` | MC_Power | Enable = 1 伺服使能；Status = 1 就绪；Error / ErrorID 故障和故障码 |
+| `Ax_Reset` | MC_Reset | Execute 上升沿复位伺服故障 |
+| `Ax_Home` | MC_Home | 回原点：滑台找原点开关，找到后实际位置 = 0 mm |
+| `Ax_MoveAbsolute` | MC_MoveAbsolute | 按 Velocity（mm/s）走到 Position（mm） |
+| `Ax_MoveJog` | MC_MoveJog | 按住 JogForward / JogBackward 点动，松开停 |
+| `Ax_Halt` | MC_Halt | 减速停止 |
+
+轴的数据放在全局数据块 `Axes` 的 `AX1` 里（PLC 数据类型 `Axis_Ref`），调用功能块时写 `Axis := "Axes".AX1`（相当于 MC_ 指令的工艺对象）；
+Main（OB1）的开头和结尾已经写好了驱动器 I/O 和 `"Axes".AX1` 之间的传送。背景数据块 `Power_DB`、`Reset_DB`、`Home_DB`、`Move_DB`、`Jog_DB`、`Halt_DB`，
+定时器 `Mark_T`、`Wait_T` 和变量 `RUN`、`Step`、`Idx`、`Pos` 也都建好了，程序写在 Main 中间。
+
+1. 启停、急停同前；运行时伺服使能（`Ax_Power`），停止、急停时断开使能；
+2. 自动运行时，伺服没回过原点（`AX1_HOMED` = 0）就先回原点；**没回原点不能定位**（驱动器会报故障 3）；
+3. 自动（旋钮 `MAN` = 0）：依次定位到 200、500、800 mm（速度 300 mm/s），每到一个位置、定位完成后打标（`AX1_TOOL` = 1 保持 0.5 s）；
+   三个点打完回到 0 mm 等 1 s，再开始下一轮；
+4. 打的点必须在目标位置 **±0.5 mm** 以内，滑台停稳才能打标，运动中打标头不能放下；1 分 40 秒内**至少打 24 个点**；
+5. 手动（`MAN` = 1）：自动停下，按住 `JOG_P` / `JOG_N` **点动**（100 mm/s），松开就停；
+6. 伺服故障（`AX1_FAULT`）时报警灯 `LAMP_ALM` 亮，按 **复位**（`RESET`）复位故障；滑台不能撞两端的**硬限位**。
+
+驱动器故障码 `AX1_FAULT_CODE`：1 正向硬限位、2 负向硬限位、3 没回原点就启动定位、4 目标位置超出软限位（0–1100 mm）或速度为 0、5 跟随误差过大（机械卡住）。
+""",
+      hints=['先把顺序画出来：0 等待 → 1 回原点 → 2 定位 → 3 打标 → 4 回零后等待；用 Step 写 CASE，Idx 记第几个点。',
+             '功能块要看到 Execute 的上升沿才启动：同一个 Move_DB 连续走几个点时，每走完一个先让 Execute 变 0（打标那一步），下一步再置 1。',
+             '目标位置在调用 Move_DB 之前算好（CASE Idx …），不然刚换点的那一拍用的还是上一个点。',
+             '调用写法："Move_DB"(Axis := "Axes".AX1, Execute := "Step" = 2, Position := "Pos", Velocity := 300.0);',
+             '回原点以后实际位置 AX1_POS 是 µm：200 mm 读作 200000。'],
+      ref_project=ax_project(AX_OB1), start_project=ax_project('// ---- 在这里写你的程序 ----\n'),
+      ref_st='', ref_vars=[],
+      test={'duration': 112, 'steps': start_steps('AX1_ON') + [
+          {'t': 100.0, 'snapshot': True},
+          {'t': 100.2, 'set': ['MAN', 1]},
+          {'t': 101.5, 'press': 'JOG_P', 'hold': 1.5},
+          {'t': 102.5, 'key': 'jog_ok', 'check': {'in': 'AX1_BUSY', 'eq': True}, 'desc': '手动时按住正向点动，滑台没有动（AX1_BUSY = 0）'}]
+          + estop_steps(105.0, ['AX1_ON', 'AX1_GO', 'AX1_JOG_P', 'AX1_JOG_N', 'AX1_TOOL'], 'AX1_ON')},
+      rules=[{'key': 'axes.AX1.marks_ok', 'label': '打在目标位置上的点数', 'op': '>=', 'value': 24, 'weight': 35, 'mention': ['至少打 24 个点']},
+             {'key': 'axes.AX1.marks_bad', 'label': '打偏或运动中打标的次数', 'op': '==', 'value': 0, 'weight': 15, 'mention': ['±0.5 mm']},
+             {'key': 'axes.AX1.unhomed', 'label': '没回原点就启动定位的次数', 'op': '==', 'value': 0, 'weight': 10, 'mention': ['先回原点']},
+             {'key': 'axes.AX1.limit_hits', 'label': '撞硬限位次数', 'op': '==', 'value': 0, 'weight': 5, 'mention': ['硬限位']},
+             {'key': 'jog_ok', 'label': '手动点动', 'op': '==', 'value': 1, 'weight': 10, 'mention': ['点动']}] + [dict(r) for r in STD_RULES],
+      faults=[F('AX1', 'actuator_jam', '丝杠卡死：伺服报跟随误差过大（故障码 5），报警灯亮'),
+              F('AX1', 'actuator_slow', '伺服速度被限：定位明显变慢，打的点数不够'),
+              F('AX1_IN_POS', 'wire_break', '定位完成信号断线：滑台到位停下了，PLC 一直等定位完成，不打标'),
+              F('AX1_HOMED', 'wire_break', '回原点完成信号断线：滑台回到原点停下了，程序一直等回原点完成'),
+              F('JOG_P', 'sensor_stuck_off', '正向点动按钮坏：手动时按住没反应')])
+
+# ---------------------------------------------------------------- 20 饮料包装线（多个 FB + 装箱机）
+def _pv(name, typ, sec, comment=''):
+    v = {'name': name, 'type': typ, 'section': sec}
+    if comment:
+        v['comment'] = comment
+    return v
+
+
+FP_FBS = [
+    {'name': 'Fill', 'kind': 'FB', 'number': 1, 'lang': 'SCL',
+     'vars': [_pv('Run', 'Bool', 'VAR_INPUT', '线体运行'), _pv('Present', 'Bool', 'VAR_INPUT', '灌装位有瓶（光电）'),
+              _pv('Level', 'Bool', 'VAR_INPUT', '液位开关'), _pv('Ack', 'Bool', 'VAR_INPUT', '复位报警'),
+              _pv('Valve', 'Bool', 'VAR_OUTPUT', '灌装阀'), _pv('Hold', 'Bool', 'VAR_OUTPUT', '挡瓶器升起'),
+              _pv('Fault', 'Bool', 'VAR_OUTPUT', '报警：灌装超时'),
+              _pv('Step', 'Int', 'VAR', '0 等瓶  1 灌装  2 放行'), _pv('TSet', 'TON', 'VAR'), _pv('TTmo', 'TON', 'VAR'), _pv('TPass', 'TON', 'VAR')],
+     'source': """// 灌装工位：0 等瓶 → 1 灌装 → 2 放行。FB 里只用自己的引脚（#…），不直接读写 I/O，换一条线也能直接用
+#TSet(IN := #Present AND #Step = 0, PT := T#300MS);       // 瓶子挡停后等 0.3 s 停稳
+#TTmo(IN := #Step = 1, PT := T#8S);
+#TPass(IN := #Step = 2, PT := T#800MS);
+CASE #Step OF
+    0:  IF #Run AND #TSet.Q THEN
+            #Step := 1;
+        END_IF;
+    1:  IF #Level THEN
+            #Step := 2;
+        ELSIF #TTmo.Q THEN                                 // 8 s 液位还没到：报警并放行
+            #Fault := TRUE;
+            #Step := 2;
+        END_IF;
+    2:  IF #TPass.Q THEN
+            #Step := 0;
+        END_IF;
+END_CASE;
+IF #Ack THEN
+    #Fault := FALSE;
+END_IF;
+#Valve := #Run AND #Step = 1 AND NOT #Level AND #Present;
+#Hold := #Step <> 2;
+"""},
+    {'name': 'Cap', 'kind': 'FB', 'number': 2, 'lang': 'SCL',
+     'vars': [_pv('Run', 'Bool', 'VAR_INPUT', '线体运行'), _pv('Present', 'Bool', 'VAR_INPUT', '旋盖位有瓶（光电）'),
+              _pv('Ready', 'Bool', 'VAR_INPUT', '旋盖机就绪'), _pv('Done', 'Bool', 'VAR_INPUT', '旋盖机完成'),
+              _pv('McAlarm', 'Bool', 'VAR_INPUT', '旋盖机报警'), _pv('Ack', 'Bool', 'VAR_INPUT', '复位报警'),
+              _pv('Start', 'Bool', 'VAR_OUTPUT', '启动旋盖（保持到完成）'), _pv('Hold', 'Bool', 'VAR_OUTPUT', '挡瓶器升起'),
+              _pv('Fault', 'Bool', 'VAR_OUTPUT', '报警：旋盖机报警或超时'),
+              _pv('Step', 'Int', 'VAR', '0 等瓶  1 旋盖  2 放行'), _pv('TSet', 'TON', 'VAR'), _pv('TTmo', 'TON', 'VAR'), _pv('TPass', 'TON', 'VAR')],
+     'source': """// 旋盖工位：0 等瓶 → 1 和旋盖机握手 → 2 放行
+#TSet(IN := #Present AND #Step = 0, PT := T#300MS);
+#TTmo(IN := #Step = 1, PT := T#6S);
+#TPass(IN := #Step = 2, PT := T#800MS);
+CASE #Step OF
+    0:  IF #Run AND #TSet.Q AND #Ready THEN
+            #Step := 1;
+        END_IF;
+    1:  IF #Done THEN
+            #Step := 2;
+        ELSIF #McAlarm OR #TTmo.Q THEN                     // 旋盖机报警或 6 s 没完成：报警，放行这个瓶子
+            #Fault := TRUE;
+            #Step := 2;
+        END_IF;
+    2:  IF #TPass.Q THEN
+            #Step := 0;
+        END_IF;
+END_CASE;
+IF #Ack THEN
+    #Fault := FALSE;
+END_IF;
+#Start := #Step = 1;
+#Hold := #Step <> 2;
+"""},
+    {'name': 'Label', 'kind': 'FB', 'number': 3, 'lang': 'SCL',
+     'vars': [_pv('Run', 'Bool', 'VAR_INPUT', '线体运行'), _pv('Product', 'Bool', 'VAR_INPUT', '物料电眼（看到瓶子）'),
+              _pv('Gap', 'Bool', 'VAR_INPUT', '标签电眼（对准间隙 = 1）'), _pv('Delay', 'Time', 'VAR_INPUT', '看到瓶子到开始送标的延时'),
+              _pv('Ack', 'Bool', 'VAR_INPUT', '复位报警'),
+              _pv('Feed', 'Bool', 'VAR_OUTPUT', '送标'), _pv('Fault', 'Bool', 'VAR_OUTPUT', '报警：送标 1 s 没停到间隙'),
+              _pv('Trig', 'R_TRIG', 'VAR'), _pv('Dly', 'TON', 'VAR'), _pv('Arm', 'Bool', 'VAR', '看到瓶子，正在延时'),
+              _pv('Seen', 'Bool', 'VAR', '送标后已经看到标签'), _pv('GapRise', 'R_TRIG', 'VAR'), _pv('Tmo', 'TON', 'VAR')],
+     'source': """// 贴标（不停瓶）：物料电眼看到瓶子 → 延时 → 送标，直到标签电眼看到下一个间隙
+#Trig(CLK := #Product);
+IF #Trig.Q AND #Run THEN
+    #Arm := TRUE;
+END_IF;
+#Dly(IN := #Arm, PT := #Delay);
+IF #Dly.Q THEN
+    #Arm := FALSE;
+    #Feed := TRUE;
+    #Seen := FALSE;
+END_IF;
+IF #Feed AND NOT #Gap THEN
+    #Seen := TRUE;                                         // 先看到标签（间隙电眼 = 0）
+END_IF;
+#GapRise(CLK := #Gap);
+IF #Feed AND #Seen AND #GapRise.Q THEN
+    #Feed := FALSE;                                        // 再看到下一个间隙就停
+END_IF;
+#Tmo(IN := #Feed, PT := T#1S);
+IF #Tmo.Q THEN
+    #Feed := FALSE;
+    #Fault := TRUE;
+END_IF;
+IF NOT #Run THEN
+    #Feed := FALSE;
+    #Arm := FALSE;
+END_IF;
+IF #Ack THEN
+    #Fault := FALSE;
+END_IF;
+"""},
+    {'name': 'Reject', 'kind': 'FB', 'number': 4, 'lang': 'SCL',
+     'vars': [_pv('Run', 'Bool', 'VAR_INPUT', '线体运行'), _pv('Detect', 'Bool', 'VAR_INPUT', '视觉：有瓶'),
+              _pv('Ok', 'Bool', 'VAR_INPUT', '视觉：合格'), _pv('AtPusher', 'Bool', 'VAR_INPUT', '剔除位光电'),
+              _pv('Front', 'Bool', 'VAR_INPUT', '剔除气缸伸出到位'),
+              _pv('Push', 'Bool', 'VAR_OUTPUT', '剔除气缸伸出'),
+              _pv('VcRise', 'R_TRIG', 'VAR'), _pv('Ng', 'Bool', 'VAR', '这个瓶子不合格，到剔除位要推出'), _pv('NgTrig', 'R_TRIG', 'VAR')],
+     'source': """// 检测剔除：经过视觉时记下合格与否，到剔除位把不合格的推出
+#VcRise(CLK := #Detect);
+IF #VcRise.Q THEN
+    #Ng := NOT #Ok;
+END_IF;
+#NgTrig(CLK := #AtPusher);
+IF #NgTrig.Q AND #Ng AND #Run THEN
+    #Push := TRUE;
+    #Ng := FALSE;
+END_IF;
+IF #Front OR NOT #Run THEN
+    #Push := FALSE;
+END_IF;
+"""},
+    {'name': 'Pack', 'kind': 'FB', 'number': 5, 'lang': 'SCL',
+     'vars': [_pv('Run', 'Bool', 'VAR_INPUT', '线体运行'),
+              _pv('Arrived', 'Bool', 'VAR_INPUT', '进箱光电（下降沿 = 瓶子上了分组台）'), _pv('Ready', 'Bool', 'VAR_INPUT', '装箱机就绪'),
+              _pv('Done', 'Bool', 'VAR_INPUT', '装箱机完成'), _pv('McAlarm', 'Bool', 'VAR_INPUT', '装箱机报警'),
+              _pv('Ack', 'Bool', 'VAR_INPUT', '复位报警'), _pv('PerCase', 'Int', 'VAR_INPUT', '每箱瓶数'),
+              _pv('Hold', 'Bool', 'VAR_OUTPUT', '挡瓶器升起'), _pv('Pack', 'Bool', 'VAR_OUTPUT', '启动装箱（保持到完成）'),
+              _pv('Fault', 'Bool', 'VAR_OUTPUT', '报警：装箱机报警或超时'),
+              _pv('Count', 'Int', 'VAR', '这一箱已经上了分组台的瓶数'), _pv('ArrTrig', 'F_TRIG', 'VAR'), _pv('Tmo', 'TON', 'VAR')],
+     'source': """// 装箱：数进了装箱机的瓶子，够一箱启动装箱机
+#ArrTrig(CLK := #Arrived);                                 // 下降沿：瓶子已经整个进了装箱机、上了分组台
+IF #ArrTrig.Q THEN
+    #Count := #Count + 1;
+END_IF;
+#Tmo(IN := #Pack, PT := T#15S);
+IF #Pack THEN
+    IF #Done THEN                                          // 装完：撤掉装箱信号，这一箱的计数减掉
+        #Pack := FALSE;
+        #Count := #Count - #PerCase;
+    ELSIF #McAlarm OR #Tmo.Q THEN                          // 装箱机报警或 15 s 没装完：报警，计数清零，复位后重新数
+        #Pack := FALSE;
+        #Fault := TRUE;
+        #Count := 0;
+    END_IF;
+ELSIF #Run AND #Ready AND NOT #Fault AND #Count >= #PerCase THEN
+    #Pack := TRUE;
+END_IF;
+IF #Ack THEN
+    #Fault := FALSE;
+END_IF;
+// 装箱机没就绪（装箱中、换箱、报警），或者已经进够一箱：挡住后面的瓶子
+#Hold := NOT #Ready OR #Count >= #PerCase;
+"""}]
+FP_TODO = {'Cap': '// 旋盖工位：照着 Fill 写（0 等瓶 → 1 和旋盖机握手 → 2 放行）\n',
+           'Label': '// 贴标：物料电眼看到瓶子 → 延时 #Delay → 送标，直到标签电眼看到下一个间隙\n',
+           'Reject': '// 检测剔除：经过视觉时记下合格与否，到剔除位把不合格的推出\n',
+           'Pack': '// 装箱：数进了装箱机的瓶子（#Arrived 下降沿），够一箱启动装箱机；装箱机没就绪或已经进够一箱时挡住后面的瓶子（#Hold）\n'}
+FP_DBS = [{'name': 'Fill_DB', 'number': 1, 'kind': 'instance', 'of': 'Fill'},
+          {'name': 'Cap_DB', 'number': 2, 'kind': 'instance', 'of': 'Cap'},
+          {'name': 'Label_DB', 'number': 3, 'kind': 'instance', 'of': 'Label'},
+          {'name': 'Reject_DB', 'number': 4, 'kind': 'instance', 'of': 'Reject'},
+          {'name': 'Pack_DB', 'number': 5, 'kind': 'instance', 'of': 'Pack'}]
+FP_TAGS = [{'name': 'RUN', 'type': 'Bool', 'addr': '%M10.0', 'comment': '运行（启停自锁）'}]
+FP_HEAD = """// 启停：启动自锁，停止、急停是常闭按钮
+"RUN" := ("START" OR "RUN") AND "STOP" AND "ESTOP";
+"LAMP_RUN" := "RUN";
+"C1_FWD" := "RUN";
+
+// 每个工位一个 FB、一个背景数据块；I/O 在这里接到 FB 的引脚上（输入 :=，输出 =>）
+"Fill_DB"(Run := "RUN", Present := "S_FILL", Level := "F1_LEVEL", Ack := "RESET",
+          Valve => "F1_VALVE", Hold => "ST1_RAISE");
+"""
+FP_OB1 = FP_HEAD + """"Cap_DB"(Run := "RUN", Present := "S_CAP", Ready := "CP1_READY", Done := "CP1_DONE", McAlarm := "CP1_ALARM", Ack := "RESET",
+         Start => "CP1_START", Hold => "ST2_RAISE");
+"CP1_RESET" := "RESET";
+"Label_DB"(Run := "RUN", Product := "S_LB", Gap := "LB1_GAP", Delay := T#950MS, Ack := "RESET",
+           Feed => "LB1_FEED");
+"Reject_DB"(Run := "RUN", Detect := "VC1_DETECT", Ok := "VC1_OK", AtPusher := "S_NG", Front := "P_NG_FRONT",
+            Push => "P_NG_EXTEND");
+"Pack_DB"(Run := "RUN", Arrived := "S_PK", Ready := "PK1_READY", Done := "PK1_DONE", McAlarm := "PK1_ALARM",
+          Ack := "RESET", PerCase := 6, Hold => "ST3_RAISE", Pack => "PK1_PACK");
+"PK1_RESET" := "RESET";
+
+// 报警灯：任何一个工位报警，或者标签将尽、储液罐空
+"LAMP_ALM" := "Fill_DB".Fault OR "Cap_DB".Fault OR "Label_DB".Fault OR "Pack_DB".Fault OR "LB1_LOW" OR NOT "F1_TANK_OK";
+"""
+FP_START_OB1 = FP_HEAD + """
+// ---- 在这里调用其它工位的 FB（Cap_DB、Label_DB、Reject_DB、Pack_DB），再写报警灯 ----
+"""
+
+
+# 梯形图参考答案：同样的 5 个 FB 和背景数据块，Main 和 FB 都用梯形图。沿检测用沿触点（-|P|- / -|N|-），
+# 沿存储位放在 FB 的静态变量里，代替 SCL 版本里的 R_TRIG / F_TRIG 实例
+FP_EDGE_MEM = {'Trig': ('ProductMem', '沿存储位：物料电眼'), 'GapRise': ('GapMem', '沿存储位：标签电眼'),
+               'VcRise': ('DetectMem', '沿存储位：视觉有瓶'), 'NgTrig': ('AtPusherMem', '沿存储位：剔除位光电'),
+               'ArrTrig': ('ArrivedMem', '沿存储位：进箱光电')}
+FP_FBS_LD = {
+    'Fill': [
+        R('瓶子挡停后等 0.3 s 停稳（步 0）', NO('#Present'), STEP_IS(0, '#Step'), TMR('TON', '#TSet', PT='T#300MS')),
+        R('灌装超时 8 s（步 1）', STEP_IS(1, '#Step'), TMR('TON', '#TTmo', PT='T#8S')),
+        R('放行 0.8 s（步 2）', STEP_IS(2, '#Step'), TMR('TON', '#TPass', PT='T#800MS')),
+        R('步 0 → 1：瓶子停稳，开始灌装', STEP_IS(0, '#Step'), NO('#Run'), NO('#TSet.Q'), MOVE(1, '#Step')),
+        R('步 1 → 2：液位到，放行', STEP_IS(1, '#Step'), NO('#Level'), MOVE(2, '#Step')),
+        R('步 1 → 2：8 s 液位还没到，报警并放行', STEP_IS(1, '#Step'), NC('#Level'), NO('#TTmo.Q'), MOVE(2, '#Step'), SET('#Fault')),
+        R('步 2 → 0：放行时间到', STEP_IS(2, '#Step'), NO('#TPass.Q'), MOVE(0, '#Step')),
+        R('复位报警', NO('#Ack'), RST('#Fault')),
+        R('灌装阀：灌装步里有瓶、液位没到才开', NO('#Run'), STEP_IS(1, '#Step'), NC('#Level'), NO('#Present'), COIL('#Valve')),
+        R('挡瓶器：放行步落下', CMP('#Step', '<>', 2), COIL('#Hold'))],
+    'Cap': [
+        R('瓶子挡停后等 0.3 s 停稳（步 0）', NO('#Present'), STEP_IS(0, '#Step'), TMR('TON', '#TSet', PT='T#300MS')),
+        R('旋盖超时 6 s（步 1）', STEP_IS(1, '#Step'), TMR('TON', '#TTmo', PT='T#6S')),
+        R('放行 0.8 s（步 2）', STEP_IS(2, '#Step'), TMR('TON', '#TPass', PT='T#800MS')),
+        R('步 0 → 1：瓶子停稳、旋盖机就绪，启动旋盖', STEP_IS(0, '#Step'), NO('#Run'), NO('#TSet.Q'), NO('#Ready'), MOVE(1, '#Step')),
+        R('步 1 → 2：旋盖完成，放行', STEP_IS(1, '#Step'), NO('#Done'), MOVE(2, '#Step')),
+        R('步 1 → 2：旋盖机报警或 6 s 没完成，报警并放行这个瓶子', STEP_IS(1, '#Step'), NC('#Done'), PAR(NO('#McAlarm'), NO('#TTmo.Q')),
+          MOVE(2, '#Step'), SET('#Fault')),
+        R('步 2 → 0：放行时间到', STEP_IS(2, '#Step'), NO('#TPass.Q'), MOVE(0, '#Step')),
+        R('复位报警', NO('#Ack'), RST('#Fault')),
+        R('启动旋盖：旋盖步里一直保持，等旋盖机完成', STEP_IS(1, '#Step'), COIL('#Start')),
+        R('挡瓶器：放行步落下', CMP('#Step', '<>', 2), COIL('#Hold'))],
+    'Label': [
+        R('物料电眼看到瓶子（上升沿），开始延时', EDGE('#Product', '#ProductMem'), NO('#Run'), SET('#Arm')),
+        R('延时 #Delay：瓶子中心到剥标板尖时标签正好出来', NO('#Arm'), TMR('TON', '#Dly', PT='#Delay')),
+        R('延时到：开始送标', NO('#Dly.Q'), PAR(RST('#Arm'), SET('#Feed'), RST('#Seen'))),
+        R('送标后先看到标签（标签电眼 = 0）', NO('#Feed'), NC('#Gap'), SET('#Seen')),
+        R('再看到下一个间隙（标签电眼上升沿）：停送标', NO('#Feed'), NO('#Seen'), EDGE('#Gap', '#GapMem'), RST('#Feed')),
+        R('送标超过 1 s 还没停到间隙：停送标并报警', NO('#Feed'), TMR('TON', '#Tmo', PT='T#1S'), PAR(RST('#Feed'), SET('#Fault'))),
+        R('停机：停止送标，取消延时', NC('#Run'), PAR(RST('#Feed'), RST('#Arm'))),
+        R('复位报警', NO('#Ack'), RST('#Fault'))],
+    'Reject': [
+        R('瓶子经过视觉（上升沿）：记下合格与否', EDGE('#Detect', '#DetectMem'), PAR([NC('#Ok'), SET('#Ng')], [NO('#Ok'), RST('#Ng')])),
+        R('不合格的瓶子到剔除位（上升沿）：推出，清掉记忆', EDGE('#AtPusher', '#AtPusherMem'), NO('#Ng'), NO('#Run'), PAR(SET('#Push'), RST('#Ng'))),
+        R('伸出到位或停机：剔除气缸缩回', PAR(NO('#Front'), NC('#Run')), RST('#Push'))],
+    'Pack': [
+        R('进箱光电下降沿：瓶子已经整个进了装箱机、上了分组台，计数加 1', EDGE('#Arrived', '#ArrivedMem', falling=True),
+          MATH('ADD', '#Count', 1, '#Count')),
+        R('装箱超时 15 s', NO('#Pack'), TMR('TON', '#Tmo', PT='T#15S')),
+        R('装完：撤掉装箱信号，这一箱的计数减掉', NO('#Pack'), NO('#Done'), MATH('SUB', '#Count', '#PerCase', '#Count'), RST('#Pack')),
+        R('装箱机报警或 15 s 没装完：报警，计数清零，复位后重新数', NO('#Pack'), NC('#Done'), PAR(NO('#McAlarm'), NO('#Tmo.Q')), MOVE(0, '#Count'),
+          PAR(RST('#Pack'), SET('#Fault'))),
+        R('够一箱、装箱机就绪、没有报警：启动装箱（保持到完成）', NC('#Pack'), NO('#Run'), NO('#Ready'), NC('#Fault'), CMP('#Count', '>=', '#PerCase'),
+          SET('#Pack')),
+        R('复位报警', NO('#Ack'), RST('#Fault')),
+        R('挡瓶器：装箱机没就绪（装箱中、换箱、报警），或者已经进够一箱', PAR(NC('#Ready'), CMP('#Count', '>=', '#PerCase')), COIL('#Hold'))]}
+FP_OB1_LD = [
+    R('启停自锁：启动并联自锁触点，串常闭的停止和急停', PAR(NO('"START"'), NO('"RUN"')), NO('"STOP"'), NO('"ESTOP"'), COIL('"RUN"')),
+    R('运行灯、主输送线', NO('"RUN"'), PAR(COIL('"LAMP_RUN"'), COIL('"C1_FWD"'))),
+    R('灌装：调用 FB "Fill"，背景数据块 Fill_DB（I/O 接到 FB 的引脚上）',
+      CALL('Fill', 'Fill_DB', {'Run': '"RUN"', 'Present': '"S_FILL"', 'Level': '"F1_LEVEL"', 'Ack': '"RESET"'},
+           {'Valve': '"F1_VALVE"', 'Hold': '"ST1_RAISE"'})),
+    R('旋盖：调用 FB "Cap"，背景数据块 Cap_DB',
+      CALL('Cap', 'Cap_DB', {'Run': '"RUN"', 'Present': '"S_CAP"', 'Ready': '"CP1_READY"', 'Done': '"CP1_DONE"', 'McAlarm': '"CP1_ALARM"',
+                             'Ack': '"RESET"'}, {'Start': '"CP1_START"', 'Hold': '"ST2_RAISE"'})),
+    R('复位按钮同时复位旋盖机报警', NO('"RESET"'), COIL('"CP1_RESET"')),
+    R('贴标：调用 FB "Label"，背景数据块 Label_DB，延时 0.95 s',
+      CALL('Label', 'Label_DB', {'Run': '"RUN"', 'Product': '"S_LB"', 'Gap': '"LB1_GAP"', 'Delay': 'T#950MS', 'Ack': '"RESET"'},
+           {'Feed': '"LB1_FEED"'})),
+    R('检测剔除：调用 FB "Reject"，背景数据块 Reject_DB',
+      CALL('Reject', 'Reject_DB', {'Run': '"RUN"', 'Detect': '"VC1_DETECT"', 'Ok': '"VC1_OK"', 'AtPusher': '"S_NG"', 'Front': '"P_NG_FRONT"'},
+           {'Push': '"P_NG_EXTEND"'})),
+    R('装箱：调用 FB "Pack"，背景数据块 Pack_DB，每箱 6 瓶',
+      CALL('Pack', 'Pack_DB', {'Run': '"RUN"', 'Arrived': '"S_PK"', 'Ready': '"PK1_READY"', 'Done': '"PK1_DONE"', 'McAlarm': '"PK1_ALARM"',
+                               'Ack': '"RESET"', 'PerCase': '6'}, {'Hold': '"ST3_RAISE"', 'Pack': '"PK1_PACK"'})),
+    R('复位按钮同时复位装箱机报警', NO('"RESET"'), COIL('"PK1_RESET"')),
+    R('报警灯：任何一个工位报警，或者标签将尽、储液罐空', PAR(NO('"Fill_DB".Fault'), NO('"Cap_DB".Fault'), NO('"Label_DB".Fault'),
+                                                         NO('"Pack_DB".Fault'), NO('"LB1_LOW"'), NC('"F1_TANK_OK"')), COIL('"LAMP_ALM"'))]
+
+
+def _fp_ld_vars(vs):
+    out = []
+    for v in vs:
+        if v['name'] in FP_EDGE_MEM:
+            n, c = FP_EDGE_MEM[v['name']]
+            out.append(_pv(n, 'Bool', 'VAR', c))
+        else:
+            out.append(copy.deepcopy(v))
+    return out
+
+
+def fp_project(start=False, lad=False):
+    fbs = copy.deepcopy(FP_FBS)
+    if start:
+        for b in fbs:
+            if b['name'] in FP_TODO:
+                b['source'] = FP_TODO[b['name']]
+    if lad:
+        for b in fbs:
+            b.update(lang='LAD', vars=_fp_ld_vars(b['vars']), source={'rungs': copy.deepcopy(FP_FBS_LD[b['name']])})
+    ob1 = {'rungs': copy.deepcopy(FP_OB1_LD)} if lad else FP_START_OB1 if start else FP_OB1
+    return {'format': 'vf-plc-project', 'version': 1, 'dialect': 'siemens', 'device': None, 'tags': copy.deepcopy(FP_TAGS), 'udts': [],
+            'blocks': [{'name': 'Main', 'kind': 'OB', 'number': 1, 'lang': 'LAD' if lad else 'SCL', 'vars': [], 'source': ob1}] + fbs,
+            'dbs': copy.deepcopy(FP_DBS), 'watch': [], 'force': []}
+
+
+scene(id='s20_food_pack', level=20, name='饮料包装线（多个 FB + 装箱机）',
+      desc='饮料灌装包装线的线尾加了装箱机；程序按工位拆成 5 个功能块（FB），Main 只管启停和接线：学会用 FB 搭一条线的程序。',
+      cell={'size': [11, 4], 'components': [
+          C('E1', 'emitter', (-4.6, 0, EMIT), interval='uniform(7.5,8.5)', label='理瓶机出瓶', parts=[BOTTLE]),
+          belt('C1', -0.3, 0, 9.0, speed=0.3, W=0.3, label='主输送线'),
+          C('ST1', 'stopper', (-2.6, 0, 0), label='灌装挡瓶', width=0.3),
+          C('S_FILL', 'diffuse_sensor', (-2.658, 0.2, BEAM), label='灌装位光电', range=0.4),
+          C('F1', 'filler', (-2.658, 0, 0.5), label='灌装阀'),
+          C('ST2', 'stopper', (-1.2, 0, 0), label='旋盖挡瓶', width=0.3),
+          C('S_CAP', 'diffuse_sensor', (-1.258, 0.2, BEAM), label='旋盖位光电', range=0.4),
+          C('CP1', 'capper', (-1.258, 0, 0.55), label='旋盖机'),
+          C('S_LB', 'diffuse_sensor', (0.14, 0.2, BEAM), label='贴标物料电眼', range=0.4),
+          C('LB1', 'labeler', (0.4, 0.16, BEAM), label='贴标机'),
+          C('VC1', 'check_sensor', (1.6, 0, 0.6), label='视觉检测', check='all'),
+          C('S_NG', 'diffuse_sensor', (2.2, 0.2, BEAM), label='剔除位光电', range=0.4),
+          C('P_NG', 'pusher', (2.2, 0.22, BEAM), label='剔除气缸', stroke=0.45, speed=1.0, head=0.3),
+          C('R_NG', 'remover', (2.2, -0.45, 0), size=(0.5, 0.5), label='剔除筐'),
+          C('ST3', 'stopper', (3.3, 0, 0), label='装箱挡瓶', width=0.3),
+          C('S_PK', 'diffuse_sensor', (3.97, 0.2, BEAM), label='进箱光电', range=0.4),
+          C('PK1', 'case_packer', (4.6, 0, BELT), size=(1.2, 0.8), label='装箱机', accept={'fill': 'ok', 'cap': 'ok', 'label': 'ok'}),
+          *panel(x0=-4.6, y=1.6, extra=[C('LAMP_ALM', 'lamp', (0, 0, 0), label='报警', color='red'),
+                                         C('RESET', 'button', (0, 0, 0), label='复位', color='blue')])]},
+      task="""## 任务：饮料包装线（多个 FB + 装箱机）
+
+「饮料灌装包装线」的线尾加了一台 **装箱机** `PK1`，每 6 瓶装一箱。这一次程序要按工位拆成 **功能块（FB）**：
+每个工位一个 FB、一个背景数据块，FB 里只用自己的引脚（输入、输出参数），**不直接读写 I/O**；Main（OB1）只管启停，并把 I/O 接到各个 FB 的引脚上。
+
+项目里已经建好 5 个 FB 和它们的背景数据块，引脚也定义好了：
+
+| FB | 背景数据块 | 工位 |
+|---|---|---|
+| `Fill` | `Fill_DB` | 灌装（**已经写好，做示范**；Main 里也已经调用了） |
+| `Cap` | `Cap_DB` | 旋盖 |
+| `Label` | `Label_DB` | 贴标 |
+| `Reject` | `Reject_DB` | 视觉检测剔除 |
+| `Pack` | `Pack_DB` | 装箱 |
+
+1. 启停、急停同前；运行时 C1 一直转；任何一个工位报警、标签将尽（`LB1_LOW`）或储液罐空（`F1_TANK_OK` = 0）时报警灯 `LAMP_ALM` 亮，按 **复位** 清除报警；
+2. 灌装、旋盖、贴标、检测剔除的要求和「饮料灌装包装线」一样：不空灌、不掉标、不碰撞、不追尾，旋盖机报警时按复位用 `CP1_RESET` 复位；
+3. **装箱**：进箱光电 `S_PK` 的下降沿表示一个瓶子已经整个进了装箱机、上了分组台，PLC 要数着；6 瓶都上了分组台、装箱机就绪（`PK1_READY`）时，
+   `PK1_PACK` 置 1 并保持，等 `PK1_DONE` = 1 后断开；装箱机没就绪（装箱中、换箱、报警）或者已经进够 6 瓶时，挡瓶器 `ST3` 升起挡住后面的瓶子，
+   装箱机换好空纸箱、重新就绪后再落下放行；
+4. 装箱机没就绪时进到进口的瓶子会被**挡倒**，分组台上已经有 6 瓶时再进来的瓶子也会被挡倒；分组台上**不够一箱**就给 `PK1_PACK`，装箱机报警；
+5. 装箱机报警（`PK1_ALARM`）或 15 s 还没装完时报警灯亮；按复位时 `PK1_RESET` 复位装箱机报警；
+6. 正常生产时**不合格品不能装箱**，4 分 20 秒内**至少装 4 箱**（每箱 6 瓶）。
+""",
+      hints=['先看 Fill 怎么写：引脚是 Run、Present、Level、Ack 和 Valve、Hold、Fault，FB 里的变量都带 #；'
+             'Main 里这样调用："Fill_DB"(Run := "RUN", Present := "S_FILL", Level := "F1_LEVEL", Ack := "RESET", Valve => "F1_VALVE", Hold => "ST1_RAISE");',
+             'Cap、Label、Reject 可以照「饮料灌装包装线」的参考程序改：全局变量换成引脚（#Present、#Ready …），定时器、边沿放在 FB 的静态变量里。',
+             'Pack 里数 S_PK 的下降沿（F_TRIG），数到 6 就让挡瓶器升起、启动装箱；装完一箱计数减 6。',
+             '看到 S_PK 的上升沿就启动装箱太早了：那时第 6 个瓶子还在进口，分组台上只有 5 瓶，装箱机会报"不够一箱"。',
+             'FB 里直接写 "S_PK" 这种全局 I/O 也能运行，但程序检查会提示"FB 里直接用全局 I/O"：这个 FB 就不能拿到别的线上重用了。'],
+      ref_project=fp_project(), ref_ld_project=fp_project(lad=True), start_project=fp_project(start=True),
+      ref_st='', ref_vars=[],
+      test={'duration': 272, 'steps': start_steps('C1_FWD') + [{'t': 260.0, 'snapshot': True}]
+            + estop_steps(261.0, ['C1_FWD', 'F1_VALVE', 'LB1_FEED'], 'C1_FWD')},
+      rules=[{'key': 'packers.PK1.cases_ok', 'label': '装好的合格箱数', 'op': '>=', 'value': 4, 'weight': 30, 'mention': ['至少装 4 箱']},
+             {'key': 'packers.PK1.cases_bad', 'label': '装进了不合格品的箱数', 'op': '==', 'value': 0, 'weight': 10, 'mention': ['不合格品不能装箱']},
+             {'key': 'packers.PK1.tipped', 'label': '在装箱机进口被挡倒的瓶数', 'op': '==', 'value': 0, 'weight': 10, 'mention': ['挡倒']},
+             {'key': 'packers.PK1.short', 'label': '不够一箱就启动装箱的次数', 'op': '==', 'value': 0, 'weight': 5, 'mention': ['不够一箱']},
+             {'key': 'spilled', 'label': '空灌 / 洒料量', 'op': '==', 'value': 0, 'weight': 5, 'mention': ['空灌']},
+             {'key': 'labels_wasted', 'label': '掉标张数', 'op': '==', 'value': 0, 'weight': 5, 'mention': ['掉标']},
+             {'key': 'collisions', 'label': '碰撞次数', 'op': '==', 'value': 0, 'weight': 5},
+             {'key': 'part_contacts', 'label': '追尾次数', 'op': '==', 'value': 0, 'weight': 5}] + [dict(r) for r in STD_RULES],
+      faults=[F('PK1', 'actuator_jam', '装箱机卡住：一直在装箱中，15 s 后报警，瓶子停在挡瓶器 ST3 前'),
+              F('PK1', 'consumable_out', '空纸箱用完：装箱机报警、不就绪，瓶子停在挡瓶器 ST3 前'),
+              F('S_PK', 'sensor_stuck_off', '进箱光电坏：瓶子上了分组台也不计数，装箱机一直不启动，后面的瓶子停在 ST3 前'),
+              F('S_PK', 'sensor_flicker', '进箱光电抖动：一个瓶子数成两个，分组台上不够 6 瓶就启动装箱，装箱机报警'),
+              F('ST3', 'actuator_jam', '装箱挡瓶器卡住升不起来：装箱时后面的瓶子冲进装箱机进口被挡倒'),
+              F('CP1', 'torque_low', '旋盖机扭矩不足报警，盖子是松的，这个瓶子在剔除位被推出'),
+              F('LB1_GAP', 'sensor_stuck_off', '贴标机出标不停，地上很多标签，报警'),
+              F('VC1', 'sensor_stuck_on', '视觉检测失效：不合格品被装进纸箱')])
 
 # 只改给学生看的文字（任务书、提示、检查项说明、评分项的"怎么试"），测试序列的动作和判断不变（评分结果不变）。
 FIX_TASK = {
@@ -1321,7 +2443,28 @@ HOW = {
                       'sorted_wrong': '不合格品必须在剔除位推出，不能流到装箱位（这里显示混进去的件数）',
                       'spilled': '阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）',
                       'labels_wasted': '每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）'},
+    's17_water_supply': {'start_ok': '按一下启动，水泵变频器开始运行（评分看 VF1_DI1）'},
 }
+HOW['s18_robot_handshake'] = {
+    'robots.RB1.placed': '按启动连续运行，这里显示机器人已经码到托盘上的箱子数',
+    'robots.RB1.pallets': '托盘满（托盘满灯亮）后按"托盘已换"，这里显示换过几次托盘',
+    'robots.RB1.bad_start': '只在 RB1_READY = 1 时置 RB1_START（这里显示没就绪时给启动的次数）',
+    'clear_ok': '机器人手臂在取件位附近（RB1_CLEAR = 0）时，放行挡块 ST2 不能落下'}
+HOW['s19_servo_axis'] = {
+    'axes.AX1.marks_ok': '按启动自动运行，这里显示打在目标位置上的点数',
+    'axes.AX1.marks_bad': '只在定位完成、滑台停稳后打标（这里显示打偏或运动中打标的次数）',
+    'axes.AX1.unhomed': '没回原点时先回原点再定位（这里显示没回原点就启动定位的次数）',
+    'axes.AX1.limit_hits': '滑台不能撞到两端的硬限位（这里显示撞限位的次数）',
+    'jog_ok': '旋钮打到手动，按住"点动 +"，滑台往右走',
+    'start_ok': '按一下启动，伺服使能（评分看 AX1_ON）',
+    'restart_ok': '急停复位后按启动，AX1_ON 重新为 1'}
+HOW['s20_food_pack'] = {
+    'packers.PK1.cases_ok': '按启动连续运行，这里显示装好的合格箱数（每箱 6 瓶）',
+    'packers.PK1.cases_bad': '不合格品要在剔除位推出，不能装进纸箱（这里显示装进了不合格品的箱数）',
+    'packers.PK1.tipped': '装箱机没就绪、或者已经进够 6 瓶时，挡瓶器 ST3 要挡住后面的瓶子（这里显示在进口被挡倒的瓶数）',
+    'packers.PK1.short': '6 瓶都上了分组台（S_PK 下降沿）再给 PK1_PACK（这里显示不够一箱就启动的次数）',
+    'spilled': '阀开着时喷嘴下面必须有停稳的瓶子，液位到了就关阀（这里显示洒出的量）',
+    'labels_wasted': '每个瓶子只出一张标，瓶子不在板尖时不能出标（这里显示掉了几张）'}
 STD_HOW = {'start_ok': '按一下启动，主输送带（评分看 {main}）开始运行',
            'estop_ok': '运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动',
            'restart_ok': '急停复位后按启动，{main} 重新运行'}
@@ -1450,10 +2593,16 @@ def build(s):
         assert c['type'] in COMP_TYPES, c['type']
     cell['io'] = auto_io(cell, keep=[])
     io = cell['io']
+    for e in io:                                   # 固定地址（模拟量模块的通道，比如 %IW96）
+        a = (s.get('io_pins') or {}).get((e['comp'], e['signal']))
+        if a:
+            e['addr'] = a
     names = {e['name'] for e in io}
-    ref = {'st': prog('参考答案', s['ref_st'], s.get('ref_vars'))}
+    ref = {'st': copy.deepcopy(s['ref_project'])} if s.get('ref_project') else {'st': prog('参考答案', s['ref_st'], s.get('ref_vars'))}
     if s.get('ref_ld'):
         ref['ld'] = ld('参考答案', s['ref_ld'], s.get('ld_vars') or [])
+    if s.get('ref_ld_project'):                    # 多块项目的梯形图答案：同样的块结构，块都用梯形图
+        ref['ld'] = copy.deepcopy(s['ref_ld_project'])
     md = (s['task'].rstrip() + '\n\n' + contact_note(io) + '\n\n### I/O 分配表\n\n' + io_table_md(io) + '\n\n### 评分标准（满分 '
           + f"{sum(r['weight'] for r in s['rules']):g}" + ' 分）\n\n' + rules_md(s['rules']) + '\n')
     checks = {st['key'] for st in s['test']['steps'] if st.get('key')}
@@ -1465,9 +2614,18 @@ def build(s):
            'cell': cell, 'plc': {'mode': 'internal', 'scan_ms': 20}, 'io': io, 'task_md': md, 'hints': s.get('hints', []),
            'scoring': {'rules': s['rules']}, 'test': s['test'], 'reference': ref, 'faults': s.get('faults', []),
            'version': 1}
+    if s.get('start_project'):                     # 多块项目的课：学生从带硬件组态、变量表和空块的项目开始
+        out['plc']['program'] = copy.deepcopy(s['start_project'])
     for f in out['faults']:
         assert f['comp'] in {c['id'] for c in cell['components']} | names, (s['id'], f)
+    if s.get('circuit_layer'):           # 7.0 E2：打开电路层（单元里加一张按 I/O 表生成的 PLC 接线图，见 circuit/iodiagram.py）
+        out['circuit_layer'] = s['circuit_layer']
     return out
+
+
+# 7.0 S9 传感器台：选型、接线、调距离、调试排故（s21–s24，定义在 build_sensors.py；它给 build() 包一层，装上学生的起始状态）
+from . import build_sensors as _sensors  # noqa: E402
+_sensors.define(globals())
 
 
 def main():

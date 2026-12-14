@@ -11,6 +11,11 @@
         --starts 2026-09-01 --expires 2027-08-31 --features plc,ai,client --courses all --ai-quota 2000000 ^
         --out zzvtc-2026.vflic
 
+  扩展包的授权（例如实训版）也用这个格式：--machine 绑定一台机器（机器码由扩展包给出），--concurrent 同时在线的学员数，
+  --addon 名称=功能,功能（写进 features，核心不看，扩展包自己验）：
+    python tools/license_sign.py sign --key … --org-name … --teachers 10 --students 200 --expires 2027-08-31 ^
+        --machine <机器码> --concurrent 40 --addon pro=bench,classroom,exam,manage --out xx.vflic
+
   检查一个授权文件（用仓库里的公钥，或 --pub 指定）：
     python tools/license_sign.py verify zzvtc-2026.vflic
 """
@@ -76,7 +81,12 @@ def _load_key(path):
     if not path:
         sys.exit('请用 --key 或环境变量 VF_LICENSE_KEY 指定私钥文件')
     with open(path, encoding='ascii') as f:
-        return Ed25519PrivateKey.from_private_bytes(bytes.fromhex(f.read().strip()))
+        raw = f.read().strip()
+    try:
+        b = bytes.fromhex(raw)
+    except ValueError:
+        b = base64.b64decode(raw)                             # base64 的原始私钥也认
+    return Ed25519PrivateKey.from_private_bytes(b)
 
 
 def _date(v, name):
@@ -95,10 +105,20 @@ def build(key, a):
                 sys.exit(f'不认识的功能包：{x}（可选 plc, ai, client）')
             feats[x.strip()] = True
     feats['courses'] = 'all' if a.courses in (None, '', 'all') else [c.strip() for c in a.courses.split(',') if c.strip()]
+    for x in a.addon or []:
+        name, _, items = x.partition('=')
+        if not name.strip() or name.strip() in feats:
+            sys.exit(f'--addon 的格式是 名称=功能,功能（名称不能是 {", ".join(feats)}）：{x}')
+        feats[name.strip()] = [i.strip() for i in items.replace('，', ',').split(',') if i.strip()]
+    seats = {'teachers': a.teachers, 'students': a.students}
+    if a.concurrent:
+        seats['concurrent'] = a.concurrent
     payload = {'license_id': a.license_id or f"VF-{datetime.now():%Y%m%d}-{secrets.token_hex(3).upper()}", 'org_name': a.org_name,
-               'org_code': a.org_code, 'seats': {'teachers': a.teachers, 'students': a.students},
+               'org_code': a.org_code, 'seats': seats,
                'starts': _date(a.starts, '--starts') if a.starts else datetime.now().strftime('%Y-%m-%d'), 'expires': _date(a.expires, '--expires'),
                'features': feats, 'ai_quota': a.ai_quota, 'issued': datetime.now().strftime('%Y-%m-%d'), 'note': a.note or ''}
+    if a.machine:
+        payload['machine'] = a.machine.strip().lower()
     pub = key.public_key().public_bytes(S.Encoding.Raw, S.PublicFormat.Raw)
     return {'format': lic.FORMAT, 'version': 1, 'alg': 'ed25519', 'key_id': lic.key_id(pub), 'payload': payload,
             'sig': base64.b64encode(key.sign(lic.canonical(payload))).decode()}
@@ -149,6 +169,9 @@ def main(argv=None):
     s.add_argument('--courses', default='all', help='all 或课程编号（逗号分隔）')
     s.add_argument('--ai-quota', type=int, default=None, help='每月 AI tokens；不填 = 不限')
     s.add_argument('--license-id', default='')
+    s.add_argument('--machine', default='', help='只在这台机器上有效（扩展包给出的机器码）')
+    s.add_argument('--concurrent', type=int, default=0, help='同时在线的学员数（扩展包检查；0 = 不限）')
+    s.add_argument('--addon', action='append', help='扩展包的功能：名称=功能,功能（可重复）')
     s.add_argument('--note', default='')
     s.add_argument('--out', default='')
     v = sub.add_parser('verify')

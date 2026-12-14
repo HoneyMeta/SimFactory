@@ -96,7 +96,7 @@ ok('student: fault routes refused', code('GET', C + '/faults', tok=S1) == 403 an
    and code('DELETE', C + '/faults', tok=S1) == 403 and code('POST', C + '/flags', {'energised': False}, tok=S1) == 403)
 ok('teacher without takeover cannot write in the student sandbox', code('POST', C + '/faults', {'point': 3}, tok=T) == 403)
 f = call('GET', C + '/faults', tok=A)
-ok('staff: fault kinds and fault points', len(f['kinds']) == 14 and len(f['points']) == 6 and f['active'] == [], len(f['kinds']))
+ok('staff: fault kinds and fault points', len(f['kinds']) == 17 and len(f['points']) == 6 and f['active'] == [], len(f['kinds']))
 call('POST', C + '/operate', {'dev': 'SB1', 'action': 'press', 'hold': 0.3}, tok=S1)
 r = call('POST', C + '/faults', {'point': 3}, tok=A)
 ok('admin injects fault point 3 (KM1 coil open)', r['ok'] and r['active'][0]['kind'] == 'coil_open', r['active'])
@@ -166,6 +166,53 @@ st = call('GET', C + '/state', tok=S1)
 ok('energised highlight off for exams: no node voltages', st['energised'] is False and 'nodes' not in st)
 call('POST', C + '/flags', {'energised': True}, tok=A)
 ok('unknown cell or part: 404', code('GET', f'/api/p/{pid}/cells/NOPE/circuit', tok=A) == 404 and code('GET', C + '?comp=EC9', tok=A) == 404)
+
+# ---------------- PLC I/O wiring diagram (scene flag circuit_layer, io_layer switch) ----------------
+ok('a cell without addressed BOOL I/O has no I/O diagram (400)', code('POST', C + '/io_layer', {'on': True}, tok=A) == 400)
+aid2 = call('POST', '/api/teach/assignments', {'class_id': cid, 'scene': 's01_motor_latch', 'title': f'latch io {STAMP}', 'due': '2030-01-01 18:00'}, tok=T)['id']
+sb2 = call('POST', f'/api/teach/assignments/{aid2}/sandbox', tok=S1)
+P2 = f"/api/p/{sb2['pid']}/cells/{sb2['bid']}"
+C2 = P2 + '/circuit'
+call('POST', f"/api/p/{sb2['pid']}/sim", {'paused': False}, tok=S1)
+g = call('GET', C2, tok=S1)
+nl = g['netlist']
+ok('s01 sandbox: the PLC I/O diagram is on (part EIO, linked, generated netlist plc_io)',
+   g['comp'] == 'EIO' and g['io_link'] is True and nl['id'] == 'plc_io' and [s['id'] for s in nl['sheets']] == ['pwr', 'di0', 'dq0']
+   and [c['netlist'] for c in g['comps']] == ['(io)'], (g['comp'], nl['id'], [s['id'] for s in nl.get('sheets') or []], g['comps']))
+ok('PNP style, PLC and field devices drawn', nl['style'] == 'pnp' and {'PLC', 'SB1', 'SB2', 'FR1', 'KM1'} <= {c['id'] for c in nl['components']})
+
+
+def io_row(name):
+    return next(e for e in call('GET', P2 + '/io', tok=A)['io'] if e['name'] == name)
+
+
+r = call('POST', C2 + '/operate', {'dev': 'SB1', 'action': 'press'}, tok=S1)
+time.sleep(0.5)
+ok('student presses SB1 in the diagram: the cell button START is pressed, the PLC input is on',
+   r['ok'] and r['state']['devs']['SB1']['pressed'] and io_row('START')['value'] is True, io_row('START'))
+call('POST', C2 + '/operate', {'dev': 'SB1', 'action': 'release'}, tok=S1)
+time.sleep(0.5)
+ok('released: input off again', io_row('START')['value'] is False)
+ok('FR1 follows the motor: operating it is refused (400)', code('POST', C2 + '/operate', {'dev': 'FR1', 'action': 'actuate'}, tok=S1) == 400)
+ok('students cannot switch the diagram (403)', code('POST', C2 + '/io_layer', {'on': False}, tok=S1) == 403)
+r = call('POST', P2 + '/faults', {'comp': 'START', 'kind': 'wire_break'}, tok=A)
+cf = r['active']
+ck = call('GET', C2 + '/faults', tok=A)['active']
+ok('wire_break on START: one cell fault row via EIO, one open wire I0.2 in the diagram, the I/O row shows it',
+   [(x['comp'], x['kind'], x.get('via')) for x in cf] == [('START', 'wire_break', 'EIO')] and [(x['kind'], x['target']) for x in ck] == [('open_wire', 'I0.2')]
+   and io_row('START')['fault'] == ['wire_break'], (cf, ck, io_row('START')['fault']))
+call('POST', C2 + '/operate', {'dev': 'SB1', 'action': 'press'}, tok=S1)
+time.sleep(0.5)
+ok('with the wire open, pressing SB1 does not reach the PLC', io_row('START')['value'] is False)
+call('POST', C2 + '/operate', {'dev': 'SB1', 'action': 'release'}, tok=S1)
+r = call('DELETE', P2 + '/faults', tok=A)
+ok('clearing the cell faults closes the wire', r['active'] == [] and call('GET', C2 + '/faults', tok=A)['active'] == [] and io_row('START')['fault'] == [])
+r = call('POST', C2 + '/io_layer', {'on': False}, tok=A)
+ok('admin switches the diagram off: no circuit part left (404)', r['ok'] and r['on'] is False and r['comps'] == [] and code('GET', C2, tok=A) == 404
+   and not any(c.get('type') == 'circuit' for c in call('GET', P2, tok=A)['cell']['components']))
+r = call('POST', C2 + '/io_layer', {'on': True, 'style': 'npn'}, tok=A)
+g = call('GET', C2, tok=A)
+ok('and on again, NPN', r['ok'] and r['on'] and g['comp'] == 'EIO' and g['netlist']['style'] == 'npn', g['netlist'].get('style'))
 
 bad = [n for n, g in res if not g]
 print(f'\n{len(res) - len(bad)}/{len(res)} passed', ('; failed: ' + ', '.join(bad)) if bad else '')

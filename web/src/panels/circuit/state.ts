@@ -9,6 +9,7 @@ import { cellBlocks, cs } from '../cell/state';
 export const ck = reactive<any>({
   bid: '', comp: '', data: null as any, st: null as any, err: '', loading: false,
   events: [] as any[], eseq: 0, faults: null as any, check: null as any,
+  picked: '',      // the last device / wire / terminal clicked on the drawing (a circuit work order offers it as the fault point)
 });
 
 /** Multimeter: knob position, probes (a red, b black), which probe the next terminal click places, last reading, device held while measuring. */
@@ -21,6 +22,8 @@ const compsOf = (b: any) => (b?.params?.cell?.components || []).filter((c: any) 
 /** Control cells of the factory that hold at least one circuit part. */
 export const circuitCells = computed(() => cellBlocks.value.filter((b: any) => compsOf(b).length));
 export const circuitComps = computed(() => compsOf(blocksById.value[ck.bid]));
+/** Cells with a relay circuit of their own (not only the PLC I/O wiring diagram, params.io_link): students get the circuit window opened. */
+const ownCircuitCells = computed(() => circuitCells.value.filter((b: any) => compsOf(b).some((c: any) => !c.params?.io_link)));
 
 /** Follow the cell selected in the Workbench / cell editor; else the first cell with a circuit. */
 export function follow() {
@@ -34,7 +37,7 @@ export function follow() {
 
 export function pick(bid: string, comp: string) {
   if (bid === ck.bid && comp === ck.comp) return;
-  ck.bid = bid; ck.comp = comp; ck.data = null; ck.st = null; ck.err = ''; ck.events = []; ck.eseq = 0; ck.faults = null; ck.check = null;
+  ck.bid = bid; ck.comp = comp; ck.data = null; ck.st = null; ck.err = ''; ck.events = []; ck.eseq = 0; ck.faults = null; ck.check = null; ck.picked = '';
   meter.a = ''; meter.b = ''; meter.res = null; meter.err = ''; meter.armed = 'a'; meter.hold = '';
 }
 
@@ -83,10 +86,14 @@ export const addWire = (pid: string, a: string, b: string, no?: string) => post(
 export const delWire = (pid: string, wid: string) => del(base(pid) + `/wires/${encodeURIComponent(wid)}` + q());
 export const checkWiring = (pid: string) => post(base(pid) + '/check', body({ tests: true }));
 export const resetCircuit = (pid: string, wiring = false) => post(base(pid) + '/reset', body({ wiring })).then(setSt);
+/** 7.0 S11: fetch a working multimeter from the tool store (the one in hand failed its check on the test socket). */
+export const swapMeter = (pid: string) => post(base(pid) + '/meter', body({ swap: true })).then(setSt);
 export async function loadFaults(pid: string) { ck.faults = await get(base(pid) + '/faults' + q(), true).catch(() => null); return ck.faults; }
 export const addFault = (pid: string, f: any) => post(base(pid) + '/faults', body(f));
 export const clearFault = (pid: string, id = '') => del(base(pid) + '/faults' + (id ? `?id=${encodeURIComponent(id)}` : '?') + (ck.comp ? `${id ? '&' : ''}comp=${encodeURIComponent(ck.comp)}` : ''));
 export const setFlags = (pid: string, f: any) => post(base(pid) + '/flags', body(f));
+/** PLC I/O wiring diagram of a control cell on / off (staff): the server rebuilds the cell; the cell definition comes back. */
+export const ioLayer = (pid: string, bid: string, on: boolean, style: string) => post(P(pid) + `/cells/${encodeURIComponent(bid)}/circuit/io_layer`, { on, style });
 
 // ---------------- multimeter ----------------
 /** A terminal clicked with the meter: first the red probe, then the black one (which measures). */
@@ -128,14 +135,24 @@ export const modeLabel = (m: string) => ({ acv: $t('circuit.modeAcv'), dcv: $t('
 export const repairLabel = (a: string) => ck.data?.labels?.repairs?.[a] || a;
 export const faultLabel = (k: string) => ck.data?.labels?.faults?.[k] || k;
 
+/** A power source's name (7.0 S11: a circuit fed from several sources, e.g. a control circuit on a UPS), from the translated netlist. */
+export function srcName(id: string): string {
+  const c = (ck.data?.netlist?.components || []).find((x: any) => (x.params?.source || 'main') === id && x.params?.source_label);
+  return c?.params?.source_label || id;
+}
+const srcOf = (e: any) => (e.source ? $t('circuit.srcSuffix', [srcName(e.source)]) : '');
+
 /** One line of the event log. */
 export function evText(e: any): string {
   switch (e.kind) {
     case 'operate': return $t('circuit.evOperate', [e.dev, opLabel(e.action) + (e.value !== undefined && e.value !== null ? ' ' + e.value : '')]);
     case 'measure': return $t('circuit.evMeasure', [modeLabel(e.mode), e.a, e.b, e.display ?? '']) + (e.beep ? ' ' + $t('circuit.beep') : '');
-    case 'power': return e.on ? $t('circuit.evPowerOn') : $t('circuit.evPowerOff');
-    case 'lockout': return $t('circuit.evLockout', [e.tag || '']);
-    case 'unlock': return $t('circuit.evUnlock');
+    case 'power': return (e.on ? $t('circuit.evPowerOn') : $t('circuit.evPowerOff')) + srcOf(e);
+    case 'lockout': return $t('circuit.evLockout', [e.tag || '']) + srcOf(e);
+    case 'unlock': return (e.by_owner ? $t('circuit.evUnlockBy', [e.tag || '']) : $t('circuit.evUnlock')) + srcOf(e);
+    case 'contact': return $t('circuit.evContact', [e.owner || '']) + srcOf(e);
+    case 'meter_swap': return $t('circuit.evMeterSwap');
+    case 'hand_turn': return $t('circuit.evHandTurn', [e.dev, e.result === 'stiff' ? $t('circuit.shaftStiff') : $t('circuit.shaftFree')]);
     case 'cabinet': return e.open ? $t('circuit.evCabinetOpen') : $t('circuit.evCabinetClose');
     case 'repair': return $t('circuit.evRepair', [e.target, repairLabel(e.action)]) + ' \u2014 ' + (e.fixed?.length ? $t('circuit.evRepairFixed') : $t('circuit.evRepairNothing'));
     case 'wire_add': return $t('circuit.evWireAdd', [e.a, e.b]) + (e.no ? ` (${e.no})` : '');
@@ -161,6 +178,7 @@ export function safetyText(e: any): string {
     case 'plc_input_ac': return $t('circuit.sfPlcInputAc', [e.dev, e.t]);
     case 'short_circuit': return $t('circuit.sfShort', [e.dev, e.i ?? '']);
     case 'axis_end': return $t('circuit.sfAxisEnd', [e.mech, e.end]);
+    case 'other_tag': return $t('circuit.sfOtherTag', [e.owner || '']);
     default: return e.code;
   }
 }
@@ -172,12 +190,15 @@ export function openCircuit(force = false) {
   if (!force && shown.has(ed.pid)) return;
   shown.add(ed.pid);
   import('./CircuitPanel.vue').then((m) => {
-    const size = [Math.min(1240, innerWidth - 80), Math.min(780, innerHeight - 120)];
+    // beside the left panel, so the task / work-order panel stays usable while measuring on the drawing
+    const left = document.querySelector('.ed-left')?.getBoundingClientRect().right || 0;
+    const x = Math.max(40, Math.min(Math.round(left) + 8, innerWidth - 700));
+    const size = [Math.max(640, Math.min(1240, innerWidth - x - 20)), Math.min(780, innerHeight - 120)];
     openFloat({ id: 'circuit-float', title: $t('circuit.title'), icon: 'Lightning', component: markRaw(m.default), size }, { wide: true });
     const w = (ed.floats || []).find((x: any) => x.id === 'circuit-float');
-    if (w) { w.x = 40; w.y = 80; }
+    if (w) { w.x = x; w.y = 80; }
   });
 }
-watch(() => [ed.pid, circuitCells.value.length, session.user?.role], () => {
-  if (session.user?.role === 'student' && String(ed.pid || '').startsWith('sb-') && circuitCells.value.length) openCircuit();
+watch(() => [ed.pid, ownCircuitCells.value.length, session.user?.role], () => {
+  if (session.user?.role === 'student' && String(ed.pid || '').startsWith('sb-') && ownCircuitCells.value.length) openCircuit();
 });

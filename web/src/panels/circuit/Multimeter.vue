@@ -32,6 +32,7 @@
       <el-button size="small" type="primary" :disabled="!meter.a || !meter.b" :loading="meter.busy" data-k="meter-measure" @click="meterRead(pid)">{{ $t('circuit.measureAgain') }}</el-button>
       <el-button size="small" :disabled="!meter.a" @click="swap">{{ $t('circuit.swapProbes') }}</el-button>
       <el-button size="small" :disabled="!meter.a" @click="clear">{{ $t('circuit.clearProbes') }}</el-button>
+      <el-button v-if="hasProver" size="small" :loading="swapping" data-k="meter-swap" :title="$t('circuit.meterSwapHint')" @click="newMeter">{{ $t('circuit.meterSwap') }}</el-button>
     </div>
     <div v-if="res?.violation" class="mm-alert">{{ $t('circuit.meterOhmLive') }}</div>
     <div v-if="meter.err" class="mm-alert">{{ meter.err }}</div>
@@ -42,8 +43,9 @@
 // Virtual multimeter: knob (AC V, DC V, ohms, continuity), red / black probes placed by clicking terminals on the schematic,
 // an optional push button held while measuring (e.g. hold SB2 to check the start branch with the power off).
 import { $t } from '../../i18n';
-import { computed } from 'vue';
-import { ck, holdable, meter, meterRead } from './state';
+import { computed, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { ck, holdable, meter, meterRead, swapMeter } from './state';
 
 const props = defineProps<{ pid: string }>();
 const MODES = ['acv', 'dcv', 'ohm', 'cont'];
@@ -59,10 +61,20 @@ const modeShort = (m: string) => ({ acv: 'V~', dcv: 'V=', ohm: 'Ω', cont: '♪'
 function setMode(m: string) {
   if (meter.mode === m) return;
   meter.mode = m; meter.res = null;
-  if (meter.a && meter.b) meterRead(props.pid);
+  // voltage ranges read at once; resistance / continuity wait for "measure again" (the probes may still sit on live terminals)
+  if (meter.a && meter.b && (m === 'acv' || m === 'dcv')) meterRead(props.pid);
 }
 function swap() { const a = meter.a; meter.a = meter.b || a; meter.b = meter.b ? a : ''; if (meter.a && meter.b) meterRead(props.pid); }
 function clear() { meter.a = ''; meter.b = ''; meter.res = null; meter.err = ''; meter.armed = 'a'; }
+/** A circuit with a test socket (XS, a known live point): the meter in hand may have failed; fetch another one from the tool store. */
+const hasProver = computed(() => (ck.data?.netlist?.components || []).some((c: any) => c.type === 'prover'));
+const swapping = ref(false);
+async function newMeter() {
+  swapping.value = true;
+  try { await swapMeter(props.pid); meter.res = null; meter.err = ''; ElMessage.success($t('circuit.meterSwapped')); }
+  catch (e: any) { ElMessage.warning(e?.message || String(e)); }
+  finally { swapping.value = false; }
+}
 </script>
 
 <style scoped>

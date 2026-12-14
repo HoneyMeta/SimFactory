@@ -22,5 +22,7 @@
  "切换到三角形后 KMΔ 吸合一下就释放，电动机停转。": "At the change-over KMΔ pulls in for a moment and drops out again; the motor stops.",
  "星形起动正常，延时到后 KMY 释放，KMΔ 不吸合，电动机停转。": "Star starting works; when the time is up KMY drops out, KMΔ does not pull in and the motor stops.",
  "按起动按钮 KM 不吸合，但 KT、KMY 吸合。": "KM does not pull in when Start is pressed, but KT and KMY do.",
- "星形起动、延时切换三角形": "Star start, timed change-over to delta"
+ "星形起动、延时切换三角形": "Star start, timed change-over to delta",
+ "星形—三角形降压起动主电路接线": "Wiring the star-delta starter main circuit",
+ "控制电路已经接好，按原理图接主电路：电动机六个出线端分别接到 KM、KMΔ 和 KMY，接错会短路或者转向不对。": "The control circuit is wired. Wire the main circuit from the diagram: the six motor leads go to KM, KMΔ and KMY; a mistake gives a short circuit or the wrong direction."
 }

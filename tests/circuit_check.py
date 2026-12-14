@@ -142,6 +142,27 @@ def nl_mach(transit=0.05):
                   {'from': 'QF:2', 'to': 'SB3:13'}, {'from': 'SB3:14', 'to': 'YB:1'}, {'from': 'YB:2', 'to': 'QF:4'}]}
 
 
+def nl_arm():
+    """7.0 E2 radial-drill arm: reversing motor M1 (SB1 -> KM1 up, SB2 -> KM2 down, no hold) turns a two-way clamp CL and moves the arm A
+    only while CL is released; one position switch SQ1 with a contact per end (11-12 opens at >= 80 mm, 21-22 at <= 20 mm)."""
+    return {'id': 't_arm', 'components': [
+        {'id': 'L', 'type': 'supply3'}, {'id': 'QS', 'type': 'switch', 'params': {'poles': 3, 'on': True}},
+        {'id': 'KM1', 'type': 'contactor', 'params': {'vn': 380}}, {'id': 'KM2', 'type': 'contactor', 'params': {'vn': 380}},
+        {'id': 'M1', 'type': 'motor', 'params': {'conn': 'Y', 'kw': 1.1, 'rpm': 1400, 'tau_coast': 0.2}},
+        {'id': 'SB1', 'type': 'button', 'params': {'kind': 'no'}}, {'id': 'SB2', 'type': 'button', 'params': {'kind': 'no'}},
+        {'id': 'SQ1', 'type': 'limit', 'params': {'contacts': [{'t': '11-12', 'kind': 'NC', 'act': {'axis': 'A', 'ge': 80}},
+                                                              {'t': '21-22', 'kind': 'NC', 'act': {'axis': 'A', 'le': 20}}]}}],
+        'mech': [{'id': 'CL', 'type': 'clamp', 'motor': 'M1', 'two_way': True, 'time': 1.0},
+                 {'id': 'A', 'type': 'axis', 'motor': 'M1', 'speed': 20, 'range': [0, 100], 'pos': 50, 'enable': {'mech': 'CL', 'state': 'released'}}],
+        'wires': [{'from': 'L:L1', 'to': 'QS:1'}, {'from': 'L:L2', 'to': 'QS:3'}, {'from': 'L:L3', 'to': 'QS:5'},
+                  {'from': 'QS:2', 'to': 'KM1:1'}, {'from': 'QS:4', 'to': 'KM1:3'}, {'from': 'QS:6', 'to': 'KM1:5'},
+                  {'from': 'QS:2', 'to': 'KM2:5'}, {'from': 'QS:4', 'to': 'KM2:3'}, {'from': 'QS:6', 'to': 'KM2:1'},
+                  {'from': 'KM1:2', 'to': 'M1:U'}, {'from': 'KM1:4', 'to': 'M1:V'}, {'from': 'KM1:6', 'to': 'M1:W'},
+                  {'from': 'KM2:2', 'to': 'M1:U'}, {'from': 'KM2:4', 'to': 'M1:V'}, {'from': 'KM2:6', 'to': 'M1:W'},
+                  {'from': 'QS:2', 'to': 'SB1:13'}, {'from': 'SB1:14', 'to': 'SQ1:11'}, {'from': 'SQ1:12', 'to': 'KM1:A1'}, {'from': 'KM1:A2', 'to': 'QS:4'},
+                  {'from': 'QS:2', 'to': 'SB2:13'}, {'from': 'SB2:14', 'to': 'SQ1:21'}, {'from': 'SQ1:22', 'to': 'KM2:A1'}, {'from': 'KM2:A2', 'to': 'QS:4'}]}
+
+
 def started(name='start_stop'):
     c = Circuit(name)
     c.operate('QS', 'on')
@@ -459,6 +480,38 @@ if want('faults'):
         c.run(0.1)
         return (not c.get('HL1'), c.devs['HL1'].view())
     fault_case('load_open', 'HL1', load_fx, ('replace',), name=nl_tc())
+
+    # 7.0 S11: a wire landed on the wrong terminal, a replacement sensor of the wrong type, a jammed load
+    def miswire_fx(c):                                   # wire 3 lands on SB2:14 instead of SB2:13: the start button is bridged
+        c.run(0.3)
+        return (c.get('KM1'), c.state()['devs']['KM1'])
+    fault_case('miswire', 'C3', miswire_fx, ('reconnect',), b='SB2:14')
+
+    def nl_sensor():
+        return {'id': 't_sensor', 'components': [
+            {'id': 'G', 'type': 'supply_dc', 'params': {'v': 24}}, {'id': 'B1', 'type': 'sensor', 'params': {'wires': 3, 'out': 'pnp'}},
+            {'id': 'RL', 'type': 'resistor', 'params': {'ohm': 2400}}],
+            'wires': [{'from': 'G:+', 'to': 'B1:BN'}, {'from': 'G:-', 'to': 'B1:BU'}, {'from': 'B1:BK', 'to': 'RL:1'}, {'from': 'RL:2', 'to': 'G:-'}]}
+
+    def sensor_fx(c):                                    # PNP wiring, an NPN sensor fitted: its output never drives the input
+        c.operate('B1', 'actuate')
+        c.run(0.1)
+        v = c.measure('B1:BK', 'G:-', 'dcv')['value']
+        return (v is not None and v < 2, v)
+    sn = Circuit(nl_sensor())
+    sn.operate('B1', 'actuate')
+    sn.run(0.1)
+    ok('sensor (PNP) actuated: about 24 V on its output', near(sn.measure('B1:BK', 'G:-', 'dcv')['value'], 24, 1.5))
+    fault_case('sensor_wrong', 'B1', sensor_fx, ('replace',), name=nl_sensor(), out='npn')
+
+    def jam_fx(c):                                       # the motor draws far more than rated; the thermal relay trips
+        start(c)
+        for _ in range(30):                              # about 1.5 x the setting: the relay trips within a few minutes
+            c.run(10)
+            if c.get('FR1'):
+                break
+        return (c.get('FR1') and not c.get('KM1'), (c.devs['FR1'].view(), c.devs['M1'].view()))
+    fault_case('motor_jam', 'M1', jam_fx, ('mech',))
     ok('every fault kind has a case', seen == set(F.KINDS), set(F.KINDS) - seen)
     # fault points of the examples: each changes the outcome of some functional test, clears with clear()
     for nid in ('start_stop', 'fwd_rev', 'star_delta'):
@@ -557,6 +610,38 @@ if want('mach'):
     ok('the other direction is free', c.get('H') == 'l' and c.get('mech.X.pos') < 40)
     ok('handle has no contacts of its own and is not a fault target', c.devs['H'].parts() == [] and c.inject('contact_no_close', 'H:1-2')[1] != '')
 
+# ---------------------------------------------------------------- 4c (7.0 E2) two-way clamp, axis enable, one switch with a contact per position
+if want('mach'):
+    c = Circuit(nl_arm())
+    c.operate('SB1', 'press', hold=4)
+    c.run(0.6)
+    x1, p1 = c.get('mech.CL.x'), c.get('mech.A.pos')
+    ok('the motor turns the clamp first; the axis waits until it is released', c.get('KM1') and 0.1 < x1 < 0.9 and p1 == 50 and not c.get('mech.CL.released'), (x1, p1))
+    c.run(1.4)
+    ok('clamp released (forward side), then the axis moves', c.get('mech.CL.released') and c.get('mech.CL.open_pos') and c.get('mech.A.v') > 5,
+       (c.get('mech.CL.x'), c.get('mech.A.v')))
+    c.run(2.0)
+    sq = c.state()['devs']['SQ1']
+    ok('contact 11-12 opens at the upper end and stops KM1; 21-22 stays closed', not c.get('KM1') and sq.get('contacts') == {'11-12': True, '21-22': False}
+       and 80 <= c.get('mech.A.pos') <= 90, (sq, c.get('mech.A.pos')))
+    ok('a coasting motor does not move the two-way clamp', c.get('mech.CL.x') == 1.0, c.get('mech.CL.x'))
+    c.operate('SB2', 'press', hold=8)
+    seen = set()
+    for _ in range(12):
+        c.run(0.1)
+        seen.add('clamped' if c.get('mech.CL.clamped') else 'neg' if c.get('mech.CL.open_neg') else 'pos')
+    ok('reversed: the clamp moves back and the axis stops at once', not c.get('mech.CL.released') and c.get('mech.A.v') == 0, (c.get('mech.CL.x'), c.get('mech.A.v')))
+    for _ in range(35):
+        c.run(0.2)
+        seen.add('clamped' if c.get('mech.CL.clamped') else 'neg' if c.get('mech.CL.open_neg') else 'pos')
+    ok('held on, it passes through clamped to released on the other side and the axis runs down to the lower end (21-22 opens)',
+       {'clamped', 'neg'} <= seen and not c.get('KM2') and c.get('mech.CL.x') == -1.0 and c.get('mech.A.pos') <= 20
+       and c.state()['devs']['SQ1'].get('contacts') == {'11-12': False, '21-22': True}, (seen, c.get('mech.CL.x'), c.get('mech.A.pos')))
+    c = Circuit(nl_arm())
+    ok('per-contact switch: sq_misaligned leaves both contacts unoperated', c.inject('sq_misaligned', 'SQ1')[1] == '')
+    c.run(0.1)
+    ok('... (view)', c.state()['devs']['SQ1'].get('contacts') == {'11-12': False, '21-22': False}, c.state()['devs']['SQ1'])
+
 # ---------------------------------------------------------------- 5 determinism, copies
 if want('det'):
     def script(c):
@@ -632,10 +717,40 @@ if want('cell'):
     ok('missing netlist: part reports the error, cell still runs', bad.comps['EC9'].error and bad.comps['EC9'].view().get('err'))
     s = scenes.get_scene('circuit_star_delta')
     ok('circuit lesson scene through control.scenes.get_scene', s and s['cell']['components'][0]['type'] == 'circuit' and s['plc']['mode'] == 'none', s and s['id'])
-    ok('PLC scene list unchanged (16)', len(scenes.scene_ids()) == 16 and scenes.get_scene('circuit_nope') is None)
+    ok('PLC scene list has no circuit tasks', len(scenes.scene_ids()) >= 18 and not any(i.startswith('circuit') for i in scenes.scene_ids())
+       and scenes.get_scene('circuit_nope') is None)
     ok('netlist search path: examples first', N.search_dirs()[0].endswith('examples') and {x['id'] for x in N.library()} >= {'start_stop', 'fwd_rev', 'star_delta'})
     ok('YAML 1.2 booleans: wire number "no" stays a key', all('no' in w for w in N.load('start_stop')['wires']))
     ok('std code mapping', __import__('vfactory.circuit.devices', fromlist=['std_code']).std_code('KM1') == ('QA1', False))
+    # 7.0 E2: a netlist with PLC terminals and a plc_lesson opens as a gradable PLC scene (machine retrofits in the Training Edition)
+    import tempfile
+    import yaml
+    from vfactory.circuit import scenes as CS
+    les = dict(nl_plc(), id='t_lesson', name='PLC lesson', plc_lesson={
+        'reference': {'st': {'lang': 'ST', 'vars': [], 'source': 'KM1 := SB1;'}},
+        'test': {'duration': 3, 'steps': [{'t': 0.5, 'op': ['EC1:SB1', 'press', None, 1.0]}, {'t': 1.0, 'key': 'on', 'check': {'circ': 'KM1', 'eq': True}},
+                                          {'t': 2.5, 'key': 'off', 'check': {'circ': 'KM1', 'eq': False}}]},
+        'scoring': {'rules': [{'key': 'on', 'value': 1, 'weight': 50}, {'key': 'off', 'value': 1, 'weight': 50}]}, 'task_md': 'KM1 follows SB1.'})
+    tmp = tempfile.mkdtemp(prefix='vf_lesson_')
+    with open(os.path.join(tmp, 't_lesson.yaml'), 'w', encoding='utf-8') as f:
+        yaml.safe_dump(les, f, allow_unicode=True)
+    old_path = os.environ.get('VF_CIRCUIT_PATH')
+    os.environ['VF_CIRCUIT_PATH'] = tmp
+    try:
+        s = scenes.get_scene('circuit_t_lesson')
+        ok('plc_lesson: the circuit scene carries the reference, test, scoring and task', s and s.get('plc_lesson') and s['plc']['mode'] == 'internal'
+           and s['reference']['st']['source'] == 'KM1 := SB1;' and len(s['scoring']['rules']) == 2 and s['task_md'], s and sorted(s))
+        x = [e for e in CS.list_scenes() if e['id'] == 'circuit_t_lesson']
+        ok('plc_lesson: listed with its number of scoring rules', x and x[0].get('plc_lesson') == 2, x)
+        r = scoring.score_scene(s)
+        ok('plc_lesson: the reference program scores full marks (test step "op" operates a circuit device)', r['ok'] and r['score'] == r['max'] == 100, r)
+        r = scoring.score_scene(s, {'lang': 'ST', 'vars': [], 'source': 'KM1 := FALSE;'})
+        ok('plc_lesson: a wrong program loses the marks', r['ok'] and r['score'] == 50, r['score'])
+    finally:
+        if old_path is None:
+            os.environ.pop('VF_CIRCUIT_PATH', None)
+        else:
+            os.environ['VF_CIRCUIT_PATH'] = old_path
 
 # ---------------------------------------------------------------- 7 speed
 if want('perf') or not only:

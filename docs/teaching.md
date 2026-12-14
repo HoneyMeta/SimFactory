@@ -37,6 +37,13 @@ Courses live in `vfactory/courses/*.json`, the plants they use in `vfactory/cour
 in `vfactory/control/scenes/*.json`. English texts are kept in `i18n/*.en.json` next to each file
 (see `docs/translating-content.md`). Lessons unlock in order; a teacher can open all of them for a class.
 
+Besides the 24 PLC training scenes (s01 motor latch … s16 food packaging line, s17 constant-pressure water supply with
+a drive, PID_Compact, HMI and alarms, s18 robot handshake, s19 servo axis with an MC_-style FB library, s20 the
+packaging line as five FBs with a case packer, s21–s24 sensor bench), PLC exercises can use generated task scenes: six drive tasks `drive_*` (keypad,
+command source, multi-speed, ramp times, analog reference, fault diagnosis; the student's work is the drive
+parameters, see [drives.md](drives.md)) and four HMI tasks `hmi_*` (screens, alarms, operation, trend; the student's
+work is the HMI document, see [hmi-scada.md](hmi-scada.md#hmi-tasks)).
+
 ## Lesson types
 
 | Type | `kind` | The teacher sets | Grading |
@@ -86,8 +93,10 @@ and scored by a rubric with safety vetoes (★, for example working without swit
 runs in a table and replay any run on a time line next to the standard path.
 
 - Work orders are JSON files. The sample `vfactory/teach/workorders/wo_label_01.json` is a labeler fault on the food
-  packaging line (scene s16) with five variants; work orders written by teachers are kept in `data/teach/workorders`
-  and are visible within the teacher's organisation.
+  packaging line (scene s16) with five variants; `wo_water_01.json` is a pressure problem on the water supply (scene
+  s17) with six variants: two program defects, two transmitter faults and two wrong drive parameters (fault category
+  `vfd`, fixed on the drive keypad; see [drives.md](drives.md#work-order-faults)). Work orders written by teachers are
+  kept in `data/teach/workorders` and are visible within the teacher's organisation.
 - **Work-order editor** (publish wizard → troubleshooting work order → *New work order*, *Edit* or *Copy and edit*): the
   repair request, the test-run acceptance (good-part statistic, minimum count, statistics that must stay 0) and up to
   12 fault variants, each a part or I/O fault picked on the line or a program defect (a changed piece of the reference
@@ -149,5 +158,6 @@ module structure of the teaching MES was designed with reference to the open-sou
 `tests/teach_check.py`, `teach_audit_check.py`, `course_check.py` (`--offline` without a server),
 `courses_check.py`, `package_check.py`, `coach_overlay_check.py`, `tutor_point_check.py`, `mes_edu_check.py`,
 `wo_check.py`, `wo_author_check.py`, `teach_board_check.py`, `teach_ctl_check.py`, `teach_rubric_check.py`,
-`course_pick_check.py`; browser walk-throughs `teach_ui.js`, `courses_ui.js`, `basic_courses_ui.js`, `mes_edu_ui.js`,
+`course_pick_check.py`, `drive_check.py`, `drive_api_check.py`, `hmi_check.py` (`--api` with a server),
+`VF_WO=wo_water_01 wo_check.py`; browser walk-throughs `teach_ui.js`, `courses_ui.js`, `basic_courses_ui.js`, `mes_edu_ui.js`,
 `board_ui.js`, `ctl_ui.js`, `rubric_ui.js`, `course_pick_ui.js`, `wo_editor_ui.js`.

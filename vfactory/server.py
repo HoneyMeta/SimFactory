@@ -998,7 +998,7 @@ def build_app(mgr: Manager) -> FastAPI:
         path = request.url.path
         u = None
         # /api/ops/…：平台运维后台，自己的账号和 Cookie 会话（tenancy/ops.py），不走单位账号的令牌
-        if path.startswith('/api/') and path not in OPEN and path not in _plugins.OPEN and not path.startswith(OPEN_PREFIXES) and not path.startswith('/api/ops/'):
+        if path.startswith('/api/') and path not in OPEN and not _plugins.is_open(path) and not path.startswith(OPEN_PREFIXES) and not path.startswith('/api/ops/'):
             tok = request.headers.get('authorization', '').removeprefix('Bearer ').strip() or request.query_params.get('token', '')
             u, why = store.check_token(tok, request.client.host if request.client else '')
             if not u:
@@ -1016,6 +1016,8 @@ def build_app(mgr: Manager) -> FastAPI:
             if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and u['role'] == 'viewer' and path != '/api/me/password':
                 return JSONResponse({'detail': _tr('只读账号不能修改')}, 403)
             request.state.user = u
+            if _plugins.HOOKS.get('auth.request'):                     # 7.0 实训版：有效学时、并发席位、异地登录
+                _plugins.call('auth.request', u, request.method, path, request.client.host if request.client else '')
             from . import comm as _comm
             _comm.set_viewer(u.get('role'), request.url.hostname)      # 接入地址：非管理员不暴露网卡和主机名
         resp = await call_next(request)
@@ -1087,6 +1089,8 @@ def build_app(mgr: Manager) -> FastAPI:
     from .plc import api as plc_api; plc_api.register(app, mgr)   # PLC：程序、编译下载、在线监视、外接 PLC、HMI
     from .control import api as control_api; control_api.register(app, mgr)   # 控制层：控制单元定义、I/O、强制、面板、故障、统计、场景库
     from .circuit import api as circuit_api; circuit_api.register(app, mgr)   # 7.0 电气控制电路：电路图、万用表、故障排查、接线
+    from .drive import api as drive_api; drive_api.register(app, mgr)   # 7.0 变频器：操作面板、参数、对照表
+    from .sensors import api as sensors_api; sensors_api.register(app, mgr)   # 7.0 S9 传感器台：选型、调距离、亮通/暗通、PNP/NPN
     from . import delivery; delivery.register(app, mgr)   # 5.0 标准交付包（点表 / DXF / GLB / README）、原始现场模式、动作级信号
     from . import tenancy; tenancy.register(app, mgr)     # 5.0 单位、席位、授权、运维后台 /api/ops、单位管理 /api/org、进度上报、AI 代理
     from . import plugins; plugins.register(app, mgr)     # 6.0 扩展包（实训版 simfactory_pro 等）：路由 + GET /api/ext
@@ -1324,6 +1328,20 @@ def serve(cfg_unused, args):
         server = uvicorn.Server(uvicorn.Config(app, host=bind, port=args.http, log_level='warning'))
         log.info(_tr('Web/API http://%s:%s  OPC UA :%s  MQTT :%s  工厂：%s'), bind, args.http, args.opcua, args.mqtt,
                  ', '.join(f"{p}(Modbus :{r.cfg['plant']['modbus_port']})" for p, r in mgr.rts.items()))
-        await server.serve()
+        try:
+            await server.serve()
+        except SystemExit as e:
+            if e.code in (0, None):
+                raise
+            port_unusable()
+        if not server.started and not server.should_exit:
+            port_unusable()
+
+    def port_unusable():
+        # uvicorn 绑不上 Web 端口（被别的程序占了、没有权限）时 sys.exit(1)。这时退出事件循环要等 OPC UA、Modbus、仿真这些任务和线程收尾，
+        # 会一直挂着、不提供网页，开机自启的计划任务也就不会按“失败后每分钟重试”再起。直接结束进程。
+        log.error(_tr('Web 端口 %s 用不了（被占用或没有权限），服务退出'), args.http)
+        logging.shutdown()
+        os._exit(1)
 
     asyncio.run(main())

@@ -26,7 +26,7 @@ ROOTS = ('vfactory', 'vfmes')
 ALLOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'i18n_allowlist.json')
 CJK = re.compile(r'[　-〿一-鿿＀-￯]')
 DATA = re.compile(r'^vfmes/seed\.py$')
-SKIP = re.compile(r'(^|/)i18n\.py$|(^|/)locale/|(^|/)static/|^vfactory/courses/build[a-z_]*\.py$|^vfactory/control/scenes/build\.py$'
+SKIP = re.compile(r'(^|/)i18n\.py$|(^|/)locale/|(^|/)static/|^vfactory/courses/build[a-z_]*\.py$|^vfactory/control/scenes/build[a-z_]*\.py$'
                   r'|(^|/)license_keys\.py$')
 CONTENT_GLOBS = ['templates/*.yaml', 'templates/cells/*.yaml', 'plants/*.yaml', 'vfactory/courses/*.json', 'vfactory/courses/plants/*.yaml',
                  'vfactory/control/scenes/*.json', 'vfactory/teach/tours/*.json', 'vfactory/teach/workorders/*.json', 'vfactory/samples/*.json', 'vfactory/samples/*.yaml',

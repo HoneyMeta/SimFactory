@@ -23,17 +23,20 @@ KINDS = {
     'diode_open': ('整流二极管开路', 'rectifier'),
     'short': ('短路', 'pair'),
     'load_open': ('负载断路（灯丝或线圈烧断）', 'load'),
+    'miswire': ('接错线（导线接到了别的端子上）', 'wire'),
+    'sensor_wrong': ('传感器型号不对（PNP / NPN、常开 / 常闭）', 'sensor'),
+    'motor_jam': ('机械卡阻（负载过重，电动机电流大）', 'motor'),
 }
 # kind -> repair actions that fix it
 FIX = {
     'open_wire': ('reconnect', 'replace'), 'loose_terminal': ('tighten',), 'contact_no_close': ('replace', 'clean'), 'contact_welded': ('replace',),
     'coil_open': ('replace',), 'fuse_blown': ('replace',), 'motor_phase_open': ('repair', 'replace'), 'fr_tripped': ('reset', 'replace'),
     'fr_low': ('adjust', 'replace'), 'sq_misaligned': ('adjust', 'replace'), 'tc_secondary_open': ('replace',), 'diode_open': ('replace',),
-    'short': ('insulate', 'replace'), 'load_open': ('replace',),
+    'short': ('insulate', 'replace'), 'load_open': ('replace',), 'miswire': ('reconnect',), 'sensor_wrong': ('replace',), 'motor_jam': ('mech',),
 }
-REPAIR_ACTIONS = ('reconnect', 'replace', 'tighten', 'clean', 'repair', 'reset', 'adjust', 'insulate')
+REPAIR_ACTIONS = ('reconnect', 'replace', 'tighten', 'clean', 'repair', 'reset', 'adjust', 'insulate', 'mech')
 REPAIR_LABEL = {'reconnect': '重新接线', 'replace': '更换', 'tighten': '紧固端子', 'clean': '清理触点', 'repair': '修复绕组', 'reset': '复位',
-                'adjust': '调整', 'insulate': '处理绝缘（排除短路）'}
+                'adjust': '调整', 'insulate': '处理绝缘（排除短路）', 'mech': '排除机械卡阻'}
 COIL_TYPES = ('contactor', 'relay', 'timer', 'current_relay')
 LOAD_TYPES = ('lamp', 'solenoid')
 
@@ -74,4 +77,11 @@ def symptom(kind, target, ckt=None, b=None):
         return _tr('{a} 与 {b} 之间短路：通电后熔断器熔断', a=target, b=b or '')
     if kind == 'load_open':
         return _tr('{d} 断路：两端有电压但不工作', d=dev)
+    if kind == 'miswire':
+        w = (ckt.wires.get(target) if ckt is not None else None) or {}
+        return _tr('线号 {no} 的导线接到了 {b}：信号跑到了别的点上', no=w.get('no') or target, b=b or '')
+    if kind == 'sensor_wrong':
+        return _tr('{d} 换成了型号不对的传感器：传感器自己的指示灯亮，PLC 输入却不对', d=dev)
+    if kind == 'motor_jam':
+        return _tr('{d} 拖动的机械卡阻：电流大，运行一段时间后热继电器动作', d=dev)
     return label(kind)

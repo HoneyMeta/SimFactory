@@ -293,6 +293,7 @@ case('temp_read_before_write', 'LD：先用触点读、后面梯级才写',
 case('temp_read_before_write', 'LD：先写后读',
      ld([[E('NO', 'Start'), E('COIL', 'tmp')], [E('NO', 'tmp'), E('COIL', 'Lamp')]], [{'name': 'tmp', 'type': 'BOOL', 'section': 'VAR_TEMP'}]), False)
 case('temp_read_before_write', '静态变量先读不算', st('Lamp := m;\nm := Start;', [{'name': 'm', 'type': 'BOOL'}]), False)
+case('temp_read_before_write', 'FOR 循环变量：循环头先赋值', proj([blk('Main', 'OB', 'VAR_TEMP i : INT; END_VAR\nFOR #i := 1 TO 3 DO\n  %MW40 := #i;\nEND_FOR;', 1)]), False)
 
 # ============================================================ 14 模拟量限幅
 case('analog_no_limit', '算式直接送模拟量输出', st('AO_Speed := Level * 2;'), True, check=lambda f: f['var'] == 'AO_Speed' and f['line'] == 1)

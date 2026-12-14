@@ -681,5 +681,5 @@ defineExpose({ save, c });
 .choices-ed { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
 .mes-note { margin-bottom: 10px; background: var(--el-fill-color-lighter); line-height: 1.7; }
 .kchip { font-size: 11.5px; padding: 2px 8px; border-radius: 6px; background: var(--el-fill-color); color: var(--el-text-color-secondary); display: inline-flex; align-items: center; gap: 4px; }
-.kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); } .kchip.diagnose { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
+.kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); } .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 </style>

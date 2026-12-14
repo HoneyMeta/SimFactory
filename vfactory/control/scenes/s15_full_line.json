@@ -1179,6 +1179,723 @@
    "lang": "ST",
    "vars": [],
    "source": "PROGRAM FullLine\nVAR\n    RUN : BOOL;\n    (* 加工工位 *)\n    WT : TON;  PT1 : TON;  H1 : BOOL := TRUE;\n    (* 剔除 *)\n    IS_GREEN : BOOL;  PUSH : BOOL;  TRIG2 : R_TRIG;\n    (* 转台 *)\n    STEP : INT := 0;  METAL : BOOL;  TC : TON;  TL : TON;\n    GOOD : INT := 0;\nEND_VAR\n    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)\n    RUN := (START OR RUN) AND STOP AND ESTOP;\n    LAMP_RUN := RUN;\n    C1_FWD := RUN;  C2_FWD := RUN;  C3_FWD := RUN;\n    (* ---- 加工工位：停留 2 s ---- *)\n    WT(IN := S1 AND H1, PT := T#2200MS);\n    LAMP_WORK := S1 AND H1;\n    IF WT.Q THEN H1 := FALSE; END_IF;\n    PT1(IN := NOT H1, PT := T#1S);\n    IF PT1.Q THEN H1 := TRUE; END_IF;\n    ST1_RAISE := H1;\n    (* ---- 颜色剔除 ---- *)\n    IF V1_DETECT THEN IS_GREEN := (V1_CODE = 2); END_IF;\n    TRIG2(CLK := S2);\n    IF TRIG2.Q AND IS_GREEN AND RUN THEN PUSH := TRUE; IS_GREEN := FALSE; END_IF;\n    IF P1_FRONT OR NOT RUN THEN PUSH := FALSE; END_IF;\n    P1_EXTEND := PUSH;\n    (* ---- 转台分流 ---- *)\n    TC(IN := STEP = 3, PT := T#400MS);\n    TL(IN := STEP = 5 AND NOT T1_PART, PT := T#1500MS);\n    CASE STEP OF\n        0:  METAL := FALSE;\n            IF RUN AND T1_HOME AND NOT T1_PART THEN STEP := 1; END_IF;\n        1:  IF IND1 THEN METAL := TRUE; END_IF;\n            IF S_ST THEN STEP := 2; END_IF;\n        2:  IF IND1 THEN METAL := TRUE; END_IF;\n            IF T1_PART THEN STEP := 3; END_IF;\n        3:  IF TC.Q THEN\n                IF METAL THEN STEP := 4; ELSE STEP := 5; END_IF;\n            END_IF;\n        4:  IF T1_TURNED THEN STEP := 5; END_IF;\n        5:  IF TL.Q THEN STEP := 6; GOOD := GOOD + 1; END_IF;\n        6:  IF T1_HOME THEN STEP := 0; END_IF;\n    END_CASE;\n    ST2_RAISE := NOT (STEP = 1);\n    T1_TURN := RUN AND (STEP = 4 OR STEP = 5) AND METAL;\n    T1_ROLL_FWD := RUN AND (STEP = 1 OR STEP = 2 OR (STEP = 3 AND NOT TC.Q) OR STEP = 5);\n    D1 := GOOD;\nEND_PROGRAM\n"
+  },
+  "ld": {
+   "id": "reference_ld",
+   "name": "参考答案（梯形图）",
+   "lang": "LD",
+   "vars": [
+    {
+     "name": "RUN",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "H1",
+     "type": "BOOL",
+     "comment": "加工工位挡停升起",
+     "init": true
+    },
+    {
+     "name": "IS_GREEN",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "PUSH",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "STEP",
+     "type": "INT",
+     "comment": "转台步号",
+     "init": 0
+    },
+    {
+     "name": "METAL",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "GOOD",
+     "type": "INT",
+     "comment": "合格数",
+     "init": 0
+    }
+   ],
+   "source": {
+    "rungs": [
+     {
+      "comment": "启停自锁：启动并联自锁触点，串常闭停止和急停",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "START"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "RUN"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "NO",
+        "var": "STOP"
+       },
+       {
+        "t": "NO",
+        "var": "ESTOP"
+       },
+       {
+        "t": "COIL",
+        "var": "RUN"
+       }
+      ]
+     },
+     {
+      "comment": "运行指示灯",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_RUN"
+       }
+      ]
+     },
+     {
+      "comment": "三条输送带",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "COIL",
+           "var": "C1_FWD"
+          }
+         ],
+         [
+          {
+           "t": "COIL",
+           "var": "C2_FWD"
+          }
+         ],
+         [
+          {
+           "t": "COIL",
+           "var": "C3_FWD"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "加工工位：零件到位、挡停升起，计时 2.2 s",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "S1"
+       },
+       {
+        "t": "NO",
+        "var": "H1"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "WT",
+        "in": {
+         "PT": "T#2200MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "加工中灯",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "S1"
+       },
+       {
+        "t": "NO",
+        "var": "H1"
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_WORK"
+       }
+      ]
+     },
+     {
+      "comment": "加工时间到：挡停落下放行",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "WT.Q"
+       },
+       {
+        "t": "RESET",
+        "var": "H1"
+       }
+      ]
+     },
+     {
+      "comment": "挡停落下 1 s（零件已经过去）",
+      "elements": [
+       {
+        "t": "NC",
+        "var": "H1"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "PT1",
+        "in": {
+         "PT": "T#1S"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "挡停重新升起",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "PT1.Q"
+       },
+       {
+        "t": "SET",
+        "var": "H1"
+       }
+      ]
+     },
+     {
+      "comment": "加工工位挡停",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "H1"
+       },
+       {
+        "t": "COIL",
+        "var": "ST1_RAISE"
+       }
+      ]
+     },
+     {
+      "comment": "视觉识别到绿色（次品）：置位\"次品\"标志",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "V1_DETECT"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "V1_CODE",
+        "b": "2"
+       },
+       {
+        "t": "SET",
+        "var": "IS_GREEN"
+       }
+      ]
+     },
+     {
+      "comment": "视觉识别到其他颜色：复位标志",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "V1_DETECT"
+       },
+       {
+        "t": "CMP",
+        "op": "<>",
+        "a": "V1_CODE",
+        "b": "2"
+       },
+       {
+        "t": "RESET",
+        "var": "IS_GREEN"
+       }
+      ]
+     },
+     {
+      "comment": "次品到推杆前（S2 上升沿）：推杆动作，清掉标志",
+      "elements": [
+       {
+        "t": "P",
+        "var": "S2"
+       },
+       {
+        "t": "NO",
+        "var": "IS_GREEN"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "SET",
+           "var": "PUSH"
+          }
+         ],
+         [
+          {
+           "t": "RESET",
+           "var": "IS_GREEN"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "伸出到位或停机：推杆缩回",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "P1_FRONT"
+          }
+         ],
+         [
+          {
+           "t": "NC",
+           "var": "RUN"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "RESET",
+        "var": "PUSH"
+       }
+      ]
+     },
+     {
+      "comment": "剔除推杆电磁阀",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "PUSH"
+       },
+       {
+        "t": "COIL",
+        "var": "P1_EXTEND"
+       }
+      ]
+     },
+     {
+      "comment": "零件到台面中央后停 0.4 s 再动（步 3）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "3"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "TC",
+        "in": {
+         "PT": "T#400MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "送出：台面上没有零件 1.5 s 算送走（步 5）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "5"
+       },
+       {
+        "t": "NC",
+        "var": "T1_PART"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "TL",
+        "in": {
+         "PT": "T#1500MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "步 0 等料：清掉\"金属\"标志",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "0"
+       },
+       {
+        "t": "RESET",
+        "var": "METAL"
+       }
+      ]
+     },
+     {
+      "comment": "步 0 → 1：转台在 0° 位并且台上没有零件，放行一个",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "0"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "NO",
+        "var": "T1_HOME"
+       },
+       {
+        "t": "NC",
+        "var": "T1_PART"
+       },
+       {
+        "t": "MOVE",
+        "in": "1",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 1、2：放行的零件经过电感开关时记下\"是金属\"",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "1"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "2"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "NO",
+        "var": "IND1"
+       },
+       {
+        "t": "SET",
+        "var": "METAL"
+       }
+      ]
+     },
+     {
+      "comment": "步 1 → 2：零件刚过挡板（S_ST），挡停升起",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "1"
+       },
+       {
+        "t": "NO",
+        "var": "S_ST"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 2 → 3：零件到台面中央",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "2"
+       },
+       {
+        "t": "NO",
+        "var": "T1_PART"
+       },
+       {
+        "t": "MOVE",
+        "in": "3",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 3 → 4：金属件，转到 -90°",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "3"
+       },
+       {
+        "t": "NO",
+        "var": "TC.Q"
+       },
+       {
+        "t": "NO",
+        "var": "METAL"
+       },
+       {
+        "t": "MOVE",
+        "in": "4",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 3 → 5：塑料件，直接送出",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "3"
+       },
+       {
+        "t": "NO",
+        "var": "TC.Q"
+       },
+       {
+        "t": "NC",
+        "var": "METAL"
+       },
+       {
+        "t": "MOVE",
+        "in": "5",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 4 → 5：转到位，送出",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "4"
+       },
+       {
+        "t": "NO",
+        "var": "T1_TURNED"
+       },
+       {
+        "t": "MOVE",
+        "in": "5",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 6 → 0：转台回到 0°。写在步 5 → 6 前面：塑料件不转台，T1_HOME 一直是 1，写在后面会在同一个扫描周期里连走两步",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "6"
+       },
+       {
+        "t": "NO",
+        "var": "T1_HOME"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 5 → 6：送走了，合格数加 1",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "STEP",
+        "b": "5"
+       },
+       {
+        "t": "NO",
+        "var": "TL.Q"
+       },
+       {
+        "t": "MATH",
+        "op": "ADD",
+        "a": "GOOD",
+        "b": "1",
+        "out": "GOOD"
+       },
+       {
+        "t": "MOVE",
+        "in": "6",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "分离挡停：只在步 1 落下放行",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "<>",
+        "a": "STEP",
+        "b": "1"
+       },
+       {
+        "t": "COIL",
+        "var": "ST2_RAISE"
+       }
+      ]
+     },
+     {
+      "comment": "转台转到 -90°：金属件在步 4、5",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "4"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "5"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "NO",
+        "var": "METAL"
+       },
+       {
+        "t": "COIL",
+        "var": "T1_TURN"
+       }
+      ]
+     },
+     {
+      "comment": "台面滚筒正转：进料（步 1、2，步 3 停稳前）和送出（步 5）",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "1"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "2"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "3"
+          },
+          {
+           "t": "NC",
+           "var": "TC.Q"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "STEP",
+           "b": "5"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "COIL",
+        "var": "T1_ROLL_FWD"
+       }
+      ]
+     },
+     {
+      "comment": "数码管显示合格数",
+      "elements": [
+       {
+        "t": "MOVE",
+        "in": "GOOD",
+        "out": "D1"
+       }
+      ]
+     }
+    ]
+   }
   }
  },
  "faults": [

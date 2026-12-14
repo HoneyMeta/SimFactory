@@ -1,0 +1,1579 @@
+{
+ "id": "s17_water_supply",
+ "name": "恒压供水（变频器 + PID）",
+ "level": 17,
+ "order": 17,
+ "desc": "变频器拖动水泵，压力变送器 4–20 mA 进模拟量模块，PID_Compact 在循环中断里调节转速，用水量变化时管网压力稳定在 4 bar。",
+ "cell": {
+  "size": [
+   8,
+   4
+  ],
+  "components": [
+   {
+    "id": "VF1",
+    "type": "vfd",
+    "pos": [
+     -2.3,
+     -1.0,
+     0
+    ],
+    "rot": 0,
+    "label": "水泵变频器",
+    "params": {
+     "dialect": "siemens",
+     "kw": 4.0,
+     "rpm": 2880,
+     "amps": 8.8,
+     "inertia": 0.05,
+     "load": 0.05,
+     "quad": 0.9,
+     "pv": {
+      "P1120": 3.0,
+      "P1121": 3.0,
+      "P0706": 9
+     },
+     "starts": {
+      "generic": {
+       "F00": 1,
+       "F01": 1,
+       "F05": 3.0,
+       "F06": 3.0
+      },
+      "siemens": {
+       "P1120": 3.0,
+       "P1121": 3.0,
+       "P0706": 9
+      },
+      "mitsubishi": {
+       "Pr.79": 2,
+       "Pr.73": 0,
+       "Pr.1": 50.0,
+       "Pr.7": 3.0,
+       "Pr.8": 3.0
+      }
+     }
+    }
+   },
+   {
+    "id": "PU1",
+    "type": "pump",
+    "pos": [
+     -0.7,
+     -1.0,
+     0
+    ],
+    "rot": 0,
+    "label": "供水泵",
+    "params": {
+     "motor": "VF1"
+    }
+   },
+   {
+    "id": "PT1",
+    "type": "pressure_tx",
+    "pos": [
+     1.2,
+     -1.0,
+     0.6
+    ],
+    "rot": 0,
+    "label": "出口压力变送器",
+    "params": {
+     "src": "PU1",
+     "range": 10.0
+    }
+   },
+   {
+    "id": "START",
+    "type": "button",
+    "pos": [
+     -3.6,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "启动",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "STOP",
+    "type": "button",
+    "pos": [
+     -3.4,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "停止",
+    "params": {
+     "color": "red",
+     "nc": true
+    }
+   },
+   {
+    "id": "ESTOP",
+    "type": "estop",
+    "pos": [
+     -3.15,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "急停"
+   },
+   {
+    "id": "LAMP_RUN",
+    "type": "lamp",
+    "pos": [
+     -2.9000000000000004,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "运行",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "LAMP_ALM",
+    "type": "lamp",
+    "pos": [
+     -2.7,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "报警",
+    "params": {
+     "color": "red"
+    }
+   },
+   {
+    "id": "RESET",
+    "type": "button",
+    "pos": [
+     -2.5,
+     1.6,
+     0.95
+    ],
+    "rot": 0,
+    "label": "复位",
+    "params": {
+     "color": "blue"
+    }
+   }
+  ],
+  "hmi": [
+   {
+    "id": "water",
+    "name": "恒压供水",
+    "version": 2,
+    "size": [
+     700,
+     400
+    ],
+    "start": "main",
+    "screens": [
+     {
+      "id": "main",
+      "name": "总览",
+      "widgets": [
+       {
+        "id": "title",
+        "type": "text",
+        "x": 20,
+        "y": 14,
+        "w": 420,
+        "h": 34,
+        "label": "恒压供水 总览",
+        "size": 20
+       },
+       {
+        "id": "pv",
+        "type": "number",
+        "x": 20,
+        "y": 64,
+        "w": 170,
+        "h": 64,
+        "label": "管网压力",
+        "var": "PV",
+        "unit": "bar"
+       },
+       {
+        "id": "freq",
+        "type": "number",
+        "x": 210,
+        "y": 64,
+        "w": 170,
+        "h": 64,
+        "label": "变频器频率",
+        "var": "FREQ",
+        "unit": "Hz"
+       },
+       {
+        "id": "sp",
+        "type": "input",
+        "x": 400,
+        "y": 64,
+        "w": 170,
+        "h": 64,
+        "label": "压力设定值",
+        "var": "SP",
+        "unit": "bar"
+       },
+       {
+        "id": "fbar",
+        "type": "bar",
+        "x": 600,
+        "y": 50,
+        "w": 70,
+        "h": 190,
+        "label": "频率",
+        "var": "FREQ",
+        "min": 0,
+        "max": 50,
+        "unit": "Hz",
+        "color": "#1463d6"
+       },
+       {
+        "id": "run",
+        "type": "lamp",
+        "x": 20,
+        "y": 150,
+        "w": 150,
+        "h": 46,
+        "label": "水泵运行",
+        "var": "VF1_RUN",
+        "color": "#22c55e"
+       },
+       {
+        "id": "alm",
+        "type": "lamp",
+        "x": 190,
+        "y": 150,
+        "w": 150,
+        "h": 46,
+        "label": "报警",
+        "var": "LAMP_ALM",
+        "color": "#dc2b2b"
+       },
+       {
+        "id": "start",
+        "type": "button",
+        "x": 20,
+        "y": 220,
+        "w": 120,
+        "h": 50,
+        "label": "启动",
+        "mode": "momentary",
+        "color": "#15a34a",
+        "var": "START",
+        "panel": true
+       },
+       {
+        "id": "stop",
+        "type": "button",
+        "x": 160,
+        "y": 220,
+        "w": 120,
+        "h": 50,
+        "label": "停止",
+        "mode": "momentary",
+        "color": "#dc2b2b",
+        "var": "STOP",
+        "panel": true
+       },
+       {
+        "id": "to_trend",
+        "type": "goto",
+        "x": 20,
+        "y": 300,
+        "w": 150,
+        "h": 44,
+        "label": "趋势",
+        "target": "trend"
+       },
+       {
+        "id": "to_alarms",
+        "type": "goto",
+        "x": 190,
+        "y": 300,
+        "w": 150,
+        "h": 44,
+        "label": "报警",
+        "target": "alarms"
+       }
+      ]
+     },
+     {
+      "id": "trend",
+      "name": "趋势",
+      "widgets": [
+       {
+        "id": "title",
+        "type": "text",
+        "x": 20,
+        "y": 14,
+        "w": 420,
+        "h": 34,
+        "label": "压力趋势",
+        "size": 20
+       },
+       {
+        "id": "tr",
+        "type": "trend",
+        "x": 20,
+        "y": 60,
+        "w": 640,
+        "h": 260,
+        "label": "压力 / 设定值（bar）",
+        "vars": [
+         "PV",
+         "SP"
+        ],
+        "min": 0,
+        "max": 10
+       },
+       {
+        "id": "back",
+        "type": "goto",
+        "x": 20,
+        "y": 340,
+        "w": 150,
+        "h": 44,
+        "label": "总览",
+        "target": "main"
+       }
+      ]
+     },
+     {
+      "id": "alarms",
+      "name": "报警",
+      "widgets": [
+       {
+        "id": "title",
+        "type": "text",
+        "x": 20,
+        "y": 14,
+        "w": 420,
+        "h": 34,
+        "label": "报警",
+        "size": 20
+       },
+       {
+        "id": "view",
+        "type": "alarms",
+        "x": 20,
+        "y": 60,
+        "w": 640,
+        "h": 260,
+        "label": "报警",
+        "show": "active",
+        "ack": true
+       },
+       {
+        "id": "back",
+        "type": "goto",
+        "x": 20,
+        "y": 340,
+        "w": 150,
+        "h": 44,
+        "label": "总览",
+        "target": "main"
+       }
+      ]
+     }
+    ],
+    "alarms": [
+     {
+      "id": "A1",
+      "tag": "AlarmWord",
+      "bit": 0,
+      "class": "alarm",
+      "text": "管网压力低（低于 3 bar 持续 10 s）"
+     },
+     {
+      "id": "A2",
+      "tag": "AlarmWord",
+      "bit": 1,
+      "class": "warning",
+      "text": "管网压力高（高于 5.5 bar）"
+     },
+     {
+      "id": "A3",
+      "tag": "AlarmWord",
+      "bit": 2,
+      "class": "alarm",
+      "text": "变频器故障"
+     }
+    ]
+   }
+  ],
+  "io": [
+   {
+    "name": "VF1_RUN",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "VF1",
+    "signal": "run",
+    "comment": "水泵变频器 VF1 运行信号（输出端子）",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "VF1_FAULT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "VF1",
+    "signal": "fault",
+    "comment": "水泵变频器 VF1 故障信号（继电器）",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "VF1_AO",
+    "dir": "in",
+    "type": "INT",
+    "addr": "%IW98",
+    "comp": "VF1",
+    "signal": "ao",
+    "comment": "水泵变频器 VF1 输出频率（模拟量，0–27648）",
+    "idle": 0
+   },
+   {
+    "name": "VF1_DI1",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "VF1",
+    "signal": "di1",
+    "comment": "水泵变频器 VF1 变频器数字输入 DI1",
+    "idle": false
+   },
+   {
+    "name": "VF1_DI2",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "VF1",
+    "signal": "di2",
+    "comment": "水泵变频器 VF1 变频器数字输入 DI2",
+    "idle": false
+   },
+   {
+    "name": "VF1_DI3",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "VF1",
+    "signal": "di3",
+    "comment": "水泵变频器 VF1 变频器数字输入 DI3",
+    "idle": false
+   },
+   {
+    "name": "VF1_DI4",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "VF1",
+    "signal": "di4",
+    "comment": "水泵变频器 VF1 变频器数字输入 DI4",
+    "idle": false
+   },
+   {
+    "name": "VF1_DI5",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.4",
+    "comp": "VF1",
+    "signal": "di5",
+    "comment": "水泵变频器 VF1 变频器数字输入 DI5",
+    "idle": false
+   },
+   {
+    "name": "VF1_DI6",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.5",
+    "comp": "VF1",
+    "signal": "di6",
+    "comment": "水泵变频器 VF1 变频器数字输入 DI6",
+    "idle": false
+   },
+   {
+    "name": "VF1_AI",
+    "dir": "out",
+    "type": "INT",
+    "addr": "%QW96",
+    "comp": "VF1",
+    "signal": "ai",
+    "comment": "水泵变频器 VF1 频率给定（模拟量，0–27648）",
+    "idle": 0
+   },
+   {
+    "name": "PT1_VALUE",
+    "dir": "in",
+    "type": "INT",
+    "addr": "%IW96",
+    "comp": "PT1",
+    "signal": "value",
+    "comment": "出口压力变送器 PT1 管网压力（0–27648）",
+    "idle": 0
+   },
+   {
+    "name": "START",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "START",
+    "signal": "value",
+    "comment": "启动 START 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "STOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "STOP",
+    "signal": "value",
+    "comment": "停止 STOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "ESTOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.4",
+    "comp": "ESTOP",
+    "signal": "value",
+    "comment": "急停 ESTOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "LAMP_RUN",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.6",
+    "comp": "LAMP_RUN",
+    "signal": "on",
+    "comment": "运行 LAMP_RUN 点亮",
+    "idle": false
+   },
+   {
+    "name": "LAMP_ALM",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.7",
+    "comp": "LAMP_ALM",
+    "signal": "on",
+    "comment": "报警 LAMP_ALM 点亮",
+    "idle": false
+   },
+   {
+    "name": "RESET",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.5",
+    "comp": "RESET",
+    "signal": "value",
+    "comment": "复位 RESET 触点",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "water.PU1.in_band",
+   "water.PU1.crossings",
+   "water.PU1.p_max",
+   "drives.VF1.trips"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20,
+  "program": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": {
+    "cpu": "c14",
+    "board": null,
+    "modules": [
+     {
+      "slot": 2,
+      "type": "ai4aq2"
+     }
+    ],
+    "sysmem": {
+     "enable": true,
+     "byte": 1
+    },
+    "clockmem": {
+     "enable": true,
+     "byte": 0
+    }
+   },
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    },
+    {
+     "name": "SP",
+     "type": "Real",
+     "addr": "%MD20",
+     "comment": "压力设定值 bar"
+    },
+    {
+     "name": "PV",
+     "type": "Real",
+     "addr": "%MD24",
+     "comment": "管网压力 bar（换算后）"
+    },
+    {
+     "name": "OUT",
+     "type": "Real",
+     "addr": "%MD28",
+     "comment": "PID 输出 %"
+    },
+    {
+     "name": "FREQ",
+     "type": "Real",
+     "addr": "%MD32",
+     "comment": "变频器输出频率 Hz（AO 换算）"
+    },
+    {
+     "name": "AlarmWord",
+     "type": "Word",
+     "addr": "%MW100",
+     "comment": "报警字：位 0 低压、位 1 高压、位 2 变频器故障（M101.0…）"
+    }
+   ],
+   "udts": [],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [],
+     "source": ""
+    },
+    {
+     "name": "Cyclic_interrupt",
+     "kind": "OB",
+     "number": 30,
+     "lang": "SCL",
+     "cycle_ms": 100,
+     "vars": [],
+     "source": ""
+    },
+    {
+     "name": "Startup",
+     "kind": "OB",
+     "number": 100,
+     "lang": "SCL",
+     "vars": [],
+     "source": ""
+    }
+   ],
+   "dbs": [
+    {
+     "name": "PID_Pressure",
+     "number": 1,
+     "kind": "instance",
+     "of": "PID_Compact"
+    }
+   ],
+   "watch": [],
+   "force": []
+  }
+ },
+ "io": [
+  {
+   "name": "VF1_RUN",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "VF1",
+   "signal": "run",
+   "comment": "水泵变频器 VF1 运行信号（输出端子）",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "VF1_FAULT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "VF1",
+   "signal": "fault",
+   "comment": "水泵变频器 VF1 故障信号（继电器）",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "VF1_AO",
+   "dir": "in",
+   "type": "INT",
+   "addr": "%IW98",
+   "comp": "VF1",
+   "signal": "ao",
+   "comment": "水泵变频器 VF1 输出频率（模拟量，0–27648）",
+   "idle": 0
+  },
+  {
+   "name": "VF1_DI1",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "VF1",
+   "signal": "di1",
+   "comment": "水泵变频器 VF1 变频器数字输入 DI1",
+   "idle": false
+  },
+  {
+   "name": "VF1_DI2",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "VF1",
+   "signal": "di2",
+   "comment": "水泵变频器 VF1 变频器数字输入 DI2",
+   "idle": false
+  },
+  {
+   "name": "VF1_DI3",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "VF1",
+   "signal": "di3",
+   "comment": "水泵变频器 VF1 变频器数字输入 DI3",
+   "idle": false
+  },
+  {
+   "name": "VF1_DI4",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "VF1",
+   "signal": "di4",
+   "comment": "水泵变频器 VF1 变频器数字输入 DI4",
+   "idle": false
+  },
+  {
+   "name": "VF1_DI5",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.4",
+   "comp": "VF1",
+   "signal": "di5",
+   "comment": "水泵变频器 VF1 变频器数字输入 DI5",
+   "idle": false
+  },
+  {
+   "name": "VF1_DI6",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.5",
+   "comp": "VF1",
+   "signal": "di6",
+   "comment": "水泵变频器 VF1 变频器数字输入 DI6",
+   "idle": false
+  },
+  {
+   "name": "VF1_AI",
+   "dir": "out",
+   "type": "INT",
+   "addr": "%QW96",
+   "comp": "VF1",
+   "signal": "ai",
+   "comment": "水泵变频器 VF1 频率给定（模拟量，0–27648）",
+   "idle": 0
+  },
+  {
+   "name": "PT1_VALUE",
+   "dir": "in",
+   "type": "INT",
+   "addr": "%IW96",
+   "comp": "PT1",
+   "signal": "value",
+   "comment": "出口压力变送器 PT1 管网压力（0–27648）",
+   "idle": 0
+  },
+  {
+   "name": "START",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "START",
+   "signal": "value",
+   "comment": "启动 START 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "STOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "STOP",
+   "signal": "value",
+   "comment": "停止 STOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "ESTOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.4",
+   "comp": "ESTOP",
+   "signal": "value",
+   "comment": "急停 ESTOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "LAMP_RUN",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.6",
+   "comp": "LAMP_RUN",
+   "signal": "on",
+   "comment": "运行 LAMP_RUN 点亮",
+   "idle": false
+  },
+  {
+   "name": "LAMP_ALM",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.7",
+   "comp": "LAMP_ALM",
+   "signal": "on",
+   "comment": "报警 LAMP_ALM 点亮",
+   "idle": false
+  },
+  {
+   "name": "RESET",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.5",
+   "comp": "RESET",
+   "signal": "value",
+   "comment": "复位 RESET 触点",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：恒压供水（变频器 + PID）\n\n小区供水泵 PU1 由变频器 VF1 拖动。出口管网上装着压力变送器 PT1（4–20 mA，量程 0–10 bar），接在 PLC 的模拟量模块\n（AI4/AQ2，2 号槽）第一路输入 `PT1_VALUE`（%IW96，读数 0–27648）。模块第一路输出 `VF1_AI`（%QW96，0–10 V）接变频器的\n模拟量频率给定（0–10 V 对应 0–50 Hz）；变频器的模拟量输出（输出频率）接模块第二路输入 `VF1_AO`（%IW98）。\n用水量随时间变化（用水高峰、夜间低谷），要求管网压力稳定在 **4.0 bar**。\n\n1. 启停与急停：按 **启动** 运行，按 **停止** 停止；按下 **急停** 所有运动立即停止，急停复位后设备不能自己恢复，必须重新按启动；急停拍下后会一直保持（操作台上的按钮变成\"复位\"），再点一下才复位；运行时 `VF1_DI1` = 1（变频器端子启动），停止、急停或变频器故障时为 0；\n2. 把 `PT1_VALUE`（0–27648）换算成压力（bar），用 NORM_X / SCALE_X；\n3. 在循环中断 OB30（100 ms）里调用 PID_Compact（背景数据块 `PID_Pressure` 已经建好）：设定值 4.0 bar，反馈是换算后的压力，\n   输出 `Output_PER` 送 `VF1_AI`；停机时 PID 复位、`VF1_AI` = 0；\n4. 启动 20 s 以后，管网压力在 **3.7–4.3 bar 合格带** 里的时间不少于 85 %；压力不能来回振荡（穿越设定值不超过 12 次）；\n   最高压力不超过 5.0 bar；\n5. 报警：运行中压力低于 3.0 bar 持续 10 s（水泵堵转、管网爆管），或变频器故障（`VF1_FAULT`）时，报警灯 `LAMP_ALM` 亮；\n   报警字 `AlarmWord`（%MW100）：位 0（%M101.0）低压、位 1（%M101.1）高压 > 5.5 bar、位 2（%M101.2）变频器故障，给触摸屏报警用；\n   按 **复位** 按钮时同时复位变频器（`VF1_DI6` = 故障复位端子）；\n6. 整个过程变频器不能跳故障（加减速时间 3 s 已经在变频器里设好）。\n\n> 触点说明：`STOP`、`ESTOP` 是**常闭触点**，未按下（未动作）时为 **1**，按下（动作）时为 0——梯形图里用**常开触点**串联它们（ST 里直接 AND），不要取反；其余按钮和传感器是常开触点，未动作时为 0。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `VF1_RUN` | 输入 | BOOL | %I0.0 | 常开 | 0 | 水泵变频器 VF1 运行信号（输出端子） |\n| `VF1_FAULT` | 输入 | BOOL | %I0.1 | 常开 | 0 | 水泵变频器 VF1 故障信号（继电器） |\n| `VF1_AO` | 输入 | INT | %IW98 | — | 0 | 水泵变频器 VF1 输出频率（模拟量，0–27648） |\n| `VF1_DI1` | 输出 | BOOL | %Q0.0 | — | 0 | 水泵变频器 VF1 变频器数字输入 DI1 |\n| `VF1_DI2` | 输出 | BOOL | %Q0.1 | — | 0 | 水泵变频器 VF1 变频器数字输入 DI2 |\n| `VF1_DI3` | 输出 | BOOL | %Q0.2 | — | 0 | 水泵变频器 VF1 变频器数字输入 DI3 |\n| `VF1_DI4` | 输出 | BOOL | %Q0.3 | — | 0 | 水泵变频器 VF1 变频器数字输入 DI4 |\n| `VF1_DI5` | 输出 | BOOL | %Q0.4 | — | 0 | 水泵变频器 VF1 变频器数字输入 DI5 |\n| `VF1_DI6` | 输出 | BOOL | %Q0.5 | — | 0 | 水泵变频器 VF1 变频器数字输入 DI6 |\n| `VF1_AI` | 输出 | INT | %QW96 | — | 0 | 水泵变频器 VF1 频率给定（模拟量，0–27648） |\n| `PT1_VALUE` | 输入 | INT | %IW96 | — | 0 | 出口压力变送器 PT1 管网压力（0–27648） |\n| `START` | 输入 | BOOL | %I0.2 | 常开 | 0 | 启动 START 触点 |\n| `STOP` | 输入 | BOOL | %I0.3 | **常闭** | 1 | 停止 STOP 触点 |\n| `ESTOP` | 输入 | BOOL | %I0.4 | **常闭** | 1 | 急停 ESTOP 触点 |\n| `LAMP_RUN` | 输出 | BOOL | %Q0.6 | — | 0 | 运行 LAMP_RUN 点亮 |\n| `LAMP_ALM` | 输出 | BOOL | %Q0.7 | — | 0 | 报警 LAMP_ALM 点亮 |\n| `RESET` | 输入 | BOOL | %I0.5 | 常开 | 0 | 复位 RESET 触点 |\n\n### 评分标准（满分 100 分）\n\n- 压力在 3.7–4.3 bar 合格带内的时间比例 ≥ 85%：**35 分**\n- 压力穿越设定值的次数（振荡） ≤ 12：**10 分**\n- 最高压力 bar ≤ 5.0：**10 分**\n- 变频器跳故障次数：必须为 0（不能出现）：**10 分**\n- 低压报警：报警灯亮（做到）：**10 分**\n- 启动正常（做到）：**5 分**\n  - 怎么试：按一下启动，水泵变频器开始运行（评分看 VF1_DI1）\n- 急停：立即停止且复位后不自启（做到）：**15 分**\n  - 怎么试：运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动\n- 急停复位后可以重新启动（做到）：**5 分**\n  - 怎么试：急停复位后按启动，VF1_DI1 重新运行\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "PID_Compact 放在 OB30 里调用：采样周期就是 OB30 的 100 ms。参数从 Gain 10、Ti 1 s 起步（在 OB100 里写 \"PID_Pressure\".Gain、.Ti；Gain 的意思是压力差 1 bar 时输出变化百分之几）。",
+  "NORM_X(MIN := 0, VALUE := \"PT1_VALUE\", MAX := 27648) 得到 0.0–1.0，再 SCALE_X(MIN := 0.0, VALUE := …, MAX := 10.0) 得到 bar。",
+  "PID 的 Reset 接\"没在运行\"：停机时输出回 0，下次启动从 0 开始升，不会一启动就满速冲高压。",
+  "Gain 太大或 Ti 太小，压力会围着 4 bar 来回振荡；Ti 太大，用水量变化以后压力很久才回来。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "water.PU1.in_band",
+    "label": "压力在 3.7–4.3 bar 合格带内的时间比例",
+    "op": ">=",
+    "value": 0.85,
+    "weight": 35,
+    "mention": [
+     "合格带"
+    ]
+   },
+   {
+    "key": "water.PU1.crossings",
+    "label": "压力穿越设定值的次数（振荡）",
+    "op": "<=",
+    "value": 12,
+    "weight": 10,
+    "mention": [
+     "振荡"
+    ]
+   },
+   {
+    "key": "water.PU1.p_max",
+    "label": "最高压力 bar",
+    "op": "<=",
+    "value": 5.0,
+    "weight": 10,
+    "mention": [
+     "最高压力"
+    ]
+   },
+   {
+    "key": "drives.VF1.trips",
+    "label": "变频器跳故障次数",
+    "op": "==",
+    "value": 0,
+    "weight": 10,
+    "mention": [
+     "跳故障"
+    ]
+   },
+   {
+    "key": "alarm_ok",
+    "label": "低压报警：报警灯亮",
+    "op": "==",
+    "value": 1,
+    "weight": 10,
+    "mention": [
+     "报警灯"
+    ]
+   },
+   {
+    "key": "start_ok",
+    "label": "启动正常",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "按一下启动，水泵变频器开始运行（评分看 VF1_DI1）"
+   },
+   {
+    "key": "estop_ok",
+    "label": "急停：立即停止且复位后不自启",
+    "op": "==",
+    "value": 1,
+    "weight": 15,
+    "how": "运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动"
+   },
+   {
+    "key": "restart_ok",
+    "label": "急停复位后可以重新启动",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "急停复位后按启动，VF1_DI1 重新运行"
+   }
+  ]
+ },
+ "test": {
+  "duration": 212,
+  "steps": [
+   {
+    "t": 1.0,
+    "press": "START"
+   },
+   {
+    "t": 2.0,
+    "key": "start_ok",
+    "check": {
+     "out": "VF1_DI1",
+     "eq": true
+    },
+    "desc": "按启动 1 秒后 VF1_DI1 还是 0（没有运行）"
+   },
+   {
+    "t": 160.0,
+    "snapshot": true
+   },
+   {
+    "t": 161.0,
+    "fault": {
+     "comp": "PU1",
+     "kind": "actuator_jam"
+    }
+   },
+   {
+    "t": 175.0,
+    "key": "alarm_ok",
+    "check": {
+     "out": "LAMP_ALM",
+     "eq": true
+    },
+    "desc": "水泵堵转、压力掉到 0 以后 14 s，报警灯 LAMP_ALM 还没亮"
+   },
+   {
+    "t": 176.0,
+    "clear_faults": true
+   },
+   {
+    "t": 200.0,
+    "press": "ESTOP"
+   },
+   {
+    "t": 200.2,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "VF1_DI1"
+     ]
+    },
+    "desc": "按下急停后运动输出没有立即断开"
+   },
+   {
+    "t": 201.0,
+    "release": "ESTOP"
+   },
+   {
+    "t": 203.0,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "VF1_DI1"
+     ]
+    },
+    "desc": "急停复位后设备自己重新启动了（必须再按启动）"
+   },
+   {
+    "t": 204.0,
+    "press": "START"
+   },
+   {
+    "t": 205.0,
+    "key": "restart_ok",
+    "check": {
+     "out": "VF1_DI1",
+     "eq": true
+    },
+    "desc": "急停复位后按启动不能恢复运行"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": {
+    "cpu": "c14",
+    "board": null,
+    "modules": [
+     {
+      "slot": 2,
+      "type": "ai4aq2"
+     }
+    ],
+    "sysmem": {
+     "enable": true,
+     "byte": 1
+    },
+    "clockmem": {
+     "enable": true,
+     "byte": 0
+    }
+   },
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    },
+    {
+     "name": "SP",
+     "type": "Real",
+     "addr": "%MD20",
+     "comment": "压力设定值 bar"
+    },
+    {
+     "name": "PV",
+     "type": "Real",
+     "addr": "%MD24",
+     "comment": "管网压力 bar（换算后）"
+    },
+    {
+     "name": "OUT",
+     "type": "Real",
+     "addr": "%MD28",
+     "comment": "PID 输出 %"
+    },
+    {
+     "name": "FREQ",
+     "type": "Real",
+     "addr": "%MD32",
+     "comment": "变频器输出频率 Hz（AO 换算）"
+    },
+    {
+     "name": "AlarmWord",
+     "type": "Word",
+     "addr": "%MW100",
+     "comment": "报警字：位 0 低压、位 1 高压、位 2 变频器故障（M101.0…）"
+    }
+   ],
+   "udts": [],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [],
+     "source": "// 启停：启动自锁，停止、急停是常闭按钮；变频器故障时停\n\"RUN\" := (\"START\" OR \"RUN\") AND \"STOP\" AND \"ESTOP\" AND NOT \"VF1_FAULT\";\n\"VF1_DI1\" := \"RUN\";                       // 变频器端子启动（DI1 = 正转运行）\n\"VF1_DI6\" := \"RESET\";                     // 复位按钮同时复位变频器故障（DI6 = 故障复位）\n\"LAMP_RUN\" := \"VF1_RUN\";\n\n// 压力变送器 4–20 mA、量程 0–10 bar：模块读数 0–27648\n\"PV\" := SCALE_X(MIN := 0.0, VALUE := NORM_X(MIN := 0, VALUE := \"PT1_VALUE\", MAX := 27648), MAX := 10.0);\n\"FREQ\" := SCALE_X(MIN := 0.0, VALUE := NORM_X(MIN := 0, VALUE := \"VF1_AO\", MAX := 27648), MAX := 50.0);\n\n// 报警字 MW100：位 0 低压持续 10 s、位 1 高压 > 5.5 bar、位 2 变频器故障（西门子字节顺序：字的第 0 位是 M101.0）\n\"T_LOW\"(IN := \"RUN\" AND \"PV\" < 3.0, PT := T#10S);\n\"AlarmWord\" := 16#0000;\nIF \"T_LOW\".Q THEN \"AlarmWord\" := \"AlarmWord\" OR 16#0001; END_IF;\nIF \"PV\" > 5.5 THEN \"AlarmWord\" := \"AlarmWord\" OR 16#0002; END_IF;\nIF \"VF1_FAULT\" THEN \"AlarmWord\" := \"AlarmWord\" OR 16#0004; END_IF;\n\"LAMP_ALM\" := \"T_LOW\".Q OR \"VF1_FAULT\";\n"
+    },
+    {
+     "name": "Cyclic_interrupt",
+     "kind": "OB",
+     "number": 30,
+     "lang": "SCL",
+     "cycle_ms": 100,
+     "vars": [],
+     "source": "// 循环中断 100 ms：PID 的采样周期\n\"PID_Pressure\"(Setpoint := \"SP\", Input := \"PV\", Reset := NOT \"RUN\");\n\"OUT\" := \"PID_Pressure\".Output;\nIF \"RUN\" THEN\n    \"VF1_AI\" := \"PID_Pressure\".Output_PER;   // 0–27648 → 0–10 V → 0–50 Hz\nELSE\n    \"VF1_AI\" := 0;\nEND_IF;\n"
+    },
+    {
+     "name": "Startup",
+     "kind": "OB",
+     "number": 100,
+     "lang": "SCL",
+     "vars": [],
+     "source": "// 启动时：设定值和 PID 参数\n\"SP\" := 4.0;\n\"PID_Pressure\".Gain := 10.0;              // % 输出 / bar 偏差\n\"PID_Pressure\".Ti := 1.0;                // 积分时间 s\n"
+    }
+   ],
+   "dbs": [
+    {
+     "name": "PID_Pressure",
+     "number": 1,
+     "kind": "instance",
+     "of": "PID_Compact"
+    },
+    {
+     "name": "T_LOW",
+     "number": 2,
+     "kind": "instance",
+     "of": "TON"
+    }
+   ],
+   "watch": [],
+   "force": []
+  },
+  "ld": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": {
+    "cpu": "c14",
+    "board": null,
+    "modules": [
+     {
+      "slot": 2,
+      "type": "ai4aq2"
+     }
+    ],
+    "sysmem": {
+     "enable": true,
+     "byte": 1
+    },
+    "clockmem": {
+     "enable": true,
+     "byte": 0
+    }
+   },
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    },
+    {
+     "name": "SP",
+     "type": "Real",
+     "addr": "%MD20",
+     "comment": "压力设定值 bar"
+    },
+    {
+     "name": "PV",
+     "type": "Real",
+     "addr": "%MD24",
+     "comment": "管网压力 bar（换算后）"
+    },
+    {
+     "name": "OUT",
+     "type": "Real",
+     "addr": "%MD28",
+     "comment": "PID 输出 %"
+    },
+    {
+     "name": "FREQ",
+     "type": "Real",
+     "addr": "%MD32",
+     "comment": "变频器输出频率 Hz（AO 换算）"
+    },
+    {
+     "name": "AlarmWord",
+     "type": "Word",
+     "addr": "%MW100",
+     "comment": "报警字：位 0 低压、位 1 高压、位 2 变频器故障（M101.0…）"
+    }
+   ],
+   "udts": [],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "LAD",
+     "vars": [
+      {
+       "name": "Norm_PV",
+       "type": "Real",
+       "section": "VAR_TEMP",
+       "comment": "压力读数归一化（0.0–1.0）"
+      },
+      {
+       "name": "Norm_FREQ",
+       "type": "Real",
+       "section": "VAR_TEMP",
+       "comment": "频率读数归一化（0.0–1.0）"
+      },
+      {
+       "name": "Alarm",
+       "type": "Int",
+       "section": "VAR_TEMP",
+       "comment": "报警字（按位相加）"
+      }
+     ],
+     "source": {
+      "rungs": [
+       {
+        "comment": "启停自锁：启动并联自锁触点，串常闭的停止、急停；变频器故障时停",
+        "elements": [
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "\"START\""
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"RUN\""
+            }
+           ]
+          ]
+         },
+         {
+          "t": "NO",
+          "var": "\"STOP\""
+         },
+         {
+          "t": "NO",
+          "var": "\"ESTOP\""
+         },
+         {
+          "t": "NC",
+          "var": "\"VF1_FAULT\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"RUN\""
+         }
+        ]
+       },
+       {
+        "comment": "变频器端子启动（DI1 = 正转运行）",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"RUN\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"VF1_DI1\""
+         }
+        ]
+       },
+       {
+        "comment": "复位按钮同时复位变频器故障（DI6 = 故障复位）",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"RESET\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"VF1_DI6\""
+         }
+        ]
+       },
+       {
+        "comment": "运行灯：变频器运行反馈",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"VF1_RUN\""
+         },
+         {
+          "t": "COIL",
+          "var": "\"LAMP_RUN\""
+         }
+        ]
+       },
+       {
+        "comment": "压力换算：模块读数 0–27648 → 0.0–1.0 → 0–10 bar",
+        "elements": [
+         {
+          "t": "NORM_X",
+          "min": "0",
+          "value": "\"PT1_VALUE\"",
+          "max": "27648",
+          "out": "#Norm_PV"
+         },
+         {
+          "t": "SCALE_X",
+          "min": "0.0",
+          "value": "#Norm_PV",
+          "max": "10.0",
+          "out": "\"PV\""
+         }
+        ]
+       },
+       {
+        "comment": "频率换算：变频器模拟量输出 0–27648 → 0–50 Hz",
+        "elements": [
+         {
+          "t": "NORM_X",
+          "min": "0",
+          "value": "\"VF1_AO\"",
+          "max": "27648",
+          "out": "#Norm_FREQ"
+         },
+         {
+          "t": "SCALE_X",
+          "min": "0.0",
+          "value": "#Norm_FREQ",
+          "max": "50.0",
+          "out": "\"FREQ\""
+         }
+        ]
+       },
+       {
+        "comment": "低压计时：运行中压力低于 3.0 bar 持续 10 s",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"RUN\""
+         },
+         {
+          "t": "CMP",
+          "op": "<",
+          "a": "\"PV\"",
+          "b": "3.0"
+         },
+         {
+          "t": "FB",
+          "fb": "TON",
+          "inst": "\"T_LOW\"",
+          "in": {
+           "PT": "T#10S"
+          }
+         }
+        ]
+       },
+       {
+        "comment": "报警字：先清零，再按位加上（位 0 = 1、位 1 = 2、位 2 = 4）",
+        "elements": [
+         {
+          "t": "MOVE",
+          "in": "0",
+          "out": "#Alarm"
+         }
+        ]
+       },
+       {
+        "comment": "位 0：低压持续 10 s",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"T_LOW\".Q"
+         },
+         {
+          "t": "MATH",
+          "op": "ADD",
+          "a": "#Alarm",
+          "b": "1",
+          "out": "#Alarm"
+         }
+        ]
+       },
+       {
+        "comment": "位 1：高压 > 5.5 bar",
+        "elements": [
+         {
+          "t": "CMP",
+          "op": ">",
+          "a": "\"PV\"",
+          "b": "5.5"
+         },
+         {
+          "t": "MATH",
+          "op": "ADD",
+          "a": "#Alarm",
+          "b": "2",
+          "out": "#Alarm"
+         }
+        ]
+       },
+       {
+        "comment": "位 2：变频器故障",
+        "elements": [
+         {
+          "t": "NO",
+          "var": "\"VF1_FAULT\""
+         },
+         {
+          "t": "MATH",
+          "op": "ADD",
+          "a": "#Alarm",
+          "b": "4",
+          "out": "#Alarm"
+         }
+        ]
+       },
+       {
+        "comment": "送报警字 MW100 给触摸屏（西门子字节顺序：字的第 0 位是 M101.0）",
+        "elements": [
+         {
+          "t": "CONV",
+          "in": "#Alarm",
+          "out": "\"AlarmWord\"",
+          "from": "Int",
+          "to": "Word"
+         }
+        ]
+       },
+       {
+        "comment": "报警灯：低压报警或变频器故障",
+        "elements": [
+         {
+          "par": [
+           [
+            {
+             "t": "NO",
+             "var": "\"T_LOW\".Q"
+            }
+           ],
+           [
+            {
+             "t": "NO",
+             "var": "\"VF1_FAULT\""
+            }
+           ]
+          ]
+         },
+         {
+          "t": "COIL",
+          "var": "\"LAMP_ALM\""
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "Cyclic_interrupt",
+     "kind": "OB",
+     "number": 30,
+     "lang": "SCL",
+     "cycle_ms": 100,
+     "vars": [],
+     "source": "// 循环中断 100 ms：PID 的采样周期\n\"PID_Pressure\"(Setpoint := \"SP\", Input := \"PV\", Reset := NOT \"RUN\");\n\"OUT\" := \"PID_Pressure\".Output;\nIF \"RUN\" THEN\n    \"VF1_AI\" := \"PID_Pressure\".Output_PER;   // 0–27648 → 0–10 V → 0–50 Hz\nELSE\n    \"VF1_AI\" := 0;\nEND_IF;\n"
+    },
+    {
+     "name": "Startup",
+     "kind": "OB",
+     "number": 100,
+     "lang": "LAD",
+     "vars": [],
+     "source": {
+      "rungs": [
+       {
+        "comment": "启动时：压力设定值 4.0 bar",
+        "elements": [
+         {
+          "t": "MOVE",
+          "in": "4.0",
+          "out": "\"SP\""
+         }
+        ]
+       },
+       {
+        "comment": "PID 参数：Gain 10（% 输出 / bar 偏差）、积分时间 Ti 1 s",
+        "elements": [
+         {
+          "t": "MOVE",
+          "in": "10.0",
+          "out": "\"PID_Pressure\".Gain"
+         },
+         {
+          "t": "MOVE",
+          "in": "1.0",
+          "out": "\"PID_Pressure\".Ti"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "dbs": [
+    {
+     "name": "PID_Pressure",
+     "number": 1,
+     "kind": "instance",
+     "of": "PID_Compact"
+    },
+    {
+     "name": "T_LOW",
+     "number": 2,
+     "kind": "instance",
+     "of": "TON"
+    }
+   ],
+   "watch": [],
+   "force": []
+  }
+ },
+ "faults": [
+  {
+   "comp": "PT1",
+   "kind": "tx_offset",
+   "label": "PT1 变送器零点漂移（读数偏高）",
+   "symptom": "压力变送器零点漂移：读数比实际高约 1.2 bar，PID 把实际压力调到 2.8 bar 左右，用户水压不足"
+  },
+  {
+   "comp": "PT1",
+   "kind": "tx_damping",
+   "label": "PT1 取压管堵塞（读数反应慢）",
+   "symptom": "取压管堵塞：压力读数反应慢，原来调好的 PID 开始来回振荡"
+  },
+  {
+   "comp": "PT1",
+   "kind": "wire_break",
+   "label": "PT1 断线（信号恒为 0）",
+   "symptom": "变送器断线：读数为 0，PID 输出满，变频器 50 Hz，管网压力冲高"
+  },
+  {
+   "comp": "PU1",
+   "kind": "actuator_jam",
+   "label": "PU1 执行器卡滞",
+   "symptom": "水泵叶轮卡住：压力掉到 0，低压报警"
+  },
+  {
+   "comp": "VF1",
+   "kind": "vfd_phase_loss",
+   "label": "VF1 变频器进线缺相",
+   "symptom": "变频器进线缺相：直流母线电压低，带载时跳欠压 / 缺相故障"
+  }
+ ],
+ "version": 1
+}

@@ -78,7 +78,7 @@ import './panel.css';
 
 const props = defineProps<{ classId?: number; course?: string }>();
 const emit = defineEmits<{ (e: 'done', v: { course: string; class_id: number }): void; (e: 'cancel'): void }>();
-const KIND_CN: Record<string, string> = { cell: 'PLC', plant: $t('common.line'), diagnose: $t('common.troubleshooting'), quiz: $t('common.quiz'), point: $t('common.clickToSelect'), mes: 'MES' };
+const KIND_CN: Record<string, string> = { cell: 'PLC', plant: $t('common.line'), diagnose: $t('common.troubleshooting'), quiz: $t('common.quiz'), point: $t('common.clickToSelect'), mes: 'MES', workorder: $t('workOrder.kind') };
 const list = ref<any[]>([]);
 const classes = ref<any[]>([]);
 const sel = ref(props.course || '');
@@ -139,6 +139,6 @@ onMounted(async () => {
 .cp-have { margin-left: 2px; }
 .kind { font-size: 11px; padding: 0 5px; border-radius: 3px; background: var(--el-fill-color); color: var(--el-text-color-secondary); }
 .kind.plant { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
-.kind.diagnose { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
+.kind.diagnose, .kind.workorder { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
 .cp-foot { border-top: 1px solid var(--el-border-color-lighter); padding-top: 10px; margin-top: 10px; }
 </style>

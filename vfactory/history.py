@@ -188,6 +188,8 @@ def summary(plant, t0=None, t1=None):
         lead = {'n': len(lts), 'mean_h': round(float(arr.mean()), 2), 'p50_h': round(float(np.percentile(arr, 50)), 2), 'p90_h': round(float(np.percentile(arr, 90)), 2),
                 'hist': {'edges': [round(float(e), 2) for e in edges], 'counts': hist_c.tolist()}}
     wip_avg = round(sum(w for _, w in wl) / len(wl), 1) if wl else float(plant.wip_now())
+    if isinstance(wip_avg, float) and wip_avg.is_integer():
+        wip_avg = int(wip_avg)                          # 101.0 → 101：结论文字和概况表写法一样
     melt_t = d['melt_kg'] / 1000
     fur_kwh = energy.get('熔炼区', 0)
     res = {'t0': t0, 't1': t1, 'from': analysis.clock(plant, t0)[:16], 'to': analysis.clock(plant, t1)[:16],

@@ -309,7 +309,7 @@ const actPanels = computed(() => {
 const ownCount = computed(() => { const n = actPanels.value.filter(isCommon).length; return n < actPanels.value.length ? n : 0; });
 const inspectorPanels = computed(() => panelsFor(ed.workspace).filter((p) => p.place === 'inspector'));
 const leftP = computed(() => { const p = ed.leftOpen ? panelById(ed.leftPanel) : null; return p && p.place === 'left' ? p : null; });
-const FLOAT_PROPS: Record<string, any> = { analysis: { height: 360 } };
+const FLOAT_PROPS: Record<string, any> = { analysis: { height: 360 }, 'drive-float': { wide: true } };
 function isOn(p: Panel) { return p.place === 'float' ? ed.floats.some((w: any) => w.id === p.id) : ed.leftOpen && ed.leftPanel === p.id; }
 function activate(p: Panel) {
   if (p.place === 'float') { if (ed.floats.some((w: any) => w.id === p.id)) closeFloat(p.id); else openFloat(p, FLOAT_PROPS[p.id] || {}); return; }

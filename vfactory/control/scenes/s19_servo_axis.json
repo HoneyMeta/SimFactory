@@ -1,0 +1,1782 @@
+{
+ "id": "s19_servo_axis",
+ "name": "伺服单轴定位（回原点 + 绝对定位）",
+ "level": 19,
+ "order": 19,
+ "desc": "伺服滑台带打标头，在工件上 200、500、800 mm 三个位置打点：先回原点，再绝对定位；项目里的功能块用法同 MC_Power、MC_Home、MC_MoveAbsolute 等运动控制指令。",
+ "cell": {
+  "size": [
+   6,
+   3.6
+  ],
+  "components": [
+   {
+    "id": "AX1",
+    "type": "servo_axis",
+    "pos": [
+     0.2,
+     -0.3,
+     0.8
+    ],
+    "rot": 0,
+    "size": [
+     1.2,
+     0.3
+    ],
+    "label": "伺服滑台",
+    "params": {
+     "targets": "200,500,800"
+    }
+   },
+   {
+    "id": "START",
+    "type": "button",
+    "pos": [
+     -2.6,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "启动",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "STOP",
+    "type": "button",
+    "pos": [
+     -2.4,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "停止",
+    "params": {
+     "color": "red",
+     "nc": true
+    }
+   },
+   {
+    "id": "ESTOP",
+    "type": "estop",
+    "pos": [
+     -2.15,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "急停"
+   },
+   {
+    "id": "LAMP_RUN",
+    "type": "lamp",
+    "pos": [
+     -1.9000000000000001,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "运行",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "LAMP_ALM",
+    "type": "lamp",
+    "pos": [
+     -1.7000000000000002,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "报警",
+    "params": {
+     "color": "red"
+    }
+   },
+   {
+    "id": "RESET",
+    "type": "button",
+    "pos": [
+     -1.5000000000000002,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "复位",
+    "params": {
+     "color": "blue"
+    }
+   },
+   {
+    "id": "MAN",
+    "type": "switch",
+    "pos": [
+     -1.3000000000000003,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "手动"
+   },
+   {
+    "id": "JOG_N",
+    "type": "button",
+    "pos": [
+     -1.1000000000000003,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "点动 −",
+    "params": {
+     "color": "white"
+    }
+   },
+   {
+    "id": "JOG_P",
+    "type": "button",
+    "pos": [
+     -0.9000000000000004,
+     1.3,
+     0.95
+    ],
+    "rot": 0,
+    "label": "点动 +",
+    "params": {
+     "color": "white"
+    }
+   }
+  ],
+  "io": [
+   {
+    "name": "AX1_READY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "AX1",
+    "signal": "ready",
+    "comment": "伺服滑台 AX1 伺服就绪",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "AX1_HOMED",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "AX1",
+    "signal": "homed",
+    "comment": "伺服滑台 AX1 已回原点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "AX1_BUSY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "AX1",
+    "signal": "busy",
+    "comment": "伺服滑台 AX1 运动中",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "AX1_IN_POS",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "AX1",
+    "signal": "in_pos",
+    "comment": "伺服滑台 AX1 定位完成",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "AX1_FAULT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.4",
+    "comp": "AX1",
+    "signal": "fault",
+    "comment": "伺服滑台 AX1 伺服故障",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "AX1_FAULT_CODE",
+    "dir": "in",
+    "type": "INT",
+    "addr": "%IW100",
+    "comp": "AX1",
+    "signal": "fault_code",
+    "comment": "伺服滑台 AX1 故障码",
+    "idle": 0
+   },
+   {
+    "name": "AX1_POS",
+    "dir": "in",
+    "type": "DINT",
+    "addr": "%ID102",
+    "comp": "AX1",
+    "signal": "pos",
+    "comment": "伺服滑台 AX1 实际位置 µm",
+    "idle": 0
+   },
+   {
+    "name": "AX1_ON",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "AX1",
+    "signal": "on",
+    "comment": "伺服滑台 AX1 伺服使能",
+    "idle": false
+   },
+   {
+    "name": "AX1_ACK",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "AX1",
+    "signal": "ack",
+    "comment": "伺服滑台 AX1 故障复位（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "AX1_HOME",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "AX1",
+    "signal": "home",
+    "comment": "伺服滑台 AX1 回原点（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "AX1_GO",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "AX1",
+    "signal": "go",
+    "comment": "伺服滑台 AX1 启动定位（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "AX1_POS_SET",
+    "dir": "out",
+    "type": "DINT",
+    "addr": "%QD100",
+    "comp": "AX1",
+    "signal": "pos_set",
+    "comment": "伺服滑台 AX1 目标位置 µm",
+    "idle": 0
+   },
+   {
+    "name": "AX1_VEL_SET",
+    "dir": "out",
+    "type": "INT",
+    "addr": "%QW104",
+    "comp": "AX1",
+    "signal": "vel_set",
+    "comment": "伺服滑台 AX1 定位速度 mm/s",
+    "idle": 0
+   },
+   {
+    "name": "AX1_JOG_P",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.4",
+    "comp": "AX1",
+    "signal": "jog_p",
+    "comment": "伺服滑台 AX1 正向点动",
+    "idle": false
+   },
+   {
+    "name": "AX1_JOG_N",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.5",
+    "comp": "AX1",
+    "signal": "jog_n",
+    "comment": "伺服滑台 AX1 反向点动",
+    "idle": false
+   },
+   {
+    "name": "AX1_HALT",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.6",
+    "comp": "AX1",
+    "signal": "halt",
+    "comment": "伺服滑台 AX1 减速停止",
+    "idle": false
+   },
+   {
+    "name": "AX1_TOOL",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.7",
+    "comp": "AX1",
+    "signal": "tool",
+    "comment": "伺服滑台 AX1 打标头动作",
+    "idle": false
+   },
+   {
+    "name": "START",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.5",
+    "comp": "START",
+    "signal": "value",
+    "comment": "启动 START 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "STOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.6",
+    "comp": "STOP",
+    "signal": "value",
+    "comment": "停止 STOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "ESTOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.7",
+    "comp": "ESTOP",
+    "signal": "value",
+    "comment": "急停 ESTOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "LAMP_RUN",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.0",
+    "comp": "LAMP_RUN",
+    "signal": "on",
+    "comment": "运行 LAMP_RUN 点亮",
+    "idle": false
+   },
+   {
+    "name": "LAMP_ALM",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.1",
+    "comp": "LAMP_ALM",
+    "signal": "on",
+    "comment": "报警 LAMP_ALM 点亮",
+    "idle": false
+   },
+   {
+    "name": "RESET",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.0",
+    "comp": "RESET",
+    "signal": "value",
+    "comment": "复位 RESET 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "MAN",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.1",
+    "comp": "MAN",
+    "signal": "value",
+    "comment": "手动 MAN 接通",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "JOG_N",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.2",
+    "comp": "JOG_N",
+    "signal": "value",
+    "comment": "点动 − JOG_N 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "JOG_P",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.3",
+    "comp": "JOG_P",
+    "signal": "value",
+    "comment": "点动 + JOG_P 触点",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "axes.AX1.marks_ok",
+   "axes.AX1.marks_bad",
+   "axes.AX1.unhomed",
+   "axes.AX1.limit_hits"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20,
+  "program": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": null,
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    },
+    {
+     "name": "Step",
+     "type": "Int",
+     "addr": "%MW20",
+     "comment": "自动顺序的步：0 等待、1 回原点、2 定位、3 打标、4 回零后等待"
+    },
+    {
+     "name": "Idx",
+     "type": "Int",
+     "addr": "%MW22",
+     "comment": "第几个点（0–2 打标点，3 = 回到 0 mm）"
+    },
+    {
+     "name": "Pos",
+     "type": "Real",
+     "addr": "%MD24",
+     "comment": "这一次定位的目标位置 mm"
+    }
+   ],
+   "udts": [
+    {
+     "name": "Axis_Ref",
+     "members": [
+      {
+       "name": "Ready",
+       "type": "Bool"
+      },
+      {
+       "name": "Homed",
+       "type": "Bool"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool"
+      },
+      {
+       "name": "InPos",
+       "type": "Bool"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool"
+      },
+      {
+       "name": "FaultCode",
+       "type": "Int"
+      },
+      {
+       "name": "Pos",
+       "type": "DInt"
+      },
+      {
+       "name": "On",
+       "type": "Bool"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool"
+      },
+      {
+       "name": "Home",
+       "type": "Bool"
+      },
+      {
+       "name": "Go",
+       "type": "Bool"
+      },
+      {
+       "name": "PosSet",
+       "type": "DInt"
+      },
+      {
+       "name": "VelSet",
+       "type": "Int"
+      },
+      {
+       "name": "JogP",
+       "type": "Bool"
+      },
+      {
+       "name": "JogN",
+       "type": "Bool"
+      },
+      {
+       "name": "Halt",
+       "type": "Bool"
+      }
+     ]
+    }
+   ],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [],
+     "source": "// ---- 驱动器 → 轴数据 \"Axes\".AX1（已经写好；真实设备一般用 PROFINET 报文交换这些数据）\n\"Axes\".AX1.Ready := \"AX1_READY\";\n\"Axes\".AX1.Homed := \"AX1_HOMED\";\n\"Axes\".AX1.Busy := \"AX1_BUSY\";\n\"Axes\".AX1.InPos := \"AX1_IN_POS\";\n\"Axes\".AX1.Fault := \"AX1_FAULT\";\n\"Axes\".AX1.FaultCode := \"AX1_FAULT_CODE\";\n\"Axes\".AX1.Pos := \"AX1_POS\";\n\n// ---- 在这里写你的程序 ----\n\n// ---- 轴数据 → 驱动器（已经写好）\n\"AX1_ON\" := \"Axes\".AX1.On;\n\"AX1_ACK\" := \"Axes\".AX1.Ack;\n\"AX1_HOME\" := \"Axes\".AX1.Home;\n\"AX1_GO\" := \"Axes\".AX1.Go;\n\"AX1_POS_SET\" := \"Axes\".AX1.PosSet;\n\"AX1_VEL_SET\" := \"Axes\".AX1.VelSet;\n\"AX1_JOG_P\" := \"Axes\".AX1.JogP;\n\"AX1_JOG_N\" := \"Axes\".AX1.JogN;\n\"AX1_HALT\" := \"Axes\".AX1.Halt;\n"
+    },
+    {
+     "name": "Ax_Power",
+     "kind": "FB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Enable",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Status",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "ErrorID",
+       "type": "Int",
+       "section": "VAR_OUTPUT"
+      }
+     ],
+     "source": "// 用法同 MC_Power：Enable = 1 伺服使能，Status = 1 伺服就绪\n#Axis.On := #Enable;\n#Status := #Axis.Ready;\n#Error := #Axis.Fault;\n#ErrorID := #Axis.FaultCode;\n"
+    },
+    {
+     "name": "Ax_Reset",
+     "kind": "FB",
+     "number": 2,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      }
+     ],
+     "source": "// 用法同 MC_Reset：Execute 上升沿复位伺服故障\n#Axis.Ack := #Execute;\n#Done := #Execute AND NOT #Axis.Fault;\n#Busy := #Execute AND #Axis.Fault;\n"
+    },
+    {
+     "name": "Ax_Home",
+     "kind": "FB",
+     "number": 3,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Edge",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Active",
+       "type": "Bool",
+       "section": "VAR"
+      },
+      {
+       "name": "Moved",
+       "type": "Bool",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 用法同 MC_Home：Execute 上升沿开始回原点；找到原点开关后实际位置 = 0，Done = 1（Execute 保持为 1 期间一直为 1）\n#Edge(CLK := #Execute);\nIF #Edge.Q THEN\n    #Active := TRUE;\n    #Moved := FALSE;\n    #Done := FALSE;\n    #Error := FALSE;\nEND_IF;\nIF #Active THEN\n    IF #Axis.Busy THEN\n        #Moved := TRUE;\n    END_IF;\n    IF #Axis.Fault OR NOT #Axis.Ready THEN\n        #Error := TRUE;\n        #Active := FALSE;\n    ELSIF #Moved AND NOT #Axis.Busy THEN\n        #Done := #Axis.Homed;\n        #Error := NOT #Axis.Homed;\n        #Active := FALSE;\n    END_IF;\nEND_IF;\nIF NOT #Execute AND NOT #Active THEN\n    #Done := FALSE;\n    #Error := FALSE;\nEND_IF;\n#Axis.Home := #Active;\n#Busy := #Active;\n"
+    },
+    {
+     "name": "Ax_MoveAbsolute",
+     "kind": "FB",
+     "number": 4,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Position",
+       "type": "Real",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Velocity",
+       "type": "Real",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "CommandAborted",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Edge",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Active",
+       "type": "Bool",
+       "section": "VAR"
+      },
+      {
+       "name": "Moved",
+       "type": "Bool",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 用法同 MC_MoveAbsolute：Execute 上升沿按 Velocity（mm/s）走到 Position（mm），到位停稳后 Done = 1\n// 被点动、停止打断时 CommandAborted = 1；驱动器报故障时 Error = 1\n#Edge(CLK := #Execute);\nIF #Edge.Q THEN\n    #Axis.PosSet := REAL_TO_DINT(#Position * 1000.0);    // 驱动器的位置单位是 µm\n    #Axis.VelSet := REAL_TO_INT(#Velocity);\n    #Active := TRUE;\n    #Moved := FALSE;\n    #Done := FALSE;\n    #CommandAborted := FALSE;\n    #Error := FALSE;\nEND_IF;\nIF #Active THEN\n    IF #Axis.Busy THEN\n        #Moved := TRUE;\n    END_IF;\n    IF #Axis.Fault THEN\n        #Error := TRUE;\n        #Active := FALSE;\n    ELSIF NOT #Axis.Ready THEN\n        #CommandAborted := TRUE;\n        #Active := FALSE;\n    ELSIF #Moved AND NOT #Axis.Busy THEN\n        #Done := #Axis.InPos;\n        #CommandAborted := NOT #Axis.InPos;\n        #Active := FALSE;\n    END_IF;\nEND_IF;\nIF NOT #Execute AND NOT #Active THEN\n    #Done := FALSE;\n    #CommandAborted := FALSE;\n    #Error := FALSE;\nEND_IF;\n#Axis.Go := #Active;\n#Busy := #Active;\n"
+    },
+    {
+     "name": "Ax_MoveJog",
+     "kind": "FB",
+     "number": 5,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "JogForward",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "JogBackward",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      }
+     ],
+     "source": "// 用法同 MC_MoveJog：按住 JogForward / JogBackward 点动（点动速度在驱动器参数里，100 mm/s），松开减速停\n#Axis.JogP := #JogForward AND NOT #JogBackward;\n#Axis.JogN := #JogBackward AND NOT #JogForward;\n#Busy := (#JogForward XOR #JogBackward) AND #Axis.Busy;\n#Error := #Axis.Fault;\n"
+    },
+    {
+     "name": "Ax_Halt",
+     "kind": "FB",
+     "number": 6,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Edge",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Active",
+       "type": "Bool",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 用法同 MC_Halt：Execute 上升沿减速停止，停住后 Done = 1\n#Edge(CLK := #Execute);\nIF #Edge.Q THEN\n    #Active := TRUE;\n    #Done := FALSE;\nEND_IF;\n#Axis.Halt := #Active;\nIF #Active AND NOT #Axis.Busy THEN\n    #Active := FALSE;\n    #Done := TRUE;\nEND_IF;\nIF NOT #Execute THEN\n    #Done := FALSE;\nEND_IF;\n#Busy := #Active;\n"
+    }
+   ],
+   "dbs": [
+    {
+     "name": "Power_DB",
+     "number": 1,
+     "kind": "instance",
+     "of": "Ax_Power"
+    },
+    {
+     "name": "Reset_DB",
+     "number": 2,
+     "kind": "instance",
+     "of": "Ax_Reset"
+    },
+    {
+     "name": "Home_DB",
+     "number": 3,
+     "kind": "instance",
+     "of": "Ax_Home"
+    },
+    {
+     "name": "Move_DB",
+     "number": 4,
+     "kind": "instance",
+     "of": "Ax_MoveAbsolute"
+    },
+    {
+     "name": "Jog_DB",
+     "number": 5,
+     "kind": "instance",
+     "of": "Ax_MoveJog"
+    },
+    {
+     "name": "Halt_DB",
+     "number": 6,
+     "kind": "instance",
+     "of": "Ax_Halt"
+    },
+    {
+     "name": "Mark_T",
+     "number": 7,
+     "kind": "instance",
+     "of": "TON"
+    },
+    {
+     "name": "Wait_T",
+     "number": 8,
+     "kind": "instance",
+     "of": "TON"
+    },
+    {
+     "name": "Axes",
+     "number": 9,
+     "kind": "global",
+     "vars": [
+      {
+       "name": "AX1",
+       "type": "\"Axis_Ref\"",
+       "comment": "伺服滑台 AX1 的轴数据"
+      }
+     ]
+    }
+   ],
+   "watch": [],
+   "force": []
+  }
+ },
+ "io": [
+  {
+   "name": "AX1_READY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "AX1",
+   "signal": "ready",
+   "comment": "伺服滑台 AX1 伺服就绪",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "AX1_HOMED",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "AX1",
+   "signal": "homed",
+   "comment": "伺服滑台 AX1 已回原点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "AX1_BUSY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "AX1",
+   "signal": "busy",
+   "comment": "伺服滑台 AX1 运动中",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "AX1_IN_POS",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "AX1",
+   "signal": "in_pos",
+   "comment": "伺服滑台 AX1 定位完成",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "AX1_FAULT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.4",
+   "comp": "AX1",
+   "signal": "fault",
+   "comment": "伺服滑台 AX1 伺服故障",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "AX1_FAULT_CODE",
+   "dir": "in",
+   "type": "INT",
+   "addr": "%IW100",
+   "comp": "AX1",
+   "signal": "fault_code",
+   "comment": "伺服滑台 AX1 故障码",
+   "idle": 0
+  },
+  {
+   "name": "AX1_POS",
+   "dir": "in",
+   "type": "DINT",
+   "addr": "%ID102",
+   "comp": "AX1",
+   "signal": "pos",
+   "comment": "伺服滑台 AX1 实际位置 µm",
+   "idle": 0
+  },
+  {
+   "name": "AX1_ON",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "AX1",
+   "signal": "on",
+   "comment": "伺服滑台 AX1 伺服使能",
+   "idle": false
+  },
+  {
+   "name": "AX1_ACK",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "AX1",
+   "signal": "ack",
+   "comment": "伺服滑台 AX1 故障复位（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "AX1_HOME",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "AX1",
+   "signal": "home",
+   "comment": "伺服滑台 AX1 回原点（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "AX1_GO",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "AX1",
+   "signal": "go",
+   "comment": "伺服滑台 AX1 启动定位（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "AX1_POS_SET",
+   "dir": "out",
+   "type": "DINT",
+   "addr": "%QD100",
+   "comp": "AX1",
+   "signal": "pos_set",
+   "comment": "伺服滑台 AX1 目标位置 µm",
+   "idle": 0
+  },
+  {
+   "name": "AX1_VEL_SET",
+   "dir": "out",
+   "type": "INT",
+   "addr": "%QW104",
+   "comp": "AX1",
+   "signal": "vel_set",
+   "comment": "伺服滑台 AX1 定位速度 mm/s",
+   "idle": 0
+  },
+  {
+   "name": "AX1_JOG_P",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.4",
+   "comp": "AX1",
+   "signal": "jog_p",
+   "comment": "伺服滑台 AX1 正向点动",
+   "idle": false
+  },
+  {
+   "name": "AX1_JOG_N",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.5",
+   "comp": "AX1",
+   "signal": "jog_n",
+   "comment": "伺服滑台 AX1 反向点动",
+   "idle": false
+  },
+  {
+   "name": "AX1_HALT",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.6",
+   "comp": "AX1",
+   "signal": "halt",
+   "comment": "伺服滑台 AX1 减速停止",
+   "idle": false
+  },
+  {
+   "name": "AX1_TOOL",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.7",
+   "comp": "AX1",
+   "signal": "tool",
+   "comment": "伺服滑台 AX1 打标头动作",
+   "idle": false
+  },
+  {
+   "name": "START",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.5",
+   "comp": "START",
+   "signal": "value",
+   "comment": "启动 START 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "STOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.6",
+   "comp": "STOP",
+   "signal": "value",
+   "comment": "停止 STOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "ESTOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.7",
+   "comp": "ESTOP",
+   "signal": "value",
+   "comment": "急停 ESTOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "LAMP_RUN",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.0",
+   "comp": "LAMP_RUN",
+   "signal": "on",
+   "comment": "运行 LAMP_RUN 点亮",
+   "idle": false
+  },
+  {
+   "name": "LAMP_ALM",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.1",
+   "comp": "LAMP_ALM",
+   "signal": "on",
+   "comment": "报警 LAMP_ALM 点亮",
+   "idle": false
+  },
+  {
+   "name": "RESET",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.0",
+   "comp": "RESET",
+   "signal": "value",
+   "comment": "复位 RESET 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "MAN",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.1",
+   "comp": "MAN",
+   "signal": "value",
+   "comment": "手动 MAN 接通",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "JOG_N",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.2",
+   "comp": "JOG_N",
+   "signal": "value",
+   "comment": "点动 − JOG_N 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "JOG_P",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.3",
+   "comp": "JOG_P",
+   "signal": "value",
+   "comment": "点动 + JOG_P 触点",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：伺服单轴定位（回原点 + 绝对定位）\n\n伺服滑台 `AX1`（行程 1.2 m）由伺服驱动器带动，驱动器自带基本定位器：PLC 给使能、回原点、目标位置和速度，位置曲线由驱动器自己走。\n滑台上装着打标头（`AX1_TOOL`），要在下面的工件上 **200 mm、500 mm、800 mm** 三个位置打点。\n\n项目里已经有 6 个功能块，**引脚和用法同西门子的 MC_ 运动控制指令**：Execute 上升沿启动，完成后 Done = 1（Execute 保持为 1 期间一直为 1），Busy 正在执行，Error 出错：\n\n| 功能块 | 对应指令 | 作用 |\n|---|---|---|\n| `Ax_Power` | MC_Power | Enable = 1 伺服使能；Status = 1 就绪；Error / ErrorID 故障和故障码 |\n| `Ax_Reset` | MC_Reset | Execute 上升沿复位伺服故障 |\n| `Ax_Home` | MC_Home | 回原点：滑台找原点开关，找到后实际位置 = 0 mm |\n| `Ax_MoveAbsolute` | MC_MoveAbsolute | 按 Velocity（mm/s）走到 Position（mm） |\n| `Ax_MoveJog` | MC_MoveJog | 按住 JogForward / JogBackward 点动，松开停 |\n| `Ax_Halt` | MC_Halt | 减速停止 |\n\n轴的数据放在全局数据块 `Axes` 的 `AX1` 里（PLC 数据类型 `Axis_Ref`），调用功能块时写 `Axis := \"Axes\".AX1`（相当于 MC_ 指令的工艺对象）；\nMain（OB1）的开头和结尾已经写好了驱动器 I/O 和 `\"Axes\".AX1` 之间的传送。背景数据块 `Power_DB`、`Reset_DB`、`Home_DB`、`Move_DB`、`Jog_DB`、`Halt_DB`，\n定时器 `Mark_T`、`Wait_T` 和变量 `RUN`、`Step`、`Idx`、`Pos` 也都建好了，程序写在 Main 中间。\n\n1. 启停与急停：按 **启动** 运行，按 **停止** 停止；按下 **急停** 所有运动立即停止，急停复位后设备不能自己恢复，必须重新按启动；急停拍下后会一直保持（操作台上的按钮变成\"复位\"），再点一下才复位；运行时伺服使能（`Ax_Power`），停止、急停时断开使能；\n2. 自动运行时，伺服没回过原点（`AX1_HOMED` = 0）就先回原点；**没回原点不能定位**（驱动器会报故障 3）；\n3. 自动（旋钮 `MAN` = 0）：依次定位到 200、500、800 mm（速度 300 mm/s），每到一个位置、定位完成后打标（`AX1_TOOL` = 1 保持 0.5 s）；\n   三个点打完回到 0 mm 等 1 s，再开始下一轮；\n4. 打的点必须在目标位置 **±0.5 mm** 以内，滑台停稳才能打标，运动中打标头不能放下；1 分 40 秒内**至少打 24 个点**；\n5. 手动（`MAN` = 1）：自动停下，按住 `JOG_P` / `JOG_N` **点动**（100 mm/s），松开就停；\n6. 伺服故障（`AX1_FAULT`）时报警灯 `LAMP_ALM` 亮，按 **复位**（`RESET`）复位故障；滑台不能撞两端的**硬限位**。\n\n驱动器故障码 `AX1_FAULT_CODE`：1 正向硬限位、2 负向硬限位、3 没回原点就启动定位、4 目标位置超出软限位（0–1100 mm）或速度为 0、5 跟随误差过大（机械卡住）。\n\n> 触点说明：`STOP`、`ESTOP` 是**常闭触点**，未按下（未动作）时为 **1**，按下（动作）时为 0——梯形图里用**常开触点**串联它们（ST 里直接 AND），不要取反；其余按钮和传感器是常开触点，未动作时为 0。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `AX1_READY` | 输入 | BOOL | %I0.0 | 常开 | 0 | 伺服滑台 AX1 伺服就绪 |\n| `AX1_HOMED` | 输入 | BOOL | %I0.1 | 常开 | 0 | 伺服滑台 AX1 已回原点 |\n| `AX1_BUSY` | 输入 | BOOL | %I0.2 | 常开 | 0 | 伺服滑台 AX1 运动中 |\n| `AX1_IN_POS` | 输入 | BOOL | %I0.3 | 常开 | 0 | 伺服滑台 AX1 定位完成 |\n| `AX1_FAULT` | 输入 | BOOL | %I0.4 | 常开 | 0 | 伺服滑台 AX1 伺服故障 |\n| `AX1_FAULT_CODE` | 输入 | INT | %IW100 | — | 0 | 伺服滑台 AX1 故障码 |\n| `AX1_POS` | 输入 | DINT | %ID102 | — | 0 | 伺服滑台 AX1 实际位置 µm |\n| `AX1_ON` | 输出 | BOOL | %Q0.0 | — | 0 | 伺服滑台 AX1 伺服使能 |\n| `AX1_ACK` | 输出 | BOOL | %Q0.1 | — | 0 | 伺服滑台 AX1 故障复位（上升沿） |\n| `AX1_HOME` | 输出 | BOOL | %Q0.2 | — | 0 | 伺服滑台 AX1 回原点（上升沿） |\n| `AX1_GO` | 输出 | BOOL | %Q0.3 | — | 0 | 伺服滑台 AX1 启动定位（上升沿） |\n| `AX1_POS_SET` | 输出 | DINT | %QD100 | — | 0 | 伺服滑台 AX1 目标位置 µm |\n| `AX1_VEL_SET` | 输出 | INT | %QW104 | — | 0 | 伺服滑台 AX1 定位速度 mm/s |\n| `AX1_JOG_P` | 输出 | BOOL | %Q0.4 | — | 0 | 伺服滑台 AX1 正向点动 |\n| `AX1_JOG_N` | 输出 | BOOL | %Q0.5 | — | 0 | 伺服滑台 AX1 反向点动 |\n| `AX1_HALT` | 输出 | BOOL | %Q0.6 | — | 0 | 伺服滑台 AX1 减速停止 |\n| `AX1_TOOL` | 输出 | BOOL | %Q0.7 | — | 0 | 伺服滑台 AX1 打标头动作 |\n| `START` | 输入 | BOOL | %I0.5 | 常开 | 0 | 启动 START 触点 |\n| `STOP` | 输入 | BOOL | %I0.6 | **常闭** | 1 | 停止 STOP 触点 |\n| `ESTOP` | 输入 | BOOL | %I0.7 | **常闭** | 1 | 急停 ESTOP 触点 |\n| `LAMP_RUN` | 输出 | BOOL | %Q1.0 | — | 0 | 运行 LAMP_RUN 点亮 |\n| `LAMP_ALM` | 输出 | BOOL | %Q1.1 | — | 0 | 报警 LAMP_ALM 点亮 |\n| `RESET` | 输入 | BOOL | %I1.0 | 常开 | 0 | 复位 RESET 触点 |\n| `MAN` | 输入 | BOOL | %I1.1 | 常开 | 0 | 手动 MAN 接通 |\n| `JOG_N` | 输入 | BOOL | %I1.2 | 常开 | 0 | 点动 − JOG_N 触点 |\n| `JOG_P` | 输入 | BOOL | %I1.3 | 常开 | 0 | 点动 + JOG_P 触点 |\n\n### 评分标准（满分 100 分）\n\n- 打在目标位置上的点数 ≥ 24：**35 分**\n  - 怎么试：按启动自动运行，这里显示打在目标位置上的点数\n- 打偏或运动中打标的次数：必须为 0（不能出现）：**15 分**\n  - 怎么试：只在定位完成、滑台停稳后打标（这里显示打偏或运动中打标的次数）\n- 没回原点就启动定位的次数：必须为 0（不能出现）：**10 分**\n  - 怎么试：没回原点时先回原点再定位（这里显示没回原点就启动定位的次数）\n- 撞硬限位次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：滑台不能撞到两端的硬限位（这里显示撞限位的次数）\n- 手动点动（做到）：**10 分**\n  - 怎么试：旋钮打到手动，按住\"点动 +\"，滑台往右走\n- 启动正常（做到）：**5 分**\n  - 怎么试：按一下启动，伺服使能（评分看 AX1_ON）\n- 急停：立即停止且复位后不自启（做到）：**15 分**\n  - 怎么试：运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动\n- 急停复位后可以重新启动（做到）：**5 分**\n  - 怎么试：急停复位后按启动，AX1_ON 重新为 1\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "先把顺序画出来：0 等待 → 1 回原点 → 2 定位 → 3 打标 → 4 回零后等待；用 Step 写 CASE，Idx 记第几个点。",
+  "功能块要看到 Execute 的上升沿才启动：同一个 Move_DB 连续走几个点时，每走完一个先让 Execute 变 0（打标那一步），下一步再置 1。",
+  "目标位置在调用 Move_DB 之前算好（CASE Idx …），不然刚换点的那一拍用的还是上一个点。",
+  "调用写法：\"Move_DB\"(Axis := \"Axes\".AX1, Execute := \"Step\" = 2, Position := \"Pos\", Velocity := 300.0);",
+  "回原点以后实际位置 AX1_POS 是 µm：200 mm 读作 200000。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "axes.AX1.marks_ok",
+    "label": "打在目标位置上的点数",
+    "op": ">=",
+    "value": 24,
+    "weight": 35,
+    "mention": [
+     "至少打 24 个点"
+    ],
+    "how": "按启动自动运行，这里显示打在目标位置上的点数"
+   },
+   {
+    "key": "axes.AX1.marks_bad",
+    "label": "打偏或运动中打标的次数",
+    "op": "==",
+    "value": 0,
+    "weight": 15,
+    "mention": [
+     "±0.5 mm"
+    ],
+    "how": "只在定位完成、滑台停稳后打标（这里显示打偏或运动中打标的次数）"
+   },
+   {
+    "key": "axes.AX1.unhomed",
+    "label": "没回原点就启动定位的次数",
+    "op": "==",
+    "value": 0,
+    "weight": 10,
+    "mention": [
+     "先回原点"
+    ],
+    "how": "没回原点时先回原点再定位（这里显示没回原点就启动定位的次数）"
+   },
+   {
+    "key": "axes.AX1.limit_hits",
+    "label": "撞硬限位次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "mention": [
+     "硬限位"
+    ],
+    "how": "滑台不能撞到两端的硬限位（这里显示撞限位的次数）"
+   },
+   {
+    "key": "jog_ok",
+    "label": "手动点动",
+    "op": "==",
+    "value": 1,
+    "weight": 10,
+    "mention": [
+     "点动"
+    ],
+    "how": "旋钮打到手动，按住\"点动 +\"，滑台往右走"
+   },
+   {
+    "key": "start_ok",
+    "label": "启动正常",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "按一下启动，伺服使能（评分看 AX1_ON）"
+   },
+   {
+    "key": "estop_ok",
+    "label": "急停：立即停止且复位后不自启",
+    "op": "==",
+    "value": 1,
+    "weight": 15,
+    "how": "运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动"
+   },
+   {
+    "key": "restart_ok",
+    "label": "急停复位后可以重新启动",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "急停复位后按启动，AX1_ON 重新为 1"
+   }
+  ]
+ },
+ "test": {
+  "duration": 112,
+  "steps": [
+   {
+    "t": 1.0,
+    "press": "START"
+   },
+   {
+    "t": 2.0,
+    "key": "start_ok",
+    "check": {
+     "out": "AX1_ON",
+     "eq": true
+    },
+    "desc": "按启动 1 秒后 AX1_ON 还是 0（没有运行）"
+   },
+   {
+    "t": 100.0,
+    "snapshot": true
+   },
+   {
+    "t": 100.2,
+    "set": [
+     "MAN",
+     1
+    ]
+   },
+   {
+    "t": 101.5,
+    "press": "JOG_P",
+    "hold": 1.5
+   },
+   {
+    "t": 102.5,
+    "key": "jog_ok",
+    "check": {
+     "in": "AX1_BUSY",
+     "eq": true
+    },
+    "desc": "手动时按住正向点动，滑台没有动（AX1_BUSY = 0）"
+   },
+   {
+    "t": 105.0,
+    "press": "ESTOP"
+   },
+   {
+    "t": 105.2,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "AX1_ON",
+      "AX1_GO",
+      "AX1_JOG_P",
+      "AX1_JOG_N",
+      "AX1_TOOL"
+     ]
+    },
+    "desc": "按下急停后运动输出没有立即断开"
+   },
+   {
+    "t": 106.0,
+    "release": "ESTOP"
+   },
+   {
+    "t": 108.0,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "AX1_ON",
+      "AX1_GO",
+      "AX1_JOG_P",
+      "AX1_JOG_N",
+      "AX1_TOOL"
+     ]
+    },
+    "desc": "急停复位后设备自己重新启动了（必须再按启动）"
+   },
+   {
+    "t": 109.0,
+    "press": "START"
+   },
+   {
+    "t": 110.0,
+    "key": "restart_ok",
+    "check": {
+     "out": "AX1_ON",
+     "eq": true
+    },
+    "desc": "急停复位后按启动不能恢复运行"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "format": "vf-plc-project",
+   "version": 1,
+   "dialect": "siemens",
+   "device": null,
+   "tags": [
+    {
+     "name": "RUN",
+     "type": "Bool",
+     "addr": "%M10.0",
+     "comment": "运行（启停自锁）"
+    },
+    {
+     "name": "Step",
+     "type": "Int",
+     "addr": "%MW20",
+     "comment": "自动顺序的步：0 等待、1 回原点、2 定位、3 打标、4 回零后等待"
+    },
+    {
+     "name": "Idx",
+     "type": "Int",
+     "addr": "%MW22",
+     "comment": "第几个点（0–2 打标点，3 = 回到 0 mm）"
+    },
+    {
+     "name": "Pos",
+     "type": "Real",
+     "addr": "%MD24",
+     "comment": "这一次定位的目标位置 mm"
+    }
+   ],
+   "udts": [
+    {
+     "name": "Axis_Ref",
+     "members": [
+      {
+       "name": "Ready",
+       "type": "Bool"
+      },
+      {
+       "name": "Homed",
+       "type": "Bool"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool"
+      },
+      {
+       "name": "InPos",
+       "type": "Bool"
+      },
+      {
+       "name": "Fault",
+       "type": "Bool"
+      },
+      {
+       "name": "FaultCode",
+       "type": "Int"
+      },
+      {
+       "name": "Pos",
+       "type": "DInt"
+      },
+      {
+       "name": "On",
+       "type": "Bool"
+      },
+      {
+       "name": "Ack",
+       "type": "Bool"
+      },
+      {
+       "name": "Home",
+       "type": "Bool"
+      },
+      {
+       "name": "Go",
+       "type": "Bool"
+      },
+      {
+       "name": "PosSet",
+       "type": "DInt"
+      },
+      {
+       "name": "VelSet",
+       "type": "Int"
+      },
+      {
+       "name": "JogP",
+       "type": "Bool"
+      },
+      {
+       "name": "JogN",
+       "type": "Bool"
+      },
+      {
+       "name": "Halt",
+       "type": "Bool"
+      }
+     ]
+    }
+   ],
+   "blocks": [
+    {
+     "name": "Main",
+     "kind": "OB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [],
+     "source": "// ---- 驱动器 → 轴数据 \"Axes\".AX1（已经写好；真实设备一般用 PROFINET 报文交换这些数据）\n\"Axes\".AX1.Ready := \"AX1_READY\";\n\"Axes\".AX1.Homed := \"AX1_HOMED\";\n\"Axes\".AX1.Busy := \"AX1_BUSY\";\n\"Axes\".AX1.InPos := \"AX1_IN_POS\";\n\"Axes\".AX1.Fault := \"AX1_FAULT\";\n\"Axes\".AX1.FaultCode := \"AX1_FAULT_CODE\";\n\"Axes\".AX1.Pos := \"AX1_POS\";\n\n// 启停：启动自锁，停止、急停是常闭按钮\n\"RUN\" := (\"START\" OR \"RUN\") AND \"STOP\" AND \"ESTOP\";\n\"LAMP_RUN\" := \"RUN\";\n\n// 伺服使能、故障复位、故障报警\n\"Power_DB\"(Axis := \"Axes\".AX1, Enable := \"RUN\");\n\"Reset_DB\"(Axis := \"Axes\".AX1, Execute := \"RESET\");\n\"LAMP_ALM\" := \"Power_DB\".Error;\n\n// 手动：旋钮打到手动时，按住点动按钮点动\n\"Jog_DB\"(Axis := \"Axes\".AX1, JogForward := \"RUN\" AND \"MAN\" AND \"JOG_P\", JogBackward := \"RUN\" AND \"MAN\" AND \"JOG_N\");\n\n// 自动：回原点 → 200 / 500 / 800 mm 各打一个点 → 回到 0 mm 等 1 s → 下一轮\nIF NOT \"RUN\" OR \"MAN\" OR \"Power_DB\".Error THEN\n    \"Step\" := 0;\nEND_IF;\n\"Mark_T\"(IN := \"Step\" = 3, PT := T#500MS);\n\"Wait_T\"(IN := \"Step\" = 4, PT := T#1S);\nCASE \"Step\" OF\n    0:  IF \"RUN\" AND NOT \"MAN\" AND \"Power_DB\".Status THEN\n            \"Idx\" := 0;\n            IF \"Axes\".AX1.Homed THEN\n                \"Step\" := 2;\n            ELSE\n                \"Step\" := 1;\n            END_IF;\n        END_IF;\n    1:  IF \"Home_DB\".Done THEN\n            \"Step\" := 2;\n        END_IF;\n    2:  IF \"Move_DB\".Done THEN\n            IF \"Idx\" < 3 THEN\n                \"Step\" := 3;\n            ELSE\n                \"Step\" := 4;\n            END_IF;\n        END_IF;\n    3:  IF \"Mark_T\".Q THEN                   // 打标 0.5 s\n            \"Idx\" := \"Idx\" + 1;\n            \"Step\" := 2;\n        END_IF;\n    4:  IF \"Wait_T\".Q THEN                   // 回到 0 mm 等 1 s\n            \"Idx\" := 0;\n            \"Step\" := 2;\n        END_IF;\nEND_CASE;\n\n// 目标位置在调用 Move_DB 之前算好（这一步刚换了点也能用上新的位置）\nCASE \"Idx\" OF\n    0: \"Pos\" := 200.0;\n    1: \"Pos\" := 500.0;\n    2: \"Pos\" := 800.0;\n    ELSE\n        \"Pos\" := 0.0;\nEND_CASE;\n\"Home_DB\"(Axis := \"Axes\".AX1, Execute := \"Step\" = 1);\n\"Move_DB\"(Axis := \"Axes\".AX1, Execute := \"Step\" = 2, Position := \"Pos\", Velocity := 300.0);\n\"AX1_TOOL\" := \"Step\" = 3;\n\n// ---- 轴数据 → 驱动器（已经写好）\n\"AX1_ON\" := \"Axes\".AX1.On;\n\"AX1_ACK\" := \"Axes\".AX1.Ack;\n\"AX1_HOME\" := \"Axes\".AX1.Home;\n\"AX1_GO\" := \"Axes\".AX1.Go;\n\"AX1_POS_SET\" := \"Axes\".AX1.PosSet;\n\"AX1_VEL_SET\" := \"Axes\".AX1.VelSet;\n\"AX1_JOG_P\" := \"Axes\".AX1.JogP;\n\"AX1_JOG_N\" := \"Axes\".AX1.JogN;\n\"AX1_HALT\" := \"Axes\".AX1.Halt;\n"
+    },
+    {
+     "name": "Ax_Power",
+     "kind": "FB",
+     "number": 1,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Enable",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Status",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "ErrorID",
+       "type": "Int",
+       "section": "VAR_OUTPUT"
+      }
+     ],
+     "source": "// 用法同 MC_Power：Enable = 1 伺服使能，Status = 1 伺服就绪\n#Axis.On := #Enable;\n#Status := #Axis.Ready;\n#Error := #Axis.Fault;\n#ErrorID := #Axis.FaultCode;\n"
+    },
+    {
+     "name": "Ax_Reset",
+     "kind": "FB",
+     "number": 2,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      }
+     ],
+     "source": "// 用法同 MC_Reset：Execute 上升沿复位伺服故障\n#Axis.Ack := #Execute;\n#Done := #Execute AND NOT #Axis.Fault;\n#Busy := #Execute AND #Axis.Fault;\n"
+    },
+    {
+     "name": "Ax_Home",
+     "kind": "FB",
+     "number": 3,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Edge",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Active",
+       "type": "Bool",
+       "section": "VAR"
+      },
+      {
+       "name": "Moved",
+       "type": "Bool",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 用法同 MC_Home：Execute 上升沿开始回原点；找到原点开关后实际位置 = 0，Done = 1（Execute 保持为 1 期间一直为 1）\n#Edge(CLK := #Execute);\nIF #Edge.Q THEN\n    #Active := TRUE;\n    #Moved := FALSE;\n    #Done := FALSE;\n    #Error := FALSE;\nEND_IF;\nIF #Active THEN\n    IF #Axis.Busy THEN\n        #Moved := TRUE;\n    END_IF;\n    IF #Axis.Fault OR NOT #Axis.Ready THEN\n        #Error := TRUE;\n        #Active := FALSE;\n    ELSIF #Moved AND NOT #Axis.Busy THEN\n        #Done := #Axis.Homed;\n        #Error := NOT #Axis.Homed;\n        #Active := FALSE;\n    END_IF;\nEND_IF;\nIF NOT #Execute AND NOT #Active THEN\n    #Done := FALSE;\n    #Error := FALSE;\nEND_IF;\n#Axis.Home := #Active;\n#Busy := #Active;\n"
+    },
+    {
+     "name": "Ax_MoveAbsolute",
+     "kind": "FB",
+     "number": 4,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Position",
+       "type": "Real",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Velocity",
+       "type": "Real",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "CommandAborted",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Edge",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Active",
+       "type": "Bool",
+       "section": "VAR"
+      },
+      {
+       "name": "Moved",
+       "type": "Bool",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 用法同 MC_MoveAbsolute：Execute 上升沿按 Velocity（mm/s）走到 Position（mm），到位停稳后 Done = 1\n// 被点动、停止打断时 CommandAborted = 1；驱动器报故障时 Error = 1\n#Edge(CLK := #Execute);\nIF #Edge.Q THEN\n    #Axis.PosSet := REAL_TO_DINT(#Position * 1000.0);    // 驱动器的位置单位是 µm\n    #Axis.VelSet := REAL_TO_INT(#Velocity);\n    #Active := TRUE;\n    #Moved := FALSE;\n    #Done := FALSE;\n    #CommandAborted := FALSE;\n    #Error := FALSE;\nEND_IF;\nIF #Active THEN\n    IF #Axis.Busy THEN\n        #Moved := TRUE;\n    END_IF;\n    IF #Axis.Fault THEN\n        #Error := TRUE;\n        #Active := FALSE;\n    ELSIF NOT #Axis.Ready THEN\n        #CommandAborted := TRUE;\n        #Active := FALSE;\n    ELSIF #Moved AND NOT #Axis.Busy THEN\n        #Done := #Axis.InPos;\n        #CommandAborted := NOT #Axis.InPos;\n        #Active := FALSE;\n    END_IF;\nEND_IF;\nIF NOT #Execute AND NOT #Active THEN\n    #Done := FALSE;\n    #CommandAborted := FALSE;\n    #Error := FALSE;\nEND_IF;\n#Axis.Go := #Active;\n#Busy := #Active;\n"
+    },
+    {
+     "name": "Ax_MoveJog",
+     "kind": "FB",
+     "number": 5,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "JogForward",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "JogBackward",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Error",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      }
+     ],
+     "source": "// 用法同 MC_MoveJog：按住 JogForward / JogBackward 点动（点动速度在驱动器参数里，100 mm/s），松开减速停\n#Axis.JogP := #JogForward AND NOT #JogBackward;\n#Axis.JogN := #JogBackward AND NOT #JogForward;\n#Busy := (#JogForward XOR #JogBackward) AND #Axis.Busy;\n#Error := #Axis.Fault;\n"
+    },
+    {
+     "name": "Ax_Halt",
+     "kind": "FB",
+     "number": 6,
+     "lang": "SCL",
+     "vars": [
+      {
+       "name": "Axis",
+       "type": "\"Axis_Ref\"",
+       "section": "VAR_IN_OUT"
+      },
+      {
+       "name": "Execute",
+       "type": "Bool",
+       "section": "VAR_INPUT"
+      },
+      {
+       "name": "Done",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Busy",
+       "type": "Bool",
+       "section": "VAR_OUTPUT"
+      },
+      {
+       "name": "Edge",
+       "type": "R_TRIG",
+       "section": "VAR"
+      },
+      {
+       "name": "Active",
+       "type": "Bool",
+       "section": "VAR"
+      }
+     ],
+     "source": "// 用法同 MC_Halt：Execute 上升沿减速停止，停住后 Done = 1\n#Edge(CLK := #Execute);\nIF #Edge.Q THEN\n    #Active := TRUE;\n    #Done := FALSE;\nEND_IF;\n#Axis.Halt := #Active;\nIF #Active AND NOT #Axis.Busy THEN\n    #Active := FALSE;\n    #Done := TRUE;\nEND_IF;\nIF NOT #Execute THEN\n    #Done := FALSE;\nEND_IF;\n#Busy := #Active;\n"
+    }
+   ],
+   "dbs": [
+    {
+     "name": "Power_DB",
+     "number": 1,
+     "kind": "instance",
+     "of": "Ax_Power"
+    },
+    {
+     "name": "Reset_DB",
+     "number": 2,
+     "kind": "instance",
+     "of": "Ax_Reset"
+    },
+    {
+     "name": "Home_DB",
+     "number": 3,
+     "kind": "instance",
+     "of": "Ax_Home"
+    },
+    {
+     "name": "Move_DB",
+     "number": 4,
+     "kind": "instance",
+     "of": "Ax_MoveAbsolute"
+    },
+    {
+     "name": "Jog_DB",
+     "number": 5,
+     "kind": "instance",
+     "of": "Ax_MoveJog"
+    },
+    {
+     "name": "Halt_DB",
+     "number": 6,
+     "kind": "instance",
+     "of": "Ax_Halt"
+    },
+    {
+     "name": "Mark_T",
+     "number": 7,
+     "kind": "instance",
+     "of": "TON"
+    },
+    {
+     "name": "Wait_T",
+     "number": 8,
+     "kind": "instance",
+     "of": "TON"
+    },
+    {
+     "name": "Axes",
+     "number": 9,
+     "kind": "global",
+     "vars": [
+      {
+       "name": "AX1",
+       "type": "\"Axis_Ref\"",
+       "comment": "伺服滑台 AX1 的轴数据"
+      }
+     ]
+    }
+   ],
+   "watch": [],
+   "force": []
+  }
+ },
+ "faults": [
+  {
+   "comp": "AX1",
+   "kind": "actuator_jam",
+   "label": "AX1 执行器卡滞",
+   "symptom": "丝杠卡死：伺服报跟随误差过大（故障码 5），报警灯亮"
+  },
+  {
+   "comp": "AX1",
+   "kind": "actuator_slow",
+   "label": "AX1 执行器动作变慢",
+   "symptom": "伺服速度被限：定位明显变慢，打的点数不够"
+  },
+  {
+   "comp": "AX1_IN_POS",
+   "kind": "wire_break",
+   "label": "AX1_IN_POS 断线（信号恒为 0）",
+   "symptom": "定位完成信号断线：滑台到位停下了，PLC 一直等定位完成，不打标"
+  },
+  {
+   "comp": "AX1_HOMED",
+   "kind": "wire_break",
+   "label": "AX1_HOMED 断线（信号恒为 0）",
+   "symptom": "回原点完成信号断线：滑台回到原点停下了，程序一直等回原点完成"
+  },
+  {
+   "comp": "JOG_P",
+   "kind": "sensor_stuck_off",
+   "label": "JOG_P 传感器常断（一直为 0）",
+   "symptom": "正向点动按钮坏：手动时按住没反应"
+  }
+ ],
+ "version": 1
+}

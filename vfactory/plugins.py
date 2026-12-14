@@ -15,6 +15,7 @@ An add-on module provides ``setup(reg)``, where ``reg`` is this module:
     reg.hook('devio.permit_block', fn)                     # see HOOKS below
     reg.features(lambda: ['bench'])                        # active features, for the web UI (GET /api/ext)
     reg.open_path('/api/pro/renew')                        # a route of the add-on that needs no login (it checks its own credentials)
+    reg.open_prefix('/api/pro/public/')                    # the same for every path under a prefix (public pages: trial lessons, verification)
     reg.role_path('/api/pro/')                             # routes that check roles themselves (teachers and org admins may POST there)
     reg.student_path('/api/pro/exam/')                     # the same for student accounts (exam room, question practice)
 
@@ -30,6 +31,13 @@ Hooks the core calls (every handler is called; exceptions are logged and ignored
                                              {route, kind_label, action_label, state, best, ...} (vfactory/teach/api.py GET /api/teach/my)
   teach.blind(a, username) -> bool           True hides the scores of a grouped item (spec.parent) from the student until the
                                              group is collected (exam practical items)
+  auth.request(u, method, path, ip)          every authenticated API request, after the access checks (keep it cheap: count, don't query)
+  auth.login_block(u, ip, body) -> str       a non-empty reason refuses a login (403), after the password check (e.g. seat limits)
+  auth.login(u, ip, body)                    after a successful login (e.g. login history)
+  teach.purge(aids)                          just before the submissions and score records of these assignments are deleted
+                                             (assignment deleted, course unpublished, organisation data deleted)
+  users.default_role(u, roles) -> str        the role preselected for a new account in the admin's user form (one of `roles`;
+                                             core default: engineer, else teacher)
 Grouped assignments: spec.container marks a container (no scene, no sandbox; the add-on owns it); spec.parent = <container id>
 marks one of its items. Items are left out of every list (student lists, teacher lists, gradebook, class board); the board shows
 the container instead (teach/board.py register_kind).
@@ -47,6 +55,7 @@ CLI: dict = {}
 _ROUTES: list = []
 _FEATURES: list = []
 OPEN: set = set()                 # paths that skip the login check (the add-on authenticates them itself)
+OPEN_PREFIXES: list = []          # the same for path prefixes
 ROLE_PATHS: list = []             # path prefixes that skip the teaching-role write guard (the add-on checks roles itself)
 STUDENT_PATHS: list = []          # the same for student accounts (narrower: only routes written for students)
 LOADED: list = []                 # [{name, version}]
@@ -63,6 +72,15 @@ def routes(fn):
 
 def open_path(path):
     OPEN.add(path)
+
+
+def open_prefix(prefix):
+    if prefix not in OPEN_PREFIXES:
+        OPEN_PREFIXES.append(prefix)
+
+
+def is_open(path) -> bool:
+    return path in OPEN or any(path.startswith(p) for p in OPEN_PREFIXES)
 
 
 def role_path(prefix):

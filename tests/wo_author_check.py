@@ -87,9 +87,9 @@ ok('编辑器选项：场景、原因、处理、每种故障的处理、关键�
 ok('学员不能用工单编辑器', code('GET', '/api/teach/wo-author/meta', tok=S1) == 403 and code('GET', '/api/teach/wo-author', tok=S1) == 403)
 sc = call('GET', '/api/teach/wo-author/scenes/s16_food_line', tok=T)
 tg = {t['id']: t for t in sc['targets']}
-ok('场景信息：部件能设的故障、输入点 4 种、输出点只能断线、PLC 程序',
-   'consumable_out' in tg['LB1']['faults'] and len(tg['LB1_GAP']['faults']) == 4 and tg['LB1_FEED']['faults'] == ['wire_break']
-   and tg['PLC']['kind'] == 'program', (tg['LB1']['faults'], tg['LB1_FEED']['faults']))
+ok('场景信息：部件能设的故障、输入点 5 种（含感应距离）、输出点断线或线圈烧坏、PLC 程序',
+   'consumable_out' in tg['LB1']['faults'] and len(tg['LB1_GAP']['faults']) == 5 and 'sensor_gap' in tg['LB1_GAP']['faults'] and tg['LB1_FEED']['faults'] == ['wire_break', 'coil_open']
+   and tg['PLC']['kind'] == 'program', (tg['LB1']['faults'], tg['LB1_GAP']['faults'], tg['LB1_FEED']['faults']))
 st = {s['key']: s['value'] for s in sc['stats']}
 ok('场景信息：试车统计（无故障 60 秒）和默认验收条件、参考程序', st.get('bins.R_OK.ok', 0) > 0 and sc['defaults']['good'] == 'bins.R_OK.ok'
    and 'labels_wasted' in sc['defaults']['zero'] and 'PT := T#950MS' in sc['program'], (st.get('bins.R_OK.ok'), sc['defaults']))

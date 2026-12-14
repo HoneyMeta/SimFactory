@@ -299,6 +299,9 @@ def delete_data(oid, keep_user=None):
                 os.remove(os.path.join(pdir, fn))
             except OSError:
                 pass
+    if aids:
+        from .. import plugins
+        plugins.call('teach.purge', list(aids))
     for t, sql, args in (('submissions', f'delete from submissions where assignment_id in ({qa})', tuple(aids)),
                          ('answers', f'delete from answers where assignment_id in ({qa})', tuple(aids)),
                          ('fault_log', f'delete from fault_log where assignment_id in ({qa})', tuple(aids)),

@@ -312,6 +312,11 @@ def content_dirs():
     out = [os.path.join(root, 'templates'), os.path.join(root, 'templates', 'cells'), os.path.join(root, 'plants'),
            os.path.join(HERE, 'courses'), os.path.join(HERE, 'courses', 'plants'), os.path.join(HERE, 'control', 'scenes'),
            os.path.join(HERE, 'teach', 'tours'), os.path.join(HERE, 'teach', 'workorders'), os.path.join(HERE, 'samples'), os.path.join(HERE, 'circuit', 'examples')]
+    try:                                    # scene folders of add-ons (control.scenes.add_dir; only while they are switched on)
+        from .control import scenes as _scenes
+        out += [d for d, _pat in _scenes.dirs()[1:] if d not in out]
+    except Exception:                       # noqa: BLE001
+        pass
     return out
 
 

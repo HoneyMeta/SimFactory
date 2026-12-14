@@ -18,7 +18,9 @@
 from __future__ import annotations
 
 from ..i18n import _tr
+import functools
 import math
+import re
 
 from . import catalog as K
 
@@ -1666,15 +1668,501 @@ class CheckSensor(DownSensor):
         self.sig['ok'] = bool(cur is not None and all(cur.attrs.get(k) == 'ok' for k in keys))
 
 
+AX_FAULTS = {1: '正向硬限位', 2: '负向硬限位', 3: '没回原点就启动定位', 4: '目标位置超出软限位或速度为 0', 5: '跟随误差过大（机械卡住）'}
+
+
+class ServoAxis(Comp):
+    """伺服滑台：驱动器带基本定位器。滑台位置 X：0（左端）… L（右端），局部 x = −L/2 + X。
+    原点开关（凸轮）在 X ≤ REF；两端 LIM 处是硬限位。上电时实际位置读作 0（增量编码器），回原点后 pos = X − REF（µm），软限位 0 … L − 0.1 m。
+    on 使能（0.2 s 后 ready）；home 上升沿回原点；go 上升沿按 vel_set（mm/s）定位到 pos_set（µm），到位停稳后 in_pos；
+    jog_p / jog_n 按住点动（homed 后停在软限位）；halt 减速停；ack 上升沿复位故障；急停、断使能、故障时立即停住。
+    tool 打标头：上升沿在当前位置打一个点（停稳且在 targets ±0.5 mm 内算合格），运动中 tool = 1 算拖花。"""
+    REF = 0.05
+    LIM = 0.01
+
+    def init(self):
+        self.acc = max(0.05, _f(self.p.get('accel'), 1.0))
+        self.vmax = max(0.01, _f(self.p.get('vmax'), 0.5))
+        self.vjog = max(0.005, _f(self.p.get('jog_speed'), 0.1))
+        self.vhome = max(0.005, _f(self.p.get('home_speed'), 0.1))
+        self.X = min(self.L - 0.1, max(0.1, _f(self.p.get('start'), 0.42)))
+        self.V = 0.0
+        self.off = self.X
+        self.homed = False
+        self.on_t = None
+        self.ready = False
+        self.mode = None            # None | 'pos' | 'home1'（在原点开关上，先离开）| 'home2'（找开关边沿）| 'jog' | 'halt'
+        self.tgt = None
+        self.vcmd = 0.1
+        self.busy_until = -1.0
+        self.in_pos = False
+        self.code = 0
+        self.prev = {}
+        self.stall = 0.0
+        self.tool_on = self.smear = False
+        self.targets = []
+        for x in str(self.p.get('targets') or '').replace(chr(0xff0c), ',').split(','):
+            try:
+                self.targets.append(float(x))
+            except ValueError:
+                pass
+        self.mk = []                # 打的点（滑台位置 X）
+        self.marks_ok = self.marks_bad = self.limit_hits = self.unhomed = 0
+
+    def _edge(self, k):
+        v = bool(self.c(k))
+        e = v and not self.prev.get(k, False)
+        self.prev[k] = v
+        return e
+
+    def _fault(self, code):
+        if self.code:
+            return
+        self.code, self.mode, self.V, self.in_pos = code, None, 0.0, False
+        self.sim.log(_tr('{id} 伺服故障 {code}：{msg}', id=self.id, code=code, msg=_tr(AX_FAULTS[code])), kind='alarm')
+
+    def _soft(self):
+        return self.off, self.off + self.L - 0.1
+
+    def step(self, dt):
+        sim = self.sim
+        dead = sim.estop_cut or sim.power_off
+        e_ack, e_home, e_go = self._edge('ack'), self._edge('home'), self._edge('go')
+        if e_ack and self.code:
+            self.code = 0
+        on = bool(self.c('on')) and not dead
+        if on and self.on_t is None:
+            self.on_t = sim.t
+        elif not on:
+            self.on_t = None
+        self.ready = on and not self.code and sim.t - self.on_t >= 0.2
+        if not self.ready:
+            self.mode, self.V = None, 0.0           # 断使能 / 急停 / 故障：抱闸停住
+            if not on:
+                self.in_pos = False
+        jog = (1 if self.c('jog_p') else 0) - (1 if self.c('jog_n') else 0)
+        if self.ready:
+            if e_home:
+                self.mode, self.homed, self.in_pos = ('home1' if self.X <= self.REF else 'home2'), False, False
+                self.busy_until = sim.t + 0.1
+            if e_go:
+                um = int(_f(self.c('pos_set'), 0))
+                v = _f(self.c('vel_set'), 0) / 1000.0
+                if not self.homed:
+                    self.unhomed += 1
+                    self._fault(3)
+                elif not (0 <= um <= (self.L - 0.1) * 1e6) or v <= 0:
+                    self._fault(4)
+                else:
+                    self.mode, self.tgt, self.vcmd, self.in_pos = 'pos', self.off + um / 1e6, min(v, self.vmax), False
+                    self.busy_until = sim.t + 0.1
+            if jog and self.mode not in ('home1', 'home2'):
+                if self.mode != 'jog':
+                    self.mode, self.in_pos = 'jog', False
+            elif self.mode == 'jog':
+                self.mode = 'halt'
+            if self.c('halt') and self.mode in ('pos', 'jog', 'home1', 'home2'):
+                self.mode = 'halt'
+        f = self.speed_factor()
+        vd = 0.0
+        if self.mode == 'pos':
+            d = self.tgt - self.X
+            vd = math.copysign(min(self.vcmd * f, math.sqrt(2 * self.acc * abs(d))), d) if abs(d) > 1e-7 else 0.0
+        elif self.mode == 'jog':
+            vd = jog * self.vjog * f
+            if self.homed:
+                lo, hi = self._soft()
+                room = (hi - self.X) if jog > 0 else (self.X - lo)
+                vd = math.copysign(min(abs(vd), math.sqrt(2 * self.acc * max(0.0, room))), vd) if room > 1e-7 else 0.0
+        elif self.mode == 'home1':
+            vd = self.vhome * f
+            if self.X > self.REF + 0.002:
+                self.mode = 'home2'
+        elif self.mode == 'home2':
+            vd = -self.vhome * f
+        want = self.mode in ('pos', 'jog', 'home1', 'home2') and (self.mode != 'pos' or abs(self.tgt - self.X) > 1e-7) and (self.mode != 'jog' or vd != 0 or f <= 0)
+        if want and f <= 0:
+            self.stall += dt
+            if self.stall > 0.5:
+                self._fault(5)
+                vd = 0.0
+        else:
+            self.stall = 0.0
+        dv = self.acc * dt
+        if self.mode == 'pos' and abs(vd) < abs(self.V) and vd * self.V >= 0:
+            self.V = vd                             # 按位置曲线减速，不过冲
+        else:
+            self.V = vd if abs(vd - self.V) <= dv else self.V + math.copysign(dv, vd - self.V)
+        nx = self.X + self.V * dt
+        if self.mode == 'pos' and (self.tgt - self.X) * (self.tgt - nx) <= 0:
+            nx, self.V, self.mode, self.in_pos = self.tgt, 0.0, None, True
+        if self.mode == 'home2' and nx <= self.REF:
+            nx, self.V, self.mode = self.REF, 0.0, None
+            self.off, self.homed = self.REF, True
+        if self.mode == 'halt' and abs(self.V) < 1e-9:
+            self.mode = None
+        if self.mode == 'jog' and self.homed:
+            lo, hi = self._soft()
+            nx = min(hi, max(lo, nx))
+        if nx >= self.L - self.LIM and self.V > 0:
+            nx = self.L - self.LIM
+            self.limit_hits += 1
+            self._fault(1)
+        elif nx <= self.LIM and self.V < 0:
+            nx = self.LIM
+            self.limit_hits += 1
+            self._fault(2)
+        self.moving = abs(nx - self.X) > 1e-9
+        self.X = nx
+        # 打标头
+        tool = bool(self.c('tool')) and not dead
+        if tool and not self.tool_on:
+            mm = (self.X - self.off) * 1000.0
+            ok = self.homed and abs(self.V) < 1e-9 and self.mode is None and any(abs(mm - t) <= 0.5 for t in self.targets)
+            self.mk = (self.mk + [round(self.X, 4)])[-40:]
+            if ok:
+                self.marks_ok += 1
+            else:
+                self.marks_bad += 1
+                sim.log(_tr('{id}：在 {mm:.1f} mm 打的点不合格（不在目标位置上或滑台没停稳）', id=self.id, mm=mm), kind='wrong')
+            self.smear = False
+        elif tool and abs(self.V) > 1e-9 and not self.smear:
+            self.smear = True
+            self.marks_bad += 1
+            sim.log(_tr('{id}：滑台运动时打标头没抬起（拖花）', id=self.id), kind='wrong')
+        self.tool_on = tool
+
+    def sense(self):
+        busy = self.mode in ('pos', 'home1', 'home2', 'halt') or abs(self.V) > 1e-9 or self.sim.t < self.busy_until
+        self.sig.update({'ready': self.ready, 'homed': self.homed, 'busy': busy and self.ready, 'in_pos': self.in_pos and self.ready,
+                         'fault': bool(self.code), 'fault_code': self.code, 'pos': int(round((self.X - self.off) * 1e6))})
+
+    def stat(self):
+        return {'marks_ok': self.marks_ok, 'marks_bad': self.marks_bad, 'limit_hits': self.limit_hits, 'unhomed': self.unhomed,
+                'pos_mm': round((self.X - self.off) * 1000.0, 1), 'homed': self.homed}
+
+    def view(self):
+        return {'x': round(self.X, 4), 't': self.tool_on, 'f': self.code, 'r': self.ready, 'h': self.homed, 'mk': list(self.mk)}
+
+    def power(self):
+        return 0.4 if self.moving else (0.05 if self.ready else 0.0)
+
+
+class Robot(Comp):
+    """码垛机器人（自带控制器，和线体 PLC 握手）。手爪位置 (tx, ty, tz)：tz 是吸盘底面离地高度。
+    start 上升沿（就绪时）开始一个取放循环：取件点上方 → 下降吸取 → 抬起 → 托盘下一个位置上方 → 放下 → 抬起 → 回原位，done 保持到 start 断开。
+    clear = 手爪离取件点的水平距离 ≥ zone（PLC 这时才能往取件位送下一件）；托盘放满 cols × rows × layers 个后 full，swap 上升沿换托盘（放好的箱子被搬走）。
+    急停打断循环 → alarm，reset 上升沿复位后接着做完；取件点没有零件 → alarm，循环放弃。"""
+
+    def init(self):
+        self.v = max(0.05, _f(self.p.get('speed'), 1.2))
+        self.zsafe = _f(self.p.get('z_safe'), 1.0)
+        self.zone = _f(self.p.get('zone'), 0.5)
+        self.pick = self.wld(_f(self.p.get('pick_x'), 0.0), _f(self.p.get('pick_y'), 1.1))
+        self.home = self.wld(0.0, 0.35)
+        self.tx, self.ty, self.tz = self.home[0], self.home[1], self.zsafe
+        self.per = max(1, int(_f(self.p.get('cols'), 3))) * max(1, int(_f(self.p.get('rows'), 1))) * max(1, int(_f(self.p.get('layers'), 2)))
+        self.path = []          # [(x, y, z, 动作)]
+        self.wait = 0.0         # 吸取 / 放下后的停顿
+        self.carry = None
+        self.busy = self.done = self.aborted = False
+        self.alarm = ''
+        self.prev = self.prev_rst = self.prev_swap = False
+        self.mine = []          # 当前托盘上放的箱子
+        self.placed = self.pallets = self.bad_start = 0
+
+    def _pallet(self):
+        return self.sim.comps.get(str(self.p.get('pallet') or ''))
+
+    def _at_pick(self):
+        px, py = self.pick
+        best = None
+        for p in self.sim.live:
+            if p.held is None and not p.dead and (p.x - px) ** 2 + (p.y - py) ** 2 <= (p.r * 0.8) ** 2:
+                if best is None or p.top() > best.top():
+                    best = p
+        return best
+
+    def _slot(self, part):
+        pl = self._pallet()
+        if pl is None:
+            return self.home[0], self.home[1], 0.0
+        cols = max(1, int(_f(self.p.get('cols'), 3)))
+        rows = max(1, int(_f(self.p.get('rows'), 1)))
+        k = len(self.mine)
+        layer, i = divmod(k, cols * rows)
+        r, c = divmod(i, cols)
+        pitch = part.w + 0.03
+        x, y = pl.wld((c - (cols - 1) / 2) * pitch, (r - (rows - 1) / 2) * pitch)
+        return x, y, _f(getattr(pl, 'top', 0.3)) + layer * part.h
+
+    def _plan(self, part):
+        px, py = self.pick
+        sx, sy, sz = self._slot(part)
+        hx, hy = self.home
+        top = part.top()
+        self.path = [(px, py, self.zsafe, None), (px, py, top, 'grip'), (px, py, self.zsafe, None),
+                     (sx, sy, self.zsafe, None), (sx, sy, sz + part.h, 'release'), (sx, sy, self.zsafe, None), (hx, hy, self.zsafe, 'end')]
+
+    def _abort(self):
+        hx, hy = self.home
+        self.aborted = True
+        self.path = [(self.tx, self.ty, self.zsafe, None), (hx, hy, self.zsafe, 'end')]
+
+    def step(self, dt):
+        sim = self.sim
+        dead = sim.estop_cut or sim.power_off
+        st, rst, sw = bool(self.c('start')), bool(self.c('reset')), bool(self.c('swap'))
+        if rst and not self.prev_rst and not sim.estop_cut:
+            self.alarm = ''
+        self.prev_rst = rst
+        if not st:
+            self.done = False
+        if st and not self.prev:
+            if self.busy or self.alarm or dead or len(self.mine) >= self.per:
+                self.bad_start += 1
+                sim.log(_tr('{id}：机器人没就绪时收到了启动信号', id=self.id), kind='alarm')
+            elif self._at_pick() is None:
+                self.alarm = 'no_part'
+                sim.log(_tr('{id} 报警：取件位没有零件', id=self.id), kind='alarm')
+            else:
+                self.busy, self.done, self.aborted = True, False, False
+                self._plan(self._at_pick())
+        self.prev = st
+        if sw and not self.prev_swap and not self.busy and len(self.mine) >= self.per:
+            gone = {p.id for p in self.mine}
+            for p in self.mine:
+                p.removed_by = self.id
+            sim._gone = getattr(sim, '_gone', set()) | gone
+            self.mine = []
+            self.pallets += 1
+            sim.log(_tr('{id}：换托盘（第 {n} 个托盘）', id=self.id, n=self.pallets + 1))
+        self.prev_swap = sw
+        self.moving = False
+        if not self.busy:
+            return
+        if dead:
+            if not self.alarm:
+                self.alarm = 'estop'
+                sim.log(_tr('{id} 报警：取放循环被急停打断，复位后继续', id=self.id), kind='alarm')
+            return
+        if self.alarm:
+            return
+        if self.wait > 0:
+            self.wait -= dt
+            return
+        if not self.path:
+            self.busy = False
+            return
+        x, y, z, act = self.path[0]
+        step_len = self.v * self.speed_factor() * dt
+        dx, dy, dz = x - self.tx, y - self.ty, z - self.tz
+        d = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if d > step_len:
+            if step_len > 0:
+                k = step_len / d
+                self.tx, self.ty, self.tz = self.tx + dx * k, self.ty + dy * k, self.tz + dz * k
+                self.moving = True
+        else:
+            self.tx, self.ty, self.tz = x, y, z
+            self.path.pop(0)
+            if act == 'grip':
+                p = self._at_pick()
+                if p is None or abs(p.top() - self.tz) > 0.05:
+                    self.alarm = 'no_part'
+                    sim.log(_tr('{id} 报警：取件位没有零件', id=self.id), kind='alarm')
+                    self._abort()
+                else:
+                    self.carry, p.held, p.sup = p, self, None
+                    self.wait = 0.25
+            elif act == 'release' and self.carry is not None:
+                p, self.carry = self.carry, None
+                sim.release(p)
+                self.mine.append(p)
+                self.placed += 1
+                self.wait = 0.25
+            elif act == 'end':
+                self.busy = False
+                self.done = not self.aborted
+        if self.carry is not None:
+            p = self.carry
+            p.dx, p.dy = self.tx - p.x, self.ty - p.y
+            p.x, p.y, p.z = self.tx, self.ty, self.tz - p.h
+
+    def sense(self):
+        dead = self.sim.power_off or self.sim.estop_cut
+        full = len(self.mine) >= self.per
+        self.sig['ready'] = not dead and not self.busy and not self.alarm and not full
+        self.sig['busy'] = self.busy
+        self.sig['done'] = self.done
+        self.sig['clear'] = math.hypot(self.tx - self.pick[0], self.ty - self.pick[1]) >= self.zone
+        self.sig['full'] = full
+        self.sig['alarm'] = bool(self.alarm)
+
+    def stat(self):
+        return {'placed': self.placed, 'pallets': self.pallets, 'bad_start': self.bad_start, 'on_pallet': len(self.mine)}
+
+    def view(self):
+        lx, ly = self.loc(self.tx, self.ty)
+        return {'x': round(lx, 3), 'y': round(ly, 3), 'z': round(self.tz, 3), 'g': self.carry is not None, 'a': self.alarm, 'b': self.busy}
+
+    def power(self):
+        return 0.8 if self.moving else 0.05
+
+
+class CasePacker(Comp):
+    """装箱机（自带控制器，和线体 PLC 握手）。机器左端（局部 −x）长 infeed 的一段压在输送线末端上（进瓶区）：
+    就绪时瓶子进到进瓶区就被推上分组台；没就绪（装箱中、done 没撤、换箱、报警、缺纸箱）或分组台上已经有一箱的瓶子时，
+    进来的瓶子在进口被挡倒（tipped）。pack 上升沿：分组台上够 per_case 瓶才开始装箱循环（下降抓瓶 → 抬起 → 移到纸箱上方 →
+    放进纸箱 → 回位），不够 → alarm short。done 保持到 pack 断开，断开后换箱（change 秒），换好后重新 ready。
+    alarm 要 reset 上升沿复位；急停时循环停住，复位后接着做。"""
+    PATH = [(0.0, 0.0, 0.0), (0.15, 0.0, 1.0), (0.25, 0.0, 1.0), (0.35, 0.0, 0.0), (0.6, 1.0, 0.0), (0.7, 1.0, 1.0), (0.8, 1.0, 1.0),
+            (0.88, 1.0, 0.0), (1.0, 0.0, 0.0)]          # (循环进度, 抓头位置 0 分组台 … 1 纸箱, 抓头高度 0 上 … 1 下)
+
+    def init(self):
+        self.per = max(1, int(_f(self.p.get('per_case'), 6)))
+        self.cycle = max(0.5, _f(self.p.get('time'), 8.0))
+        self.chg = max(0.0, _f(self.p.get('change'), 1.5))
+        self.left = int(_f(self.p.get('cases'), 200))
+        self.band = max(0.05, _f(self.p.get('infeed'), 0.2))
+        self.group, self.carry, self.case = [], [], []
+        self.el = None              # 装箱循环进度（s，按速度系数累加；None = 没在装）
+        self.ph = 0                 # 0 去抓瓶  1 抓着瓶子  2 已放进纸箱
+        self.done = False
+        self.alarm = ''
+        self.prev = self.prev_rst = False
+        self.change_t = 0.0         # 换箱还要多久
+        self.count = self.ok = self.bad = 0                  # 装进纸箱的瓶子（CellSim._tally 记账用）
+        self.cases = self.cases_ok = self.cases_bad = self.tipped = self.short = self.bad_start = 0
+
+    def _in_band(self, p):
+        lx, ly = self.loc(p.x, p.y)
+        return -self.L / 2 <= lx <= -self.L / 2 + self.band and abs(ly) <= self.W / 2 and self.z - 0.05 <= p.z <= self.z + 0.3
+
+    def _no_case(self):
+        return self.left <= 0 or self.fault('consumable_out')
+
+    def _ready(self):
+        dead = self.sim.estop_cut or self.sim.power_off
+        return not dead and not self._no_case() and self.change_t <= 0 and self.el is None and not self.done and not self.alarm
+
+    def step(self, dt):
+        sim = self.sim
+        dead = sim.estop_cut or sim.power_off
+        # 进瓶：先收瓶子，再看 pack（同一拍里刚进来的瓶子也算在分组台上）
+        gone = set()
+        for p in sim.live:
+            if p.held is not None or p.dead or p.id in gone or p.id in getattr(sim, '_gone', ()) or not self._in_band(p):
+                continue
+            if self._ready() and len(self.group) < self.per:
+                self.group.append(p)
+            else:
+                self.tipped += 1
+                p.removed_by = self.id
+                sim.log(_tr('{id}：{pid} 在装箱机进口被挡倒（装箱机没就绪，或者分组台上已经够一箱）', id=self.id, pid=p.id), kind='drop')
+            gone.add(p.id)
+        if gone:
+            sim._gone = getattr(sim, '_gone', set()) | gone
+        pk, rst = bool(self.c('pack')), bool(self.c('reset'))
+        if rst and not self.prev_rst and self.el is None:
+            self.alarm = ''
+        self.prev_rst = rst
+        if self.done and not pk:
+            self.done = False
+            self.case = []
+            self.change_t = self.chg
+        if self.change_t > 0 and not dead:
+            self.change_t -= dt
+        if pk and not self.prev:
+            if not self._ready():
+                self.bad_start += 1
+                sim.log(_tr('{id}：装箱机没就绪时收到了装箱信号', id=self.id), kind='alarm')
+            elif len(self.group) < self.per:
+                self.alarm = 'short'
+                self.short += 1
+                sim.log(_tr('{id} 报警：分组台上只有 {n} 瓶，不够一箱（{per} 瓶）', id=self.id, n=len(self.group), per=self.per), kind='alarm')
+            else:
+                self.el, self.ph = 0.0, 0
+        self.prev = pk
+        self.moving = False
+        if self.el is None or dead:
+            return
+        k = self.speed_factor()
+        self.el += dt * k
+        self.moving = k > 0
+        if self.ph == 0 and self.el >= 0.2 * self.cycle:
+            self.carry, self.group = self.group[:self.per], self.group[self.per:]
+            self.ph = 1
+        if self.ph == 1 and self.el >= 0.75 * self.cycle:
+            self.case, self.carry = self.carry, []
+            self.ph = 2
+        if self.el >= self.cycle:
+            self.el, self.ph = None, 0
+            self.cases += 1
+            self.left -= 1
+            acc = self.p.get('accept') or {}
+            good = all(p.match(acc) for p in self.case)
+            for p in self.case:
+                sim._tally(p, self)
+            if good:
+                self.cases_ok += 1
+            else:
+                self.cases_bad += 1
+            self.done = True
+
+    def sense(self):
+        dead = self.sim.power_off or self.sim.estop_cut
+        self.sig['ready'] = self._ready()
+        self.sig['busy'] = self.el is not None
+        self.sig['done'] = self.done
+        self.sig['alarm'] = bool(self.alarm) or (not dead and self._no_case())
+
+    def _head(self):
+        if self.el is None:
+            return 0.0, 0.0
+        f = min(1.0, self.el / self.cycle)
+        for (f0, x0, z0), (f1, x1, z1) in zip(self.PATH, self.PATH[1:]):
+            if f <= f1:
+                u = 0.0 if f1 <= f0 else (f - f0) / (f1 - f0)
+                return x0 + (x1 - x0) * u, z0 + (z1 - z0) * u
+        return 0.0, 0.0
+
+    def stat(self):
+        return {'cases': self.cases, 'cases_ok': self.cases_ok, 'cases_bad': self.cases_bad, 'tipped': self.tipped, 'short': self.short,
+                'bad_start': self.bad_start, 'on_table': len(self.group)}
+
+    def add_stats(self, s):
+        s.setdefault('packers', {})[self.id] = self.stat()
+
+    def view(self):
+        hx, hz = self._head()
+        return {'n': len(self.group), 'g': len(self.carry), 'ci': len(self.case), 'hx': round(hx, 3), 'hz': round(hz, 3),
+                'k': self.change_t <= 0 and not self._no_case(), 'c': self.cases, 'a': self.alarm or ('no_case' if self._no_case() else ''),
+                'b': self.el is not None, 'r': self._ready(), 'per': self.per}
+
+    def power(self):
+        return 0.6 if self.moving else 0.05
+
+
 class CircuitComp(Comp):
     """电气控制电路（vfactory/circuit）：继电器—接触器电路按单元时钟推进。网表里的 PLC 输入端子 → 单元输入（sig），
-    PLC 输出 ← 单元输出（cmd）。电路故障走 CellSim.inject（'circuit:<故障>@<目标>' 或 'circuit:point@<故障点号>'）。"""
+    PLC 输出 ← 单元输出（cmd）。电路故障走 CellSim.inject（'circuit:<故障>@<目标>' 或 'circuit:point@<故障点号>'）。
+    params.io_link（7.0 E2 PLC I/O 接线图，circuit/iodiagram.py）：网表按单元的 I/O 表生成，单元的 I/O 经过它的端子
+    （CellSim.inputs / apply_outputs 调 link_feed / link_drive）；单元里注入的断线落在这张图的导线上。"""
 
     def init(self):
         self.ckt = None
         self.error = ''
         self.tags = {}                   # 电路故障号 → 注入时的 kind 字符串（fault_list 原样返回）
+        self.ltags = {}                  # I/O 接线图：电路故障号 → (单元部件或 I/O 点, 'wire_break', 是不是 I/O 点)
+        self.link = None                 # I/O 接线图：iodiagram.build 的连接表（普通电路为 None）
+        self.gen = None                  # I/O 接线图：生成的网表（不含学生改线）
+        self.lin, self.lout = {}, {}
         self.di, self.dq = [], []
+        if self.p.get('io_link'):
+            if getattr(self.sim, 'io', None) is not None:          # CellSim 建好 I/O 表以后才生成（构造时由 CellSim 调 build_link）
+                self.build_link()
+            return
         from ..circuit import Circuit
         from ..circuit import netlist as N
         try:
@@ -1686,6 +2174,121 @@ class CircuitComp(Comp):
         self.di = [n for n, _a, _d in pts['in']]
         self.dq = [n for n, _a, _d in pts['out']]
         self.sense()
+
+    def build_link(self):
+        """I/O 接线图：按单元的 I/O 表生成网表（再叠加学生改线 params.edits）。"""
+        from ..circuit import Circuit, iodiagram
+        from ..circuit import netlist as N
+        self.ckt, self.error, self.link, self.ltags = None, '', None, {}
+        try:
+            nl, link = iodiagram.build(self.sim.d, self.sim.io, self.p.get('style'))
+            self.gen = N.load(nl)
+            self.ckt = Circuit(N.effective(dict(self.p, netlist=self.gen)))
+        except Exception as e:                           # noqa: BLE001  生成失败：部件在，但不接管 I/O
+            self.error = str(e)
+            self.ckt = None
+            return
+        self.link = link
+        self.lin = {x['name']: x for x in link['in']}
+        self.lout = {x['name']: x for x in link['out']}
+        self.ckt.settle()
+
+    def base(self):
+        """参考网表（不含学生改线）：接线检查、改线记录用。"""
+        from ..circuit import netlist as N
+        if self.p.get('io_link'):
+            return N.load(self.gen) if self.gen else None
+        return N.base(self.p)
+
+    def link_feed(self, vals):
+        """I/O 接线图，输入：单元部件的原始信号 {I/O 名: 值} 带动现场元件 → {I/O 名: PLC 端子上读到的输入}。"""
+        ck = self.ckt
+        changed = False
+        sel = {}
+        for nm, v in vals.items():
+            x = self.lin.get(nm)
+            d = ck.devs.get(x['dev']) if x else None
+            if d is None:
+                continue
+            k = x['kind']
+            if k == 'switch3':
+                if v:
+                    sel[x['dev']] = x['pos']
+                else:
+                    sel.setdefault(x['dev'], '0')
+                continue
+            if k == 'switch':
+                pos = '1' if v else '0'
+                if d.pos != pos:
+                    d.pos, changed = pos, True
+                continue
+            on = bool(v) != bool(x.get('nc'))
+            if k in ('button', 'estop'):
+                if d.pressed != on or d.until is not None:
+                    d.pressed, d.until, changed = on, None, True
+            elif d.on != on:
+                d.on, changed = on, True
+        for dev, pos in sel.items():
+            d = ck.devs[dev]
+            if d.pos != pos:
+                d.pos, changed = pos, True
+        if changed:
+            ck.dirty = True
+            ck._sig = ck._signature()
+        ck.settle()
+        ins = {}
+        for d in ck.order:
+            if getattr(d, 'cat', '') == 'plc':
+                ins.update(d.ins)
+        return {nm: bool(ins.get(nm)) for nm in vals if nm in self.lin}
+
+    def link_drive(self, vals):
+        """I/O 接线图，输出：PLC 输出 {I/O 名: 值} 合上继电器触点 → {I/O 名: 负载是否得电（线圈吸合 / 灯亮）}。"""
+        ck = self.ckt
+        ck.set_plc_outputs(vals)
+        if ck.dirty:
+            ck._sig = ck._signature()
+        ck.settle()
+        out = {}
+        for nm in vals:
+            x = self.lout.get(nm)
+            d = ck.devs.get(x['dev']) if x else None
+            if d is not None:
+                out[nm] = bool(getattr(d, 'lit' if x['read'] == 'lit' else 'want', False))
+        return out
+
+    def link_points(self, ref, by_comp):
+        """接到这个单元部件（by_comp）或 I/O 点上的接线图点位。"""
+        if self.link is None:
+            return []
+        return [x for x in self.link['in'] + self.link['out'] if (x['comp'] if by_comp else x['name']) == ref]
+
+    def link_dev(self, dev):
+        return next((x for x in (self.link or {}).get('in', []) if x['dev'] == dev), None)
+
+    def link_active(self):
+        if self.ckt is None:
+            return {}
+        act = {f['id'] for f in self.ckt.fault_list()}
+        return {fid: t for fid, t in self.ltags.items() if fid in act}
+
+    def link_break(self, ref, rows, is_io):
+        """单元里注入的断线 → 这张图上对应导线断开（DI 线 I0.0 / DQ 线 Q0.0）。"""
+        if any(t[0] == ref and t[2] == is_io for t in self.link_active().values()):
+            return ''
+        for x in rows:
+            f, err = self.ckt.inject('open_wire', x['wire'])
+            if err:
+                return err
+            self.ltags[f['id']] = (ref, 'wire_break', is_io)
+        return ''
+
+    def link_clear(self, ref=None):
+        for fid, t in list(self.ltags.items()):
+            if ref is None or t[0] == ref:
+                if fid in self.link_active():
+                    self.ckt.clear(fid)
+                self.ltags.pop(fid, None)
 
     def step(self, dt):
         if self.ckt is None:
@@ -1727,8 +2330,19 @@ class CircuitComp(Comp):
             return []
         out = []
         for f in self.ckt.fault_list():
+            if f['id'] in self.ltags:
+                continue
             tag = self.tags.get(f['id']) or ('circuit:' + f['kind'] + '@' + f['target'] + (('|' + f['b']) if f.get('b') else ''))
             out.append({'comp': self.id, 'kind': tag, 'label': f['label'], 'circuit': f['id']})
+        seen = set()
+        for fid, (ref, kind, is_io) in self.link_active().items():        # I/O 接线图上的断线：按单元里注入时的部件 / I/O 点报
+            if (ref, kind, is_io) in seen:
+                continue
+            seen.add((ref, kind, is_io))
+            r = {'comp': ref, 'kind': kind, 'label': K.FAULTS.get(kind, kind), 'circuit': fid, 'via': self.id}
+            if is_io:
+                r['io'] = True
+            out.append(r)
         return out
 
 
@@ -1740,7 +2354,17 @@ CLASSES = {'belt_conveyor': Conveyor, 'roller_conveyor': Conveyor, 'curved_conve
            'stacker_crane': StackerCrane, 'gripper': Gripper, 'motor': Motor,
            'button': Panel, 'switch': Panel, 'estop': Panel, 'potentiometer': Panel, 'lamp': Lamp, 'display': Lamp,
            'rack': Rack, 'pallet': PalletTable,
-           'filler': Filler, 'capper': Capper, 'labeler': Labeler, 'check_sensor': CheckSensor, 'circuit': CircuitComp}
+           'filler': Filler, 'capper': Capper, 'robot': Robot, 'servo_axis': ServoAxis, 'case_packer': CasePacker, 'labeler': Labeler, 'check_sensor': CheckSensor, 'circuit': CircuitComp}
+
+
+_IN_GRP = re.compile(r'^%?I(\d+)\.\d+$', re.I)
+
+
+@functools.lru_cache(maxsize=4096)
+def _in_grp(addr):
+    """'%I0.3' → 'I0'：输入点所在的字节组（输入模块的一组，共用一个公共端 1M）；字地址和别的地址 → None。"""
+    m = _IN_GRP.match(str(addr or '').strip())
+    return 'I' + m.group(1) if m else None
 
 
 # ======================================================================= 单元
@@ -1763,6 +2387,12 @@ class CellSim:
         for e in self.io:
             if e.get('addr'):
                 self.io_by_addr[_norm_addr(e['addr'])] = e
+        self.link = None                      # 7.0 E2 PLC I/O 接线图（io_link 电路部件）：开关量 I/O 经过它的端子
+        for c in self.comps.values():
+            if isinstance(c, CircuitComp) and c.p.get('io_link'):
+                c.build_link()
+                if self.link is None and c.link is not None:
+                    self.link = c
         self.parts_: list[Part] = []
         self.live: list[Part] = []
         self.faults: dict[str, set] = {}
@@ -1815,6 +2445,16 @@ class CellSim:
             c.sense()
 
     # ---------------- 工具 ----------------
+    def set_power(self, on):
+        """7.0 断电挂牌：断开 / 恢复动力电源。恢复时马上做部件的上电动作（贴标机找标、撕掉挂着的半张标），
+        不等下一步仿真：否则在慢机器上这一步可能落在紧接着开始的试车里，被算成试车时的异常。"""
+        self.power_off = not on
+        if on:
+            for c in self.comps.values():
+                if getattr(c, '_off', False) and hasattr(c, 'home'):
+                    c.home()
+                    c._off = False
+
     def expr(self, src, default):
         if isinstance(src, (int, float)):
             return float(src)
@@ -1936,6 +2576,9 @@ class CellSim:
 
     # ---------------- I/O ----------------
     def raw(self, e):
+        act = self.__dict__.get('actuated')
+        if act and e.get('name') in act:                # 7.0 S11 I/O checkout: the field device actuated by hand
+            return act[e['name']]
         c = self.comps.get(e.get('comp'))
         if c is None:
             return _zero(e.get('type'))
@@ -1954,7 +2597,9 @@ class CellSim:
     def inputs(self) -> dict:
         if self.power_off:
             return {e['name']: _cast(self.forced.get(e['name'], _zero(e.get('type'))), e.get('type')) for e in self.io if e.get('dir') == 'in'}
-        if not (self.faults or self.io_faults or self.forced):
+        if self.__dict__.get('actuated') and not (self.faults or self.io_faults or self.forced or self.link):
+            return {e['name']: _cast(self.raw(e), e.get('type')) for e in self.io if e.get('dir') == 'in'}
+        if not (self.faults or self.io_faults or self.forced or self.link):
             if getattr(self, '_fast_in', None) is None:
                 self._io_index()
             out = {}
@@ -1962,23 +2607,34 @@ class CellSim:
                 v = c.sig.get(sig, z) if c is not None else z
                 out[nm] = (v is True or (v is not False and bool(v))) if typ == 'BOOL' else _cast(v, typ)
             return out
-        out = {}
+        lk = getattr(self, 'link', None)
+        vals, feed = {}, {}
         for e in self.io:
             if e.get('dir') != 'in':
                 continue
             nm = e['name']
             v = self.raw(e)
             fk = self.faults.get(e.get('comp'), set()) | self.io_faults.get(nm, set())
+            g = _in_grp(e.get('addr')) if self.io_faults else None
+            if g and g in self.io_faults:                  # 这一组输入的公共端断了
+                fk = fk | self.io_faults[g]
             if fk:
                 v = self._apply_fault(e, v, fk)
+            if lk is not None and nm in lk.lin:
+                feed[nm] = v                   # 现场元件带着它，PLC 输入从接线图的端子上读
+            vals[nm] = v
+        if feed:
+            vals.update(lk.link_feed(feed))
+        out = {}
+        for nm, v in vals.items():
             if nm in self.forced:
                 v = self.forced[nm]
-            out[nm] = _cast(v, e.get('type'))
+            out[nm] = _cast(v, self.io_by_name[nm].get('type'))
         return out
 
     def _apply_fault(self, e, v, fk):
         typ = e.get('type')
-        if 'wire_break' in fk:
+        if 'wire_break' in fk or 'in_common' in fk or 'sensor_gap' in fk:
             return _zero(typ)
         if 'sensor_stuck_on' in fk:
             if typ == 'BOOL':
@@ -1996,7 +2652,8 @@ class CellSim:
 
     def apply_outputs(self, outs: dict | None):
         outs = outs or {}
-        if not (self.faults or self.io_faults or self.forced):
+        lk = getattr(self, 'link', None)
+        if not (self.faults or self.io_faults or self.forced or lk):
             if getattr(self, '_fast_out', None) is None:
                 self._io_index()
             cur = self.outputs
@@ -2014,6 +2671,7 @@ class CellSim:
                 if c is not None:
                     c.cmd[sig] = v
             return
+        drive = {}
         for e in self.io:
             if e.get('dir') != 'out':
                 continue
@@ -2030,18 +2688,41 @@ class CellSim:
                 v = self.forced[nm]
             v = _cast(v, e.get('type'))
             self.outputs[nm] = v
+            if lk is not None and nm in lk.lout:
+                drive[nm] = v                  # 输出合上接线图里的继电器触点，执行器跟着负载动作
+                continue
             fk = self.faults.get(e.get('comp'), set()) | self.io_faults.get(nm, set())
-            if 'wire_break' in fk:
+            if 'wire_break' in fk or 'coil_open' in fk:    # 输出指示灯亮着，执行器没电（线断 / 中间继电器或电磁阀线圈烧了）
                 v = _zero(e.get('type'))
             c = self.comps.get(e.get('comp'))
             if c is not None:
                 c.cmd[e.get('signal')] = v
+        if drive:
+            for nm, v in lk.link_drive(drive).items():
+                e = self.io_by_name[nm]
+                c = self.comps.get(e.get('comp'))
+                if c is not None:
+                    c.cmd[e.get('signal')] = v
 
     def io_values(self):
         """当前 I/O（输入 + 输出）：{名: 值}。"""
         d = self.inputs()
         d.update(self.outputs)
         return d
+
+    def actuate(self, name, value=True):
+        """7.0 S11 I/O checkout: actuate the field device of input `name` by hand (block a photo-eye, hold a part at a proximity switch,
+        press a button) with the PLC stopped; value None lets go. Unlike force it acts before the wiring: a swapped wire lights the
+        wrong PLC input."""
+        e = self.io_by_name.get(name) or self.io_by_addr.get(_norm_addr(str(name)))
+        if e is None or e.get('dir') != 'in':
+            return _tr('没有输入点 {name}', name=name)
+        act = self.__dict__.setdefault('actuated', {})
+        if value is None:
+            act.pop(e['name'], None)
+        else:
+            act[e['name']] = _cast(value, e.get('type'))
+        return ''
 
     def force(self, name, value):
         e = self.io_by_name.get(name) or self.io_by_addr.get(_norm_addr(str(name)))
@@ -2082,6 +2763,45 @@ class CellSim:
         c.sense()
         return ''
 
+    def circuit_operate(self, cc, dev, action, value=None, hold=None, actor=None):
+        """操作电路部件里的元件。I/O 接线图上的按钮、开关就是单元里的那几个：转到单元面板去按（接线图跟着变）；传感器跟着设备走。"""
+        x = cc.link_dev(dev) if getattr(cc, 'link', None) is not None else None
+        if x is None:
+            return cc.ckt.operate(dev, action, value, hold, actor=actor)
+        k, comp = x['kind'], x['comp']
+        if k in ('button', 'estop'):
+            a = {'press': 'press', 'release': 'release', 'reset': 'release', 'toggle': 'toggle'}.get(str(action))
+            if a is None:
+                return _tr('不认识的动作 {action}', action=action)
+            err = self.panel(comp, a, None, hold if a == 'press' else None)
+        elif k in ('switch', 'switch3') and action in ('select', 'set', 'toggle'):
+            if action == 'toggle':
+                err = self.panel(comp, 'toggle')
+            else:
+                pos = {'L': -1, '0': 0, 'R': 1} if k == 'switch3' else {'0': 0, '1': 1}
+                if str(value) not in pos:
+                    return _tr('{id} 没有档位 {v}（可选：{all}）', id=dev, v=value, all=_tr('、').join(pos))
+                err = self.panel(comp, 'set', pos[str(value)])
+        else:
+            return _tr('{id} 跟着控制单元里的设备动作，在单元里操作它', id=dev)
+        if err:
+            return err
+        self.inputs()                          # 接线图马上跟上
+        cc.ckt.ev('operate', dev=dev, action=str(action), value=value, hold=hold, actor=actor)
+        return ''
+
+    def clear_link_fault(self, comp, kind):
+        """排除一个 I/O 接线图上的断线（老师清单个故障、工单处理对了）。"""
+        if kind == 'wire_break' and getattr(self, 'link', None) is not None:
+            self.link.link_clear(comp)
+
+    def link_faults_of(self, e):
+        """I/O 表一行在接线图上的故障（I/O 监视表的故障列）。"""
+        lk = getattr(self, 'link', None)
+        if lk is None:
+            return set()
+        return {t[1] for t in lk.link_active().values() if t[0] in (e.get('name'), e.get('comp'))}
+
     # ---------------- 故障 ----------------
     def circuits(self):
         return [c for c in self.comps.values() if isinstance(c, CircuitComp) and c.ckt is not None]
@@ -2115,15 +2835,32 @@ class CellSim:
             return err
         if kind not in K.FAULTS:
             return _tr('不认识的故障类型 {kind}', kind=kind)
+        lk = getattr(self, 'link', None)
         if comp in self.comps:
             c = self.comps[comp]
             if kind not in K.faults_for(c.type):
                 return _tr('{comp}（{label}）不能注入"{v}"', comp=comp, label=K.COMP_TYPES[c.type]["label"], v=K.FAULTS[kind])
-            self.faults.setdefault(comp, set()).add(kind)
+            rows = lk.link_points(comp, True) if lk is not None and kind == 'wire_break' else []
+            if rows:                           # 断线只落在 I/O 接线图的导线上，单元里不再记一份
+                err = lk.link_break(comp, rows, False)
+                if err:
+                    return err
+            else:
+                self.faults.setdefault(comp, set()).add(kind)
         elif comp in self.io_by_name:
-            if kind not in ('wire_break', 'sensor_stuck_on', 'sensor_stuck_off', 'sensor_flicker'):
+            out_pt = (self.io_by_name[comp].get('dir') or '').lower().startswith('o')
+            if (kind not in ('wire_break', 'sensor_stuck_on', 'sensor_stuck_off', 'sensor_flicker', 'sensor_gap', 'coil_open')
+                    or (kind == 'coil_open' and not out_pt) or (kind == 'sensor_gap' and out_pt)):
                 return _tr('I/O 点只能注入断线或信号类故障')
-            self.io_faults.setdefault(comp, set()).add(kind)
+            rows = lk.link_points(comp, False) if lk is not None and kind == 'wire_break' else []
+            if rows:
+                err = lk.link_break(comp, rows, True)
+                if err:
+                    return err
+            else:
+                self.io_faults.setdefault(comp, set()).add(kind)
+        elif kind == 'in_common' and any(_in_grp(e.get('addr')) == comp for e in self.io if e.get('dir') == 'in'):
+            self.io_faults.setdefault(comp, set()).add(kind)      # comp = 'I0'：%I0.0–%I0.7 这一组的公共端断线
         else:
             return _tr('没有部件或 I/O 点 {comp}', comp=comp)
         self.log(_tr('注入故障：{comp} {v}', comp=comp, v=K.FAULTS[kind]), kind='fault')
@@ -2133,6 +2870,8 @@ class CellSim:
         if comp:
             self.faults.pop(comp, None)
             self.io_faults.pop(comp, None)
+            if getattr(self, 'link', None) is not None:
+                self.link.link_clear(comp)
         else:
             self.faults.clear()
             self.io_faults.clear()
@@ -2143,6 +2882,7 @@ class CellSim:
             if isinstance(c, CircuitComp) and c.ckt is not None and (comp is None or c.id == comp) and c.ckt.faults:
                 c.ckt.clear()
                 c.tags.clear()
+                c.ltags.clear()
         self.log(_tr('清除故障') + (f' {comp}' if comp else ''), kind='fault')
 
     def fault_list(self):
@@ -2426,6 +3166,10 @@ class CellSim:
             elif isinstance(c, Rack):
                 occ = c.occupancy()
                 s.setdefault('racks', {})[c.id] = {'stored': sum(sum(r) for r in occ), 'occ': occ, 'double': sum(1 for r in occ for v in r if v > 1)}
+            elif isinstance(c, ServoAxis):
+                s.setdefault('axes', {})[c.id] = c.stat()
+            elif isinstance(c, Robot):
+                s.setdefault('robots', {})[c.id] = c.stat()
             elif isinstance(c, Emitter) and c.intervals:
                 s.setdefault('emit_min_gap', {})[c.id] = round(min(c.intervals), 2)
         dm = {}
@@ -2435,6 +3179,9 @@ class CellSim:
                 for sid in stoppers:                 # 完成件经过每个挡停的最短停留（没被挡过按 0）
                     dm[sid] = min(dm.get(sid, math.inf), (pp.get('holds') or {}).get(sid, 0.0))
         s['dwell_min'] = {k: round(v, 2) for k, v in dm.items()}
+        for c in self.comps.values():
+            if hasattr(c, 'add_stats'):              # 7.0 部件自己的统计量（变频器 drives.<编号>.*、水泵 water.<编号>.*）
+                c.add_stats(s)
         s['faults'] = len(self.fault_list())
         s['metrics'] = self.metric_rows(s)
         return s
@@ -2513,3 +3260,12 @@ def _norm_addr(a):
         if '.' in a:
             return a[:2] + 'X' + a[2:]
     return a
+
+
+# 7.0 变频器、水泵、压力变送器（vfactory/drive/parts.py）
+from ..drive import parts as _drive_parts  # noqa: E402
+CLASSES.update(_drive_parts.CLASSES)
+
+# 7.0 S9 传感器台：带型号的传感器（真实检测距离、背景、亮面/透明件）、按顺序发料（vfactory/sensors/parts.py）
+from ..sensors import parts as _sensor_parts  # noqa: E402
+CLASSES.update(_sensor_parts.CLASSES)

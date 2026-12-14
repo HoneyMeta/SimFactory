@@ -46,6 +46,11 @@
             </el-select>
             <el-button size="small" type="primary" plain :disabled="!dg.target || !dg.cause" :loading="busy === 'dg'" data-k="wo-dg-btn" @click="diagnose">{{ $t('workOrder.submitDiagnosis') }}</el-button>
           </div>
+          <!-- circuit work orders: what was clicked on the drawing (a device lists its contacts / poles, a terminal its device) -->
+          <div v-if="isCkt" class="pj-wo-pick" data-k="wo-pick">
+            <span class="vp-small vp-muted">{{ pickItems.length ? $t('workOrder.pickedOnDrawing') : $t('workOrder.pickOnDrawingHint') }}</span>
+            <button v-for="t in pickItems" :key="t.id" class="pj-wo-chip" :class="{ on: dg.target === t.id }" :data-pick="t.id" @click="usePick(t.id)">{{ chipLabel(t) }}</button>
+          </div>
           <div v-if="dg.msg" class="vp-small msg" :class="dg.ok === true ? 'vp-pass' : dg.ok === false ? 'vp-fail' : 'vp-muted'" data-k="wo-dg-msg">{{ dg.msg }}</div>
           <div v-else-if="run.diagnoses" class="vp-small vp-muted msg">{{ $t('workOrder.diagnosesN', [run.diagnoses]) }}</div>
         </div>
@@ -53,22 +58,66 @@
         <div class="vp-card wo-sec" data-k="wo-safety">
           <div class="sec-h"><b>{{ $t('workOrder.safety') }}</b><span class="vp-small vp-muted">{{ $t('workOrder.safetyHint') }}</span></div>
           <div class="loto">
-            <div class="li" :class="run.power ? 'live' : 'dead'" data-k="wo-power-state" :data-on="run.power ? 1 : 0">
-              <el-icon><Lightning /></el-icon><span class="vp-grow">{{ run.power ? $t('workOrder.powerOn') : $t('workOrder.powerOff') }}</span>
-              <el-button size="small" :type="run.power ? 'danger' : 'success'" plain :loading="busy === 'power'" data-k="wo-power" @click="setPower(!run.power)">
-                {{ run.power ? $t('workOrder.switchOff') : $t('workOrder.switchOn') }}</el-button>
+            <template v-if="!multiSrc">
+              <div class="li" :class="run.power ? 'live' : 'dead'" data-k="wo-power-state" :data-on="run.power ? 1 : 0">
+                <el-icon><Lightning /></el-icon><span class="vp-grow">{{ run.power ? $t('workOrder.powerOn') : $t('workOrder.powerOff') }}</span>
+                <el-button size="small" :type="run.power ? 'danger' : 'success'" plain :loading="busy === 'power'" data-k="wo-power" @click="setPower(!run.power)">
+                  {{ run.power ? $t('workOrder.switchOff') : $t('workOrder.switchOn') }}</el-button>
+              </div>
+              <div class="li" :class="{ ok: run.tag }" data-k="wo-tag-state" :data-on="run.tag ? 1 : 0">
+                <el-icon><Lock /></el-icon><span class="vp-grow">{{ run.tag ? $t('workOrder.tagged') : $t('workOrder.notTagged') }}</span>
+                <el-button size="small" plain :loading="busy === 'tag'" data-k="wo-tag" @click="setTag(!run.tag)">{{ run.tag ? $t('workOrder.removeTag') : $t('workOrder.hangTag') }}</el-button>
+              </div>
+            </template>
+            <!-- 7.0 S11: a circuit fed from several sources (a control circuit on a UPS): each one switched off and tagged on its own -->
+            <div v-for="x in multiSrc ? sf.sources : []" :key="x.id" class="li" :class="srcOn(x.id) ? 'live' : 'dead'" data-k="wo-src" :data-src="x.id" :data-on="srcOn(x.id) ? 1 : 0">
+              <el-icon><Lightning /></el-icon>
+              <span class="vp-grow">{{ $t('workOrder.srcState', [x.label, srcOn(x.id) ? $t('workOrder.powerOn') : $t('workOrder.powerOff')]) }}<template v-if="srcTag(x.id)"> · {{ $t('workOrder.tagged') }}</template></span>
+              <el-button size="small" :type="srcOn(x.id) ? 'danger' : 'success'" plain :loading="busy === 'power' + x.id" :data-k="'wo-power-' + x.id" @click="setPower(!srcOn(x.id), x.id)">
+                {{ srcOn(x.id) ? $t('workOrder.switchOff') : $t('workOrder.switchOn') }}</el-button>
+              <el-button size="small" plain :loading="busy === 'tag' + x.id" :data-k="'wo-tag-' + x.id" @click="setTag(!srcTag(x.id), x.id)">{{ srcTag(x.id) ? $t('workOrder.removeTag') : $t('workOrder.hangTag') }}</el-button>
             </div>
-            <div class="li" :class="{ ok: run.tag }" data-k="wo-tag-state" :data-on="run.tag ? 1 : 0">
-              <el-icon><Lock /></el-icon><span class="vp-grow">{{ run.tag ? $t('workOrder.tagged') : $t('workOrder.notTagged') }}</span>
-              <el-button size="small" plain :loading="busy === 'tag'" data-k="wo-tag" @click="setTag(!run.tag)">{{ run.tag ? $t('workOrder.removeTag') : $t('workOrder.hangTag') }}</el-button>
+            <!-- other workers' locks: only the one who hung it takes it off (ask him; taking it off yourself is a ★) -->
+            <div v-for="k in foreign" :key="k.source + k.owner" class="li pj-wo-other" data-k="wo-other-tag" :data-src="k.source">
+              <el-icon><Lock /></el-icon>
+              <span class="vp-grow pj-wo-other-t">{{ multiSrc ? $t('workOrder.otherTag', [k.who || k.owner, srcLabel(k.source)]) : $t('workOrder.otherTagMain', [k.who || k.owner]) }}<span
+                v-if="k.what" class="vp-muted"> · {{ k.what }}</span></span>
+              <template v-if="k.release_at === null || k.release_at === undefined">
+                <el-button size="small" plain :loading="busy === 'other'" data-k="wo-other-contact" @click="tagOther('contact', k)">{{ $t('workOrder.contactOwner') }}</el-button>
+                <el-button size="small" type="danger" text data-k="wo-other-remove" @click="tagOther('remove', k)">{{ $t('workOrder.removeOtherTag') }}</el-button>
+              </template>
+              <span v-else class="vp-small vp-muted">{{ $t('workOrder.ownerComing', [k.who || k.owner]) }}</span>
             </div>
-            <div class="li" :class="{ ok: run.verified }" data-k="wo-verify-state" :data-on="run.verified ? 1 : 0">
+            <div v-if="sf?.verify_at" class="li" data-k="wo-verify-hint">
+              <el-icon><Odometer /></el-icon><span class="vp-grow vp-small">{{ $t('workOrder.verifyWithMeter') }}</span>
+            </div>
+            <div v-else class="li" :class="{ ok: run.verified }" data-k="wo-verify-state" :data-on="run.verified ? 1 : 0">
               <el-icon><Odometer /></el-icon><span class="vp-grow">{{ run.verified ? $t('workOrder.verified') : $t('workOrder.notVerified') }}</span>
               <el-button size="small" plain :loading="busy === 'verify'" data-k="wo-verify" @click="verifyDead">{{ $t('workOrder.testForDead') }}</el-button>
             </div>
           </div>
+          <!-- the site: people in danger zones, guards, the pre-start walk round -->
+          <div v-if="sf && (sf.zones.length || sf.guards.length || sf.prestart)" class="pj-wo-site" data-k="wo-site">
+            <span v-for="z in sf.zones" :key="z.id" class="pj-wo-zone" :class="{ occ: z.occupied }" data-k="wo-zone" :data-zone="z.id" :data-on="z.occupied ? 1 : 0">
+              {{ z.occupied ? $t('workOrder.zoneIn', [z.person, z.label]) : $t('workOrder.zoneClear', [z.label]) }}
+              <el-button v-if="z.occupied" size="small" text type="primary" :loading="busy === 'zone'" :data-k="'wo-zone-' + z.id" @click="askLeave(z)">{{ $t('workOrder.askLeave') }}</el-button>
+            </span>
+            <span v-for="g in sf.guards" :key="g.id" class="pj-wo-zone" :class="{ occ: g.open }" data-k="wo-guard" :data-on="g.open ? 1 : 0">
+              {{ g.open ? $t('workOrder.guardOpen', [g.id]) : $t('workOrder.guardClosed', [g.id]) }}</span>
+            <el-button v-if="sf.prestart && !ps.open" size="small" plain data-k="wo-prestart" @click="ps.open = true">{{ $t('workOrder.prestart') }}</el-button>
+          </div>
+          <div v-if="sf?.prestart && ps.open" class="pj-wo-prestart" data-k="wo-prestart-form">
+            <div class="vp-small vp-muted">{{ $t('workOrder.prestartHint') }}</div>
+            <el-checkbox-group v-model="ps.items" size="small">
+              <el-checkbox v-for="it in sf.prestart_items" :key="it" :value="it" :data-k="'wo-ps-' + it">{{ psLabel(it) }}</el-checkbox>
+            </el-checkbox-group>
+            <div class="vp-row"><el-button size="small" type="primary" plain :loading="busy === 'prestart'" data-k="wo-prestart-go" @click="prestart">{{ $t('workOrder.prestartGo') }}</el-button>
+              <el-button size="small" text @click="ps.open = false">{{ $t('workOrder.psClose') }}</el-button></div>
+          </div>
           <div v-if="safetyMsg" class="vp-small msg" :class="safetyOk ? 'vp-pass' : 'vp-fail'" data-k="wo-safety-msg">{{ safetyMsg }}</div>
         </div>
+
+        <WoCheckout v-if="sf?.checkout?.length" :aid="aid" @changed="load()" />
 
         <div class="vp-card wo-sec" data-k="wo-fix">
           <div class="sec-h"><b>{{ $t('workOrder.repair') }}</b><span class="vp-small vp-muted">{{ $t('workOrder.repairHint') }}</span></div>
@@ -86,17 +135,19 @@
             <el-button size="small" type="warning" plain :disabled="!fx.target || !fx.action" :loading="busy === 'fix'" data-k="wo-fix-btn" @click="fix">{{ $t('workOrder.doRepair') }}</el-button>
           </div>
           <div v-if="fx.msg" class="vp-small msg" :class="fx.bad ? 'vp-fail' : fx.effect === 'fixed' ? 'vp-pass' : 'vp-muted'" data-k="wo-fix-msg">{{ fx.msg }}</div>
-          <div class="vp-small vp-muted msg">{{ $t('workOrder.programNote') }}
+          <div v-if="isCkt" class="vp-small vp-muted msg">{{ $t('workOrder.circuitRepairNote') }}</div>
+          <div v-if="!cktOnly" class="vp-small vp-muted msg">{{ $t('workOrder.programNote') }}
             <el-button size="small" text type="primary" data-k="wo-open-plc" @click="emit('go', 'editor')">{{ $t('workOrder.openPlc') }}</el-button></div>
         </div>
 
         <div class="vp-card wo-sec" data-k="wo-test">
-          <div class="sec-h"><b>{{ $t('workOrder.testRun') }}</b><span class="vp-small vp-muted">{{ $t('workOrder.testHint', [wo.verify?.seconds || 60]) }}</span></div>
+          <div class="sec-h"><b>{{ $t('workOrder.testRun') }}</b><span class="vp-small vp-muted">{{ $t(cktOnly ? 'workOrder.testHintCircuit' : 'workOrder.testHint', [wo.verify?.seconds || 60]) }}</span></div>
           <div class="vp-row wrap">
             <el-button v-if="!run.testing" size="small" plain :loading="busy === 'test'" data-k="wo-test-start" @click="test('start')"><el-icon><VideoPlay /></el-icon>{{ $t('workOrder.startTest') }}</el-button>
             <el-button v-else size="small" type="success" plain :loading="busy === 'test'" data-k="wo-test-end" @click="test('end')"><el-icon><Finished /></el-icon>{{ $t('workOrder.finishTest') }}</el-button>
             <span v-if="run.testing" class="vp-small vp-muted">{{ $t('workOrder.testing') }}</span>
           </div>
+          <div v-if="sf?.estop_test" class="vp-small vp-muted msg" data-k="wo-estop-hint">{{ $t('workOrder.estopTestHint', [sf.estop_test]) }}</div>
           <div v-if="ts.msg" class="vp-small msg" :class="ts.ok === true ? 'vp-pass' : ts.ok === false ? 'vp-fail' : 'vp-muted'" data-k="wo-test-msg">{{ ts.msg }}</div>
         </div>
 
@@ -131,6 +182,7 @@
         </div>
         <div v-if="res.veto_fail" class="vp-small vp-fail" data-k="wo-veto-fail">{{ $t('workOrder.vetoFail') }}</div>
         <div v-for="v in res.vetoes || []" :key="v" class="vp-small vp-fail">{{ v }}</div>
+        <div v-for="x in res.deductions || []" :key="x" class="vp-small vp-fail" data-k="wo-deduction">{{ $t('workOrder.deduction', [x]) }}</div>
         <div v-for="d in res.details || []" :key="d.key" class="det" :class="d.got >= d.weight - 1e-6 ? 'good' : 'bad'" :data-rule="d.key">
           <div class="vp-row sp"><span>{{ d.label }}</span><span class="num">{{ fmtNum(d.got) }}<span class="vp-muted"> / {{ fmtNum(d.weight) }}</span></span></div>
           <div class="vp-small vp-muted">{{ d.text }}</div>
@@ -151,7 +203,9 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { get, post } from '../../api';
 import { fmtNum, poll } from './util';
 import WoReplay from './WoReplay.vue';
+import WoCheckout from './WoCheckout.vue';
 import { evText as woEv } from './wo';
+import { ck } from '../circuit/state';
 
 /** 7.0 troubleshooting work order inside the lesson panel: accept → investigate → diagnose → lockout/tagout → repair → test run → record → submit.
  *  Every action is an event on the server; the score and the replay come from that log. */
@@ -193,17 +247,39 @@ const stepIdx = computed(() => {
   if (r.diagnosed) return 2;
   return r.diagnoses ? 1 : 0;
 });
-const fixActions = computed(() => (wo.value?.actions || []).filter((a: any) => a.id !== 'edit_program'));
+const fixActions = computed(() => (wo.value?.actions || []).filter((a: any) => a.id !== 'edit_program' && !a.self));     // self: done on the device itself (drive keypad)
 const submitWarn = computed(() => (run.value && (run.value.tag || !run.value.power) ? $t('workOrder.restoreBeforeSubmit') : ''));
 const groups = computed(() => {
   const ts_ = wo.value?.targets || [];
+  const of = (k: string) => ts_.filter((t: any) => t.kind === k);
   return [
-    { key: 'comp', label: $t('workOrder.groupComps'), items: ts_.filter((t: any) => t.kind === 'comp') },
-    { key: 'io', label: $t('workOrder.groupIo'), items: ts_.filter((t: any) => t.kind === 'io') },
-    { key: 'program', label: $t('workOrder.groupProgram'), items: ts_.filter((t: any) => t.kind === 'program') },
+    { key: 'comp', label: $t('workOrder.groupComps'), items: of('comp') },
+    { key: 'io', label: $t('workOrder.groupIo'), items: of('io') },
+    { key: 'program', label: $t('workOrder.groupProgram'), items: of('program') },
+    // circuit work orders: the whole drawing (devices, their contacts / fuse poles / motor leads, wires by number, terminals)
+    { key: 'dev', label: $t('workOrder.groupDevices'), items: of('dev') },
+    { key: 'part', label: $t('workOrder.groupParts'), items: of('part') },
+    { key: 'wire', label: $t('workOrder.groupWires'), items: of('wire') },
+    { key: 'term', label: $t('workOrder.groupTerminals'), items: of('term') },
   ].filter((g) => g.items.length);
 });
-const optLabel = (t: any) => (t.kind === 'io' ? `${t.id}${t.addr ? ' ' + t.addr : ''} · ${t.label}` : t.label && t.label !== t.id ? `${t.id} ${t.label}` : t.id);
+const isCkt = computed(() => (wo.value?.cats || []).includes('circuit'));
+const cktOnly = computed(() => isCkt.value && (wo.value?.cats || []).every((c: string) => c === 'circuit'));
+const optLabel = (t: any) => (t.kind === 'io' ? `${t.id}${t.addr ? ' ' + t.addr : ''} · ${t.label}` : ['part', 'wire', 'term'].includes(t.kind) ? t.label || t.id
+  : t.label && t.label !== t.id ? `${t.id} ${t.label}` : t.id);
+/** The item clicked on the circuit drawing and its relatives (a device with its contacts, a terminal with its device). */
+const pickItems = computed(() => {
+  const ts_ = wo.value?.targets || [];
+  const p = ck.picked || '';
+  const self = p ? ts_.find((t: any) => t.id === p) : null;
+  if (!self) return [];
+  const dev = self.kind === 'dev' ? self.id : self.dev || '';
+  if (!dev) return [self];
+  const out = ts_.filter((t: any) => t.id === dev || (t.kind === 'part' && t.dev === dev));
+  return self.kind === 'term' ? [...out, self] : out;
+});
+const chipLabel = (t: any) => (t.kind === 'dev' ? t.id : t.kind === 'part' ? t.label.replace(`${t.dev} `, '') : t.kind === 'wire' ? $t('workOrder.wireNo', [t.no || t.id]) : t.id);
+function usePick(id: string) { dg.target = id; fx.target = id; }
 function targetName(id: string) {
   const t = (wo.value?.targets || []).find((x: any) => x.id === id);
   return t ? optLabel(t) : id;
@@ -211,7 +287,48 @@ function targetName(id: string) {
 const causeLabel = (id: string) => (wo.value?.causes || []).find((c: any) => c.id === id)?.label || id;
 const actionLabel = (id: string) => (wo.value?.actions || []).find((a: any) => a.id === id)?.label || id;
 const fmtClock = (ts_: number) => (ts_ ? new Date(ts_ * 1000).toTimeString().slice(0, 8) : '');
-const evText = (e: any) => woEv(e, causeLabel, actionLabel);
+const evText = (e: any) => woEv(e, causeLabel, actionLabel, { src: srcLabel, zone: (id: string) => sf.value?.zones?.find((z: any) => z.id === id)?.label || id });
+
+// ---------------- 7.0 S11 safety work orders (the "safety" block) ----------------
+const sf = computed(() => wo.value?.safety || null);
+const multiSrc = computed(() => (sf.value?.sources || []).length > 1);
+const ps = reactive<any>({ open: false, items: [] as string[] });
+const psLabel = (it: string) => ({ tools: $t('workOrder.psTools'), guards: $t('workOrder.psGuards'), people: $t('workOrder.psPeople'), tags: $t('workOrder.psTags') } as any)[it] || it;
+const srcLabel = (id: string) => (sf.value?.sources || []).find((x: any) => x.id === id)?.label || id;
+const srcOn = (id: string) => {
+  const r = run.value || {};
+  if (id === 'main') return !!r.power;
+  const x = r.src_power?.[id];
+  return x === undefined ? !!(sf.value?.sources || []).find((y: any) => y.id === id)?.on : !!x;
+};
+const srcTag = (id: string) => {
+  const r = run.value || {};
+  return r.src_tag && id in r.src_tag ? !!r.src_tag[id] : id === 'main' ? !!r.tag : false;
+};
+const foreign = computed(() => (sf.value?.sources || []).flatMap((x: any) => (x.locks || []).filter((k: any) => k.foreign).map((k: any) => ({ ...k, source: x.id }))));
+async function tagOther(how: 'contact' | 'remove', k: any) {
+  if (how === 'remove') await ElMessageBox.confirm($t('workOrder.removeOtherConfirm', [k.who || k.owner]), $t('workOrder.removeOtherTag'), { type: 'warning' });
+  await act('other', async () => {
+    try {
+      const r = await post(url('tag_other'), { how, source: k.source, owner: k.owner });
+      safetyMsg.value = r.msg; safetyOk.value = how === 'contact';
+    } finally { await load(); }
+  });
+}
+async function askLeave(z: any) {
+  await act('zone', async () => {
+    try { const r = await post(url('zone'), { id: z.id }); safetyMsg.value = r.msg; safetyOk.value = true; } finally { await load(); }
+  });
+}
+async function prestart() {
+  await act('prestart', async () => {
+    try {
+      const r = await post(url('prestart'), { items: ps.items });
+      safetyMsg.value = r.msg; safetyOk.value = !!r.ok;
+      if (r.ok) ps.open = false;
+    } finally { await load(); }
+  });
+}
 
 async function load(quiet = true) {
   const r = await get(`/api/teach/assignments/${props.aid}/wo`, quiet).catch(() => null);
@@ -251,16 +368,20 @@ async function diagnose() {
     await load();
   });
 }
-async function setPower(on: boolean) {
-  await act('power', async () => {
+async function setPower(on: boolean, source = '') {
+  await act('power' + source, async () => {
     try {
-      await post(url('power'), { on }); safetyMsg.value = on ? $t('workOrder.evPowerOn') : $t('workOrder.evPowerOff'); safetyOk.value = true;
+      const r = await post(url('power'), source ? { on, source } : { on });
+      safetyMsg.value = r.warn || (on ? $t('workOrder.evPowerOn') : $t('workOrder.evPowerOff')); safetyOk.value = !r.warn;
+      if (on) ps.items = [];
     } finally { await load(); }
   });
 }
-async function setTag(on: boolean) {
-  await act('tag', async () => {
-    try { await post(url('tag'), { on }); safetyMsg.value = on ? $t('workOrder.evTagOn') : $t('workOrder.evTagOff'); safetyOk.value = true; } finally { await load(); }
+async function setTag(on: boolean, source = '') {
+  await act('tag' + source, async () => {
+    try {
+      await post(url('tag'), source ? { on, source } : { on }); safetyMsg.value = on ? $t('workOrder.evTagOn') : $t('workOrder.evTagOff'); safetyOk.value = true;
+    } finally { await load(); }
   });
 }
 async function verifyDead() {
@@ -326,4 +447,14 @@ defineExpose({ load });
 .wo-res .det { padding: 6px 0; border-top: 1px solid var(--el-border-color-lighter); } .wo-res .det.bad > .vp-row span:first-child { color: var(--el-color-danger); }
 .wo-res .answer { margin-top: 8px; padding: 6px 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .rubric { line-height: 1.6; }
+.pj-wo-other { flex-wrap: wrap; border-color: var(--el-color-warning-light-5); background: color-mix(in srgb, var(--el-color-warning) 8%, transparent); }
+.pj-wo-other-t { flex: 1 1 calc(100% - 30px); }
+.pj-wo-site { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.pj-wo-zone { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--el-color-success-light-5); color: var(--el-color-success); display: inline-flex; align-items: center; gap: 4px; }
+.pj-wo-zone.occ { border-color: var(--el-color-danger-light-5); color: var(--el-color-danger); background: color-mix(in srgb, var(--el-color-danger) 6%, transparent); }
+.pj-wo-prestart { margin-top: 6px; padding: 6px 8px; border: 1px dashed var(--el-border-color); border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
+.pj-wo-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.pj-wo-chip { border: 1px solid var(--el-border-color); background: var(--el-fill-color-blank); border-radius: 4px; padding: 1px 7px; font-size: 12px; cursor: pointer; color: var(--el-text-color-regular); }
+.pj-wo-chip:hover { border-color: var(--el-color-primary); }
+.pj-wo-chip.on { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
 </style>

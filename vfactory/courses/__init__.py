@@ -7,6 +7,8 @@
   cell      控制单元场景（vfactory/control/scenes），评分用控制层的 score_scene
   plant     产线任务：学生改模型/参数后提交，服务器用固定随机种子跑 time_h 小时，按规则评分（scoring.py）
   diagnose  排故：开局把 faults 里的参数"弄坏"，学生在图上指出设备和故障类型并修好
+  workorder 7.0 排故工单：lesson.wo = 工单编号（vfactory/teach/workorder），发布成工单作业（关 AI 助教和提示）
+7.0 起别的程序包（实训版的课包）可以用 add_dir 登记自己的课程目录，里面的课程和内置课程一样用。
 解锁：默认上一课 ≥ 60 分解锁下一课（lesson.unlock 可改，老师可以对班级全部开放）。
 
 4.6 起（格式向下兼容，旧课程文件原样可用）：
@@ -28,7 +30,8 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLANT_DIR = os.path.join(HERE, 'plants')
 _cache: dict = {}
-KIND_CN = {'cell': 'PLC 控制', 'plant': '产线任务', 'diagnose': '排故', 'quiz': '测验', 'point': '点选设备', 'mes': 'MES 操作任务'}
+KIND_CN = {'cell': 'PLC 控制', 'plant': '产线任务', 'diagnose': '排故', 'quiz': '测验', 'point': '点选设备', 'mes': 'MES 操作任务',
+           'workorder': '排故工单'}
 KINDS = tuple(KIND_CN)
 
 
@@ -53,9 +56,45 @@ def _load_raw(path):
     return d
 
 
+DIRS: list = []     # 7.0：别的课程目录（实训版的课包）。元素是路径，或返回路径（没有时返回 None）的函数：每次列目录时现取，授权变了马上生效
+
+
+def add_dir(d):
+    """登记一个课程目录（路径，或返回路径 / None 的函数）。里面的 <课程>.json 和内置课程一样用，英文对照放 <目录>/i18n/<课程>.en.json。"""
+    if d not in DIRS:
+        DIRS.append(d)
+
+
+def _dirs():
+    out = [HERE]
+    for d in DIRS:
+        if callable(d):
+            try:
+                d = d()
+            except Exception:                            # noqa: BLE001  登记的函数出错：当作没有这个目录
+                d = None
+        if d and os.path.isdir(d) and d not in out:
+            out.append(d)
+    return out
+
+
+def _builtin_path(cid):
+    for d in _dirs():
+        p = os.path.join(d, f'{cid}.json')
+        if os.path.exists(p):
+            return p
+    return None
+
+
 def course_ids():
-    """内置课程（随程序发布的 vfactory/courses/*.json）。"""
-    return [os.path.basename(p)[:-5] for p in sorted(glob.glob(os.path.join(HERE, '*.json')))]
+    """内置课程（随程序发布的 vfactory/courses/*.json，加上 add_dir 登记的目录里的）。"""
+    out = []
+    for d in _dirs():
+        for p in sorted(glob.glob(os.path.join(d, '*.json'))):
+            i = os.path.basename(p)[:-5]
+            if i not in out:
+                out.append(i)
+    return out
 
 
 def authored_dir():
@@ -122,8 +161,8 @@ def _load_installed(cid):
 
 def get_course(cid):
     cid = _safe(cid)
-    p = os.path.join(HERE, f'{cid}.json')
-    if os.path.exists(p):
+    p = _builtin_path(cid)
+    if p:
         return copy.deepcopy(_load(p))
     p = os.path.join(authored_dir(), f'{cid}.json')
     if os.path.exists(p):

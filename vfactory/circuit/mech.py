@@ -3,10 +3,16 @@
   shaft   {id, motor, ratio, dir_by: {dev, map: {position: sign}}, clutch, brake, brake_on: energized|deenergized, tau, tau_coast}
           rpm (signed) = motor rpm x ratio x sign of the handle position; a clutch (solenoid) must be energized to drive it;
           a brake stops it within tau_brake, and the motor behind it too when the motor is not powered.
-  axis    {id, motor | shaft, mm_per_rev | speed, range: [lo, hi], pos, dir_by, gears: [{clutch, k}], label}
+  axis    {id, motor | shaft, mm_per_rev | speed, range: [lo, hi], pos, dir_by, gears: [{clutch, k}], enable, label}
           linear axis: v = source rpm / 60 x mm_per_rev x sign (or speed mm/s at the source's rated rpm); stops hard at the range ends.
+          enable: an act spec (below) that must hold for the axis to move, e.g. {mech: CL, state: released} (the arm of a radial
+          drill moves only once its clamp is released).
   clamp   {id, motor | valve, release_dir: 1, time}
           clamp (0 clamped .. 1 released): moved by the motor direction (or the valve: energized = release); `released`, `clamped`.
+          two_way: true (lifting screw of a radial drill arm): x runs from -1 to 1, forward turns move it up, reverse turns down,
+          only while the motor is driven (a coasting motor does not move it);
+          |x| = 1 released, |x| <= band (0.15) clamped; `open_pos` (x > band) / `open_neg` (x < -band) tell which way it was
+          released, so position switches can clamp it again by turning the motor the other way.
 
 Limit switches read these through `actuates(spec)`: {axis, at, band} | {axis, ge} | {axis, le} | {dev, pos: [...]} | {mech, state} |
 {all: [...]} | {any: [...]} | {not: ...} | {speed: dev, ge} | {cabinet: true|false} (cabinet door open / closed).
@@ -149,6 +155,8 @@ class Axis(Mech):
             v = n / 60.0 * _f(self.d.get('mm_per_rev'), 0.1)
         if self.d.get('clutch') and not self.solenoid_on(self.d.get('clutch')):
             v = 0.0
+        if self.d.get('enable') is not None and not actuates(self.ckt, self.d['enable']):
+            v = 0.0
         v *= self.sign() * self.gear()
         self.v = v
         p = self.pos + v * h
@@ -171,9 +179,21 @@ class Clamp(Mech):
 
     def init(self):
         self.x = 0.0 if not self.d.get('released') else 1.0
+        self.two = bool(self.d.get('two_way'))
+
+    def band(self):
+        return _f(self.d.get('band'), 0.15)
 
     def adv(self, h):
         t = max(0.1, _f(self.d.get('time'), 3.0))
+        if self.two:                                    # moved only while the motor drives it (a coasting motor does not turn the screw on)
+            n = self.ckt.speed_of(self.d.get('motor'))
+            m = self.ckt.devs.get(str(self.d.get('motor') or ''))
+            tgt = _f(getattr(m, 'tgt', 0.0), 0.0)
+            driven = abs(n) > 0.3 * self.src_rated() and tgt * n > 0
+            dirn = (1.0 if n > 0 else -1.0) * _f(self.d.get('release_dir'), 1.0) if driven else 0.0
+            self.x = max(-1.0, min(1.0, self.x + dirn * h / t))
+            return
         if self.d.get('valve'):
             dirn = 1.0 if self.solenoid_on(self.d['valve']) else -1.0
             if self.d.get('motor'):
@@ -184,6 +204,9 @@ class Clamp(Mech):
         self.x = max(0.0, min(1.0, self.x + dirn * h / t))
 
     def view(self):
+        if self.two:
+            b = self.band()
+            return {'x': round(self.x, 3), 'released': abs(self.x) >= 0.999, 'clamped': abs(self.x) <= b, 'open_pos': self.x > b, 'open_neg': self.x < -b}
         return {'x': round(self.x, 3), 'released': self.x >= 0.999, 'clamped': self.x <= 0.001}
 
 

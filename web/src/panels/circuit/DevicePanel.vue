@@ -43,6 +43,14 @@
         </template>
         <template v-else-if="it.c.type === 'motor'">
           <span class="mot" :class="{ run: dv(it).running, hum: dv(it).hum }">M</span>
+          <!-- 7.0 S11: turn the shaft by hand (power off, locked out) to feel a jammed pump -->
+          <a v-if="can && (it.c.ops || []).includes('turn')" class="lnk small" data-k="motor-turn" @click="op(it.dev, 'turn')">{{ $t('circuit.turnShaft') }}</a>
+          <span v-if="dv(it).hand" class="small" :class="dv(it).hand === 'stiff' ? 'bad' : 'ok'">{{ dv(it).hand === 'stiff' ? $t('circuit.shaftStiff') : $t('circuit.shaftFree') }}</span>
+        </template>
+        <template v-else-if="it.c.type === 'vfd'">
+          <!-- drive: keypad display and the CHARGE lamp (lit while the DC link is above the safe voltage, also after the mains are off) -->
+          <div class="pj-vfd"><span class="pj-vfd-lcd mono">{{ dv(it).display || '' }}</span>
+            <span class="pj-chg" :class="{ on: dv(it).charge }" data-k="vfd-charge" :title="$t('circuit.chargeLamp')">CHARGE</span></div>
         </template>
         <span class="cap"><b>{{ code(it.c) }}</b> {{ it.label }}</span>
       </div>
@@ -168,6 +176,11 @@ function springBack(it: any, p: string) {
 .lamp.lit { box-shadow: 0 0 10px 3px rgba(250, 204, 21, 0.65); }
 .mot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; background: #fff; }
 .mot.run { background: #dcfce7; border-color: #15803d; } .mot.hum { background: #fee2e2; border-color: #b91c1c; }
+.pj-vfd { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 5px; background: #1f2937; border-radius: 4px; }
+.pj-vfd-lcd { min-width: 46px; height: 16px; line-height: 16px; text-align: right; font-size: 12px; padding: 0 4px; background: #0f172a; color: #f87171; border-radius: 2px; }
+.pj-chg { font-size: 8.5px; letter-spacing: 0.5px; color: #64748b; display: flex; align-items: center; gap: 3px; }
+.pj-chg::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #475569; }
+.pj-chg.on { color: #fca5a5; } .pj-chg.on::before { background: #ef4444; box-shadow: 0 0 6px 2px rgba(239, 68, 68, 0.6); }
 .dp-strip { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; padding: 4px 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .ms b { font-size: 13px; }
 .small { font-size: 11px; } .muted { color: var(--el-text-color-secondary); } .mono { font-family: Consolas, monospace; } .ok { color: #15803d; } .bad { color: #dc2626; }

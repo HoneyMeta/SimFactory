@@ -1,0 +1,995 @@
+{
+ "id": "s18_robot_handshake",
+ "name": "码垛机器人与输送线握手",
+ "level": 18,
+ "order": 18,
+ "desc": "输送线把箱子逐个送到取件位，码垛机器人（自带控制器）按 PLC 的启动信号取件、码到托盘上。PLC 和机器人用就绪 / 启动 / 完成 / 安全区信号握手，托盘满了等人换托盘。",
+ "cell": {
+  "size": [
+   8,
+   4.4
+  ],
+  "components": [
+   {
+    "id": "E1",
+    "type": "emitter",
+    "pos": [
+     -3.6,
+     0,
+     0.27
+    ],
+    "rot": 0,
+    "label": "来料",
+    "params": {
+     "interval": "uniform(5,6)",
+     "parts": [
+      {
+       "kind": "box",
+       "color": "orange",
+       "h": 0.2,
+       "w": 0.25
+      }
+     ]
+    }
+   },
+   {
+    "id": "C1",
+    "type": "belt_conveyor",
+    "pos": [
+     -1.3,
+     0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     5.0,
+     0.6
+    ],
+    "label": "来料输送带",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "ST2",
+    "type": "stopper",
+    "pos": [
+     0.4,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "放行挡块",
+    "params": {
+     "normally_up": true
+    }
+   },
+   {
+    "id": "S2",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.27,
+     0.35,
+     0.35
+    ],
+    "rot": 0,
+    "label": "等待位光电"
+   },
+   {
+    "id": "S3",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.62,
+     0.35,
+     0.35
+    ],
+    "rot": 0,
+    "label": "过挡块光电"
+   },
+   {
+    "id": "ST1",
+    "type": "stopper",
+    "pos": [
+     1.13,
+     0,
+     0
+    ],
+    "rot": 0,
+    "label": "端头挡块",
+    "params": {
+     "normally_up": true
+    }
+   },
+   {
+    "id": "S1",
+    "type": "diffuse_sensor",
+    "pos": [
+     1.0,
+     0.35,
+     0.35
+    ],
+    "rot": 0,
+    "label": "取件位光电"
+   },
+   {
+    "id": "RB1",
+    "type": "robot",
+    "pos": [
+     1.0,
+     -1.1,
+     0
+    ],
+    "rot": 0,
+    "label": "码垛机器人",
+    "params": {
+     "pick_x": 0.0,
+     "pick_y": 1.1,
+     "pallet": "PL1",
+     "cols": 3,
+     "rows": 1,
+     "layers": 2
+    }
+   },
+   {
+    "id": "PL1",
+    "type": "pallet",
+    "pos": [
+     2.2,
+     -1.5,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.9,
+     0.5
+    ],
+    "label": "托盘",
+    "params": {
+     "height": 0.3
+    }
+   },
+   {
+    "id": "START",
+    "type": "button",
+    "pos": [
+     -3.6,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "启动",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "STOP",
+    "type": "button",
+    "pos": [
+     -3.4,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "停止",
+    "params": {
+     "color": "red",
+     "nc": true
+    }
+   },
+   {
+    "id": "ESTOP",
+    "type": "estop",
+    "pos": [
+     -3.15,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "急停"
+   },
+   {
+    "id": "LAMP_RUN",
+    "type": "lamp",
+    "pos": [
+     -2.9000000000000004,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "运行",
+    "params": {
+     "color": "green"
+    }
+   },
+   {
+    "id": "LAMP_ALM",
+    "type": "lamp",
+    "pos": [
+     -2.7,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "报警",
+    "params": {
+     "color": "red"
+    }
+   },
+   {
+    "id": "LAMP_FULL",
+    "type": "lamp",
+    "pos": [
+     -2.5,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "托盘满",
+    "params": {
+     "color": "yellow"
+    }
+   },
+   {
+    "id": "RESET",
+    "type": "button",
+    "pos": [
+     -2.3,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "复位",
+    "params": {
+     "color": "blue"
+    }
+   },
+   {
+    "id": "PAL_OK",
+    "type": "button",
+    "pos": [
+     -2.0999999999999996,
+     1.8,
+     0.95
+    ],
+    "rot": 0,
+    "label": "托盘已换",
+    "params": {
+     "color": "green"
+    }
+   }
+  ],
+  "io": [
+   {
+    "name": "C1_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "C1",
+    "signal": "fwd",
+    "comment": "来料输送带 C1 正转",
+    "idle": false
+   },
+   {
+    "name": "ST2_LOWER",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "ST2",
+    "signal": "lower",
+    "comment": "放行挡块 ST2 落下放行",
+    "idle": false
+   },
+   {
+    "name": "S2",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "S2",
+    "signal": "detect",
+    "comment": "等待位光电 S2 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "S3",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "S3",
+    "signal": "detect",
+    "comment": "过挡块光电 S3 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "ST1_LOWER",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "ST1",
+    "signal": "lower",
+    "comment": "端头挡块 ST1 落下放行",
+    "idle": false
+   },
+   {
+    "name": "S1",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "S1",
+    "signal": "detect",
+    "comment": "取件位光电 S1 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "RB1_READY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "RB1",
+    "signal": "ready",
+    "comment": "码垛机器人 RB1 就绪",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "RB1_BUSY",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.4",
+    "comp": "RB1",
+    "signal": "busy",
+    "comment": "码垛机器人 RB1 取放中",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "RB1_DONE",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.5",
+    "comp": "RB1",
+    "signal": "done",
+    "comment": "码垛机器人 RB1 完成",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "RB1_CLEAR",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.6",
+    "comp": "RB1",
+    "signal": "clear",
+    "comment": "码垛机器人 RB1 手臂在输送线危险区外",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "RB1_FULL",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.7",
+    "comp": "RB1",
+    "signal": "full",
+    "comment": "码垛机器人 RB1 托盘满",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "RB1_ALARM",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.0",
+    "comp": "RB1",
+    "signal": "alarm",
+    "comment": "码垛机器人 RB1 报警",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "RB1_START",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "RB1",
+    "signal": "start",
+    "comment": "码垛机器人 RB1 启动取放循环（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "RB1_SWAP",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.4",
+    "comp": "RB1",
+    "signal": "swap",
+    "comment": "码垛机器人 RB1 换托盘（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "RB1_RESET",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.5",
+    "comp": "RB1",
+    "signal": "reset",
+    "comment": "码垛机器人 RB1 报警复位（上升沿）",
+    "idle": false
+   },
+   {
+    "name": "START",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.1",
+    "comp": "START",
+    "signal": "value",
+    "comment": "启动 START 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "STOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.2",
+    "comp": "STOP",
+    "signal": "value",
+    "comment": "停止 STOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "ESTOP",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.3",
+    "comp": "ESTOP",
+    "signal": "value",
+    "comment": "急停 ESTOP 触点",
+    "contact": "NC",
+    "idle": 1
+   },
+   {
+    "name": "LAMP_RUN",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.6",
+    "comp": "LAMP_RUN",
+    "signal": "on",
+    "comment": "运行 LAMP_RUN 点亮",
+    "idle": false
+   },
+   {
+    "name": "LAMP_ALM",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.7",
+    "comp": "LAMP_ALM",
+    "signal": "on",
+    "comment": "报警 LAMP_ALM 点亮",
+    "idle": false
+   },
+   {
+    "name": "LAMP_FULL",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q1.0",
+    "comp": "LAMP_FULL",
+    "signal": "on",
+    "comment": "托盘满 LAMP_FULL 点亮",
+    "idle": false
+   },
+   {
+    "name": "RESET",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.4",
+    "comp": "RESET",
+    "signal": "value",
+    "comment": "复位 RESET 触点",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "PAL_OK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I1.5",
+    "comp": "PAL_OK",
+    "signal": "value",
+    "comment": "托盘已换 PAL_OK 触点",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "robots.RB1.placed",
+   "robots.RB1.pallets",
+   "robots.RB1.bad_start",
+   "collisions"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20
+ },
+ "io": [
+  {
+   "name": "C1_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "C1",
+   "signal": "fwd",
+   "comment": "来料输送带 C1 正转",
+   "idle": false
+  },
+  {
+   "name": "ST2_LOWER",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "ST2",
+   "signal": "lower",
+   "comment": "放行挡块 ST2 落下放行",
+   "idle": false
+  },
+  {
+   "name": "S2",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "S2",
+   "signal": "detect",
+   "comment": "等待位光电 S2 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "S3",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "S3",
+   "signal": "detect",
+   "comment": "过挡块光电 S3 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "ST1_LOWER",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "ST1",
+   "signal": "lower",
+   "comment": "端头挡块 ST1 落下放行",
+   "idle": false
+  },
+  {
+   "name": "S1",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "S1",
+   "signal": "detect",
+   "comment": "取件位光电 S1 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "RB1_READY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "RB1",
+   "signal": "ready",
+   "comment": "码垛机器人 RB1 就绪",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "RB1_BUSY",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.4",
+   "comp": "RB1",
+   "signal": "busy",
+   "comment": "码垛机器人 RB1 取放中",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "RB1_DONE",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.5",
+   "comp": "RB1",
+   "signal": "done",
+   "comment": "码垛机器人 RB1 完成",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "RB1_CLEAR",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.6",
+   "comp": "RB1",
+   "signal": "clear",
+   "comment": "码垛机器人 RB1 手臂在输送线危险区外",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "RB1_FULL",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.7",
+   "comp": "RB1",
+   "signal": "full",
+   "comment": "码垛机器人 RB1 托盘满",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "RB1_ALARM",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.0",
+   "comp": "RB1",
+   "signal": "alarm",
+   "comment": "码垛机器人 RB1 报警",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "RB1_START",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "RB1",
+   "signal": "start",
+   "comment": "码垛机器人 RB1 启动取放循环（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "RB1_SWAP",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.4",
+   "comp": "RB1",
+   "signal": "swap",
+   "comment": "码垛机器人 RB1 换托盘（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "RB1_RESET",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.5",
+   "comp": "RB1",
+   "signal": "reset",
+   "comment": "码垛机器人 RB1 报警复位（上升沿）",
+   "idle": false
+  },
+  {
+   "name": "START",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.1",
+   "comp": "START",
+   "signal": "value",
+   "comment": "启动 START 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "STOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.2",
+   "comp": "STOP",
+   "signal": "value",
+   "comment": "停止 STOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "ESTOP",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.3",
+   "comp": "ESTOP",
+   "signal": "value",
+   "comment": "急停 ESTOP 触点",
+   "contact": "NC",
+   "idle": 1
+  },
+  {
+   "name": "LAMP_RUN",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.6",
+   "comp": "LAMP_RUN",
+   "signal": "on",
+   "comment": "运行 LAMP_RUN 点亮",
+   "idle": false
+  },
+  {
+   "name": "LAMP_ALM",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.7",
+   "comp": "LAMP_ALM",
+   "signal": "on",
+   "comment": "报警 LAMP_ALM 点亮",
+   "idle": false
+  },
+  {
+   "name": "LAMP_FULL",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q1.0",
+   "comp": "LAMP_FULL",
+   "signal": "on",
+   "comment": "托盘满 LAMP_FULL 点亮",
+   "idle": false
+  },
+  {
+   "name": "RESET",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.4",
+   "comp": "RESET",
+   "signal": "value",
+   "comment": "复位 RESET 触点",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "PAL_OK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I1.5",
+   "comp": "PAL_OK",
+   "signal": "value",
+   "comment": "托盘已换 PAL_OK 触点",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：码垛机器人与输送线握手\n\n箱子从来料输送带 C1 过来，先停在**等待位**（放行挡块 `ST2`、光电 `S2`），放行后经过过挡块光电 `S3`，走到线尾的**取件位**（端头挡块 `ST1`、光电 `S1`），\n码垛机器人 `RB1` 把它取走、码到托盘 `PL1` 上（一层 3 个、码 2 层，码法由机器人自己的程序决定）。\n\n机器人有自己的控制器，PLC 只和它**握手**：\n\n| 方向 | 信号 | 含义 |\n|---|---|---|\n| PLC → 机器人 | `RB1_START` | 启动一个取放循环：置 1 并保持，等到 `RB1_DONE` = 1 再断开 |\n| PLC → 机器人 | `RB1_SWAP` | 换托盘（上升沿，托盘满时才有效） |\n| PLC → 机器人 | `RB1_RESET` | 报警复位（上升沿） |\n| 机器人 → PLC | `RB1_READY` | 就绪：空闲、没有报警、托盘没满 |\n| 机器人 → PLC | `RB1_BUSY` / `RB1_DONE` | 取放中 / 循环完成（保持到 `RB1_START` 断开） |\n| 机器人 → PLC | `RB1_CLEAR` | 手臂在输送线**危险区**外 |\n| 机器人 → PLC | `RB1_FULL` / `RB1_ALARM` | 托盘满 / 报警（取件位没有箱子、急停打断） |\n\n1. 启停与急停：按 **启动** 运行，按 **停止** 停止；按下 **急停** 所有运动立即停止，急停复位后设备不能自己恢复，必须重新按启动；急停拍下后会一直保持（操作台上的按钮变成\"复位\"），再点一下才复位；运行时 C1 一直转，箱子靠两个挡块停住（挡块平时升起，`ST2_LOWER` = 1 时 `ST2` 落下放行）；\n2. **放行**：取件位空（`S1` = 0）、机器人在危险区外（`RB1_CLEAR` = 1）、等待位有箱子时，落下 `ST2` 放行**一个**箱子，箱子刚过挡块（`S3` = 1）就升起，挡住后面的箱子；\n   机器人不在危险区外时，**任何时候**都不能落下 `ST2`；\n3. **取件**：箱子到取件位停稳（`S1` 接通后约 0.3 s）、机器人就绪（`RB1_READY`）时置 `RB1_START`，等到 `RB1_DONE` 再断开；\n   机器人没就绪时不能给启动；15 s 还没等到完成就算**握手超时**：报警灯 `LAMP_ALM` 亮，断开启动；\n4. **托盘满**（`RB1_FULL`）时托盘满灯 `LAMP_FULL` 亮；操作员换好托盘后按 **托盘已换**（`PAL_OK`），PLC 给 `RB1_SWAP` 一个脉冲；\n5. 机器人报警（`RB1_ALARM`）时报警灯亮；按 **复位**（`RESET`）时给 `RB1_RESET`，复位机器人报警、熄灭报警灯；\n6. 连续运行 3 分钟：机器人至少码 15 个箱子、换 2 次托盘，没有碰撞。\n\n> 触点说明：`STOP`、`ESTOP` 是**常闭触点**，未按下（未动作）时为 **1**，按下（动作）时为 0——梯形图里用**常开触点**串联它们（ST 里直接 AND），不要取反；其余按钮和传感器是常开触点，未动作时为 0。例外：`RB1_READY`、`RB1_CLEAR` 是\"在原位/到位\"信号，设备停在初始位置时就是 1。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `C1_FWD` | 输出 | BOOL | %Q0.0 | — | 0 | 来料输送带 C1 正转 |\n| `ST2_LOWER` | 输出 | BOOL | %Q0.1 | — | 0 | 放行挡块 ST2 落下放行 |\n| `S2` | 输入 | BOOL | %I0.0 | 常开 | 0 | 等待位光电 S2 检测到 |\n| `S3` | 输入 | BOOL | %I0.1 | 常开 | 0 | 过挡块光电 S3 检测到 |\n| `ST1_LOWER` | 输出 | BOOL | %Q0.2 | — | 0 | 端头挡块 ST1 落下放行 |\n| `S1` | 输入 | BOOL | %I0.2 | 常开 | 0 | 取件位光电 S1 检测到 |\n| `RB1_READY` | 输入 | BOOL | %I0.3 | 常开 | 1 | 码垛机器人 RB1 就绪 |\n| `RB1_BUSY` | 输入 | BOOL | %I0.4 | 常开 | 0 | 码垛机器人 RB1 取放中 |\n| `RB1_DONE` | 输入 | BOOL | %I0.5 | 常开 | 0 | 码垛机器人 RB1 完成 |\n| `RB1_CLEAR` | 输入 | BOOL | %I0.6 | 常开 | 1 | 码垛机器人 RB1 手臂在输送线危险区外 |\n| `RB1_FULL` | 输入 | BOOL | %I0.7 | 常开 | 0 | 码垛机器人 RB1 托盘满 |\n| `RB1_ALARM` | 输入 | BOOL | %I1.0 | 常开 | 0 | 码垛机器人 RB1 报警 |\n| `RB1_START` | 输出 | BOOL | %Q0.3 | — | 0 | 码垛机器人 RB1 启动取放循环（上升沿） |\n| `RB1_SWAP` | 输出 | BOOL | %Q0.4 | — | 0 | 码垛机器人 RB1 换托盘（上升沿） |\n| `RB1_RESET` | 输出 | BOOL | %Q0.5 | — | 0 | 码垛机器人 RB1 报警复位（上升沿） |\n| `START` | 输入 | BOOL | %I1.1 | 常开 | 0 | 启动 START 触点 |\n| `STOP` | 输入 | BOOL | %I1.2 | **常闭** | 1 | 停止 STOP 触点 |\n| `ESTOP` | 输入 | BOOL | %I1.3 | **常闭** | 1 | 急停 ESTOP 触点 |\n| `LAMP_RUN` | 输出 | BOOL | %Q0.6 | — | 0 | 运行 LAMP_RUN 点亮 |\n| `LAMP_ALM` | 输出 | BOOL | %Q0.7 | — | 0 | 报警 LAMP_ALM 点亮 |\n| `LAMP_FULL` | 输出 | BOOL | %Q1.0 | — | 0 | 托盘满 LAMP_FULL 点亮 |\n| `RESET` | 输入 | BOOL | %I1.4 | 常开 | 0 | 复位 RESET 触点 |\n| `PAL_OK` | 输入 | BOOL | %I1.5 | 常开 | 0 | 托盘已换 PAL_OK 触点 |\n\n### 评分标准（满分 100 分）\n\n- 码到托盘上的箱子数 ≥ 15：**30 分**\n  - 怎么试：按启动连续运行，这里显示机器人已经码到托盘上的箱子数\n- 换托盘次数 ≥ 2：**10 分**\n  - 怎么试：托盘满（托盘满灯亮）后按\"托盘已换\"，这里显示换过几次托盘\n- 机器人没就绪时给启动的次数：必须为 0（不能出现）：**15 分**\n  - 怎么试：只在 RB1_READY = 1 时置 RB1_START（这里显示没就绪时给启动的次数）\n- 机器人不在危险区外时不放行（做到）：**15 分**\n  - 怎么试：机器人手臂在取件位附近（RB1_CLEAR = 0）时，放行挡块 ST2 不能落下\n- 碰撞次数：必须为 0（不能出现）：**5 分**\n  - 怎么试：连续运行时不能出现碰撞（这里显示当前次数）\n- 启动正常（做到）：**5 分**\n  - 怎么试：按一下启动，主输送带（评分看 C1_FWD）开始运行\n- 急停：立即停止且复位后不自启（做到）：**15 分**\n  - 怎么试：运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动\n- 急停复位后可以重新启动（做到）：**5 分**\n  - 怎么试：急停复位后按启动，C1_FWD 重新运行\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "放行和取件各管各的：放行用一个\"箱子在路上\"的标志（放行时置位、S1 上升沿复位），S3 看到箱子就升起挡块；取件写成 CASE：0 等料 → 1 等完成 → 2 等完成信号消失。",
+  "握手的要点：RB1_START 置 1 以后一直保持，直到看到 RB1_DONE；断开 RB1_START 以后 RB1_DONE 才会回 0，这时才能开始下一个循环。",
+  "放行条件里一定要有 RB1_CLEAR：机器人手臂还在取件位附近时，下一个箱子不能往里送。",
+  "\"托盘已换\"按钮用上升沿（R_TRIG），只在 RB1_FULL = 1 时给 RB1_SWAP。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "robots.RB1.placed",
+    "label": "码到托盘上的箱子数",
+    "op": ">=",
+    "value": 15,
+    "weight": 30,
+    "mention": [
+     "至少码 15 个"
+    ],
+    "how": "按启动连续运行，这里显示机器人已经码到托盘上的箱子数"
+   },
+   {
+    "key": "robots.RB1.pallets",
+    "label": "换托盘次数",
+    "op": ">=",
+    "value": 2,
+    "weight": 10,
+    "mention": [
+     "换 2 次托盘"
+    ],
+    "how": "托盘满（托盘满灯亮）后按\"托盘已换\"，这里显示换过几次托盘"
+   },
+   {
+    "key": "robots.RB1.bad_start",
+    "label": "机器人没就绪时给启动的次数",
+    "op": "==",
+    "value": 0,
+    "weight": 15,
+    "mention": [
+     "没就绪时不能给启动"
+    ],
+    "how": "只在 RB1_READY = 1 时置 RB1_START（这里显示没就绪时给启动的次数）"
+   },
+   {
+    "key": "clear_ok",
+    "label": "机器人不在危险区外时不放行",
+    "op": "==",
+    "value": 1,
+    "weight": 15,
+    "mention": [
+     "任何时候"
+    ],
+    "how": "机器人手臂在取件位附近（RB1_CLEAR = 0）时，放行挡块 ST2 不能落下"
+   },
+   {
+    "key": "collisions",
+    "label": "碰撞次数",
+    "op": "==",
+    "value": 0,
+    "weight": 5,
+    "how": "连续运行时不能出现碰撞（这里显示当前次数）"
+   },
+   {
+    "key": "start_ok",
+    "label": "启动正常",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "按一下启动，主输送带（评分看 C1_FWD）开始运行"
+   },
+   {
+    "key": "estop_ok",
+    "label": "急停：立即停止且复位后不自启",
+    "op": "==",
+    "value": 1,
+    "weight": 15,
+    "how": "运行时点一下急停：0.2 秒内运动输出全部断开；再点一下复位，设备不能自己动"
+   },
+   {
+    "key": "restart_ok",
+    "label": "急停复位后可以重新启动",
+    "op": "==",
+    "value": 1,
+    "weight": 5,
+    "how": "急停复位后按启动，C1_FWD 重新运行"
+   }
+  ]
+ },
+ "test": {
+  "duration": 212,
+  "steps": [
+   {
+    "t": 0.0,
+    "until": 200.0,
+    "key": "clear_ok",
+    "watch": {
+     "only_when": [
+      "ST2_LOWER",
+      "RB1_CLEAR"
+     ]
+    },
+    "desc": "机器人不在危险区外（RB1_CLEAR = 0）时放行挡块 ST2 落下了"
+   },
+   {
+    "t": 1.0,
+    "press": "START"
+   },
+   {
+    "t": 2.0,
+    "key": "start_ok",
+    "check": {
+     "out": "C1_FWD",
+     "eq": true
+    },
+    "desc": "按启动 1 秒后 C1_FWD 还是 0（没有运行）"
+   },
+   {
+    "t": 75.0,
+    "press": "PAL_OK"
+   },
+   {
+    "t": 130.0,
+    "press": "PAL_OK"
+   },
+   {
+    "t": 185.0,
+    "press": "PAL_OK"
+   },
+   {
+    "t": 200.0,
+    "snapshot": true
+   },
+   {
+    "t": 201.0,
+    "press": "ESTOP"
+   },
+   {
+    "t": 201.2,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "C1_FWD",
+      "ST2_LOWER"
+     ]
+    },
+    "desc": "按下急停后运动输出没有立即断开"
+   },
+   {
+    "t": 202.0,
+    "release": "ESTOP"
+   },
+   {
+    "t": 204.0,
+    "key": "estop_ok",
+    "check": {
+     "all_off": [
+      "C1_FWD",
+      "ST2_LOWER"
+     ]
+    },
+    "desc": "急停复位后设备自己重新启动了（必须再按启动）"
+   },
+   {
+    "t": 205.0,
+    "press": "START"
+   },
+   {
+    "t": 206.0,
+    "key": "restart_ok",
+    "check": {
+     "out": "C1_FWD",
+     "eq": true
+    },
+    "desc": "急停复位后按启动不能恢复运行"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "id": "reference",
+   "name": "参考答案",
+   "lang": "ST",
+   "vars": [],
+   "source": "PROGRAM RobotCell\nVAR\n    RUN : BOOL;\n    ALM : BOOL;                 (* 报警（灯） *)\n    REL : BOOL;                 (* 正在放行一个箱子（ST2 落下） *)\n    TRANSIT : BOOL;             (* 放行的箱子还在去取件位的路上 *)\n    S1_RISE : R_TRIG;\n    R_STEP : INT := 0;          (* 取件：0 等料  1 等完成  2 等完成信号消失 *)\n    R_SET : TON;\n    R_TMO : TON;\n    PAL_TRIG : R_TRIG;\n    SWAP : BOOL;\n    SWAP_T : TON;\nEND_VAR\n    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)\n    RUN := (START OR RUN) AND STOP AND ESTOP;\n    LAMP_RUN := RUN;\n    C1_FWD := RUN;\n    IF RESET THEN\n        ALM := FALSE;\n    END_IF;\n    RB1_RESET := RESET;\n\n    (* ---------- 放行：取件位空、机器人在危险区外、等待位有箱子 → ST2 落下，箱子过了 S3 就升起 ---------- *)\n    S1_RISE(CLK := S1);\n    IF S1_RISE.Q THEN\n        TRANSIT := FALSE;\n    END_IF;\n    IF RUN AND NOT REL AND NOT TRANSIT AND S2 AND NOT S1 AND RB1_CLEAR THEN\n        REL := TRUE;\n        TRANSIT := TRUE;\n    END_IF;\n    IF S3 OR NOT RB1_CLEAR OR NOT RUN THEN\n        REL := FALSE;\n    END_IF;\n    ST2_LOWER := REL AND RB1_CLEAR;\n\n    (* ---------- 取件：停稳、就绪 → 置 START 并保持，等 DONE ---------- *)\n    R_SET(IN := S1 AND R_STEP = 0, PT := T#300MS);\n    R_TMO(IN := R_STEP = 1, PT := T#15S);\n    CASE R_STEP OF\n        0: IF RUN AND R_SET.Q AND RB1_READY THEN R_STEP := 1; END_IF;\n        1: IF RB1_DONE THEN R_STEP := 2;\n           ELSIF R_TMO.Q THEN ALM := TRUE; R_STEP := 2;      (* 握手超时 *)\n           END_IF;\n        2: IF NOT RB1_DONE THEN R_STEP := 0; END_IF;\n    END_CASE;\n    RB1_START := R_STEP = 1;\n\n    (* ---------- 托盘满：灯亮；按\"托盘已换\"给换托盘脉冲 ---------- *)\n    PAL_TRIG(CLK := PAL_OK);\n    IF PAL_TRIG.Q AND RB1_FULL THEN\n        SWAP := TRUE;\n    END_IF;\n    SWAP_T(IN := SWAP, PT := T#500MS);\n    IF SWAP_T.Q THEN\n        SWAP := FALSE;\n    END_IF;\n    RB1_SWAP := SWAP;\n    LAMP_FULL := RB1_FULL;\n\n    IF RB1_ALARM THEN\n        ALM := TRUE;\n    END_IF;\n    LAMP_ALM := ALM;\nEND_PROGRAM\n"
+  }
+ },
+ "faults": [
+  {
+   "comp": "RB1_DONE",
+   "kind": "wire_break",
+   "label": "RB1_DONE 断线（信号恒为 0）",
+   "symptom": "机器人完成信号断线：机器人放完箱子回原位了，PLC 还在等完成，握手超时报警，线停住"
+  },
+  {
+   "comp": "RB1_CLEAR",
+   "kind": "wire_break",
+   "label": "RB1_CLEAR 断线（信号恒为 0）",
+   "symptom": "安全区信号断线：PLC 认为机器人一直在危险区里，不再放行，取件位一直空着"
+  },
+  {
+   "comp": "RB1",
+   "kind": "actuator_slow",
+   "label": "RB1 执行器动作变慢",
+   "symptom": "机器人速度倍率被调低：码垛变慢，来料在等待位排队"
+  },
+  {
+   "comp": "RB1",
+   "kind": "actuator_jam",
+   "label": "RB1 执行器卡滞",
+   "symptom": "机器人卡住不动：一直在取放中，握手超时报警"
+  },
+  {
+   "comp": "S1",
+   "kind": "sensor_stuck_off",
+   "label": "S1 传感器常断（一直为 0）",
+   "symptom": "取件位光电坏：箱子到了也不启动机器人，后面的箱子不再放行"
+  },
+  {
+   "comp": "S3",
+   "kind": "sensor_stuck_off",
+   "label": "S3 传感器常断（一直为 0）",
+   "symptom": "过挡块光电坏：挡块落下后不升起，箱子一个接一个冲向取件位"
+  },
+  {
+   "comp": "ST2",
+   "kind": "actuator_jam",
+   "label": "ST2 执行器卡滞",
+   "symptom": "放行挡块卡住不落：箱子过不去，机器人一直空等"
+  }
+ ],
+ "version": 1
+}

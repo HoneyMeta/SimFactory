@@ -19,5 +19,9 @@
  "控制电路有电，但按起动按钮接触器不吸合。": "The control circuit has power, but the contactor does not pull in when Start is pressed.",
  "接触器吸合，电动机嗡嗡响不转，随后热继电器动作。": "The contactor pulls in, the motor hums without turning, then the overload relay trips.",
  "起动、自锁、停止": "Start, hold-in, stop",
- "过载保护": "Overload protection"
+ "过载保护": "Overload protection",
+ "起保停控制电路接线": "Wiring the start-stop control circuit",
+ "主电路已经接好，按原理图接控制电路：停止按钮、起动按钮、自锁触点和接触器线圈。": "The main circuit is wired. Wire the control circuit from the diagram: stop button, start button, hold-in contact and contactor coil.",
+ "起保停主电路接线": "Wiring the start-stop main circuit",
+ "控制电路已经接好，按原理图接主电路：电源开关、熔断器、接触器主触头、热继电器到电动机。": "The control circuit is wired. Wire the main circuit from the diagram: main switch, fuses, contactor main poles and overload relay to the motor."
 }

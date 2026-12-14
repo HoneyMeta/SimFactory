@@ -650,6 +650,493 @@
    "lang": "ST",
    "vars": [],
    "source": "PROGRAM Palletize\nVAR\n    RUN : BOOL;\n    STEP : INT := 0;\n    N : INT := 0;           (* 已码箱数 *)\n    XP : INT := 0;          (* 本次放料 X *)\n    TM : TON;\nEND_VAR\n    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)\n    RUN := (START OR RUN) AND STOP AND ESTOP;\n    LAMP_RUN := RUN;\n    C1_FWD := RUN;\n    TM(IN := STEP = 3 OR STEP = 8, PT := T#300MS);\n    CASE STEP OF\n        0:  PP1_X_SET := 0; PP1_Z_SET := 0;\n            IF RUN AND S1 AND PP1_X_AT AND PP1_Z_AT AND N < 6 THEN STEP := 1; END_IF;\n        1:  PP1_Z_SET := 900; STEP := 2;                               (* 下降到箱顶 *)\n        2:  IF PP1_Z_AT THEN PP1_GRIP := TRUE; STEP := 3; END_IF;\n        3:  IF PP1_GRIPPED AND TM.Q THEN PP1_Z_SET := 0; STEP := 4; END_IF;\n        4:  IF PP1_Z_AT AND PP1_Z_POS < 5 THEN\n                XP := 850 + (N MOD 3) * 300;\n                PP1_X_SET := XP; STEP := 5;\n            END_IF;\n        5:  IF PP1_X_AT AND PP1_X_POS = XP THEN PP1_Z_SET := 900; STEP := 6; END_IF;\n        6:  STEP := 7;\n        7:  IF PP1_Z_AT THEN PP1_GRIP := FALSE; STEP := 8; END_IF;    (* 放下 *)\n        8:  IF TM.Q THEN PP1_Z_SET := 0; STEP := 9; END_IF;\n        9:  IF PP1_Z_AT AND PP1_Z_POS < 5 THEN PP1_X_SET := 0; STEP := 10; END_IF;\n        10: IF PP1_X_AT AND PP1_X_POS = 0 THEN N := N + 1; STEP := 0; END_IF;\n    END_CASE;\nEND_PROGRAM\n"
+  },
+  "ld": {
+   "id": "reference_ld",
+   "name": "参考答案（梯形图）",
+   "lang": "LD",
+   "vars": [
+    {
+     "name": "RUN",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "STEP",
+     "type": "INT",
+     "comment": "步号",
+     "init": 0
+    },
+    {
+     "name": "CUR",
+     "type": "INT",
+     "comment": "本周期开始时的步号",
+     "init": 0
+    },
+    {
+     "name": "N",
+     "type": "INT",
+     "comment": "已码箱数",
+     "init": 0
+    },
+    {
+     "name": "XP",
+     "type": "INT",
+     "comment": "本次放料 X",
+     "init": 0
+    }
+   ],
+   "source": {
+    "rungs": [
+     {
+      "comment": "启停自锁：启动并联自锁触点，串常闭停止和急停",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "START"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "RUN"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "NO",
+        "var": "STOP"
+       },
+       {
+        "t": "NO",
+        "var": "ESTOP"
+       },
+       {
+        "t": "COIL",
+        "var": "RUN"
+       }
+      ]
+     },
+     {
+      "comment": "运行指示灯",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_RUN"
+       }
+      ]
+     },
+     {
+      "comment": "本周期步号：先把步号存进 CUR，下面的步都按 CUR 判断，一个扫描周期最多走一步（和 CASE 一样）。步 1、6 要等一个周期，让机械手先收到新的目标位置，到位信号刷新了再判断",
+      "elements": [
+       {
+        "t": "MOVE",
+        "in": "STEP",
+        "out": "CUR"
+       }
+      ]
+     },
+     {
+      "comment": "来料输送带",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "COIL",
+        "var": "C1_FWD"
+       }
+      ]
+     },
+     {
+      "comment": "吸住 / 松开后等 0.3 s（步 3、8）",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "CUR",
+           "b": "3"
+          }
+         ],
+         [
+          {
+           "t": "CMP",
+           "op": "=",
+           "a": "CUR",
+           "b": "8"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "TM",
+        "in": {
+         "PT": "T#300MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "步 0 原位：X、Z 目标都给 0",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "0"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "PP1_X_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "PP1_Z_SET"
+       }
+      ]
+     },
+     {
+      "comment": "步 0 → 1：运行中、取料位有箱子、机械手在原位、还没码满 6 个",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "0"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "NO",
+        "var": "S1"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_X_AT"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_Z_AT"
+       },
+       {
+        "t": "CMP",
+        "op": "<",
+        "a": "N",
+        "b": "6"
+       },
+       {
+        "t": "MOVE",
+        "in": "1",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 1 → 2：Z 下降到箱顶（目标给 900，碰到箱子就停）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "1"
+       },
+       {
+        "t": "MOVE",
+        "in": "900",
+        "out": "PP1_Z_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 2 → 3：Z 到位，吸盘吸住",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "2"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_Z_AT"
+       },
+       {
+        "t": "MOVE",
+        "in": "3",
+        "out": "STEP"
+       },
+       {
+        "t": "SET",
+        "var": "PP1_GRIP"
+       }
+      ]
+     },
+     {
+      "comment": "步 3 → 4：吸住 0.3 s 后 Z 升到顶",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "3"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_GRIPPED"
+       },
+       {
+        "t": "NO",
+        "var": "TM.Q"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "PP1_Z_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "4",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 4 → 5：Z 到顶（< 5 mm）后才平移：放料位 XP = 850 + (N MOD 3) × 300",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "4"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_Z_AT"
+       },
+       {
+        "t": "CMP",
+        "op": "<",
+        "a": "PP1_Z_POS",
+        "b": "5"
+       },
+       {
+        "t": "MATH",
+        "op": "MOD",
+        "a": "N",
+        "b": "3",
+        "out": "XP"
+       },
+       {
+        "t": "MATH",
+        "op": "MUL",
+        "a": "XP",
+        "b": "300",
+        "out": "XP"
+       },
+       {
+        "t": "MATH",
+        "op": "ADD",
+        "a": "XP",
+        "b": "850",
+        "out": "XP"
+       },
+       {
+        "t": "MOVE",
+        "in": "XP",
+        "out": "PP1_X_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "5",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 5 → 6：X 到放料位，Z 下降（碰到托盘或下层箱子就停）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "5"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_X_AT"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "PP1_X_POS",
+        "b": "XP"
+       },
+       {
+        "t": "MOVE",
+        "in": "900",
+        "out": "PP1_Z_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "6",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 6 → 7：等一个周期",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "6"
+       },
+       {
+        "t": "MOVE",
+        "in": "7",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 7 → 8：Z 到位，松开吸盘",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "7"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_Z_AT"
+       },
+       {
+        "t": "MOVE",
+        "in": "8",
+        "out": "STEP"
+       },
+       {
+        "t": "RESET",
+        "var": "PP1_GRIP"
+       }
+      ]
+     },
+     {
+      "comment": "步 8 → 9：松开 0.3 s 后 Z 升到顶",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "8"
+       },
+       {
+        "t": "NO",
+        "var": "TM.Q"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "PP1_Z_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "9",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 9 → 10：Z 到顶后 X 回取料位",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "9"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_Z_AT"
+       },
+       {
+        "t": "CMP",
+        "op": "<",
+        "a": "PP1_Z_POS",
+        "b": "5"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "PP1_X_SET"
+       },
+       {
+        "t": "MOVE",
+        "in": "10",
+        "out": "STEP"
+       }
+      ]
+     },
+     {
+      "comment": "步 10 → 0：X 回到 0，码好一个，箱数加 1",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "CUR",
+        "b": "10"
+       },
+       {
+        "t": "NO",
+        "var": "PP1_X_AT"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "PP1_X_POS",
+        "b": "0"
+       },
+       {
+        "t": "MATH",
+        "op": "ADD",
+        "a": "N",
+        "b": "1",
+        "out": "N"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "STEP"
+       }
+      ]
+     }
+    ]
+   }
   }
  },
  "faults": [

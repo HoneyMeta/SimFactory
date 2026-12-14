@@ -1,5 +1,109 @@
 # Changelog
 
+## 7.0.0 (2026-12-14)
+
+Realism for vocational training: frequency drives with a keypad, a multi-screen HMI with alarms, sensors chosen by
+part number, robot and servo scenes, ten textbook motor circuits with wiring tasks, and work orders that grade the way
+an electrician has to work (lock out, test for dead, several supplies, I/O checkout). Plants, PLC programs, courses
+and homework packages from 6.x keep working unchanged.
+
+### Drives
+
+- **V/f frequency drive.** A drive model with motor slip, load inertia and torque, DC link and protection (over-current,
+  over-voltage, under-voltage, overload, input and output phase loss), six digital inputs with configurable functions,
+  an analog setpoint with scaling, relay and analog outputs. It drives conveyors and pumps in a cell and works as a
+  device in relay circuits.
+- **Three parameter styles.** Generic F-numbers, Siemens-style P-numbers and Mitsubishi-style Pr.-numbers, each with
+  its fault codes and keypad habits, plus a cross-reference table (CSV download). Entries that still need a check
+  against the manufacturers' manuals are marked for review in [docs/drives.md](docs/drives.md).
+- **Keypad panel.** A drawn keypad per style with LED display, monitor values, terminals, the parameter list, fault
+  history and the cross reference. Parameter changes reach a running drive without reloading the cell.
+- **Six drive tasks** (`drive_*`: keypad, command source, multi-speed, ramps, analog reference, fault diagnosis); the
+  student's work is the drive parameters.
+
+### HMI
+
+- **Several screens** with a start screen and screen-change buttons; 6.x one-screen HMIs migrate on load.
+- **Alarms.** An alarm table on word bits with the classes alarm and warning, an alarm view widget with acknowledge,
+  and a history with PLC and wall time.
+- **Four HMI tasks** (`hmi_screens`, `hmi_alarms`, `hmi_operate`, `hmi_trend`), graded without a browser.
+
+### New training scenes (24 in total)
+
+- **s17 constant-pressure water supply:** pump on a drive, a 4–20 mA pressure transmitter on an analog module,
+  PID_Compact in a 100 ms cyclic interrupt (OB30), an HMI with alarms, and the work order `wo_water_01` (PID gain,
+  scaling, transmitter drift, blocked impulse line, drive setpoint source and maximum frequency).
+- **s18 robot handshake:** a palletizing robot with its own controller (ready / busy / done / full / alarm); boxes are
+  released past a stopper only while the arm is outside the conveyor danger zone.
+- **s19 servo axis:** a servo slide with homing, absolute moves, jog and limits, programmed through an FB library with
+  the pins of the MC_ motion instructions and the axis passed as an in/out parameter.
+- **s20 packaging line in FBs:** the s16 beverage line rebuilt as five function blocks (fill, cap, label, reject,
+  pack) with a new case packer.
+- **s21–s24 sensor bench:** eleven sensor part numbers (inductive, capacitive, diffuse, retro-reflective, polarised,
+  clear-object, through-beam) with rated distances and correction factors; sensor selection, wiring in the PLC I/O
+  diagram, sensing distance and mounting gap, commissioning and troubleshooting.
+- **Ladder answers.** The seven scenes that only had a Structured Text reference (s07, s09, s12, s15, s16, s17, s20) now
+  have a ladder reference as well; each scores 100 and gives the same output trace, scan by scan, as the ST answer.
+  s17 keeps its OB30 in SCL because the ladder editor has no PID_Compact box yet.
+
+### Electrical circuits
+
+- **Ten textbook motor circuits.** Seven new ones: jog and run, two motors in sequence with reverse-order stop,
+  two-place control, DC injection braking, two-speed (Dahlander) motor, automatic back-and-forth with limit switches,
+  and plug braking with a speed relay. Each has main and control sheets, wire numbers, functional tests and fault
+  points.
+- **Wiring tasks.** A circuit can declare tasks that remove the control circuit, the main circuit or chosen wires; the
+  student wires them and the wiring check grades the result (eleven tasks over ten circuits).
+- **PLC I/O wiring diagram.** A PLC cell can carry a wiring diagram generated from its I/O table (supply sheet, input
+  sheets with buttons, 2- and 3-wire sensors and limit switches, relay output sheets; PNP or NPN). The diagram is live:
+  buttons drive the inputs, outputs close relays, and a wire break opens only that point. s01, s02 and s16 use it.
+- **Mechanics for machine tools:** two-way clamps, axes that move only while enabled, limit switches with several
+  contacts, and PLC lessons on a circuit (used for machine-tool retrofits).
+
+### Work orders
+
+- **Circuit faults.** A work order can put faults into a relay circuit. The student measures with the multimeter,
+  picks the fault point on the drawing, locks out, repairs and test-runs. Measuring ohms on a live circuit, jumpering
+  an e-stop or overload contact and switching on a locked-out supply are safety vetoes.
+- **I/O and drive faults.** New fault kinds on I/O points (proximity switch too far, burnt coil, a whole input group
+  without its common) and on drive parameters; a test run can judge a reading (such as a frequency) by its final
+  value.
+- **Safety and commissioning.** A work order can add a safety block:
+  - test for dead in three steps with a tester socket (prove the meter, measure at the work point, prove again), with
+    a meter that may be faulty;
+  - several supplies, each with its own switch, tag and lock;
+  - somebody else's tag (contact the owner, or remove it: a veto);
+  - the drive's DC link with its CHARGE lamp, discharging through the bleeder;
+  - guards and people in the danger zone, a pre-start check, blind thermal-relay resets and an untried e-stop;
+  - I/O checkout with the PLC stopped: actuate each input's field device, force each output, mark the points.
+- New fault kinds: miswire, wrong sensor, jammed motor. Work orders without a safety block score exactly as before.
+- The pre-start check reports every wire added across both terminals of one contact, whether placed with the jumper
+  action or drawn by hand. In an I/O checkout work order the task panel's next step is to keep the PLC in STOP and
+  check the points, not to run the PLC.
+
+### Teaching and add-ons
+
+- **Work-order lessons.** A course lesson can be a work order; publishing it makes a work-order assignment.
+- **Add-on folders and hooks.** Add-ons can add course, scene and work-order folders (shown or hidden on every
+  listing), pages outside the main layout and public pages, and hooks on logins, requests and deleted results. The
+  scoring process pool loads add-ons in every worker.
+- **Licence files** can bind to a machine, limit concurrent students and carry add-on features.
+- **Teacher screens.** In the work-order editor a fresh draft no longer counts as an unsaved change, and a draft that
+  was never saved is removed when the teacher copies from the library, picks another draft or closes the editor. The
+  replay describes observation steps in words. The class board shows passed tasks with a tooltip on what is counted,
+  and the course progress page explains sequential versus open unlocking.
+- Add-ons can declare a web-only setup (students see no MES desktop-client entry) and choose the default role for new
+  accounts. Without a configured model, the AI tutor says where to set one up (`config/llm.local.json` or `VF_LLM_*`).
+
+### Reliability
+
+- The scoring and experiment process pools exit when the server process is gone, so an upgrade can replace the
+  program files.
+- The server exits with code 1 when its web port cannot be bound, so the start-at-boot task can retry; before, it
+  stayed up without a web server.
+- Restoring power homes the label machine at once (a trial run right after could count one wasted label).
+- Fixes in the drive and HMI panels, the user menu, cross-sheet labels and the circuit window position.
+
 ## 6.1.0 (2026-12-12)
 
 The first part of the 7.0 work: Siemens-style PLC projects, electrical circuit simulation, troubleshooting work orders

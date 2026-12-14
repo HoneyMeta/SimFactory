@@ -263,6 +263,7 @@ onMounted(load);
 <style scoped>
 .gb-wrap { overflow: auto; max-height: 60vh; }
 .gb th.num, .gb td.num { text-align: center; }
+.gb th:nth-child(-n+2), .gb td:nth-child(-n+2) { white-space: nowrap; }   /* account and name: one line (the many score columns squeezed them) */
 .gb td.link { cursor: pointer; color: var(--el-color-primary); }
 .gb td.link:hover { text-decoration: underline; }
 .batch { margin-bottom: 6px; padding: 4px 6px; background: var(--el-fill-color-light); border-radius: 4px; }

@@ -6,7 +6,10 @@
 //   slots     { 'teach.tabs': [{ key: 'benches', component, order }] }    rendered by <AddonSlot name="teach.tabs" ...props />
 //   routes    extra pages under the main layout ({ path: 'pro', component }); meta.student lets student accounts open them,
 //             meta.title (() => string) names the page (breadcrumb and window title)
+//   topRoutes full-window pages outside the main layout ({ path: '/screen', component }); meta.public: no login needed
 //   messages  { en: {...}, 'zh-CN': {...} } merged into the UI messages (namespaced, e.g. "benches.title")
+//   webOnly   true: students of this product use only the browser (no desktop client); the student menu and course page
+//             leave out the desktop-client hints (MES entry, "my factories in the client"), except on a SaaS server
 // Slots used by the core pages (props passed to every component of the slot):
 //   teach.tabs       Teach page (teacher view), inside <el-tabs>: components render an <el-tab-pane>    { tab }
 //   task.requires    assignment editors (publish wizard, console "edit")                                { m: ReqModel (reactive) }
@@ -18,6 +21,7 @@
 //   org.tabs         organization admin page, inside <el-tabs>                                         { info }
 //   ops.org.features platform ops: organization form, extra feature fields (edit features in place)    { features }
 //   ops.org          platform ops: organization form (existing organization)                           { org, ops: fetch helper }
+//   app.shell        every signed-in page (App.vue), rendered once (background helpers: activity heartbeat) { }
 // The server tells which add-ons are installed and which of their features are active: GET /api/ext → ext (below).
 // Shell state add-ons may change: shell.hideAssistant > 0 hides the AI assistant dock (an exam room counts it up while shown).
 import { markRaw, reactive, type App, type Component } from 'vue';
@@ -28,13 +32,17 @@ export interface Addon {
   name: string;
   slots?: Record<string, SlotItem[]>;
   routes?: RouteRecordRaw[];
+  topRoutes?: RouteRecordRaw[];
   messages?: Record<string, Record<string, any>>;
+  webOnly?: boolean;
 }
 
 const mods = import.meta.glob('./*/index.ts', { eager: true }) as Record<string, { default?: Addon }>;
 export const ADDONS: Addon[] = Object.values(mods).map((m) => m.default).filter((a): a is Addon => !!a);
 
 for (const a of ADDONS) for (const items of Object.values(a.slots || {})) for (const it of items) it.component = markRaw(it.component);
+/** Students use only the browser (an add-on's webOnly, see the header). */
+export const webOnly = ADDONS.some((a) => a.webOnly);
 
 /** Items of a slot, in order. */
 export function slotItems(name: string): SlotItem[] {
@@ -73,5 +81,6 @@ export function installAddons(_app: App, router: Router, i18n: any) {
   for (const a of ADDONS) {
     for (const [lang, msgs] of Object.entries(a.messages || {})) i18n.global.mergeLocaleMessage(lang, msgs);
     for (const r of a.routes || []) router.addRoute('layout', r);
+    for (const r of a.topRoutes || []) router.addRoute(r);
   }
 }

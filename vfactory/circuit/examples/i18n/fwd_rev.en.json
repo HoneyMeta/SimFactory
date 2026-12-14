@@ -20,5 +20,7 @@
  "按停止后电动机仍正转（主触头熔焊）；此时按反转会短路。": "The motor keeps running forward after Stop (welded main contacts); pressing reverse now would make a short circuit.",
  "接触器吸合，电动机嗡嗡响不转（缺相）。": "The contactor pulls in, the motor hums without turning (single phasing).",
  "正转起动、自锁": "Forward start and hold-in",
- "正转时直接按反转（双重互锁）": "Reverse straight from forward (double interlock)"
+ "正转时直接按反转（双重互锁）": "Reverse straight from forward (double interlock)",
+ "正反转控制电路接线": "Wiring the forward-reverse control circuit",
+ "主电路已经接好，按原理图接控制电路，按钮互锁和接触器互锁都要接上。": "The main circuit is wired. Wire the control circuit from the diagram, with both the button interlock and the contactor interlock."
 }

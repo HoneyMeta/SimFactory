@@ -70,6 +70,7 @@ from fastapi.responses import Response
 
 from .. import store
 from .. import courses
+from ..procwatch import watch_parent
 from . import db, scenes
 from . import package as pk
 from .sandbox import Pool, pid_for, user_part
@@ -78,10 +79,22 @@ from .tasks import LessonTask, task_of
 _pool = None
 
 
+def _pool_init():
+    """评分进程启动时先装上扩展包：实训版的机床电路、课包、工单目录都是扩展包 setup() 里登记的。
+    Windows 的进程池是新起的 Python 进程，不继承主进程里登记的东西，不装就找不到这些课和场景。
+    主进程没了评分进程自己退出（procwatch）。"""
+    watch_parent()
+    try:
+        from .. import plugins
+        plugins.load()
+    except Exception:                                    # noqa: BLE001  扩展包出错不能拖垮评分
+        pass
+
+
 def score_pool():
     global _pool
     if _pool is None:
-        _pool = ProcessPoolExecutor(max_workers=3)
+        _pool = ProcessPoolExecutor(max_workers=3, initializer=_pool_init)
     return _pool
 
 
@@ -872,6 +885,8 @@ def register(app, mgr):
         """删除作业：沙箱、提交、作答一并删除（课程撤销发布也用它）。"""
         for r in db.q('select pid from sandboxes where assignment_id=?', (aid,)):
             await pool.drop(r['pid'])
+        from .. import plugins
+        plugins.call('teach.purge', [aid])                   # before the rows go (Training Edition records what was deleted on purpose)
         db.x('delete from submissions where assignment_id=?', (aid,))
         db.x('delete from score_audit where assignment_id=?', (aid,))
         db.x('delete from answers where assignment_id=?', (aid,))

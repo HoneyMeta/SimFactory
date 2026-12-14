@@ -78,6 +78,29 @@ ok('compare: a triangle equals a chain', not m and not e)
 m, e = wiring.compare([{'from': 'A:1', 'to': 'B:1'}], [{'from': 'A:1', 'to': 'C:1'}])
 ok('compare: wrong terminal = one missing + one extra', m == [['A:1', 'B:1']] and e == [['A:1', 'C:1']], (m, e))
 
+# ready-made tasks declared in the netlists (wiring_tasks), opened as scenes circuit_<netlist>__<task>
+from vfactory.circuit import scenes  # noqa: E402
+tasks = wiring.tasks()
+ok('>= 8 ready-made wiring tasks over >= 8 circuits', len(tasks) >= 8 and len({t['netlist'] for t in tasks}) >= 8, [t['key'] for t in tasks])
+ids = scenes.scene_ids()
+for t in tasks:
+    key, nid = t['key'], t['netlist']
+    sc = scenes.get_scene('circuit_' + key)
+    p = (sc or {}).get('cell', {}).get('components', [{}])[0].get('params', {})
+    ok(f'task {key}: opens as a scene with the task wires removed ({t["n"]} wires)', sc and sc['netlist'] == nid and p.get('netlist') == nid
+       and p.get('edits', {}).get('remove') == t['remove'] and sc['wiring_task']['n'] == t['n'] >= 4 and t['name'] and 'circuit_' + key in ids,
+       (sc or {}).get('wiring_task'))
+    ref = N.load(nid)
+    eff = N.effective(p)
+    ok(f'task {key}: the part starts without those wires', len(eff['wires']) == len(ref['wires']) - t['n']
+       and not ({w['id'] for w in eff['wires']} & set(t['remove'])))
+    r = wiring.check(ref, eff)
+    ok(f'task {key}: nothing wired -> not ok', not r['ok'] and r['missing'], r['msg'])
+    removed = [w for w in ref['wires'] if w['id'] in t['remove']]
+    r = wiring.check(ref, N.effective({**p, 'edits': {'remove': t['remove'], 'add': [{'from': w['to'], 'to': w['from']} for w in reversed(removed)]}}))
+    ok(f'task {key}: wired as drawn (ends swapped, other order) -> ok, power-on test passes', r['ok'] and r['tests_ok'], (r['msg'], r['missing'][:2]))
+ok('unknown task -> no scene', scenes.get_scene('circuit_start_stop__nope') is None and wiring.task('start_stop__nope') is None)
+
 bad = [n for n, g in res if not g]
 print(f'\n{len(res) - len(bad)}/{len(res)} passed', ('; failed: ' + ', '.join(bad)) if bad else '')
 sys.exit(1 if bad else 0)

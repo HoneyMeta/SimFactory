@@ -128,6 +128,10 @@ Demo plant: a fictional ductile-iron foundry with machining.
 | PLC project view (Siemens style): device configuration with a CPU 1214C and an analog module, automatic I/O addresses, system and clock memory | Electrical circuit: forward/reverse control circuit with live wires, operating panel and multimeter |
 | ![Troubleshooting work order on the food packaging line](docs/images/work-order.webp) | ![Class board in the teacher console](docs/images/class-board.webp) |
 | Troubleshooting work order on the food packaging line: repair request, steps, lockout and tagout, run log | Class board: what each student is doing, on which step and for how long; stuck students first |
+| ![Drive keypad with the Siemens-style parameter list of the pump drive](docs/images/drive-keypad.webp) | ![HMI overview screen of the constant-pressure water supply](docs/images/hmi-screens.webp) |
+| Frequency drive: keypad, monitor values, terminals and the Siemens-style parameter list of the pump drive (scene s17) | HMI: the water-supply overview with pressure, drive frequency and setpoint, and buttons to the trend and alarm screens |
+| ![Palletizing robot handshake scene in 3D](docs/images/robot-handshake.webp) | ![Sensor bench with part numbers, mounting gap and output type](docs/images/sensor-bench.webp) |
+| Robot handshake (s18): boxes go on to the palletizing robot only while its arm is clear of the conveyor | Sensor bench: sensors chosen by part number, mounting gap, contact and PNP/NPN output; the wiring diagram is one click away |
 
 ## 🧩 Features
 
@@ -162,8 +166,10 @@ Demo plant: a fictional ductile-iron foundry with machining.
 
 ### Control layer and soft PLC
 
-- 32 device-level component types (conveyors, sensors, cylinders, stoppers, turntables, lifts, pick-and-place, stacker
-  crane, operator panels) with I/O tables and component faults; 16 training scenes from a motor latch to a food packaging line.
+- 38 device-level component types (conveyors, sensors, cylinders, stoppers, turntables, lifts, pick-and-place, stacker
+  crane, palletizing robot, servo axis, frequency drive, pump, operator panels) with I/O tables and component faults;
+  24 training scenes from a motor latch to a packaging line built from function blocks, a constant-pressure water
+  supply, a robot handshake, a servo axis and a sensor bench.
 - PLC, HMI, switch, gateway, SCADA and MES as separate devices connected by signal wires and network links.
 - Soft PLC with its own compiler and virtual machine for ladder diagram and Structured Text: online monitoring,
   forcing, breakpoints, single step, download in run mode, PLCopen XML import/export, I/O timing diagram,

@@ -1,0 +1,163 @@
+# 三相异步电动机单向运行能耗制动（时间原则）：停车时切断交流电源，在定子两相绕组里通入直流电，由时间继电器 KT 控制制动时间。
+# 制动直流由控制变压器 TC 降压、桥式整流器 VC 整流，经电阻 RP 和 KM2 的两个主触头接到电动机 U、V 两端；KM2 的第三个主触头接通 TC 的一次侧。
+format: vf-circuit
+version: 1
+id: dc_brake
+kind: example
+level: 4
+name: 电动机能耗制动控制（时间原则）
+desc: 按 SB2 起动，KM1 自锁。按下停止按钮 SB1：常闭触点断开 KM1，常开触点接通 KM2 和 KT，电动机定子通入直流电迅速制动；KT 延时到后 KM2 释放，制动结束。KM1、KM2 互锁，交流和直流不能同时接到电动机上；KT 线圈断路时 KM2 不能自锁，避免长时间通直流。
+review_notes:
+  - TC 二次电压 36V、容量 400VA，RP 1Ω，KT 延时 3s 是按 4kW 电动机估的制动电流（约等于额定电流），请按实际电动机核对。
+  - TC 一次侧接在 FU1 之后的 U、V 两相，另设 FU3 保护，由 KM2 的一个主触头接通。
+sheets:
+  - {id: main, name: 主电路, size: [44, 50], zones: 3, zone_labels: [电动机 M1（KM1）, 整流电源 TC、VC, 制动 KM2]}
+  - {id: ctrl, name: 控制电路, size: [42, 42], zones: 4, zone_labels: [控制电源, 起动 KM1, 制动 KM2, 时间继电器 KT]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 25}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 运行接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 19]}
+      - {part: coil, sheet: ctrl, at: [14, 33]}
+      - {part: '13-14', sheet: ctrl, at: [19, 15]}
+      - {part: '21-22', sheet: ctrl, at: [26, 27]}
+  - id: KM2
+    type: contactor
+    label: 制动接触器
+    params: {vn: 380, split: true, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: '1-2', sheet: main, at: [16, 26]}
+      - {part: '3-4', sheet: main, at: [38, 37]}
+      - {part: '5-6', sheet: main, at: [34, 37]}
+      - {part: coil, sheet: ctrl, at: [26, 33]}
+      - {part: '13-14', sheet: ctrl, at: [31, 15]}
+      - {part: '21-22', sheet: ctrl, at: [14, 21]}
+  - id: KT
+    type: timer
+    label: 制动时间继电器（通电延时）
+    params: {vn: 380, mode: 'on', delay: 3, contacts: ['13-14:NO', '15-16:TNC']}
+    review: true
+    draw:
+      - {part: coil, sheet: ctrl, at: [36, 33]}
+      - {part: '13-14', sheet: ctrl, at: [31, 9]}
+      - {part: '15-16', sheet: ctrl, at: [26, 21]}
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 8.8}
+    draw:
+      - {part: heater, sheet: main, at: [4, 26]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 电动机 4kW, params: {conn: D, kw: 4, rpm: 1440}, draw: [{part: main, sheet: main, at: [6, 44]}]}
+  - {id: FU3, type: fuse, label: 整流变压器熔断器, params: {poles: 2, rating: 4}, draw: [{part: main, sheet: main, at: [14, 19]}]}
+  - id: TC
+    type: transformer
+    label: 整流变压器 380V/36V
+    params: {vp: 380, va: 400, secondaries: [{t: '3-4', v: 36}]}
+    review: true
+    draw: [{part: main, sheet: main, at: [16, 33], rot: 90}]
+  - {id: VC, type: rectifier, label: 桥式整流器, draw: [{part: main, sheet: main, at: [25, 33], rot: 90}]}
+  - {id: RP, type: resistor, label: 制动电阻, params: {ohm: 1.0}, review: true, draw: [{part: main, sheet: main, at: [33, 33], rot: 90}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - id: SB1
+    type: button
+    label: 停止（能耗制动）
+    params: {kind: combo, color: red}
+    draw:
+      - {part: '21-22', sheet: ctrl, at: [14, 9]}
+      - {part: '13-14', sheet: ctrl, at: [26, 9]}
+  - {id: SB2, type: button, label: 起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [14, 15]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {from: 'FR1:2', to: 'M1:U', no: U}
+  - {from: 'FR1:4', to: 'M1:V', no: V}
+  - {from: 'FR1:6', to: 'M1:W', no: W}
+  - {from: 'FU1:2', to: 'FU3:1', no: U12, via: [[4, 17], [14, 17]]}
+  - {from: 'FU1:4', to: 'FU3:3', no: V12, via: [[6, 18], [16, 18]]}
+  - {from: 'FU3:4', to: 'KM2:1', no: V14}
+  - {from: 'KM2:2', to: 'TC:1', no: V15}
+  - {from: 'FU3:2', to: 'TC:2', no: U14, via: [[14, 37]]}
+  - {from: 'TC:3', to: 'VC:AC1', no: '31'}
+  - {from: 'TC:4', to: 'VC:AC2', no: '32'}
+  - {from: 'VC:+', to: 'RP:1', no: '33'}
+  - {id: CRP, from: 'RP:2', to: 'KM2:3', no: '34', via: [[38, 33]]}
+  - {from: 'VC:-', to: 'KM2:5', no: '35', review: true}
+  - {from: 'KM2:4', to: 'M1:U', no: U, via: [[38, 42], [4, 42]], review: true}
+  - {from: 'KM2:6', to: 'M1:V', no: V, via: [[6, 41]], review: true}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:21', no: '2', via: [[12, 8], [14, 8]]}
+  - {from: 'FR1:96', to: 'SB1:13', no: '2', via: [[12, 8], [26, 8]]}
+  - {from: 'FR1:96', to: 'KT:13', no: '2', via: [[12, 8], [31, 8]]}
+  - {from: 'SB1:22', to: 'SB2:13', no: '3'}
+  - {from: 'SB1:22', to: 'KM1:13', no: '3', via: [[14, 14], [19, 14]]}
+  - {from: 'SB2:14', to: 'KM2:21', no: '4'}
+  - {from: 'KM1:14', to: 'KM2:21', no: '4', via: [[19, 20], [14, 20]]}
+  - {from: 'KM2:22', to: 'KM1:A1', no: '5'}
+  - {from: 'SB1:14', to: 'KT:15', no: '6'}
+  - {from: 'KM2:14', to: 'KT:15', no: '6', via: [[31, 20], [26, 20]]}
+  - {from: 'KT:14', to: 'KM2:13', no: '7'}
+  - {from: 'KT:16', to: 'KM1:21', no: '8'}
+  - {from: 'KM1:22', to: 'KM2:A1', no: '9'}
+  - {from: 'KM1:22', to: 'KT:A1', no: '9', via: [[26, 32], [36, 32]]}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[14, 39], [8, 39], [8, 5]]}
+  - {from: 'KM2:A2', to: 'FU2:4', no: '0', via: [[26, 39], [8, 39], [8, 5]]}
+  - {from: 'KT:A2', to: 'FU2:4', no: '0', via: [[36, 39], [8, 39], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 电动机电流, src: M1.i, unit: A}
+  - {label: 制动直流电压, src: VC.vdc, unit: V}
+panel:
+  size: [16, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB1, at: [9, 1]}
+    - {dev: FR1, at: [12, 1]}
+fault_points:
+  - {no: 1, kind: coil_open, target: KT, symptom: 按住停止按钮时电动机制动，一松手 KM2 就释放，电动机自由停车。}
+  - {no: 2, kind: contact_welded, target: 'KT:15-16', symptom: 电动机停住以后 KM2 一直不释放，定子绕组长时间通直流发热。}
+  - {no: 3, kind: diode_open, target: 'VC:D1', symptom: 制动电流只有正常的一半，制动时间明显变长，KT 延时到了电动机还没停。}
+  - {no: 4, kind: coil_open, target: KM2, symptom: 按停止按钮 KM1 释放，KM2 不吸合（线圈两端有 380V），电动机自由停车。}
+  - {no: 5, kind: contact_no_close, target: 'KM1:21-22', symptom: 按停止按钮 KT 吸合但 KM2 不吸合，KM2 线圈两端没电，电动机自由停车。}
+  - {no: 6, kind: fuse_blown, target: 'FU3:1-2', symptom: 停车时 KM2 吸合，但电动机没有制动作用；整流器输出没有电压。}
+  - {no: 7, kind: open_wire, target: CRP, symptom: 停车时 KM2 吸合，整流器有输出电压，但电动机没有制动作用。}
+  - {no: 8, kind: contact_no_close, target: 'KM2:21-22', symptom: 按起动按钮 KM1 不吸合，KM2 的 21 端有电，22 端没电。}
+tests:
+  - name: 起动、自锁
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {expect: {KM1: true, KM2: false, M1.running: true}}
+  - name: 能耗制动停车
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM1: false, KM2: true, KT: true, VC.vdc: {gt: 15}}}
+      - {wait: 1.0}
+      - {expect: {M1.rpm: {lt: 150}}}
+      - {wait: 2.4}
+      - {expect: {KM2: false, KT: false, M1.rpm: {le: 5}, FU1: false}}
+wiring_tasks:
+  - {id: main, name: 能耗制动主电路接线, remove: main, desc: 控制电路已经接好，按原理图接主电路，包括整流变压器、整流器、制动电阻和 KM2 的三个主触头。直流只能在 KM1 断开后接到电动机上。}

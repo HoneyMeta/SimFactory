@@ -1,0 +1,110 @@
+# 三相异步电动机点动与长动（连续运行）控制，用中间继电器 KA 区分点动和长动。主电路和起保停相同。
+format: vf-circuit
+version: 1
+id: jog_run
+kind: example
+level: 2
+name: 电动机点动与长动控制
+desc: 按住 SB3 电动机点动，松手就停；按 SB2 中间继电器 KA 自锁，KA 的另一对常开触点接通 KM1，电动机长动；按 SB1 停止。点动回路里没有 KM1 的自锁触点，所以点动时松手一定停。
+sheets:
+  - {id: main, name: 主电路, size: [24, 40], zones: 2, zone_labels: [电源开关与短路保护, 电动机 M1]}
+  - {id: ctrl, name: 控制电路, size: [34, 32], zones: 3, zone_labels: [控制电源, 长动 KA, 点动与长动 KM1]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 25}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 接触器
+    params: {vn: 380, va: 12, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 19]}
+      - {part: coil, sheet: ctrl, at: [24, 22]}
+  - id: KA
+    type: relay
+    label: 长动中间继电器
+    params: {vn: 380, va: 8, contacts: ['13-14:NO', '23-24:NO']}
+    draw:
+      - {part: coil, sheet: ctrl, at: [12, 22]}
+      - {part: '13-14', sheet: ctrl, at: [17, 15]}
+      - {part: '23-24', sheet: ctrl, at: [29, 15]}
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 8.8}
+    draw:
+      - {part: heater, sheet: main, at: [4, 26]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 电动机 4kW, params: {conn: D, kw: 4, rpm: 1440}, draw: [{part: main, sheet: main, at: [6, 33]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [12, 9]}]}
+  - {id: SB2, type: button, label: 长动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [12, 15]}]}
+  - {id: SB3, type: button, label: 点动, params: {kind: no, color: black}, draw: [{part: '13-14', sheet: ctrl, at: [24, 15]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {from: 'FR1:2', to: 'M1:U', no: U}
+  - {from: 'FR1:4', to: 'M1:V', no: V}
+  - {from: 'FR1:6', to: 'M1:W', no: W}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:11', no: '2'}
+  - {from: 'SB1:12', to: 'SB2:13', no: '3'}
+  - {from: 'SB1:12', to: 'KA:13', no: '3', via: [[12, 14], [17, 14]]}
+  - {id: C3J, from: 'SB1:12', to: 'SB3:13', no: '3', via: [[12, 14], [24, 14]]}
+  - {from: 'SB1:12', to: 'KA:23', no: '3', via: [[12, 14], [29, 14]]}
+  - {from: 'SB2:14', to: 'KA:A1', no: '4'}
+  - {from: 'KA:14', to: 'KA:A1', no: '4', via: [[17, 20], [12, 20]]}
+  - {from: 'SB3:14', to: 'KM1:A1', no: '5'}
+  - {from: 'KA:24', to: 'KM1:A1', no: '5', via: [[29, 20], [24, 20]]}
+  - {from: 'KA:A2', to: 'FU2:4', no: '0', via: [[12, 28], [8, 28], [8, 5]]}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[24, 28], [8, 28], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 电动机电流, src: M1.i, unit: A}
+panel:
+  size: [20, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB3, at: [9, 1]}
+    - {dev: SB1, at: [12, 1]}
+    - {dev: FR1, at: [16, 1]}
+fault_points:
+  - {no: 1, kind: contact_no_close, target: 'KA:13-14', symptom: 点动正常；按长动按钮电动机也只是点动，松开 SB2 就停（KA 不能自锁）。}
+  - {no: 2, kind: coil_open, target: KA, symptom: 点动正常；按长动按钮没有反应，KA 线圈两端有 380V。}
+  - {no: 3, kind: contact_no_close, target: 'KA:23-24', symptom: 按长动按钮 KA 吸合并自锁，但 KM1 不吸合；点动正常。}
+  - {no: 4, kind: coil_open, target: KM1, symptom: 点动、长动都不起动；按长动按钮时 KA 吸合。}
+  - {no: 5, kind: open_wire, target: C3J, symptom: 长动正常，按点动按钮没有反应；SB1 下端有电，SB3 上端没电。}
+  - {no: 6, kind: fuse_blown, target: 'FU2:1-2', symptom: 按任何按钮都没有反应，控制电路没电。}
+tests:
+  - name: 点动
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB3, press, null, 1.0]}
+      - {wait: 0.6}
+      - {expect: {KM1: true, KA: false, M1.rpm: {gt: 600}}}
+      - {wait: 0.6}
+      - {expect: {KM1: false, KA: false}}
+  - name: 长动与停止
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {expect: {KA: true, KM1: true, M1.running: true}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KA: false, KM1: false}}
+wiring_tasks:
+  - {id: ctrl, name: 点动与长动控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路：长动用 KA 自锁，点动回路不能经过自锁触点。}

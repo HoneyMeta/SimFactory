@@ -1,0 +1,164 @@
+# 工作台自动往返：电动机正转工作台右行，反转左行。挡铁压到行程开关 SQ2（右端）时换成左行，压到 SQ1（左端）时换成右行；
+# SQ3、SQ4 装在两端更外侧做极限保护，SQ1、SQ2 失灵时工作台在这里停下。主电路和正反转相同。
+format: vf-circuit
+version: 1
+id: auto_return
+kind: example
+level: 3
+name: 工作台自动往返控制
+desc: 按 SB2 工作台右行，按 SB3 工作台左行，按 SB1 停止。右行到 SQ2 时，SQ2 的常闭触点断开 KM1，常开触点接通 KM2，工作台自动左行；左行到 SQ1 时又换成右行，如此往返。SQ3、SQ4 是两端的极限保护开关。
+review_notes:
+  - 工作台速度约 190mm/s、行程开关位置和电动机惯性（自由停车时间常数 0.4s）是为了演示设的，比实际机床快。
+sheets:
+  - {id: main, name: 主电路, size: [26, 40], zones: 2, zone_labels: [右行 KM1, 左行 KM2]}
+  - {id: ctrl, name: 控制电路, size: [48, 47], zones: 3, zone_labels: [控制电源, 右行 KM1, 左行 KM2]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 16}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 右行接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 20]}
+      - {part: coil, sheet: ctrl, at: [18, 39]}
+      - {part: '13-14', sheet: ctrl, at: [23, 15]}
+      - {part: '21-22', sheet: ctrl, at: [34, 33]}
+  - id: KM2
+    type: contactor
+    label: 左行接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [14, 20]}
+      - {part: coil, sheet: ctrl, at: [34, 39]}
+      - {part: '13-14', sheet: ctrl, at: [39, 15]}
+      - {part: '21-22', sheet: ctrl, at: [18, 33]}
+  - id: FR1
+    type: fr
+    label: 热继电器
+    params: {setting: 3.4}
+    draw:
+      - {part: heater, sheet: main, at: [4, 29]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - {id: M1, type: motor, label: 工作台电动机 1.5kW, params: {conn: Y, kw: 1.5, rpm: 1400, tau_coast: 0.4}, draw: [{part: main, sheet: main, at: [6, 36]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [12, 9]}]}
+  - {id: SB2, type: button, label: 右行, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [18, 15]}]}
+  - {id: SB3, type: button, label: 左行, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [34, 15]}]}
+  - id: SQ1
+    type: limit
+    label: 左端换向开关
+    params: {act: {axis: X, le: 200}, contacts: ['13-14:NO', '11-12:NC']}
+    draw:
+      - {part: '13-14', sheet: ctrl, at: [28, 15]}
+      - {part: '11-12', sheet: ctrl, at: [34, 21]}
+  - id: SQ2
+    type: limit
+    label: 右端换向开关
+    params: {act: {axis: X, ge: 1000}, contacts: ['13-14:NO', '11-12:NC']}
+    draw:
+      - {part: '13-14', sheet: ctrl, at: [44, 15]}
+      - {part: '11-12', sheet: ctrl, at: [18, 21]}
+  - id: SQ3
+    type: limit
+    label: 左端极限开关
+    params: {act: {axis: X, le: 100}, contacts: ['11-12:NC']}
+    draw: [{part: '11-12', sheet: ctrl, at: [34, 27]}]
+  - id: SQ4
+    type: limit
+    label: 右端极限开关
+    params: {act: {axis: X, ge: 1100}, contacts: ['11-12:NC']}
+    draw: [{part: '11-12', sheet: ctrl, at: [18, 27]}]
+mech:
+  - {id: X, type: axis, label: 工作台, motor: M1, mm_per_rev: 8, range: [0, 1200], pos: 600}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'FU1:2', to: 'KM2:1', no: U12, via: [[4, 17], [14, 17]]}
+  - {from: 'FU1:4', to: 'KM2:3', no: V12, via: [[6, 18], [16, 18]]}
+  - {from: 'FU1:6', to: 'KM2:5', no: W12, via: [[8, 19], [18, 19]]}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {from: 'KM2:6', to: 'FR1:1', no: U13, via: [[18, 26], [4, 26]]}
+  - {from: 'KM2:4', to: 'FR1:3', no: V13, via: [[16, 27], [6, 27]]}
+  - {from: 'KM2:2', to: 'FR1:5', no: W13, via: [[14, 25], [8, 25]]}
+  - {from: 'FR1:2', to: 'M1:U', no: U}
+  - {from: 'FR1:4', to: 'M1:V', no: V}
+  - {from: 'FR1:6', to: 'M1:W', no: W}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'SB1:11', no: '2'}
+  - {from: 'SB1:12', to: 'SB2:13', no: '3', via: [[12, 14], [18, 14]]}
+  - {from: 'SB1:12', to: 'KM1:13', no: '3', via: [[12, 14], [23, 14]]}
+  - {from: 'SB1:12', to: 'SQ1:13', no: '3', via: [[12, 14], [28, 14]]}
+  - {from: 'SB1:12', to: 'SB3:13', no: '3', via: [[12, 14], [34, 14]]}
+  - {from: 'SB1:12', to: 'KM2:13', no: '3', via: [[12, 14], [39, 14]]}
+  - {from: 'SB1:12', to: 'SQ2:13', no: '3', via: [[12, 14], [44, 14]]}
+  - {from: 'SB2:14', to: 'SQ2:11', no: '4'}
+  - {from: 'KM1:14', to: 'SQ2:11', no: '4', via: [[23, 20], [18, 20]]}
+  - {from: 'SQ1:14', to: 'SQ2:11', no: '4', via: [[28, 20], [18, 20]]}
+  - {from: 'SQ2:12', to: 'SQ4:11', no: '5'}
+  - {from: 'SQ4:12', to: 'KM2:21', no: '6'}
+  - {from: 'KM2:22', to: 'KM1:A1', no: '7'}
+  - {from: 'SB3:14', to: 'SQ1:11', no: '8'}
+  - {from: 'KM2:14', to: 'SQ1:11', no: '8', via: [[39, 20], [34, 20]]}
+  - {from: 'SQ2:14', to: 'SQ1:11', no: '8', via: [[44, 20], [34, 20]]}
+  - {from: 'SQ1:12', to: 'SQ3:11', no: '9'}
+  - {from: 'SQ3:12', to: 'KM1:21', no: '10'}
+  - {from: 'KM1:22', to: 'KM2:A1', no: '11'}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[18, 45], [8, 45], [8, 5]]}
+  - {from: 'KM2:A2', to: 'FU2:4', no: '0', via: [[34, 45], [8, 45], [8, 5]]}
+machine:
+  - {label: 工作台位置, src: mech.X.pos, unit: mm}
+  - {label: 工作台移动方向, src: mech.X.dir, fmt: dir}
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+panel:
+  size: [20, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB3, at: [9, 1]}
+    - {dev: SB1, at: [12, 1]}
+    - {dev: FR1, at: [16, 1]}
+fault_points:
+  - {no: 1, kind: sq_misaligned, target: SQ2, symptom: 工作台到右端不换向，一直右行到极限开关 SQ4 才停下。}
+  - {no: 2, kind: contact_no_close, target: 'SQ1:13-14', symptom: 工作台左行到左端停下，不换成右行；SQ1 被压住时 13、14 之间不通。}
+  - {no: 3, kind: coil_open, target: KM2, symptom: 右行正常，到右端 KM1 释放后工作台停下，KM2 不吸合；按左行按钮也不动。}
+  - {no: 4, kind: contact_no_close, target: 'KM1:13-14', symptom: 按右行按钮工作台只能点动右行，松手就停。}
+  - {no: 5, kind: contact_no_close, target: 'KM2:21-22', symptom: 按右行按钮 KM1 不吸合；左行正常，但到左端后不能换成右行，工作台停在左端。}
+tests:
+  - name: 右行起动
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 1}
+      - {expect: {KM1: true, KM2: false, mech.X.dir: 1}}
+  - name: 自动往返
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 4}
+      - {expect: {KM1: false, KM2: true, mech.X.dir: -1, mech.X.pos: {lt: 1080}}}
+      - {wait: 5.5}
+      - {expect: {KM1: true, KM2: false, mech.X.dir: 1, mech.X.pos: {gt: 120}}}
+  - name: 停止
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB3, press, null, 0.3]}
+      - {wait: 1}
+      - {expect: {KM2: true, mech.X.dir: -1}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM1: false, KM2: false}}
+wiring_tasks:
+  - {id: ctrl, name: 自动往返控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路。每个换向开关的常开触点并在一个起动按钮上，常闭触点串在另一个方向的线圈回路里。}

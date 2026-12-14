@@ -110,7 +110,8 @@ def _io_rows(st):
         nm = e['name']
         v = ins.get(nm) if e.get('dir') == 'in' else sim.outputs.get(nm)
         rows.append({**e, 'value': v, 'forced': nm in sim.forced,
-                     'fault': sorted(sim.faults.get(e.get('comp'), set()) | sim.io_faults.get(nm, set()))})
+                     'fault': sorted(sim.faults.get(e.get('comp'), set()) | sim.io_faults.get(nm, set())
+                                     | (sim.link_faults_of(e) if hasattr(sim, 'link_faults_of') else set()))})
     return rows
 
 
@@ -265,6 +266,11 @@ def register(app, mgr):
             raise HTTPException(400, err)
         rt.plant.log(bid, 'param', f"I/O {nm} {_tr('取消强制') if body.get('value') is None else _tr('强制为 ') + str(body.get('value'))}")
         _coach(mgr, pid, 'force', name=nm, value=body.get('value'))
+        try:                                            # 7.0 S11: forcing during a safety work order (people in the zone, guard open)
+            from ..teach.workorder import device_event
+            device_event(pid, 'io_force', target=str(nm), value=body.get('value'))
+        except Exception:                               # noqa: BLE001
+            pass
         return {'ok': True, 'forced': dict(st.sim.forced)}
 
     @app.post('/api/p/{pid}/cells/{bid}/panel')

@@ -1,0 +1,183 @@
+# 双速异步电动机（△/YY 接法）控制：低速时 KM1 把电源接到 1U、1V、1W，绕组接成三角形；高速时 KM3 把 1U、1V、1W 短接，
+# KM2 把电源接到 2U、2V、2W，绕组接成双星形。高速时电源相序要对调（这里 L1 接 2W、L3 接 2U），转向才和低速相同。
+format: vf-circuit
+version: 1
+id: two_speed
+kind: example
+level: 4
+name: 双速电动机控制（△/YY，时间继电器自动加速）
+desc: 按 SB2 电动机低速（△）运行。按 SB3 中间继电器 KA 自锁，电动机先低速起动，时间继电器 KT 延时到后 KM1 释放，KM2、KM3 吸合，电动机换成高速（YY）运行。KM1 与 KM2 互锁。按 SB1 停止。
+review_notes:
+  - 高速时对调相序（L1→2W、L3→2U）保证转向不变；请按电动机铭牌的接线图核对出线端标号。
+  - KT 延时 3s 是估的低速起动时间。
+sheets:
+  - {id: main, name: 主电路, size: [34, 56], zones: 3, zone_labels: [低速 KM1（△）, 短接 KM3, 高速 KM2（YY）]}
+  - {id: ctrl, name: 控制电路, size: [48, 46], zones: 4, zone_labels: [控制电源与保护, 低速 KM1, 高速指令 KA、KT, 高速 KM2、KM3]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 25}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: 低速接触器
+    params: {vn: 380, contacts: ['13-14:NO', '21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [4, 20]}
+      - {part: coil, sheet: ctrl, at: [13, 39]}
+      - {part: '13-14', sheet: ctrl, at: [17, 21]}
+      - {part: '21-22', sheet: ctrl, at: [38, 33]}
+  - id: KM2
+    type: contactor
+    label: 高速接触器
+    params: {vn: 380, contacts: ['21-22:NC']}
+    draw:
+      - {part: main, sheet: main, at: [24, 20]}
+      - {part: coil, sheet: ctrl, at: [38, 39]}
+      - {part: '21-22', sheet: ctrl, at: [13, 33]}
+  - id: KM3
+    type: contactor
+    label: 高速短接接触器
+    params: {vn: 380}
+    draw:
+      - {part: main, sheet: main, at: [14, 35]}
+      - {part: coil, sheet: ctrl, at: [43, 39]}
+  - id: KA
+    type: relay
+    label: 高速中间继电器
+    params: {vn: 380, va: 8, contacts: ['13-14:NO', '23-24:NO']}
+    draw:
+      - {part: coil, sheet: ctrl, at: [27, 39]}
+      - {part: '13-14', sheet: ctrl, at: [32, 21]}
+      - {part: '23-24', sheet: ctrl, at: [21, 21]}
+  - id: KT
+    type: timer
+    label: 加速时间继电器（通电延时）
+    params: {vn: 380, mode: 'on', delay: 3, contacts: ['15-16:TNC', '17-18:TNO']}
+    review: true
+    draw:
+      - {part: coil, sheet: ctrl, at: [32, 39]}
+      - {part: '15-16', sheet: ctrl, at: [13, 27]}
+      - {part: '17-18', sheet: ctrl, at: [38, 27]}
+  - id: FR1
+    type: fr
+    label: 低速热继电器
+    params: {setting: 7.0}
+    draw:
+      - {part: heater, sheet: main, at: [4, 26]}
+      - {part: '95-96', sheet: ctrl, at: [11, 3]}
+  - id: FR2
+    type: fr
+    label: 高速热继电器
+    params: {setting: 9.0}
+    draw:
+      - {part: heater, sheet: main, at: [24, 26]}
+      - {part: '95-96', sheet: ctrl, at: [11, 9]}
+  - {id: M1, type: motor, label: 双速电动机 3.3/4kW, params: {conn: DYY, kw: 4, rpm: 1440, rpm_high: 2880}, draw: [{part: main, sheet: main, at: [6, 42]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [11, 15]}]}
+  - {id: SB2, type: button, label: 低速, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [13, 21]}]}
+  - {id: SB3, type: button, label: 高速, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [27, 21]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'FU1:2', to: 'KM2:1', no: U12, via: [[4, 17], [24, 17]]}
+  - {from: 'FU1:4', to: 'KM2:3', no: V12, via: [[6, 18], [26, 18]]}
+  - {from: 'FU1:6', to: 'KM2:5', no: W12, via: [[8, 19], [28, 19]]}
+  - {from: 'KM1:2', to: 'FR1:1', no: U13}
+  - {from: 'KM1:4', to: 'FR1:3', no: V13}
+  - {from: 'KM1:6', to: 'FR1:5', no: W13}
+  - {from: 'KM2:2', to: 'FR2:1', no: U14}
+  - {from: 'KM2:4', to: 'FR2:3', no: V14}
+  - {from: 'KM2:6', to: 'FR2:5', no: W14}
+  - {from: 'FR1:2', to: 'M1:1U', no: 1U}
+  - {from: 'FR1:4', to: 'M1:1V', no: 1V}
+  - {from: 'FR1:6', to: 'M1:1W', no: 1W}
+  - {from: 'FR1:6', to: 'KM3:5', no: 1W, via: [[8, 31], [18, 31]]}
+  - {from: 'FR1:4', to: 'KM3:3', no: 1V, via: [[6, 32], [16, 32]]}
+  - {from: 'FR1:2', to: 'KM3:1', no: 1U, via: [[4, 33], [14, 33]]}
+  - {from: 'KM3:2', to: 'KM3:4', no: Y}
+  - {from: 'KM3:4', to: 'KM3:6', no: Y}
+  - {from: 'FR2:2', to: 'M1:2W', no: 2W, via: [[24, 52], [8, 52]], review: true}
+  - {from: 'FR2:4', to: 'M1:2V', no: 2V, via: [[26, 53], [6, 53]]}
+  - {from: 'FR2:6', to: 'M1:2U', no: 2U, via: [[28, 54], [4, 54]], review: true}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'FR2:95', no: '2'}
+  - {from: 'FR2:96', to: 'SB1:11', no: '3'}
+  - {from: 'SB1:12', to: 'SB2:13', no: '4', via: [[11, 20], [13, 20]]}
+  - {from: 'SB1:12', to: 'KM1:13', no: '4', via: [[11, 20], [17, 20]]}
+  - {from: 'SB1:12', to: 'KA:23', no: '4', via: [[11, 20], [21, 20]]}
+  - {from: 'SB1:12', to: 'SB3:13', no: '4', via: [[11, 20], [27, 20]]}
+  - {from: 'SB1:12', to: 'KA:13', no: '4', via: [[11, 20], [32, 20]]}
+  - {from: 'SB2:14', to: 'KT:15', no: '5'}
+  - {from: 'KM1:14', to: 'KT:15', no: '5', via: [[17, 26], [13, 26]]}
+  - {from: 'KA:24', to: 'KT:15', no: '5', via: [[21, 26], [13, 26]]}
+  - {from: 'KT:16', to: 'KM2:21', no: '6'}
+  - {from: 'KM2:22', to: 'KM1:A1', no: '7'}
+  - {from: 'SB3:14', to: 'KA:A1', no: '8'}
+  - {from: 'KA:14', to: 'KT:A1', no: '8'}
+  - {from: 'KA:14', to: 'SB3:14', no: '8', via: [[32, 26], [27, 26]]}
+  - {id: C8, from: 'KA:14', to: 'KT:17', no: '8', via: [[32, 26], [38, 26]]}
+  - {from: 'KT:18', to: 'KM1:21', no: '9'}
+  - {from: 'KM1:22', to: 'KM2:A1', no: '10'}
+  - {from: 'KM1:22', to: 'KM3:A1', no: '10', via: [[38, 38], [43, 38]]}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[13, 45], [8, 45], [8, 5]]}
+  - {from: 'KA:A2', to: 'FU2:4', no: '0', via: [[27, 45], [8, 45], [8, 5]]}
+  - {from: 'KT:A2', to: 'FU2:4', no: '0', via: [[32, 45], [8, 45], [8, 5]]}
+  - {from: 'KM2:A2', to: 'FU2:4', no: '0', via: [[38, 45], [8, 45], [8, 5]]}
+  - {from: 'KM3:A2', to: 'FU2:4', no: '0', via: [[43, 45], [8, 45], [8, 5]]}
+machine:
+  - {label: 电动机转速, src: M1.rpm, unit: r/min}
+  - {label: 接法, src: M1.mode}
+  - {label: 转向, src: M1.dir, fmt: dir}
+  - {label: 电动机电流, src: M1.i, unit: A}
+panel:
+  size: [20, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [5, 1]}
+    - {dev: SB3, at: [8, 1]}
+    - {dev: SB1, at: [11, 1]}
+    - {dev: FR1, at: [14, 1]}
+    - {dev: FR2, at: [17, 1]}
+fault_points:
+  - {no: 1, kind: coil_open, target: KT, symptom: 按高速按钮后电动机一直低速运行，不切换到高速；KT 线圈两端有 380V。}
+  - {no: 2, kind: contact_no_close, target: 'KA:13-14', symptom: 按高速按钮后电动机低速运行，不切换到高速；松开 SB3 后 KA 就释放。}
+  - {no: 3, kind: contact_no_close, target: 'KT:17-18', symptom: 按高速按钮，延时到后 KM1 释放，但 KM2、KM3 不吸合，电动机停转。}
+  - {no: 4, kind: coil_open, target: KM2, symptom: 切换高速时 KM1 释放、KM3 吸合，KM2 不吸合，电动机停转。}
+  - {no: 5, kind: fr_tripped, target: FR2, symptom: 控制电路有电，但低速、高速都起不来。}
+  - {no: 6, kind: motor_phase_open, target: 'M1:2V', symptom: 低速正常；换到高速后电动机转速上不去、嗡嗡响、电流很大，几秒后 FR2 动作停车。}
+  - {no: 7, kind: contact_no_close, target: 'KM1:13-14', symptom: 低速只能点动，松开 SB2 就停；按高速按钮能正常起动和换速。}
+tests:
+  - name: 低速运行
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 3}
+      - {expect: {KM1: true, KM2: false, KM3: false, M1.mode: D, M1.dir: 1, M1.rpm: {gt: 1300, lt: 1500}}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KM1: false}}
+  - name: 高速（先低速起动，延时自动换成高速）
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB3, press, null, 0.3]}
+      - {wait: 0.5}
+      - {expect: {KA: true, KT: true, KM1: true, KM2: false}}
+      - {wait: 3.5}
+      - {expect: {KM1: false, KM2: true, KM3: true, FU1: false}}
+      - {wait: 3}
+      - {expect: {M1.mode: YY, M1.dir: 1, M1.rpm: {gt: 2700}}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.2}
+      - {expect: {KA: false, KM2: false, KM3: false, KM1: false}}
+wiring_tasks:
+  - {id: main, name: 双速电动机主电路接线, remove: main, desc: 控制电路已经接好，按原理图接主电路。高速时 1U、1V、1W 由 KM3 短接，电源接到 2U、2V、2W，相序要对调。}

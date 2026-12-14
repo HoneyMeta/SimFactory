@@ -103,6 +103,11 @@ SYMPTOM = {'gap_dirty': lambda d: d.get('labels_wasted', 0) > 0, 'product_eye_lo
            'feed_wire': lambda d: (d.get('bins', {}).get('R_NG', {}).get('n', 0) or 0) > 0,
            'roll_out': lambda d: (d.get('bins', {}).get('R_NG', {}).get('n', 0) or 0) > 0,
            'drive_slip': lambda d: d.get('labels_wasted', 0) > 0, 'delay_param': lambda d: d.get('labels_wasted', 0) > 0}
+# wo_water_01 (VF_WO=wo_water_01): pressure oscillates / stays low / drive limited
+_W = lambda d: (d.get('water') or {}).get('PU1') or {}          # noqa: E731
+SYMPTOM.update({'pid_gain': lambda d: _W(d).get('p', 9) < 3.3, 'ai_scale': lambda d: _W(d).get('p', 9) < 3.2,
+                'tx_offset': lambda d: _W(d).get('p', 9) < 3.3, 'tx_damping': lambda d: (_W(d).get('p_max') or 0) - (_W(d).get('p_min') or 0) > 0.6,
+                'vfd_ref': lambda d: _W(d).get('p', 9) < 1.0, 'vfd_fmax': lambda d: _W(d).get('p', 9) < 3.6})
 
 
 def play(tok, a, path, pid, plc):
@@ -128,8 +133,21 @@ def play(tok, a, path, pid, plc):
             assert st['find'] in prog['source'], 'defect not in program'
             prog['source'] = prog['source'].replace(st['find'], st['replace'])
             out['dl'] = call('POST', f'/api/p/{pid}/cells/{plc}/program/download', {'program': prog}, tok=tok)
+        elif do == 'edit_project':                       # multi-block project: replace in the block that holds the defect
+            pj = call('GET', f'/api/p/{pid}/cells/{plc}/project', tok=tok)['project']
+            blk = next(b for b in pj['blocks'] if isinstance(b.get('source'), str) and st['find'] in b['source'])
+            blk['source'] = blk['source'].replace(st['find'], st['replace'])
+            out['dl'] = call('POST', f'/api/p/{pid}/cells/{plc}/project/download', {'project': pj, 'cold': bool(st.get('cold'))}, tok=tok)
+        elif do == 'drive_param':                        # the drive's own parameter list (same rules as its keypad)
+            try:
+                out['drive'], good = call('POST', f'/api/p/{pid}/cells/CELL1/drive/param', {'comp': st['comp'], 'id': st['id'], 'value': st['value']}, tok=tok), True
+            except urllib.error.HTTPError as e:
+                out['drive'], good = {'HTTP': e.code, 'body': e.read().decode('utf-8', 'replace')[:200]}, False
+            ok(f"drive parameter {st['id']} = {st['value']} accepted", good, '' if good else out['drive'])
         elif do == 'press':
             call('POST', f'/api/p/{pid}/cells/CELL1/panel', {'comp': st['comp'], 'action': 'press'}, tok=tok)
+        elif do == 'wait':                               # let the plant settle (a drive ramping down, a fault lamp going out)
+            wait_sim(tok, a, st.get('seconds', 2))
         elif do == 'test':
             time.sleep(0.3)
             call('POST', f'/api/teach/assignments/{a}/wo/test', {'phase': 'start'}, tok=tok)
@@ -159,17 +177,19 @@ for vid in variants:
     call('POST', f'/api/p/{pid}/sim', {'speed': SPEED}, tok=T)
     ok(f'[{vid}] 接单：PLC 在运行、线开着', live(T, aid).get('plc') == 'RUN' and d['run']['status'] == 'active', live(T, aid).get('plc'))
     st = wait_sim(T, aid, 55)
-    ok(f'[{vid}] 故障现象出现', SYMPTOM[vid](st), {k: st.get(k) for k in ('labels_wasted', 'bins', 'sorted_wrong')})
+    ok(f'[{vid}] 故障现象出现', SYMPTOM[vid](st), {k: st.get(k) for k in ('labels_wasted', 'bins', 'sorted_wrong', 'water') if k in st})
     out = play(T, aid, v['path'], pid, plc)
     ok(f'[{vid}] 判断正确', (out.get('diag') or {}).get('ok') is True, out.get('diag'))
     if 'fix' in out:
         ok(f'[{vid}] 处理排除故障、没有安全违规', out['fix'].get('effect') == 'fixed' and not out['fix'].get('vetoes'), out['fix'])
+    if 'dl' in out:
+        ok(f'[{vid}] 改好的程序下载成功', out['dl'].get('ok', True) is not False, str(out['dl'])[:200])
     ok(f'[{vid}] 试车合格', (out.get('test') or {}).get('ok'), out.get('test'))
     r = (out.get('submit') or {}).get('run') or {}
     res_ = r.get('result') or {}
     ok(f'[{vid}] 标准路径满分', res_.get('score') == res_.get('max') == 100, [(x['key'], x['got'], x['text']) for x in res_.get('details') or []])
     rp = call('GET', f"/api/teach/wo/runs/{r.get('id')}/replay", tok=T)
-    ok(f'[{vid}] 回放：时间轴 + 标准答案', len(rp['steps']) >= len(v['path']) and rp['answer']['target'] == (v.get('answer') or {}).get('target'),
+    ok(f'[{vid}] 回放：时间轴 + 标准答案', len(rp['steps']) >= len([x for x in v['path'] if x['do'] != 'wait']) and rp['answer']['target'] == (v.get('answer') or {}).get('target'),
        len(rp['steps']))
 
 # ---------------- 学员：防泄露、★、判错扣分 ----------------

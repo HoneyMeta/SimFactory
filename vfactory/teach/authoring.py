@@ -171,6 +171,11 @@ def validate_lesson(l):
         if l.get('rubric') is not None and not l.get('rubric') and not l.get('extra_rules'):
             E(_tr('至少要选一个评分项'))
         return out + lesson_checks(l)
+    if kind == 'workorder':                              # 7.0：工单课的评分在工单里（workorder.score_run），这里只查工单在不在
+        from . import workorder as W
+        if not W.get(l.get('wo')):
+            E(_tr('排故工单 {v} 不存在', v=l.get('wo') or _tr('（没选）')))
+        return out
     for r in rs:
         out += [{'level': 'error', 'msg': m, 'code': 'invalid'} for m in R.validate_rule(r, kind)]
     if not rs:

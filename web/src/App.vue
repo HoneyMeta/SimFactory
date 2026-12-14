@@ -11,6 +11,8 @@
     <WhatsNew />
     <ShortcutsDialog />
     <MesChip />
+    <!-- Add-ons: hidden background helpers on every signed-in page (Training Edition: activity heartbeat) -->
+    <AddonSlot name="app.shell" />
   </template>
 </template>
 
@@ -19,6 +21,7 @@ import { watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { session } from './api';
 import { shell } from './addons';
+import AddonSlot from './addons/AddonSlot.vue';
 import { loadBrand } from './brand';
 import AssistantDock from './components/AssistantDock.vue';
 import ShortcutsDialog from './components/ShortcutsDialog.vue';

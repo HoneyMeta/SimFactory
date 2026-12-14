@@ -34,7 +34,7 @@
            :data-user="r.username" :data-stuck="r.stuck ? 1 : 0" @click="r.cur && emit('open', { aid: r.cur.aid, username: r.username })">
         <div class="vp-row sp">
           <span class="ell"><span class="vp-dot" :style="{ background: r.online ? '#16a34a' : '#cbd5e1' }" /> <b>{{ r.name }}</b></span>
-          <span class="vp-small vp-muted">{{ $t('classBoard.doneOf', [r.done, r.total]) }}</span>
+          <span class="vp-small vp-muted" :title="$t('classBoard.doneOfTip', [r.done, r.total])">{{ $t('classBoard.doneOf', [r.done, r.total]) }}</span>
         </div>
         <div class="vp-small ell tb-task" :title="r.cur?.title || ''">
           <template v-if="r.cur"><span class="tb-kind">{{ kindLabel(r.cur.kind) }}</span>{{ r.cur.title }}</template>

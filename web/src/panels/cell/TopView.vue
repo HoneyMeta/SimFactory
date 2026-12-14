@@ -53,6 +53,18 @@
         <template v-else-if="c.type === 'filler'"><circle r="0.09" class="tank" :stroke-width="px * 1.2" /><circle r="0.025" class="nozzle" :class="{ on: live?.comps?.[c.id]?.o }" /></template>
         <template v-else-if="c.type === 'capper'"><rect x="-0.06" y="-0.32" width="0.12" height="0.64" class="frame" :stroke-width="px" />
           <circle r="0.05" class="chead" :class="{ on: live?.comps?.[c.id]?.b, alarm: live?.comps?.[c.id]?.a }" :stroke-width="px * 1.2" /></template>
+        <template v-else-if="c.type === 'servo_axis'"><rect :x="-sz(c)[0] / 2" y="-0.06" :width="sz(c)[0]" height="0.12" class="rail" :stroke-width="px" />
+          <line v-for="(t, i) in axTargets(c)" :key="i" :x1="-sz(c)[0] / 2 + 0.05 + t / 1000" :x2="-sz(c)[0] / 2 + 0.05 + t / 1000" y1="0.02" y2="0.12" class="tick" :stroke-width="px * 1.5" />
+          <rect :x="-sz(c)[0] / 2 + (live?.comps?.[c.id]?.x ?? 0.42) - 0.07" y="-0.08" width="0.14" height="0.16" class="chead" :class="{ on: live?.comps?.[c.id]?.t, alarm: live?.comps?.[c.id]?.f }" :stroke-width="px" /></template>
+        <template v-else-if="c.type === 'case_packer'"><rect :x="-sz(c)[0] / 2" :y="-sz(c)[1] / 2" :width="sz(c)[0]" :height="sz(c)[1]" class="frame" :stroke-width="px" />
+          <rect :x="-sz(c)[0] / 2" :y="-0.15" :width="+prm(c, 'infeed', 0.2)" height="0.3" class="tick" fill="none" :stroke-width="px" />
+          <rect :x="sz(c)[0] / 2 - 0.42" y="-0.12" width="0.34" height="0.24" class="carton" :class="{ off: !live?.comps?.[c.id]?.k }" :stroke-width="px" />
+          <circle v-for="i in (live?.comps?.[c.id]?.n ?? 0)" :key="'n' + i" :cx="-sz(c)[0] / 2 + +prm(c, 'infeed', 0.2) + 0.08 + ((i - 1) % 3) * 0.09" :cy="(Math.floor((i - 1) / 3) - 0.5) * 0.09" r="0.035" class="btl" :stroke-width="px" />
+          <circle v-for="i in (live?.comps?.[c.id]?.ci ?? 0)" :key="'c' + i" :cx="sz(c)[0] / 2 - 0.34 + ((i - 1) % 3) * 0.09" :cy="(Math.floor((i - 1) / 3) - 0.5) * 0.09" r="0.035" class="btl" :stroke-width="px" />
+          <rect :x="-sz(c)[0] / 2 + +prm(c, 'infeed', 0.2) + 0.02 + (sz(c)[0] - +prm(c, 'infeed', 0.2) - 0.5) * (live?.comps?.[c.id]?.hx ?? 0)" y="-0.16" width="0.3" height="0.32" class="chead" fill="none" :class="{ on: live?.comps?.[c.id]?.b, alarm: live?.comps?.[c.id]?.a }" :stroke-width="px * 1.5" /></template>
+        <template v-else-if="c.type === 'robot'"><circle r="0.2" class="rbase" :stroke-width="px * 1.2" />
+          <line x1="0" y1="0" :x2="live?.comps?.[c.id]?.x ?? 0" :y2="live?.comps?.[c.id]?.y ?? 0.35" class="rarm" :stroke-width="px * 5" />
+          <circle :cx="live?.comps?.[c.id]?.x ?? 0" :cy="live?.comps?.[c.id]?.y ?? 0.35" r="0.07" class="chead" :class="{ on: live?.comps?.[c.id]?.g, alarm: live?.comps?.[c.id]?.a }" :stroke-width="px" /></template>
         <template v-else-if="c.type === 'labeler'"><rect x="-0.17" y="0.05" width="0.34" height="0.3" class="lbl" :stroke-width="px" />
           <circle cx="-0.08" cy="0.24" :r="0.025 + 0.06 * Math.min(1, (live?.comps?.[c.id]?.n ?? 400) / (+prm(c, 'roll', 400) || 400))" class="roll" :stroke-width="px" />
           <line x1="0" y1="0" x2="0" y2="0.17" class="plate-l" :stroke-width="px * 3" /></template>
@@ -136,9 +148,13 @@ function hit(c: any) {
   if (t === 'pusher') return [+prm(c, 'head', 0.4), 0.25];
   if (t === 'capper') return [0.16, 0.66];
   if (t === 'labeler') return [0.36, 0.36];
+  if (t === 'robot') return [0.44, 0.44];
+  if (t === 'servo_axis') return [+sz(c)[0] || 1.2, 0.3];
+  if (t === 'case_packer') return sz(c);
   if (t === 'filler') return [0.2, 0.2];
   return [0.18, 0.18];
 }
+function axTargets(c: any) { return String(prm(c, 'targets', '200,500,800')).split(/[,\uff0c]/).map((s) => parseFloat(s)).filter((v) => isFinite(v)); }
 function tagDy(c: any) { const h = hit(c)[1]; return -h / 2 - 0.06; }
 function arcPath(c: any) {
   const R = +prm(c, 'radius', 0.9), ang = (+prm(c, 'angle', 90) * Math.PI) / 180, W2 = sz(c)[1] / 2, s = ang > 0 ? 1 : -1;
@@ -252,6 +268,9 @@ svg { flex: 1; width: 100%; min-height: 0; cursor: default; user-select: none; t
 .pt.c-yellow { fill: #f0c419; } .pt.c-orange { fill: #ec8a24; } .pt.c-white { fill: #eef0f2; }
 .tank { fill: color-mix(in srgb, #c3c9d0 55%, transparent); stroke: var(--pv-mu); } .nozzle { fill: var(--pv-blue); } .nozzle.on { fill: #f59e0b; }
 .frame { fill: color-mix(in srgb, #f2b01e 35%, transparent); stroke: #b98510; } .chead { fill: var(--pv-eq); stroke: var(--pv-tx); } .chead.on { fill: var(--pv-green); } .chead.alarm { fill: var(--pv-red); }
+.rail { fill: color-mix(in srgb, #9aa3ab 30%, transparent); stroke: #6b7280; } .tick { stroke: var(--pv-red); }
+.carton { fill: color-mix(in srgb, #b7884d 35%, transparent); stroke: #8a6232; } .carton.off { opacity: 0.25; } .btl { fill: #dbeafe; stroke: #2563eb; }
+.rbase { fill: color-mix(in srgb, #f97316 30%, transparent); stroke: #c2410c; } .rarm { stroke: #f97316; stroke-linecap: round; }
 .lbl { fill: color-mix(in srgb, var(--pv-blue) 22%, transparent); stroke: var(--pv-blue); } .roll { fill: #f8fafc; stroke: var(--pv-mu); }
 .b-body { fill: color-mix(in srgb, #9fd3ff 35%, transparent); stroke: color-mix(in srgb, var(--pv-tx) 55%, transparent); }
 .btl.full .b-body { fill: color-mix(in srgb, #f59e0b 70%, transparent); } .btl.labeled .b-body { stroke: #16a34a; } .b-cap { fill: #1d4ed8; }

@@ -241,6 +241,7 @@ const busy = ref('');
 const loading = ref(false);
 const showProg = ref(false);
 let seq = 0;
+let blankId = '';     // a new empty draft that was never saved: deleted when the teacher leaves it (copy, another draft, close)
 
 const Issues = defineComponent({
   props: { list: { type: Array, default: () => [] } },
@@ -368,9 +369,17 @@ async function refresh() {
   mine.value = r.mine || [];
   lib.value = r.library || [];
 }
+async function dropBlank() {
+  if (!blankId || blankId !== curId.value) return;
+  const id = blankId;
+  blankId = '';
+  await del(`/api/teach/wo-author/${encodeURIComponent(id)}`).catch(() => undefined);
+  await refresh();
+}
 async function pick(id: string) {
   if (id === curId.value) return;
   if (dirty.value) await ElMessageBox.confirm($t('woEditor.leaveQ'), { type: 'warning' });
+  await dropBlank();
   loading.value = true;
   try {
     const d = await get(`/api/teach/wo-author/${encodeURIComponent(id)}`);
@@ -382,13 +391,18 @@ async function pick(id: string) {
 }
 async function create(copy?: string) {
   if (dirty.value) await ElMessageBox.confirm($t('woEditor.leaveQ'), { type: 'warning' });
+  await dropBlank();
   const r = await post('/api/teach/wo-author', copy ? { copy } : {});
   await refresh();
   curId.value = '';
   saved.value = '';
   cur.value = null;
   await pick(r.id);
-  if (!copy && cur.value && !cur.value.variants.length) addVar();
+  if (!copy && cur.value) {
+    if (!cur.value.variants.length) addVar();
+    saved.value = plain(cur.value);              // the starting variant is not a change of the teacher's
+    blankId = r.id;
+  }
 }
 async function onScene(sid: string) {
   if (sid === cur.value.scene) return;
@@ -408,6 +422,7 @@ async function save(quiet = false) {
   busy.value = busy.value || 'save';
   try {
     const r = await put(`/api/teach/wo-author/${encodeURIComponent(curId.value)}`, { wo: body() });
+    if (blankId === curId.value) blankId = '';
     const keep = cur.value;
     issues.value = r.issues || [];
     status.value = r.status || status.value;
@@ -446,6 +461,7 @@ async function remove() {
   await ElMessageBox.confirm($t('woEditor.delQ', [cur.value.title]), { type: 'warning' });
   await del(`/api/teach/wo-author/${encodeURIComponent(curId.value)}`);
   const id = curId.value;
+  if (blankId === id) blankId = '';
   cur.value = null;
   curId.value = '';
   saved.value = '';
@@ -456,6 +472,7 @@ async function beforeClose(done_: () => void) {
   if (dirty.value) {
     try { await ElMessageBox.confirm($t('woEditor.closeQ'), { type: 'warning' }); } catch { return; }
   }
+  await dropBlank();
   done_();
   emit('update:modelValue', false);
 }

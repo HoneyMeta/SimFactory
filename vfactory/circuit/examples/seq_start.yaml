@@ -1,0 +1,150 @@
+# 两台电动机顺序起动、逆序停止：M1 起动后 M2 才能起动；M2 停止后 M1 才能停止。两台电动机各有接触器和热继电器。
+format: vf-circuit
+version: 1
+id: seq_start
+kind: example
+level: 3
+name: 两台电动机顺序起动、逆序停止
+desc: 按 SB2 起动 M1，再按 SB4 起动 M2：KM2 线圈回路里串着 KM1 的常开触点，M1 没起动时 M2 起不来。停止时先按 SB3 停 M2，再按 SB1 停 M1：SB1 两端并着 KM2 的常开触点，M2 运行时按 SB1 不起作用。任何一台过载，两台都停。
+sheets:
+  - {id: main, name: 主电路, size: [26, 40], zones: 2, zone_labels: [电动机 M1（KM1）, 电动机 M2（KM2）]}
+  - {id: ctrl, name: 控制电路, size: [38, 42], zones: 3, zone_labels: [控制电源与过载保护, M1 起停, M2 起停]}
+components:
+  - {id: L, type: supply3, label: 三相电源 380V, draw: [{part: main, sheet: main, at: [4, 2]}]}
+  - {id: QS, type: switch, label: 电源开关, params: {poles: 3}, draw: [{part: main, sheet: main, at: [4, 5]}]}
+  - {id: FU1, type: fuse, label: 主电路熔断器, params: {poles: 3, rating: 32}, draw: [{part: main, sheet: main, at: [4, 12]}]}
+  - id: KM1
+    type: contactor
+    label: M1 接触器
+    params: {vn: 380, contacts: ['13-14:NO', '23-24:NO']}
+    draw:
+      - {part: main, sheet: main, at: [4, 20]}
+      - {part: coil, sheet: ctrl, at: [14, 34]}
+      - {part: '13-14', sheet: ctrl, at: [19, 21]}
+      - {part: '23-24', sheet: ctrl, at: [26, 28]}
+  - id: KM2
+    type: contactor
+    label: M2 接触器
+    params: {vn: 380, contacts: ['13-14:NO', '23-24:NO']}
+    draw:
+      - {part: main, sheet: main, at: [14, 20]}
+      - {part: coil, sheet: ctrl, at: [26, 34]}
+      - {part: '13-14', sheet: ctrl, at: [19, 15]}
+      - {part: '23-24', sheet: ctrl, at: [31, 21]}
+  - id: FR1
+    type: fr
+    label: M1 热继电器
+    params: {setting: 8.8}
+    draw:
+      - {part: heater, sheet: main, at: [4, 27]}
+      - {part: '95-96', sheet: ctrl, at: [12, 3]}
+  - id: FR2
+    type: fr
+    label: M2 热继电器
+    params: {setting: 5.0}
+    draw:
+      - {part: heater, sheet: main, at: [14, 27]}
+      - {part: '95-96', sheet: ctrl, at: [12, 9]}
+  - {id: M1, type: motor, label: M1 4kW, params: {conn: D, kw: 4, rpm: 1440}, draw: [{part: main, sheet: main, at: [6, 34]}]}
+  - {id: M2, type: motor, label: M2 2.2kW, params: {conn: Y, kw: 2.2, rpm: 1420}, draw: [{part: main, sheet: main, at: [16, 34]}]}
+  - {id: FU2, type: fuse, label: 控制电路熔断器, params: {poles: 2, rating: 2}, draw: [{part: main, sheet: ctrl, at: [2, 3], rot: 90}]}
+  - {id: SB1, type: button, label: M1 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [14, 15]}]}
+  - {id: SB2, type: button, label: M1 起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [14, 21]}]}
+  - {id: SB3, type: button, label: M2 停止, params: {kind: nc, color: red}, draw: [{part: '11-12', sheet: ctrl, at: [26, 15]}]}
+  - {id: SB4, type: button, label: M2 起动, params: {kind: no, color: green}, draw: [{part: '13-14', sheet: ctrl, at: [26, 21]}]}
+wires:
+  - {from: 'L:L1', to: 'QS:1', no: L1}
+  - {from: 'L:L2', to: 'QS:3', no: L2}
+  - {from: 'L:L3', to: 'QS:5', no: L3}
+  - {from: 'QS:2', to: 'FU1:1', no: U11}
+  - {from: 'QS:4', to: 'FU1:3', no: V11}
+  - {from: 'QS:6', to: 'FU1:5', no: W11}
+  - {from: 'FU1:2', to: 'KM1:1', no: U12}
+  - {from: 'FU1:4', to: 'KM1:3', no: V12}
+  - {from: 'FU1:6', to: 'KM1:5', no: W12}
+  - {from: 'FU1:2', to: 'KM2:1', no: U12, via: [[4, 17], [14, 17]]}
+  - {from: 'FU1:4', to: 'KM2:3', no: V12, via: [[6, 18], [16, 18]]}
+  - {from: 'FU1:6', to: 'KM2:5', no: W12, via: [[8, 19], [18, 19]]}
+  - {from: 'KM1:2', to: 'FR1:1', no: 1U}
+  - {from: 'KM1:4', to: 'FR1:3', no: 1V}
+  - {from: 'KM1:6', to: 'FR1:5', no: 1W}
+  - {from: 'KM2:2', to: 'FR2:1', no: 2U}
+  - {from: 'KM2:4', to: 'FR2:3', no: 2V}
+  - {from: 'KM2:6', to: 'FR2:5', no: 2W}
+  - {from: 'FR1:2', to: 'M1:U', no: U1}
+  - {from: 'FR1:4', to: 'M1:V', no: V1}
+  - {from: 'FR1:6', to: 'M1:W', no: W1}
+  - {from: 'FR2:2', to: 'M2:U', no: U2}
+  - {from: 'FR2:4', to: 'M2:V', no: V2}
+  - {from: 'FR2:6', to: 'M2:W', no: W2}
+  - {from: 'FU1:2', to: 'FU2:1', no: U12}
+  - {from: 'FU1:4', to: 'FU2:3', no: V12}
+  - {from: 'FU2:2', to: 'FR1:95', no: '1'}
+  - {from: 'FR1:96', to: 'FR2:95', no: '2'}
+  - {from: 'FR2:96', to: 'SB1:11', no: '3', via: [[12, 14], [14, 14]]}
+  - {from: 'FR2:96', to: 'KM2:13', no: '3', via: [[12, 14], [19, 14]]}
+  - {from: 'FR2:96', to: 'SB3:11', no: '3', via: [[12, 14], [26, 14]]}
+  - {from: 'SB1:12', to: 'SB2:13', no: '4'}
+  - {from: 'KM2:14', to: 'KM1:13', no: '4'}
+  - {from: 'KM2:14', to: 'SB2:13', no: '4', via: [[19, 20], [14, 20]]}
+  - {from: 'SB2:14', to: 'KM1:A1', no: '5'}
+  - {from: 'KM1:14', to: 'KM1:A1', no: '5', via: [[19, 26], [14, 26]]}
+  - {from: 'SB3:12', to: 'SB4:13', no: '6'}
+  - {id: C6, from: 'SB3:12', to: 'KM2:23', no: '6', via: [[26, 20], [31, 20]]}
+  - {from: 'SB4:14', to: 'KM1:23', no: '7'}
+  - {from: 'KM2:24', to: 'KM1:23', no: '7', via: [[31, 26], [26, 26]]}
+  - {from: 'KM1:24', to: 'KM2:A1', no: '8'}
+  - {from: 'KM1:A2', to: 'FU2:4', no: '0', via: [[14, 40], [8, 40], [8, 5]]}
+  - {from: 'KM2:A2', to: 'FU2:4', no: '0', via: [[26, 40], [8, 40], [8, 5]]}
+machine:
+  - {label: M1 转速, src: M1.rpm, unit: r/min}
+  - {label: M2 转速, src: M2.rpm, unit: r/min}
+panel:
+  size: [24, 8]
+  items:
+    - {dev: QS, at: [1, 1]}
+    - {dev: SB2, at: [6, 1]}
+    - {dev: SB1, at: [9, 1]}
+    - {dev: SB4, at: [13, 1]}
+    - {dev: SB3, at: [16, 1]}
+    - {dev: FR1, at: [19, 1]}
+    - {dev: FR2, at: [22, 1]}
+fault_points:
+  - {no: 1, kind: contact_no_close, target: 'KM1:23-24', symptom: M1 起动正常，按 SB4 M2 不起动；SB4 按下时 KM1 的 23 端有电，24 端没电。}
+  - {no: 2, kind: coil_open, target: KM2, symptom: M1 起动正常，按 SB4 KM2 不吸合，KM2 线圈两端有 380V。}
+  - {no: 3, kind: contact_no_close, target: 'KM1:13-14', symptom: M1 只能点动，松开 SB2 就停；M1 停着时 M2 也起不来。}
+  - {no: 4, kind: contact_no_close, target: 'KM2:13-14', symptom: M2 运行时按 SB1，M1、M2 一起停（逆序停止不起作用）。}
+  - {no: 5, kind: open_wire, target: C6, symptom: M2 能点动但不能连续运行，松开 SB4 就停。}
+  - {no: 6, kind: fr_tripped, target: FR2, symptom: 控制电路有电，但两台电动机都起不来。}
+  - {no: 7, kind: motor_phase_open, target: 'M2:V', symptom: KM2 吸合，M2 嗡嗡响不转，随后热继电器 FR2 动作，两台都停。}
+tests:
+  - name: 顺序起动（M1 不起动时 M2 起不来）
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB4, press, null, 0.3]}
+      - {wait: 0.5}
+      - {expect: {KM2: false}}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 2}
+      - {expect: {KM1: true, M1.running: true}}
+      - {do: [SB4, press, null, 0.3]}
+      - {wait: 2}
+      - {expect: {KM2: true, M2.running: true}}
+  - name: 逆序停止（M2 运行时 SB1 停不了 M1）
+    steps:
+      - {do: [QS, 'on']}
+      - {do: [SB2, press, null, 0.3]}
+      - {wait: 0.5}
+      - {do: [SB4, press, null, 0.3]}
+      - {wait: 2}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.5}
+      - {expect: {KM1: true, KM2: true}}
+      - {do: [SB3, press, null, 0.3]}
+      - {wait: 0.3}
+      - {expect: {KM2: false, KM1: true}}
+      - {do: [SB1, press, null, 0.3]}
+      - {wait: 0.3}
+      - {expect: {KM1: false}}
+wiring_tasks:
+  - {id: ctrl, name: 顺序起动、逆序停止控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路。注意 KM1 的常开触点串在 KM2 线圈回路里，KM2 的常开触点并在 SB1 两端。}

@@ -1,6 +1,12 @@
 <template>
   <div class="ckp" :class="{ wide }" data-k="circuit-panel">
-    <div v-if="!circuitCells.length" class="pad muted">{{ $t('circuit.noCircuit') }}</div>
+    <div v-if="!circuitCells.length" class="pad muted">{{ $t('circuit.noCircuit') }}
+      <div v-if="staff && layerCell" class="row io-on">
+        <el-select v-model="ioStyle" size="small" style="width: 150px"><el-option value="pnp" :label="$t('circuit.stylePnp')" /><el-option value="npn" :label="$t('circuit.styleNpn')" /></el-select>
+        <el-tooltip :content="$t('circuit.ioLayerTip')"><el-button size="small" type="primary" :loading="layerBusy" data-k="circuit-io-on" @click="setLayer(true)">
+          {{ $t('circuit.ioLayerFor', [layerCell.name || layerCell.id]) }}</el-button></el-tooltip>
+      </div>
+    </div>
     <template v-else>
       <div class="ck-bar">
         <el-select v-if="circuitCells.length > 1" :model-value="ck.bid" size="small" style="width: 140px" @update:model-value="onCell">
@@ -20,22 +26,35 @@
         <el-tooltip :content="st && !st.energised ? $t('circuit.energisedOffByTeacher') : $t('circuit.energisedTip')">
           <el-checkbox v-model="showLive" size="small" :disabled="st && !st.energised" data-k="circuit-energised">{{ $t('circuit.energised') }}</el-checkbox></el-tooltip>
         <el-tooltip :content="$t('circuit.newCodesTip')"><el-checkbox v-model="std" size="small">{{ $t('circuit.newCodes') }}</el-checkbox></el-tooltip>
+        <template v-if="staff && layerCell">
+          <el-button v-if="layerOn" size="small" :loading="layerBusy" data-k="circuit-io-off" @click="setLayer(false)">{{ $t('circuit.ioLayerOff') }}</el-button>
+          <template v-else>
+            <el-select v-model="ioStyle" size="small" style="width: 120px"><el-option value="pnp" :label="$t('circuit.stylePnp')" /><el-option value="npn" :label="$t('circuit.styleNpn')" /></el-select>
+            <el-tooltip :content="$t('circuit.ioLayerTip')"><el-button size="small" :loading="layerBusy" data-k="circuit-io-on" @click="setLayer(true)">
+              {{ layerCell.id === ck.bid ? $t('circuit.ioLayerOn') : $t('circuit.ioLayerFor', [layerCell.name || layerCell.id]) }}</el-button></el-tooltip>
+          </template>
+        </template>
       </div>
       <div v-if="nl" class="ck-bar">
         <div class="modes">
-          <button v-for="m in MODES" :key="m" :class="{ on: mode === m }" :data-mode="m" @click="setMode(m)">{{ modeName(m) }}</button>
+          <button v-for="m in modes" :key="m" :class="{ on: mode === m }" :data-mode="m" @click="setMode(m)">{{ modeName(m) }}</button>
         </div>
-        <el-button size="small" :type="st?.power?.on ? 'danger' : 'success'" :disabled="!can" data-k="circuit-power" @click="togglePower">
-          {{ st?.power?.on ? $t('circuit.powerOff') : $t('circuit.powerOn') }}</el-button>
-        <el-button size="small" :type="st?.power?.locked ? 'warning' : ''" :disabled="!can" data-k="circuit-lockout" @click="toggleLock">
-          {{ st?.power?.locked ? $t('circuit.unlock') : $t('circuit.lockout') }}</el-button>
+        <!-- in a work order, switching and lockout are done in the work order's safety card (same effect, all sources, the procedure's steps): not twice -->
+        <template v-if="!inWo">
+          <el-button size="small" :type="st?.power?.on ? 'danger' : 'success'" :disabled="!can" data-k="circuit-power" @click="togglePower">
+            {{ st?.power?.on ? $t('circuit.powerOff') : $t('circuit.powerOn') }}</el-button>
+          <el-button size="small" :type="st?.power?.locked ? 'warning' : ''" :disabled="!can" data-k="circuit-lockout" @click="toggleLock">
+            {{ st?.power?.locked ? $t('circuit.unlock') : $t('circuit.lockout') }}</el-button>
+        </template>
         <el-button size="small" :disabled="!can" @click="toggleCabinet">{{ st?.cabinet ? $t('circuit.closeCabinet') : $t('circuit.openCabinet') }}</el-button>
-        <el-tooltip :content="$t('circuit.resetTip')"><el-button size="small" :disabled="!can" @click="doReset(false)">{{ $t('circuit.reset') }}</el-button></el-tooltip>
+        <el-tooltip v-if="!inWo" :content="$t('circuit.resetTip')"><el-button size="small" :disabled="!can" @click="doReset(false)">{{ $t('circuit.reset') }}</el-button></el-tooltip>
         <span class="grow" />
         <span class="pw" :class="{ on: st?.power?.on, lk: st?.power?.locked }">
           <i />{{ st?.power?.locked ? $t('circuit.lockedTag', [st.power.tag || '']) : st?.power?.on ? $t('circuit.powered') : $t('circuit.dead') }}</span>
         <span class="mono muted small">{{ fmtT(st?.t) }}</span>
       </div>
+      <div v-if="ck.data?.io_link && !ck.err" class="ck-hint">{{ $t('circuit.ioLayerHint') }}</div>
+      <div v-if="inWo && !ck.err" class="ck-hint" data-k="circuit-wo-hint">{{ $t('circuit.woHint') }}</div>
       <div v-if="ck.err" class="ck-hint err">{{ ck.err }} <a class="lnk" @click="load(pid)">{{ $t('circuit.retry') }}</a></div>
       <div v-else-if="runMode !== 'running' && nl" class="ck-hint">{{ $t('circuit.notRunningHint') }}</div>
       <div v-if="mode === 'wire' && nl" class="ck-hint">{{ wfrom ? $t('circuit.wireHintSecond', [wfrom]) : $t('circuit.wireHintFirst') }}</div>
@@ -76,7 +95,7 @@
                 <el-button v-if="mode === 'wire'" size="small" type="danger" plain :disabled="!can" @click="removeWire(selW)">{{ $t('circuit.deleteWire') }}</el-button>
               </template>
               <div v-else class="muted">{{ $t('circuit.clickSomething') }}</div>
-              <template v-if="repTargets.length">
+              <template v-if="repTargets.length && !inWo">
                 <div class="sub">{{ $t('circuit.repair') }}</div>
                 <div class="row">
                   <el-select v-model="rep.target" size="small" style="width: 130px" :placeholder="$t('circuit.repairTarget')">
@@ -158,12 +177,13 @@ import { $t } from '../../i18n';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { canEdit, get, P, session } from '../../api';
-import { ed, mode as runModeRef } from '../../editor/store';
+import { blocksById, ed, mode as runModeRef } from '../../editor/store';
+import { cellBlocks, cs } from '../cell/state';
 import Schematic from './Schematic.vue';
 import Multimeter from './Multimeter.vue';
 import DevicePanel from './DevicePanel.vue';
 import {
-  addFault, addWire, cabinet, checkWiring, circuitCells, circuitComps, ck, clearFault, delWire, evText, faultLabel, follow, isStaff, load, loadFaults,
+  addFault, addWire, cabinet, checkWiring, circuitCells, circuitComps, ck, clearFault, delWire, evText, faultLabel, follow, ioLayer, isStaff, load, loadFaults,
   lockout, meter, meterTerm, opLabel, operate, pick, poll, power, repair, repairLabel, resetCircuit, setFlags,
 } from './state';
 
@@ -190,7 +210,10 @@ const can = computed(() => canEdit() || ['student', 'teacher'].includes(session.
 const runMode = computed(() => runModeRef.value);
 const sheet = computed(() => (nl.value?.sheets || []).find((s: any) => s.id === sheetId.value) || (nl.value?.sheets || [])[0] || null);
 const sheetName = (id: string) => (nl.value?.sheets || []).find((s: any) => s.id === id)?.name || id;
-const tabs = computed(() => ['meter', 'info', 'wiring', ...(staff.value ? ['faults'] : []), 'log']);
+/** A circuit work order runs on this sandbox (students): repairs go through the work order, no rewiring or reset here. */
+const inWo = computed(() => !!ck.data?.wo && !staff.value);
+const modes = computed(() => (inWo.value ? MODES.filter((m) => m !== 'wire') : MODES));
+const tabs = computed(() => ['meter', 'info', ...(inWo.value ? [] : ['wiring']), ...(staff.value ? ['faults'] : []), 'log']);
 const tabName = (t: string) => ({ meter: $t('circuit.tabMeter'), info: $t('circuit.tabInfo'), wiring: $t('circuit.tabWiring'), faults: $t('circuit.tabFaults'), log: $t('circuit.tabLog') } as any)[t];
 const modeName = (m: string) => ({ op: $t('circuit.modeOperate'), meter: $t('circuit.modeMeter'), wire: $t('circuit.modeWire') } as any)[m];
 const fmtT = (t: any) => (typeof t === 'number' ? `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}` : '');
@@ -252,9 +275,10 @@ function setMode(m: string) {
   if (m === 'wire') tab.value = 'wiring';
 }
 function openTab(t: string) { tab.value = t; if (t === 'faults') refreshFaults(); }
-function onDev(id: string) { sel.value = id; selWire.value = ''; if (mode.value === 'op') tab.value = 'info'; }
-function onWire(id: string) { selWire.value = id; sel.value = ''; if (mode.value !== 'meter') tab.value = 'info'; }
+function onDev(id: string) { sel.value = id; selWire.value = ''; ck.picked = id; if (mode.value === 'op') tab.value = 'info'; }
+function onWire(id: string) { selWire.value = id; sel.value = ''; ck.picked = id; if (mode.value !== 'meter') tab.value = 'info'; }
 async function onTerm(r: string) {
+  ck.picked = r;
   if (mode.value === 'meter') return meterTerm(props.pid, r);
   if (mode.value !== 'wire') { setMode('meter'); return meterTerm(props.pid, r); }
   if (!wfrom.value) { wfrom.value = r; return; }
@@ -316,6 +340,29 @@ const isActive = (fp: any) => (ck.faults?.active || []).some((f: any) => f.point
 async function inject(f: any) { try { const r = await addFault(props.pid, f); ck.faults = { ...(ck.faults || {}), active: r.active }; } catch { /* */ } }
 async function clearF(id: string) { try { const r = await clearFault(props.pid, id); ck.faults = { ...(ck.faults || {}), active: r.active }; } catch { /* */ } }
 async function setEnergised(v: any) { try { await setFlags(props.pid, { energised: !!v }); await poll(props.pid); } catch { /* */ } }
+
+// ---------------- PLC I/O wiring diagram of a control cell (staff) ----------------
+const ioStyle = ref('pnp');
+const layerBusy = ref(false);
+/** The cell the switch works on: the control cell selected in the Workbench, else the one shown, else the first one. */
+const layerCell = computed<any>(() => (cs.bid && blocksById.value[cs.bid]?.type === 'cell' ? blocksById.value[cs.bid] : blocksById.value[ck.bid]) || cellBlocks.value[0] || null);
+const layerOn = computed(() => (layerCell.value?.params?.cell?.components || []).some((c: any) => c.type === 'circuit' && c.params?.io_link));
+async function setLayer(on: boolean) {
+  const b = layerCell.value;
+  if (!b) return;
+  if (!on) {
+    try { await ElMessageBox.confirm($t('circuit.ioLayerOffConfirm', [b.name || b.id]), $t('circuit.ioLayerOff'), { type: 'warning' }); } catch { return; }
+  }
+  layerBusy.value = true;
+  try {
+    const r = await ioLayer(props.pid, b.id, on, ioStyle.value);
+    const blk = blocksById.value[b.id];
+    if (r?.cell && blk) blk.params = { ...(blk.params || {}), cell: r.cell };   // the server saved the model and the draft already
+    pick('', '');
+    follow();
+    if (ck.bid) await load(props.pid);
+  } catch { /* message shown by the API helper */ } finally { layerBusy.value = false; }
+}
 </script>
 
 <style scoped>
@@ -346,6 +393,7 @@ async function setEnergised(v: any) { try { await setFlags(props.pid, { energise
 .ih { display: flex; align-items: center; gap: 6px; }
 .sub { display: flex; align-items: center; font-weight: 600; margin-top: 4px; color: var(--el-text-color-regular); }
 .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.io-on { margin-top: 8px; }
 .kv { border-collapse: collapse; font-size: 12px; } .kv td { padding: 1px 8px 1px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { border: 1px solid var(--el-border-color); border-radius: 3px; padding: 0 5px; cursor: pointer; font-size: 11.5px; background: var(--el-fill-color-blank); }

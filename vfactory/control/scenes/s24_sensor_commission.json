@@ -1,0 +1,1247 @@
+{
+ "id": "s24_sensor_commission",
+ "name": "传感器调试排故（亮通 / 暗通、抖动、常亮、PNP / NPN）",
+ "level": 24,
+ "order": 24,
+ "desc": "分拣计数线换了几个传感器以后不正常：投料计数多、金属件不推、推杆推空、出口计数不动。在传感器台和 PLC I/O 接线图上查原因，改设置修好。",
+ "cell": {
+  "size": [
+   8,
+   3
+  ],
+  "components": [
+   {
+    "id": "E1",
+    "type": "emitter",
+    "pos": [
+     -3.3,
+     0.15,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "5",
+     "start_delay": 1.0,
+     "sequence": [
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.1,
+       "w": 0.12,
+       "alloy": "steel"
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.1,
+       "w": 0.12
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.1,
+       "w": 0.12,
+       "alloy": "aluminium"
+      },
+      {
+       "kind": "part",
+       "color": "blue",
+       "material": "plastic",
+       "h": 0.1,
+       "w": 0.12
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.1,
+       "w": 0.12
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.1,
+       "w": 0.12,
+       "alloy": "steel"
+      },
+      {
+       "kind": "part",
+       "color": "blue",
+       "material": "plastic",
+       "h": 0.1,
+       "w": 0.12
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.1,
+       "w": 0.12,
+       "alloy": "aluminium"
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.1,
+       "w": 0.12
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.1,
+       "w": 0.12,
+       "alloy": "steel"
+      },
+      {
+       "kind": "part",
+       "color": "blue",
+       "material": "plastic",
+       "h": 0.1,
+       "w": 0.12
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.1,
+       "w": 0.12,
+       "alloy": "aluminium"
+      }
+     ],
+     "max": 12
+    }
+   },
+   {
+    "id": "C1",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     0.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     7.0,
+     0.6
+    ],
+    "label": "输送带",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "S0",
+    "type": "diffuse_sensor",
+    "pos": [
+     -2.5,
+     0.35,
+     0.3
+    ],
+    "rot": 0.0,
+    "label": "入口计数光电",
+    "params": {
+     "model": "PD-1000",
+     "range_max": 1.0,
+     "out": "pnp",
+     "range": 0.28,
+     "bg": 0.7,
+     "bg_refl": 0.5,
+     "nc": false
+    }
+   },
+   {
+    "id": "IND1",
+    "type": "inductive",
+    "pos": [
+     0.2,
+     0.262,
+     0.3
+    ],
+    "rot": 0.0,
+    "label": "电感接近开关",
+    "params": {
+     "range": 0.008,
+     "model": "IND-M18-8",
+     "out": "npn",
+     "gap": 0.002,
+     "nc": false
+    }
+   },
+   {
+    "id": "S1",
+    "type": "retro_sensor",
+    "pos": [
+     1.0,
+     0.35,
+     0.3
+    ],
+    "rot": 0.0,
+    "label": "推杆前光电",
+    "params": {
+     "beam": "retro",
+     "polar": false,
+     "clear": false,
+     "model": "PR-3M",
+     "rated": 3.0,
+     "out": "pnp",
+     "range": 0.7,
+     "nc": true
+    }
+   },
+   {
+    "id": "P1",
+    "type": "pusher",
+    "pos": [
+     1.0,
+     0.42,
+     0.3
+    ],
+    "rot": 0,
+    "label": "推杆",
+    "params": {
+     "stroke": 0.8,
+     "speed": 1.0
+    }
+   },
+   {
+    "id": "R_METAL",
+    "type": "remover",
+    "pos": [
+     1.0,
+     -0.76,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.9,
+     0.9
+    ],
+    "label": "金属料箱",
+    "params": {
+     "accept": {
+      "material": "metal"
+     }
+    }
+   },
+   {
+    "id": "S2",
+    "type": "diffuse_sensor",
+    "pos": [
+     3.0,
+     0.35,
+     0.3
+    ],
+    "rot": 0.0,
+    "label": "出口计数光电",
+    "params": {
+     "model": "PD-1000",
+     "range_max": 1.0,
+     "out": "pnp",
+     "range": 1.0,
+     "bg": 0.67,
+     "bg_refl": 0.9,
+     "nc": false
+    }
+   },
+   {
+    "id": "R_PLASTIC",
+    "type": "remover",
+    "pos": [
+     3.65,
+     0.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.9
+    ],
+    "label": "塑料出口",
+    "params": {
+     "accept": {
+      "material": "plastic"
+     }
+    }
+   },
+   {
+    "id": "D_IN",
+    "type": "display",
+    "pos": [
+     -3.2,
+     1.2,
+     0.95
+    ],
+    "rot": 0,
+    "label": "投料计数"
+   },
+   {
+    "id": "D_OUT",
+    "type": "display",
+    "pos": [
+     -2.8,
+     1.2,
+     0.95
+    ],
+    "rot": 0,
+    "label": "出口计数"
+   }
+  ],
+  "sensor_bench": {
+   "stations": [
+    {
+     "comp": "S0",
+     "job": "入口计数光电：漫反射 0–1000 mm，离零件 140 mm，后面 700 mm 处是灰色导轨（反射率约 0.5）；每个零件计一次",
+     "fields": [
+      "range",
+      "mode",
+      "out"
+     ],
+     "start": {
+      "model": "PD-1000",
+      "range": 0.28
+     },
+     "models": [
+      "PD-1000"
+     ],
+     "pos": [
+      -2.5,
+      0.35,
+      0.3
+     ],
+     "rot": 0,
+     "bg": 0.7,
+     "bg_refl": 0.5
+    },
+    {
+     "comp": "IND1",
+     "job": "电感接近开关 M18（Sn = 8 mm），感应面离零件 2 mm：金属件经过时输出 1",
+     "fields": [
+      "gap",
+      "nc",
+      "out"
+     ],
+     "start": {
+      "model": "IND-M18-8",
+      "out": "npn"
+     },
+     "models": [
+      "IND-M18-8"
+     ],
+     "pos": [
+      0.2,
+      0.262,
+      0.3
+     ],
+     "rot": 0,
+     "ref": [
+      0.2,
+      0.21
+     ],
+     "gap": 0.002,
+     "gap_max": 0.01
+    },
+    {
+     "comp": "S1",
+     "job": "推杆前光电：反射板式，零件挡住光束时输出 1",
+     "fields": [
+      "mode",
+      "out"
+     ],
+     "start": {
+      "model": "PR-3M",
+      "mode": "L"
+     },
+     "models": [
+      "PR-3M"
+     ],
+     "pos": [
+      1.0,
+      0.35,
+      0.3
+     ],
+     "rot": 0,
+     "beam_len": 0.7
+    },
+    {
+     "comp": "S2",
+     "job": "出口计数光电：漫反射 0–1000 mm，离零件 140 mm，后面 670 mm 处是白色导轨（反射率约 0.9）；每个塑料件计一次",
+     "fields": [
+      "range",
+      "mode",
+      "out"
+     ],
+     "start": {
+      "model": "PD-1000",
+      "range": 1.0
+     },
+     "models": [
+      "PD-1000"
+     ],
+     "pos": [
+      3.0,
+      0.35,
+      0.3
+     ],
+     "rot": 0,
+     "bg": 0.67,
+     "bg_refl": 0.9
+    }
+   ]
+  },
+  "io": [
+   {
+    "name": "C1_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "C1",
+    "signal": "fwd",
+    "comment": "输送带 C1 正转",
+    "idle": false
+   },
+   {
+    "name": "S0",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "S0",
+    "signal": "detect",
+    "comment": "入口计数光电 S0 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "IND1",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "IND1",
+    "signal": "detect",
+    "comment": "电感接近开关 IND1 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "S1",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "S1",
+    "signal": "detect",
+    "comment": "推杆前光电 S1 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "P1_FRONT",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "P1",
+    "signal": "front",
+    "comment": "推杆 P1 伸出到位",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "P1_BACK",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.4",
+    "comp": "P1",
+    "signal": "back",
+    "comment": "推杆 P1 缩回到位",
+    "contact": "NO",
+    "idle": 1
+   },
+   {
+    "name": "P1_EXTEND",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "P1",
+    "signal": "extend",
+    "comment": "推杆 P1 伸出",
+    "idle": false
+   },
+   {
+    "name": "S2",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.5",
+    "comp": "S2",
+    "signal": "detect",
+    "comment": "出口计数光电 S2 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "D_IN",
+    "dir": "out",
+    "type": "INT",
+    "addr": "%QW100",
+    "comp": "D_IN",
+    "signal": "value",
+    "comment": "投料计数 D_IN 显示值",
+    "idle": 0
+   },
+   {
+    "name": "D_OUT",
+    "dir": "out",
+    "type": "INT",
+    "addr": "%QW102",
+    "comp": "D_OUT",
+    "signal": "value",
+    "comment": "出口计数 D_OUT 显示值",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "sort_accuracy"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20,
+  "program": {
+   "id": "reference",
+   "name": "传感器台",
+   "lang": "ST",
+   "vars": [
+    {
+     "name": "METAL",
+     "type": "BOOL",
+     "comment": "金属件经过了电感开关"
+    },
+    {
+     "name": "PUSH",
+     "type": "BOOL",
+     "comment": "推杆动作"
+    },
+    {
+     "name": "T0",
+     "type": "R_TRIG",
+     "comment": ""
+    },
+    {
+     "name": "T1",
+     "type": "R_TRIG",
+     "comment": ""
+    },
+    {
+     "name": "T2",
+     "type": "R_TRIG",
+     "comment": ""
+    },
+    {
+     "name": "T_PUSH",
+     "type": "TON",
+     "comment": "推杆伸出最长时间"
+    },
+    {
+     "name": "N_IN",
+     "type": "INT",
+     "comment": "投料件数",
+     "init": 0
+    },
+    {
+     "name": "N_OUT",
+     "type": "INT",
+     "comment": "出口件数",
+     "init": 0
+    }
+   ],
+   "source": "PROGRAM SensorBench\n    (* 分拣计数：程序是对的，不用改 *)\n    C1_FWD := TRUE;\n    IF IND1 THEN\n        METAL := TRUE;\n    END_IF;\n    T1(CLK := S1);\n    IF T1.Q THEN\n        IF METAL THEN\n            PUSH := TRUE;\n        END_IF;\n        METAL := FALSE;\n    END_IF;\n    T_PUSH(IN := PUSH, PT := T#1500MS);\n    IF P1_FRONT OR T_PUSH.Q THEN\n        PUSH := FALSE;\n    END_IF;\n    P1_EXTEND := PUSH;\n    T0(CLK := S0);\n    IF T0.Q THEN\n        N_IN := N_IN + 1;\n    END_IF;\n    T2(CLK := S2);\n    IF T2.Q THEN\n        N_OUT := N_OUT + 1;\n    END_IF;\n    D_IN := N_IN;\n    D_OUT := N_OUT;\nEND_PROGRAM\n"
+  }
+ },
+ "io": [
+  {
+   "name": "C1_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "C1",
+   "signal": "fwd",
+   "comment": "输送带 C1 正转",
+   "idle": false
+  },
+  {
+   "name": "S0",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "S0",
+   "signal": "detect",
+   "comment": "入口计数光电 S0 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "IND1",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "IND1",
+   "signal": "detect",
+   "comment": "电感接近开关 IND1 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "S1",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "S1",
+   "signal": "detect",
+   "comment": "推杆前光电 S1 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "P1_FRONT",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "P1",
+   "signal": "front",
+   "comment": "推杆 P1 伸出到位",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "P1_BACK",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.4",
+   "comp": "P1",
+   "signal": "back",
+   "comment": "推杆 P1 缩回到位",
+   "contact": "NO",
+   "idle": 1
+  },
+  {
+   "name": "P1_EXTEND",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "P1",
+   "signal": "extend",
+   "comment": "推杆 P1 伸出",
+   "idle": false
+  },
+  {
+   "name": "S2",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.5",
+   "comp": "S2",
+   "signal": "detect",
+   "comment": "出口计数光电 S2 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "D_IN",
+   "dir": "out",
+   "type": "INT",
+   "addr": "%QW100",
+   "comp": "D_IN",
+   "signal": "value",
+   "comment": "投料计数 D_IN 显示值",
+   "idle": 0
+  },
+  {
+   "name": "D_OUT",
+   "dir": "out",
+   "type": "INT",
+   "addr": "%QW102",
+   "comp": "D_OUT",
+   "signal": "value",
+   "comment": "出口计数 D_OUT 显示值",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：传感器调试与排故\n\n这条分拣计数线的 PLC 程序是对的（不用改）。设备检修时换了几个传感器，开机以后出了这些问题：\n\n- 投料计数 `D_IN` 比实际投放的零件多，灰色的钢件经过入口光电 `S0` 时数字会跳好几下；\n- 金属件经过电感开关 `IND1` 时传感器上的灯亮，可是 PLC 输入一直是 0，金属件没有被推出去；\n- 推杆 `P1` 总在零件刚离开推杆前光电 `S1` 的时候才推，推了个空；\n- 出口计数 `D_OUT` 开机就停在 1，后面再也不变。\n\n在**传感器台**上对照每个传感器的输出灯、稳定灯和 PLC 输入，需要时打开电路面板里的 PLC I/O 接线图量一量。找出原因以后改传感器的设置（检测距离、亮通 / 暗通、常开 / 常闭、PNP / NPN 型），要求：\n\n1. 投料计数 `D_IN` 等于投放的零件数；\n2. 电感开关 `IND1` 在金属件经过时 PLC 输入为 1，塑料件经过时为 0；\n3. 推杆前光电 `S1` 在零件挡住光束时 PLC 输入为 1，光束空着时为 0；\n4. 出口计数 `D_OUT` 等于到达线尾的塑料件数；\n5. 金属件推进金属料箱、塑料件到线尾，分拣正确率 ≥ 98%。\n\n说明：亮通（L.ON）= 接收到光时输出，暗通（D.ON）= 接收不到光时输出。漫反射光电看到零件时收到光；反射板式光电被零件挡住时收不到光。PLC 的输入是 PNP（源型）接法。\n\n> 触点说明：本单元的按钮和传感器都是**常开触点**，未按下 / 没检测到时为 0，按下 / 检测到时为 1。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `C1_FWD` | 输出 | BOOL | %Q0.0 | — | 0 | 输送带 C1 正转 |\n| `S0` | 输入 | BOOL | %I0.0 | 常开 | 0 | 入口计数光电 S0 检测到 |\n| `IND1` | 输入 | BOOL | %I0.1 | 常开 | 0 | 电感接近开关 IND1 检测到 |\n| `S1` | 输入 | BOOL | %I0.2 | 常开 | 0 | 推杆前光电 S1 检测到 |\n| `P1_FRONT` | 输入 | BOOL | %I0.3 | 常开 | 0 | 推杆 P1 伸出到位 |\n| `P1_BACK` | 输入 | BOOL | %I0.4 | 常开 | 1 | 推杆 P1 缩回到位 |\n| `P1_EXTEND` | 输出 | BOOL | %Q0.1 | — | 0 | 推杆 P1 伸出 |\n| `S2` | 输入 | BOOL | %I0.5 | 常开 | 0 | 出口计数光电 S2 检测到 |\n| `D_IN` | 输出 | INT | %QW100 | — | 0 | 投料计数 D_IN 显示值 |\n| `D_OUT` | 输出 | INT | %QW102 | — | 0 | 出口计数 D_OUT 显示值 |\n\n### 评分标准（满分 100 分）\n\n- 投料计数 D_IN 正确（做到）：**20 分**\n  - 怎么试：每个零件经过 S0 时 D_IN 只加 1（看 S0 的稳定灯）\n- 电感开关 IND1 的 PLC 输入正确（做到）：**20 分**\n  - 怎么试：金属件经过 IND1 时，传感器台上 IND1 的输出灯和 PLC 输入都要亮\n- 推杆前光电 S1 的 PLC 输入正确（做到）：**20 分**\n  - 怎么试：零件挡住 S1 的光束时 PLC 输入为 1，光束空着时为 0\n- 出口计数 D_OUT 正确（做到）：**20 分**\n  - 怎么试：每个塑料件到线尾时 D_OUT 加 1，没有零件时 S2 为 0\n- 分拣正确率 ≥ 98%：**20 分**\n  - 怎么试：修好以后让它连续跑：金属件推进金属料箱，塑料件到线尾\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "输出灯亮、PLC 输入不亮：先看传感器的输出类型和输入模块的接法是不是一致（PNP 卡配 PNP 传感器）。",
+  "计数多跳几下：看稳定灯——设在临界附近时输出会抖动，要留出余量。",
+  "没有零件也一直为 1：漫反射光电看到了后面的导轨，检测距离调小一些（但灰色、蓝色零件还要检测到）。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "s0_ok",
+    "label": "投料计数 D_IN 正确",
+    "op": "==",
+    "value": 1,
+    "weight": 20,
+    "how": "每个零件经过 S0 时 D_IN 只加 1（看 S0 的稳定灯）"
+   },
+   {
+    "key": "ind_ok",
+    "label": "电感开关 IND1 的 PLC 输入正确",
+    "op": "==",
+    "value": 1,
+    "weight": 20,
+    "how": "金属件经过 IND1 时，传感器台上 IND1 的输出灯和 PLC 输入都要亮"
+   },
+   {
+    "key": "s1_ok",
+    "label": "推杆前光电 S1 的 PLC 输入正确",
+    "op": "==",
+    "value": 1,
+    "weight": 20,
+    "how": "零件挡住 S1 的光束时 PLC 输入为 1，光束空着时为 0"
+   },
+   {
+    "key": "s2_ok",
+    "label": "出口计数 D_OUT 正确",
+    "op": "==",
+    "value": 1,
+    "weight": 20,
+    "how": "每个塑料件到线尾时 D_OUT 加 1，没有零件时 S2 为 0"
+   },
+   {
+    "key": "sort_accuracy",
+    "label": "分拣正确率",
+    "op": ">=",
+    "value": 0.98,
+    "weight": 20,
+    "how": "修好以后让它连续跑：金属件推进金属料箱，塑料件到线尾"
+   }
+  ]
+ },
+ "test": {
+  "duration": 86,
+  "steps": [
+   {
+    "t": 6.79,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 8.06,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 12.18,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": true
+    },
+    "within": 0.96,
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 15.32,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 17.68,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 17.7,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 17.83,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 20.34,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 22.26,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 22.85,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 25.36,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 27.72,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 27.87,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 30.2,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 30.38,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 32.74,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 32.89,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 35.4,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 37.28,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": true
+    },
+    "within": 0.96,
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 37.91,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 40.42,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 42.78,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 42.79,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 42.93,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 45.44,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 47.34,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 47.94,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 50.44,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 52.75,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 52.78,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 52.94,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 55.44,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 57.3,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": true
+    },
+    "within": 0.96,
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 57.94,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 60.44,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 62.78,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 62.8,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 62.94,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 65.44,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 67.34,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 67.94,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 70.44,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": true
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 76.9,
+    "key": "ind_ok",
+    "check": {
+     "in": "IND1",
+     "eq": false
+    },
+    "desc": "IND1：金属件经过时 PLC 输入应该为 1，塑料件经过、没有零件时为 0"
+   },
+   {
+    "t": 78.32,
+    "key": "s1_ok",
+    "check": {
+     "in": "S1",
+     "eq": false
+    },
+    "desc": "S1：零件挡住光束时 PLC 输入应该为 1，光束空着时为 0"
+   },
+   {
+    "t": 85.0,
+    "key": "s0_ok",
+    "check": {
+     "out": "D_IN",
+     "eq_stat": "emitted"
+    },
+    "desc": "投料计数 D_IN 和投放的零件数不一样"
+   },
+   {
+    "t": 85.0,
+    "key": "s2_ok",
+    "check": {
+     "out": "D_OUT",
+     "eq_stat": "bins.R_PLASTIC.n"
+    },
+    "desc": "出口计数 D_OUT 和到达线尾的塑料件数不一样"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "id": "reference",
+   "name": "参考答案",
+   "lang": "ST",
+   "vars": [
+    {
+     "name": "METAL",
+     "type": "BOOL",
+     "comment": "金属件经过了电感开关"
+    },
+    {
+     "name": "PUSH",
+     "type": "BOOL",
+     "comment": "推杆动作"
+    },
+    {
+     "name": "T0",
+     "type": "R_TRIG",
+     "comment": ""
+    },
+    {
+     "name": "T1",
+     "type": "R_TRIG",
+     "comment": ""
+    },
+    {
+     "name": "T2",
+     "type": "R_TRIG",
+     "comment": ""
+    },
+    {
+     "name": "T_PUSH",
+     "type": "TON",
+     "comment": "推杆伸出最长时间"
+    },
+    {
+     "name": "N_IN",
+     "type": "INT",
+     "comment": "投料件数",
+     "init": 0
+    },
+    {
+     "name": "N_OUT",
+     "type": "INT",
+     "comment": "出口件数",
+     "init": 0
+    }
+   ],
+   "source": "PROGRAM SensorBench\n    (* 分拣计数：程序是对的，不用改 *)\n    C1_FWD := TRUE;\n    IF IND1 THEN\n        METAL := TRUE;\n    END_IF;\n    T1(CLK := S1);\n    IF T1.Q THEN\n        IF METAL THEN\n            PUSH := TRUE;\n        END_IF;\n        METAL := FALSE;\n    END_IF;\n    T_PUSH(IN := PUSH, PT := T#1500MS);\n    IF P1_FRONT OR T_PUSH.Q THEN\n        PUSH := FALSE;\n    END_IF;\n    P1_EXTEND := PUSH;\n    T0(CLK := S0);\n    IF T0.Q THEN\n        N_IN := N_IN + 1;\n    END_IF;\n    T2(CLK := S2);\n    IF T2.Q THEN\n        N_OUT := N_OUT + 1;\n    END_IF;\n    D_IN := N_IN;\n    D_OUT := N_OUT;\nEND_PROGRAM\n",
+   "sensor_cell": {
+    "v": 1,
+    "set": {
+     "S0": {
+      "model": "PD-1000",
+      "out": "pnp",
+      "range": 0.6,
+      "mode": "L"
+     },
+     "IND1": {
+      "model": "IND-M18-8",
+      "out": "pnp",
+      "gap": 0.002,
+      "nc": false
+     },
+     "S1": {
+      "model": "PR-3M",
+      "out": "pnp",
+      "mode": "D"
+     },
+     "S2": {
+      "model": "PD-1000",
+      "out": "pnp",
+      "range": 0.5,
+      "mode": "L"
+     }
+    },
+    "edits": {
+     "EIO": {}
+    }
+   }
+  }
+ },
+ "faults": [
+  {
+   "comp": "S1",
+   "kind": "wire_break",
+   "label": "S1 断线（信号恒为 0）",
+   "symptom": "推杆前光电没有信号，金属件不被推出"
+  },
+  {
+   "comp": "S0",
+   "kind": "sensor_flicker",
+   "label": "S0 传感器信号抖动",
+   "symptom": "入口计数跳数"
+  }
+ ],
+ "version": 1,
+ "circuit_layer": {
+  "style": "pnp"
+ }
+}

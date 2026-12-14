@@ -15,7 +15,7 @@ const MP = (n: string) => () => import(`./mes/pages/${n}.vue`);
 export const PLANT_MENU: [string, string, string][] = [
   ['workbench', $t('common.home'), 'Monitor'], ['plan', $t('common.productionPlan'), 'Calendar'], ['scenarios', $t('common.scenario'), 'VideoPlay'], ['experiments', $t('common.experimentsOptimization'), 'DataAnalysis'],
   ['reports', $t('common.runReports'), 'Histogram'], ['signals', $t('common.signals'), 'Connection'], ['dataset', $t('common.dataset'), 'Files'],
-  ['tables', $t('common.dataSubmodels'), 'Grid'], ['devices', $t('devio.deviceAccess'), 'Cpu'],
+  ['tables', $t('common.dataSubmodels'), 'Grid'], ['devices', $t('devio.plantDeviceAccess'), 'Cpu'],
 ];
 export const SYS_MENU: [string, string, string, string?][] = [
   ['/devices', $t('devio.deviceAccess'), 'Cpu', 'manage'], ['/tokens', $t('common.apiTokens'), 'Key'], ['/users', $t('common.usersRoles'), 'User', 'admin'], ['/audit', $t('common.auditLog'), 'Document', 'admin'], ['/help', $t('common.helpCenter'), 'QuestionFilled'],
@@ -119,7 +119,7 @@ router.beforeEach(async (to, from) => {
 
 // Page title: SimFactory · <page> (include the factory name for the Workbench).
 const TITLES: Record<string, string> = { '/': $t('common.allFactories'), '/welcome': $t('common.start'), '/teach': $t('common.teaching'), '/courses': $t('common.courses'), '/mine': $t('common.myFactories'), '/help': $t('common.helpCenter'), '/settings': $t('common.settings'), '/login': $t('common.signIn'), '/mes': 'MES',
-  '/org': $t('common.organizationManagement'), '/progress': $t('common.classProgress'), '/ops': $t('opsApp.platformOperations') };
+  '/progress': $t('common.classProgress'), '/ops': $t('opsApp.platformOperations') };
 router.afterEach((to) => {
   const pid = String(to.params.pid || '');
   if (pid) {
@@ -130,6 +130,7 @@ router.afterEach((to) => {
   } else if (to.path === '/teach' && session.user?.role === 'student') setTitle($t('common.courses'));
   else if (typeof to.meta.title === 'function') setTitle((to.meta.title as () => string)());   // add-on pages (addons/index.ts)
   else if (to.path.startsWith('/mes/')) setTitle(findMesNav(to.path)?.item[1] ? `${findMesNav(to.path)!.item[1]} · MES` : 'MES');
+  else if (to.path === '/org') setTitle($t('common.organizationManagement'));   // looked up here: an add-on may rename it (messages merge after this module loads)
   else setTitle(TITLES[to.path] || SYS_MENU.find((m) => m[0] === to.path)?.[1] || '');
 });
 

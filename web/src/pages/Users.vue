@@ -27,9 +27,9 @@ import { ElMessage } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
 import { get, post } from '../api';
 
-const rows = ref<any[]>([]), roles = ref<any>({}), dlg = ref(false), f = reactive<any>({});
-async function load() { const r = await get('/api/admin/users'); rows.value = r.users; roles.value = r.roles; }
-function openForm(r?: any) { Object.assign(f, { id: null, username: '', name: '', role: 'engineer', password: '', active: true }, r ? { ...r, active: !!r.active, password: '' } : {}); dlg.value = true; }
+const rows = ref<any[]>([]), roles = ref<any>({}), defRole = ref('engineer'), dlg = ref(false), f = reactive<any>({});
+async function load() { const r = await get('/api/admin/users'); rows.value = r.users; roles.value = r.roles; defRole.value = r.default_role || 'engineer'; }
+function openForm(r?: any) { Object.assign(f, { id: null, username: '', name: '', role: defRole.value, password: '', active: true }, r ? { ...r, active: !!r.active, password: '' } : {}); dlg.value = true; }
 async function save() { await post('/api/admin/users', f); ElMessage.success($t('common.saved')); dlg.value = false; load(); }
 onMounted(load);
 </script>

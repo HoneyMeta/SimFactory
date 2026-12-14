@@ -57,10 +57,16 @@ def register(app, mgr):
             from .tenancy import seats
             if not seats.feature(u.get('org'), 'client'):
                 raise HTTPException(403, _tr('本单位没有开通客户端，请联系单位管理员'))
+        from . import plugins
+        why = plugins.first('auth.login_block', u, ip, body, default='')    # 7.0 实训版：并发席位满了
+        if why:
+            store.audit(u['username'], 'LOGIN', '/api/login', 403, str(why), ip)
+            raise HTTPException(403, str(why))
         store.audit(u['username'], 'LOGIN', '/api/login', 200, ip=ip)
         eu = policy.effective(u, mgr)
-        return {'token': store.make_session(u['username'], ip=ip, agent=request.headers.get('user-agent', '')),
-                'user': {'username': u['username'], 'name': u['name'], 'role': eu['role']}}
+        tok = store.make_session(u['username'], ip=ip, agent=request.headers.get('user-agent', ''))
+        plugins.call('auth.login', u, ip, body)
+        return {'token': tok, 'user': {'username': u['username'], 'name': u['name'], 'role': eu['role']}}
 
     @app.get('/api/me')
     async def me(request: Request):
@@ -132,8 +138,13 @@ def register(app, mgr):
     @app.get('/api/admin/users')
     async def users(request: Request):
         u, org = need_user_admin(request)                       # 5.0：只列本单位的账号
+        from . import plugins
+        roles = _roles_for(u)
+        dr = plugins.first('users.default_role', u, roles)      # 新建账号时先选中的角色（实训版：教师）
+        if dr not in roles:
+            dr = next((k for k in ('engineer', 'teacher') if k in roles), next(iter(roles), None))
         return {'users': store.q('select id,username,name,role,active,archived,created,last_login from users where org=? order by id', (org,)),
-                'roles': _roles_for(u)}
+                'roles': roles, 'default_role': dr}
 
     @app.post('/api/admin/users')
     async def user_save(request: Request, body: dict = Body(...)):

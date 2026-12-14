@@ -61,16 +61,25 @@ def publish_course(class_id, cid, teacher, body):
             continue
         kind = l.get('kind', 'plant')
         faults = []
+        scene, spec, assist = l.get('scene'), None, True
         if kind == 'cell':
             s = scenes.load_scene(l.get('scene'))
             if not s:
                 continue
             faults = scenes.faults_of(s)
-        db.x('insert into assignments(class_id,scene,title,descr,due,faults,start_faults,hints,tutor,status,teacher,created,updated,course,lesson,kind,seq,reveal) '
-             'values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-             (class_id, l.get('scene'), l['title'][:80], '', _due_of(body.get('due')), json.dumps(faults, ensure_ascii=False), '[]',
-              1 if body.get('hints', True) else 0, 1 if body.get('tutor', True) else 0, 'published', teacher, store.now(), store.now(),
-              cid, l['id'], kind, seq, reveal))
+        elif kind == 'workorder':                     # 7.0：工单课 = 工单作业（同 /api/teach/workorders/publish：关 AI 助教和提示）
+            from . import workorder as W
+            w = W.get(l.get('wo'))
+            if not w:
+                continue
+            scene, spec, assist = w.get('scene'), json.dumps({'wo': w['id'], 'mode': 'practice'}, ensure_ascii=False), False
+        aid = db.x('insert into assignments(class_id,scene,title,descr,due,faults,start_faults,hints,tutor,status,teacher,created,updated,course,lesson,kind,seq,reveal) '
+                   'values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   (class_id, scene, l['title'][:80], '', _due_of(body.get('due')), json.dumps(faults, ensure_ascii=False), '[]',
+                    1 if assist and body.get('hints', True) else 0, 1 if assist and body.get('tutor', True) else 0, 'published', teacher,
+                    store.now(), store.now(), cid, l['id'], kind, seq, reveal))
+        if spec:
+            db.x('update assignments set spec=? where id=?', (spec, aid))
         created += 1
     db.x('insert or ignore into course_pubs(class_id, course, open_all, teacher, created) values(?,?,?,?,?)',
          (class_id, cid, 1 if body.get('open_all') else 0, teacher, store.now()))
@@ -132,6 +141,12 @@ def register(app, mgr, drop_assignment):
                     l['brief_md'] = scenes.task_md(s)
                     l['rules'] = scenes.rules_of(s)
                     l['hints'] = scenes.hints_of(s)
+            elif l.get('kind') == 'workorder':                       # 7.0：工单课给老师看报修单
+                from . import workorder as W
+                w = W.get(l.get('wo'))
+                if w:
+                    l['brief_md'] = (w.get('report') or {}).get('text') or ''
+                    l['wo_title'] = w.get('title')
         return c
 
     @app.post('/api/teach/courses/{cid}/publish')

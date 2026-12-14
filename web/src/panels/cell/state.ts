@@ -153,7 +153,8 @@ export function openConsole(force = false) {
   });
 }
 // Cells holding a relay-contactor circuit have their own operating panel in the circuit window (panels/circuit), so they do not open the console.
-const consoleCells = computed(() => cellBlocks.value.filter((b: any) => !(b.params?.cell?.components || []).some((c: any) => c.type === 'circuit')));
+// The PLC I/O wiring diagram (a circuit part with params.io_link) does not count: those cells are PLC scenes with the console as usual.
+const consoleCells = computed(() => cellBlocks.value.filter((b: any) => !(b.params?.cell?.components || []).some((c: any) => c.type === 'circuit' && !c.params?.io_link)));
 watch(() => [ed.pid, consoleCells.value.length, session.user?.role], () => {
   if (session.user?.role === 'student' && String(ed.pid || '').startsWith('sb-') && consoleCells.value.length) openConsole();
 });

@@ -343,7 +343,7 @@ if not only or 'scene' in only:
         have_plc = False
         print('SKIP 场景参考答案：软 PLC 模块不可用', e)
     ids = SC.scene_ids()
-    ok('场景库 16 个，等级 1–16', len(ids) == 16 and sorted(SC.get_scene(i)['level'] for i in ids) == list(range(1, 17)), ids)
+    ok(f'场景库 {len(ids)} 个，等级 1–{len(ids)}', len(ids) >= 18 and sorted(SC.get_scene(i)['level'] for i in ids) == list(range(1, len(ids) + 1)), ids)
     for sid in ids:
         sc = SC.get_scene(sid)
         need = all(sc.get(k) for k in ('cell', 'io', 'task_md', 'scoring', 'test', 'reference', 'faults'))
@@ -370,6 +370,38 @@ if not only or 'scene' in only:
         ok('编译错误：0 分并给出错误', r['score'] == 0 and '编译' in r.get('error', ''), r.get('error'))
         r = scoring.score_scene(sc, {'lang': 'ST', 'vars': [], 'source': 'C1_FWD := TRUE;'})
         ok('不管急停的程序丢急停分', not next(d for d in r['details'] if d['key'] == 'estop_ok')['ok'])
+        # 7.0 s17 恒压供水：多块项目参考答案（OB1 + OB30 PID_Compact + OB100），模拟量通道地址固定在 AI4/AQ2 模块上
+        sc = SC.get_scene('s17_water_supply')
+        io = {e['name']: e['addr'] for e in sc['io']}
+        ok('s17 模拟量通道：PT1_VALUE = %IW96、VF1_AO = %IW98、VF1_AI = %QW96', (io['PT1_VALUE'], io['VF1_AO'], io['VF1_AI']) == ('%IW96', '%IW98', '%QW96'), io)
+        ref17 = sc['reference']['st']
+        ok('s17 参考答案是多块项目（OB30 里调 PID_Compact，硬件 AI4/AQ2 在 2 号槽）', ref17.get('format') == 'vf-plc-project'
+           and any(b['number'] == 30 and 'PID_Pressure' in b['source'] for b in ref17['blocks']) and ref17['device']['modules'][0]['type'] == 'ai4aq2')
+        ok('s17 学生起点：带硬件组态、变量表和 PID 背景数据块的空项目', sc['plc']['program']['device'] == ref17['device']
+           and not any(b['source'] for b in sc['plc']['program']['blocks']))
+
+        def sub17(old, new):
+            p = copy.deepcopy(ref17)
+            for b in p['blocks']:
+                if old in b['source']:
+                    b['source'] = b['source'].replace(old, new)
+            return p
+        r = scoring.score_scene(sc)
+        w = r['stats']['water']['PU1']
+        ok('s17 参考答案：压力全程在合格带里、不振荡、不跳闸', w['in_band'] >= 0.95 and w['crossings'] <= 8 and r['stats']['drives']['VF1']['trips'] == 0
+           and w['ok_s'] > 100, w)
+        r = scoring.score_scene(sc, sub17('"PID_Pressure".Gain := 10.0;', '"PID_Pressure".Gain := 0.5;'))
+        w = r['stats']['water']['PU1']
+        ok('s17 PID 增益太小：压力跟不上用水量，丢合格带分', w['in_band'] < 0.5 and r['score'] <= 70, (r['score'], w['crossings'], w['in_band']))
+        r = scoring.score_scene(sc, sub17('MAX := 27648), MAX := 10.0);', 'MAX := 27648), MAX := 16.0);'))
+        w = r['stats']['water']['PU1']
+        ok('s17 换算量程写成 16 bar：实际压力只有 2.5 bar 左右', 2.2 < w['p'] < 2.8 and w['in_band'] == 0, (w['p'], r['score']))
+        for kind, cond in (('tx_offset', lambda w: w['p'] < 3.0 and w['in_band'] == 0), ('tx_damping', lambda w: w['crossings'] >= 10 and w['in_band'] < 0.8)):
+            s_ = copy.deepcopy(sc)
+            s_['test']['steps'].insert(0, {'t': 0.5, 'fault': {'comp': 'PT1', 'kind': kind}})
+            r = scoring.score_scene(s_)
+            w = r['stats']['water']['PU1']
+            ok(f's17 变送器故障 {kind}：压力不对（零点漂移偏低 / 取压管堵塞振荡）', cond(w), w)
 
 # ======================================================================= 控制单元块接入整厂
 if not only or 'plant' in only:
@@ -432,7 +464,7 @@ if not only or 'plant' in only:
         pp = Plant(copy.deepcopy(mm))
         pp.stations['CELL1'].sim.panel('START', 'press') if 'START' in pp.stations['CELL1'].sim.comps else None
         pp.run_for(30)
-    ok('15 个场景都能建成独立工厂运行', not bad, bad)
+    ok('每个场景都能建成独立工厂运行', not bad, bad)
 
 # ======================================================================= 4.1 学校审计：触点说明、任务书对齐、统计项
 if not only or 'audit' in only:
@@ -445,7 +477,13 @@ if not only or 'audit' in only:
         sc = SC.get_scene(sid)
         io = sc['cell']['io']
         ok_fields = all(('idle' in e) and (e['dir'] != 'in' or e['type'] != 'BOOL' or e.get('contact') in ('NO', 'NC')) for e in io)
-        sim = CellSim(sc['cell'], np.random.default_rng(1))
+        cell_ = sc['cell']
+        ref_sc = ((sc.get('reference') or {}).get('st') or {}).get('sensor_cell')
+        if ref_sc:                                       # 7.0 S9 传感器台：起始状态故意装错，按参考答案装好以后再比
+            from vfactory.sensors.bench import apply_cell_state
+            cell_ = copy.deepcopy(cell_)
+            apply_cell_state(cell_, ref_sc)
+        sim = CellSim(cell_, np.random.default_rng(1))
         ins = sim.inputs()
         for e in io:
             if e['dir'] == 'in' and e['type'] == 'BOOL' and bool(ins[e['name']]) != bool(e['idle']):

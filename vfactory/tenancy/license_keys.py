@@ -5,4 +5,5 @@
 """
 TRUSTED: dict = {
     # 'key_id': 'base64 公钥',
+    'cb7262b44fd8846c': 'oxqQLF0NeLT36nuvA+v0A5FwkJQoMtKKv8KWWhL2DZQ=',     # 蜂元 2026-12（授权文件）
 }

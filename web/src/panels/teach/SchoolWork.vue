@@ -41,7 +41,7 @@ import { router } from '../../router';
 import './panel.css';
 
 const emit = defineEmits<{ (e: 'open', localAid: number): void; (e: 'changed'): void }>();
-const KIND_CN: Record<string, string> = { cell: 'PLC', plant: $t('common.line'), diagnose: $t('common.troubleshooting'), factory: $t('common.factoryDesign'), quiz: $t('common.quiz'), point: $t('common.clickToSelect'), mes: 'MES' };
+const KIND_CN: Record<string, string> = { cell: 'PLC', plant: $t('common.line'), diagnose: $t('common.troubleshooting'), factory: $t('common.factoryDesign'), quiz: $t('common.quiz'), point: $t('common.clickToSelect'), mes: 'MES', workorder: $t('workOrder.kind') };
 const st = reactive<any>({ connected: false, url: '', name: '' });
 const data = ref<any>(null);
 const err = ref('');

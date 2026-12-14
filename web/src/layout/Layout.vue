@@ -29,7 +29,7 @@
               <el-menu-item v-for="it in g.items" :key="it[0]" :index="it[0]">{{ it[1] }}</el-menu-item>
             </el-sub-menu>
           </el-sub-menu>
-          <el-menu-item v-else index="/mes" data-k="menu-mes"><el-icon><Tickets /></el-icon><template #title>MES<small class="cli">{{ $t('common.desktopClient') }}</small></template></el-menu-item>
+          <el-menu-item v-else-if="!(stu && webOnly && !saasSrv)" index="/mes" data-k="menu-mes"><el-icon><Tickets /></el-icon><template #title>MES<small class="cli">{{ $t('common.desktopClient') }}</small></template></el-menu-item>
           <div v-if="pid && !collapsed && !stu && !saas" class="grp">
             <span>{{ $t('commandsCore.currentFactory') }}</span>
             <el-select :model-value="pid" size="small" class="psel" @change="(v: string) => router.push(`/p/${v}/${sub || 'workbench'}`)">
@@ -121,6 +121,7 @@
 <script setup lang="ts">
 import { $t } from '../i18n';
 import AddonSlot from '../addons/AddonSlot.vue';
+import { webOnly } from '../addons';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { desk, post, refreshDesk, saasServer, session, get } from '../api';
@@ -193,7 +194,8 @@ async function refresh() {
 }
 onMounted(() => { t = setInterval(refresh, 5000); });
 onUnmounted(() => clearInterval(t));
-async function onCmd(c: string) {
+async function onCmd(c: unknown) {
+  if (typeof c !== 'string') return;                       // 7.0: add-on items in the user.menu slot navigate on @click and send no command
   if (c === 'out') {
     await post('/api/me/logout', {}).catch(() => null);      // 5.0: Revoke the server session too (token expires immediately)
     session.token = ''; session.user = null; localStorage.removeItem('vf_token'); router.push('/login');

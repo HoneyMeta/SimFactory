@@ -7,7 +7,7 @@
           <span><b>{{ rp.run.username }}</b> · {{ $t('workOrder.attemptN', [rp.run.attempt]) }} · {{ rp.run.mode === 'exam' ? $t('workOrder.examMode') : $t('workOrder.practiceMode') }}</span>
           <span v-if="rp.run.score !== null && rp.run.score !== undefined" class="vp-score" :class="rp.run.score >= 60 ? 'vp-pass' : 'vp-fail'">{{ rp.run.score }}<small> / 100</small></span>
         </div>
-        <div class="rp-map"><TopView v-if="rp.cell" :cell="rp.cell" :hl="hl" /></div>
+        <div v-if="mapCell" class="rp-map"><TopView :cell="mapCell" :hl="hl" /></div>
         <div v-if="rp.answer" class="vp-small answer" data-k="wo-replay-answer">{{ $t('workOrder.answer', [rp.answer.target, cause(rp.answer.cause)]) }}<template v-if="rp.answer.title"> · {{ rp.answer.title }}</template></div>
         <div v-if="rp.result" class="vp-small res">
           <span v-for="d in rp.result.details || []" :key="d.key" class="chip" :class="d.got >= d.weight - 1e-6 ? 'good' : 'bad'">{{ d.label }} {{ fmtNum(d.got) }}/{{ fmtNum(d.weight) }}</span>
@@ -52,6 +52,12 @@ const title = computed(() => (rp.value ? $t('workOrder.replayTitle', [rp.value.w
 const cause = (id: string) => rp.value?.causes?.[id] || id;
 const action = (id: string) => rp.value?.actions?.[id] || id;
 const text = (s: any) => evText(s, cause, action);
+/** The cell's top view without the circuit block (a circuit work order's cell is only that grey block: then no map). */
+const mapCell = computed(() => {
+  const c = rp.value?.cell;
+  const comps = (c?.components || []).filter((x: any) => x.type !== 'circuit');
+  return comps.length ? { ...c, components: comps } : null;
+});
 const hl = computed(() => {
   const s = rp.value?.steps?.[cur.value];
   const c = s ? compOf(s.target || '', rp.value.io || []) : '';

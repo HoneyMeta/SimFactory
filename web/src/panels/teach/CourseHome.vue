@@ -27,7 +27,7 @@
       </el-radio-group>
       <el-input v-model="q" size="small" clearable :placeholder="$t('courseHome.searchCoursesAndLessons')" class="ch-search" data-k="course-search"><template #prefix><el-icon><Search /></el-icon></template></el-input>
       <span class="grow" />
-      <span v-if="!desk.on && isStudent()" class="ch-hint" data-k="web-mine-hint"><el-icon><InfoFilled /></el-icon>{{ $t('courseHome.inTheDesktopClientYou') }}</span>
+      <span v-if="!desk.on && isStudent() && !(webOnly && !saasServer())" class="ch-hint" data-k="web-mine-hint"><el-icon><InfoFilled /></el-icon>{{ $t('courseHome.inTheDesktopClientYou') }}</span>
       <span v-else-if="desk.on && isStudent()" class="ch-hint"><el-icon><OfficeBuilding /></el-icon>{{ $t('courseHome.yourFactoriesAreUnderMy') }}</span>
       <template v-if="desk.on">
         <input ref="pkgFile" type="file" accept=".vfhw,.vfplant" style="display: none" @change="pickPkg" />
@@ -101,7 +101,8 @@
 import { $t } from '../../i18n';
 // 4.6 Student "Courses" page: course cards (collapsed by default, expand for chapters), filters, search, and a separate school assignments section.
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { desk, get, post } from '../../api';
+import { desk, get, post, saasServer } from '../../api';
+import { webOnly } from '../../addons';
 import { themed } from '../../brand';
 import { isStudent, isTeacher } from './util';
 import { courseCover, courseState, KIND_CN, KIND_ICON, nextLesson, pct } from './courses';
@@ -240,7 +241,7 @@ onMounted(async () => { await load(); takePath(); });
 .cc-kinds { display: flex; gap: 5px; flex-wrap: wrap; min-height: 20px; }
 .kchip { font-size: var(--hm-fs-2xs); padding: 1px 7px; border-radius: var(--hm-r-xs); background: var(--hm-offline-soft); color: var(--hm-offline-ink); }
 .kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
-.kchip.diagnose { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
+.kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 .cc-title { margin: 2px 0 0; font-size: var(--hm-fs-lg); font-weight: var(--hm-fw-semibold); line-height: 1.35; color: var(--hm-text); }
 .cc-desc { margin: 0; font-size: var(--hm-fs-xs); line-height: 1.6; color: var(--hm-text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px; }
 .cc-meta { font-size: var(--hm-fs-xs); color: var(--hm-text-3); display: flex; align-items: center; gap: 4px; }

@@ -21,6 +21,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 
 from . import store
+from .procwatch import watch_parent
 
 _pool = None
 KPI_KEYS = [('good', '合格入库', '件', 1), ('good_per_h', '小时产出', '件/h', 1), ('scrap_rate', '废品率', '', -1), ('energy_total', '用电', 'kWh', -1),
@@ -31,7 +32,7 @@ KPI_KEYS = [('good', '合格入库', '件', 1), ('good_per_h', '小时产出', '
 def pool():
     global _pool
     if _pool is None:
-        _pool = ProcessPoolExecutor(max_workers=3)
+        _pool = ProcessPoolExecutor(max_workers=3, initializer=watch_parent)     # 服务进程没了，实验进程自己退出
     return _pool
 
 

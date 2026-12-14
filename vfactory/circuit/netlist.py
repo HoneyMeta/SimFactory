@@ -171,7 +171,8 @@ def library():
             seen.add(sid)
             out.append({'id': sid, 'name': nl.get('name') or sid, 'desc': nl.get('desc') or '', 'level': nl.get('level'), 'kind': nl.get('kind') or 'example',
                         'variant': nl.get('variant') or '', 'n_dev': len(nl['components']), 'tests': len(nl.get('tests') or []),
-                        'fault_points': len(nl.get('fault_points') or []), 'core': os.path.normcase(d) == os.path.normcase(EXAMPLES)})
+                        'fault_points': len(nl.get('fault_points') or []), 'wiring_tasks': len(nl.get('wiring_tasks') or []),
+                        'core': os.path.normcase(d) == os.path.normcase(EXAMPLES)})
     return out
 
 

@@ -1,0 +1,1837 @@
+{
+ "id": "s21_sensor_select",
+ "name": "传感器选型（电感、电容、漫反射、反射板、对射）",
+ "level": 21,
+ "order": 21,
+ "desc": "四条输送线各有一个检测任务：金属件、纸箱、透明瓶、镜面铝罐。在传感器台上给每个工位选型号，零件经过时检测结果要对。",
+ "cell": {
+  "size": [
+   8,
+   5.6
+  ],
+  "components": [
+   {
+    "id": "E1",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     2.13,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 1.0,
+     "sequence": [
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "steel"
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.08,
+       "w": 0.1
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "aluminium"
+      },
+      {
+       "kind": "part",
+       "color": "black",
+       "material": "plastic",
+       "h": 0.08,
+       "w": 0.1
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "stainless"
+      },
+      {
+       "kind": "part",
+       "color": "blue",
+       "material": "plastic",
+       "h": 0.08,
+       "w": 0.1
+      },
+      {
+       "kind": "part",
+       "color": "white",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "aluminium"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.08,
+       "w": 0.1,
+       "alloy": "steel"
+      }
+     ]
+    }
+   },
+   {
+    "id": "C1",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     2.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.4
+    ],
+    "label": "金属件输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R1",
+    "type": "remover",
+    "pos": [
+     3.35,
+     2.0,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.6
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B1",
+    "type": "capacitive",
+    "pos": [
+     0.0,
+     2.232,
+     0.29
+    ],
+    "rot": 0.0,
+    "label": "金属件检测",
+    "params": {
+     "range": 0.008,
+     "model": "CAP-M18-8",
+     "out": "pnp",
+     "gap": 0.002,
+     "nc": false
+    }
+   },
+   {
+    "id": "E2",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     0.75,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 1.75,
+     "sequence": [
+      {
+       "kind": "box",
+       "color": "black",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "black",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "black",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "grey",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      },
+      {
+       "kind": "box",
+       "color": "white",
+       "material": "paper",
+       "h": 0.25,
+       "w": 0.2
+      }
+     ]
+    }
+   },
+   {
+    "id": "C2",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     0.75,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     1.0
+    ],
+    "label": "纸箱输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R2",
+    "type": "remover",
+    "pos": [
+     3.35,
+     0.75,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     1.1
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B2",
+    "type": "diffuse_sensor",
+    "pos": [
+     0.0,
+     1.35,
+     0.35
+    ],
+    "rot": 0.0,
+    "label": "纸箱检测",
+    "params": {
+     "model": "PD-300",
+     "range_max": 0.3,
+     "out": "pnp",
+     "range": 0.3,
+     "nc": false
+    }
+   },
+   {
+    "id": "E3",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     -0.55,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 2.5,
+     "sequence": [
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      },
+      {
+       "kind": "bottle",
+       "color": "white",
+       "material": "plastic",
+       "h": 0.22,
+       "w": 0.08,
+       "clear": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "C3",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     -0.55,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.6
+    ],
+    "label": "瓶子输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R3",
+    "type": "remover",
+    "pos": [
+     3.35,
+     -0.55,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.7
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B3",
+    "type": "retro_sensor",
+    "pos": [
+     0.0,
+     -0.15,
+     0.35
+    ],
+    "rot": 0.0,
+    "label": "透明瓶检测",
+    "params": {
+     "beam": "retro",
+     "polar": false,
+     "clear": false,
+     "model": "PR-3M",
+     "rated": 3.0,
+     "out": "pnp",
+     "range": 0.8,
+     "nc": false
+    }
+   },
+   {
+    "id": "E4",
+    "type": "emitter",
+    "pos": [
+     -3.0,
+     -1.9,
+     0.27
+    ],
+    "rot": 0,
+    "params": {
+     "interval": "3",
+     "start_delay": 3.25,
+     "sequence": [
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      },
+      {
+       "kind": "part",
+       "color": "grey",
+       "material": "metal",
+       "h": 0.12,
+       "w": 0.07,
+       "alloy": "aluminium",
+       "finish": "shiny"
+      }
+     ]
+    }
+   },
+   {
+    "id": "C4",
+    "type": "belt_conveyor",
+    "pos": [
+     0.0,
+     -1.9,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     6.4,
+     0.6
+    ],
+    "label": "铝罐输送线",
+    "params": {
+     "speed": 0.3
+    }
+   },
+   {
+    "id": "R4",
+    "type": "remover",
+    "pos": [
+     3.35,
+     -1.9,
+     0
+    ],
+    "rot": 0,
+    "size": [
+     0.3,
+     0.7
+    ],
+    "label": "收料"
+   },
+   {
+    "id": "B4",
+    "type": "retro_sensor",
+    "pos": [
+     0.0,
+     -1.5,
+     0.31
+    ],
+    "rot": 0.0,
+    "label": "铝罐检测",
+    "params": {
+     "beam": "retro",
+     "polar": false,
+     "clear": false,
+     "model": "PR-3M",
+     "rated": 3.0,
+     "out": "pnp",
+     "range": 0.8,
+     "nc": false
+    }
+   }
+  ],
+  "sensor_bench": {
+   "stations": [
+    {
+     "comp": "B1",
+     "job": "金属件检测：钢件、不锈钢件、铝件都要检测，塑料件不能检测。传感器装在输送线边上，感应面离零件 2 mm。",
+     "fields": [
+      "model"
+     ],
+     "start": {
+      "model": "CAP-M18-8"
+     },
+     "models": [
+      "IND-M12-4",
+      "IND-M18-8",
+      "IND-M30-15",
+      "CAP-M18-8",
+      "CAP-M30-20",
+      "PD-300",
+      "PD-1000",
+      "PR-3M",
+      "PR-3M-P",
+      "PR-2M-C",
+      "PT-10M"
+     ],
+     "pos": [
+      0.0,
+      2.232,
+      0.29
+     ],
+     "rot": 0,
+     "ref": [
+      0.0,
+      2.18
+     ],
+     "gap": 0.002,
+     "gap_max": 0.01,
+     "beam_len": 0.5,
+     "range": 0.15
+    },
+    {
+     "comp": "B2",
+     "job": "纸箱检测：黑色、白色、灰色纸箱都要检测。1 m 宽的输送线，传感器只能装在输送线外侧，离纸箱约 0.5 m；对面可以装反射板或接收器。",
+     "fields": [
+      "model"
+     ],
+     "start": {
+      "model": "PD-300"
+     },
+     "models": [
+      "IND-M12-4",
+      "IND-M18-8",
+      "IND-M30-15",
+      "CAP-M18-8",
+      "CAP-M30-20",
+      "PD-300",
+      "PD-1000",
+      "PR-3M",
+      "PR-3M-P",
+      "PR-2M-C",
+      "PT-10M"
+     ],
+     "pos": [
+      0.0,
+      1.35,
+      0.35
+     ],
+     "rot": 0,
+     "ref": [
+      0.0,
+      0.85
+     ],
+     "gap": 0.5,
+     "gap_max": 0.6,
+     "beam_len": 1.2,
+     "range": 0.6
+    },
+    {
+     "comp": "B3",
+     "job": "透明瓶检测：透明 PET 瓶都要检测。传感器装在护栏外，离瓶子约 0.36 m；对面可以装反射板或接收器。",
+     "fields": [
+      "model"
+     ],
+     "start": {
+      "model": "PR-3M"
+     },
+     "models": [
+      "IND-M12-4",
+      "IND-M18-8",
+      "IND-M30-15",
+      "CAP-M18-8",
+      "CAP-M30-20",
+      "PD-300",
+      "PD-1000",
+      "PR-3M",
+      "PR-3M-P",
+      "PR-2M-C",
+      "PT-10M"
+     ],
+     "pos": [
+      0.0,
+      -0.15,
+      0.35
+     ],
+     "rot": 0,
+     "ref": [
+      0.0,
+      -0.51
+     ],
+     "gap": 0.36,
+     "gap_max": 0.5,
+     "beam_len": 0.8,
+     "range": 0.6
+    },
+    {
+     "comp": "B4",
+     "job": "铝罐检测：镜面铝罐都要检测。传感器离铝罐约 0.36 m；对面可以装反射板或接收器；铝罐后面约 0.9 m 处是不锈钢机架。",
+     "fields": [
+      "model"
+     ],
+     "start": {
+      "model": "PR-3M"
+     },
+     "models": [
+      "IND-M12-4",
+      "IND-M18-8",
+      "IND-M30-15",
+      "CAP-M18-8",
+      "CAP-M30-20",
+      "PD-300",
+      "PD-1000",
+      "PR-3M",
+      "PR-3M-P",
+      "PR-2M-C",
+      "PT-10M"
+     ],
+     "pos": [
+      0.0,
+      -1.5,
+      0.31
+     ],
+     "rot": 0,
+     "ref": [
+      0.0,
+      -1.865
+     ],
+     "gap": 0.365,
+     "gap_max": 0.5,
+     "beam_len": 0.8,
+     "range": 0.6,
+     "bg": 0.9,
+     "bg_refl": 0.8
+    }
+   ]
+  },
+  "io": [
+   {
+    "name": "C1_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.0",
+    "comp": "C1",
+    "signal": "fwd",
+    "comment": "金属件输送线 C1 正转",
+    "idle": false
+   },
+   {
+    "name": "B1",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.0",
+    "comp": "B1",
+    "signal": "detect",
+    "comment": "金属件检测 B1 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "C2_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.1",
+    "comp": "C2",
+    "signal": "fwd",
+    "comment": "纸箱输送线 C2 正转",
+    "idle": false
+   },
+   {
+    "name": "B2",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.1",
+    "comp": "B2",
+    "signal": "detect",
+    "comment": "纸箱检测 B2 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "C3_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.2",
+    "comp": "C3",
+    "signal": "fwd",
+    "comment": "瓶子输送线 C3 正转",
+    "idle": false
+   },
+   {
+    "name": "B3",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.2",
+    "comp": "B3",
+    "signal": "detect",
+    "comment": "透明瓶检测 B3 检测到",
+    "contact": "NO",
+    "idle": 0
+   },
+   {
+    "name": "C4_FWD",
+    "dir": "out",
+    "type": "BOOL",
+    "addr": "%Q0.3",
+    "comp": "C4",
+    "signal": "fwd",
+    "comment": "铝罐输送线 C4 正转",
+    "idle": false
+   },
+   {
+    "name": "B4",
+    "dir": "in",
+    "type": "BOOL",
+    "addr": "%I0.3",
+    "comp": "B4",
+    "signal": "detect",
+    "comment": "铝罐检测 B4 检测到",
+    "contact": "NO",
+    "idle": 0
+   }
+  ],
+  "metrics": [
+   "removed",
+   "throughput_per_min"
+  ]
+ },
+ "plc": {
+  "mode": "internal",
+  "scan_ms": 20,
+  "program": {
+   "id": "reference",
+   "name": "传感器台",
+   "lang": "ST",
+   "vars": [],
+   "source": "PROGRAM SensorBench\n    (* 四条输送线一直运行：这一课只选传感器，不用改程序 *)\n    C1_FWD := TRUE;\n    C2_FWD := TRUE;\n    C3_FWD := TRUE;\n    C4_FWD := TRUE;\nEND_PROGRAM\n"
+  }
+ },
+ "io": [
+  {
+   "name": "C1_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.0",
+   "comp": "C1",
+   "signal": "fwd",
+   "comment": "金属件输送线 C1 正转",
+   "idle": false
+  },
+  {
+   "name": "B1",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.0",
+   "comp": "B1",
+   "signal": "detect",
+   "comment": "金属件检测 B1 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "C2_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.1",
+   "comp": "C2",
+   "signal": "fwd",
+   "comment": "纸箱输送线 C2 正转",
+   "idle": false
+  },
+  {
+   "name": "B2",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.1",
+   "comp": "B2",
+   "signal": "detect",
+   "comment": "纸箱检测 B2 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "C3_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.2",
+   "comp": "C3",
+   "signal": "fwd",
+   "comment": "瓶子输送线 C3 正转",
+   "idle": false
+  },
+  {
+   "name": "B3",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.2",
+   "comp": "B3",
+   "signal": "detect",
+   "comment": "透明瓶检测 B3 检测到",
+   "contact": "NO",
+   "idle": 0
+  },
+  {
+   "name": "C4_FWD",
+   "dir": "out",
+   "type": "BOOL",
+   "addr": "%Q0.3",
+   "comp": "C4",
+   "signal": "fwd",
+   "comment": "铝罐输送线 C4 正转",
+   "idle": false
+  },
+  {
+   "name": "B4",
+   "dir": "in",
+   "type": "BOOL",
+   "addr": "%I0.3",
+   "comp": "B4",
+   "signal": "detect",
+   "comment": "铝罐检测 B4 检测到",
+   "contact": "NO",
+   "idle": 0
+  }
+ ],
+ "task_md": "## 任务：传感器选型\n\n四条输送线由 PLC 程序一直运行，零件按固定的顺序经过各自的传感器工位。打开**传感器台**面板，给每个工位从型号表里选一个传感器（这一课只能改型号），让它只在要检测的零件经过时输出 1，没有零件或者零件不是检测对象时输出 0。\n\n| 工位 | 检测任务和安装条件 |\n|---|---|\n| `B1` | 金属件检测：钢件、不锈钢件、铝件都要检测，塑料件不能检测。传感器装在输送线边上，感应面离零件 2 mm |\n| `B2` | 纸箱检测：黑色、白色、灰色纸箱都要检测。输送线 1 m 宽，传感器只能装在外侧，离纸箱约 0.5 m；对面可以装反射板或接收器 |\n| `B3` | 透明瓶检测：透明 PET 瓶都要检测。传感器装在护栏外，离瓶子约 0.36 m；对面可以装反射板或接收器 |\n| `B4` | 铝罐检测：镜面铝罐都要检测。传感器离铝罐约 0.36 m；对面可以装反射板或接收器；铝罐后面约 0.9 m 处是不锈钢机架 |\n\n选型要点：\n\n- 电感式接近开关只检测金属。实际能检测的距离 = 额定距离 Sn × 材质系数 × 0.81（0.81 Sn 是保证动作距离）；材质系数：钢 1、不锈钢 0.7、黄铜 0.45、铝 0.4、铜 0.3。\n- 电容式接近开关什么材质都能检测（塑料、纸、水），距离同样按材质打折，只有几毫米到二十几毫米。\n- 漫反射光电靠物体反射回来的光：设定距离按白纸标定，深色物体要打折（白 1、灰 0.5、黑 0.25、透明塑料 0.1）；镜面物体把光反射到别处，接收到的光很少。\n- 反射板式光电：物体挡住光束就动作。镜面物体会像反射板一样把光反射回去，要用带**偏振滤镜**的型号；透明瓶挡不住光，要用**透明体检测**型。\n- 对射式光电：发射器和接收器分开装，镜面物体也能检测；透明瓶同样挡不住光。\n\n评分时零件从头再走一遍：每个工位在检测对象经过时为 1，其余时间为 0。\n\n> 触点说明：本单元的按钮和传感器都是**常开触点**，未按下 / 没检测到时为 0，按下 / 检测到时为 1。\n\n### I/O 分配表\n\n| 名称 | 方向 | 类型 | 地址 | 触点 | 未操作时 | 说明 |\n|---|---|---|---|---|---|---|\n| `C1_FWD` | 输出 | BOOL | %Q0.0 | — | 0 | 金属件输送线 C1 正转 |\n| `B1` | 输入 | BOOL | %I0.0 | 常开 | 0 | 金属件检测 B1 检测到 |\n| `C2_FWD` | 输出 | BOOL | %Q0.1 | — | 0 | 纸箱输送线 C2 正转 |\n| `B2` | 输入 | BOOL | %I0.1 | 常开 | 0 | 纸箱检测 B2 检测到 |\n| `C3_FWD` | 输出 | BOOL | %Q0.2 | — | 0 | 瓶子输送线 C3 正转 |\n| `B3` | 输入 | BOOL | %I0.2 | 常开 | 0 | 透明瓶检测 B3 检测到 |\n| `C4_FWD` | 输出 | BOOL | %Q0.3 | — | 0 | 铝罐输送线 C4 正转 |\n| `B4` | 输入 | BOOL | %I0.3 | 常开 | 0 | 铝罐检测 B4 检测到 |\n\n### 评分标准（满分 100 分）\n\n- 工位 B1：金属件检测正确（做到）：**25 分**\n  - 怎么试：看传感器台上 B1 的输出灯：钢件、不锈钢件、铝件经过时亮，塑料件经过时不亮\n- 工位 B2：纸箱检测正确（做到）：**25 分**\n  - 怎么试：看 B2 的输出灯：每个纸箱（包括黑色的）经过时都亮，纸箱之间灭\n- 工位 B3：透明瓶检测正确（做到）：**25 分**\n  - 怎么试：看 B3 的输出灯：每个透明瓶经过时都亮，瓶子之间灭\n- 工位 B4：铝罐检测正确（做到）：**25 分**\n  - 怎么试：看 B4 的输出灯：每个铝罐经过时都亮，铝罐之间灭\n\n> 进沙箱以后，「评分标准（检查表）」页签会边操作边打勾，判断方法和提交评分完全一样。\n",
+ "hints": [
+  "先排除：B1 只要金属，别选电容式和光电；B2–B4 离零件几十厘米，接近开关够不着。",
+  "铝的材质系数只有 0.4：Sn = 4 mm 的 M12 实际只有 4 × 0.4 × 0.81 ≈ 1.3 mm，不够 2 mm。",
+  "黑纸箱用漫反射：即使是 1000 mm 的型号，对黑色也只剩四分之一，够不着 0.5 m 外的纸箱。"
+ ],
+ "scoring": {
+  "rules": [
+   {
+    "key": "b1_ok",
+    "label": "工位 B1：金属件检测正确",
+    "op": "==",
+    "value": 1,
+    "weight": 25,
+    "how": "看传感器台上 B1 的输出灯：钢件、不锈钢件、铝件经过时亮，塑料件经过时不亮"
+   },
+   {
+    "key": "b2_ok",
+    "label": "工位 B2：纸箱检测正确",
+    "op": "==",
+    "value": 1,
+    "weight": 25,
+    "how": "看 B2 的输出灯：每个纸箱（包括黑色的）经过时都亮，纸箱之间灭"
+   },
+   {
+    "key": "b3_ok",
+    "label": "工位 B3：透明瓶检测正确",
+    "op": "==",
+    "value": 1,
+    "weight": 25,
+    "how": "看 B3 的输出灯：每个透明瓶经过时都亮，瓶子之间灭"
+   },
+   {
+    "key": "b4_ok",
+    "label": "工位 B4：铝罐检测正确",
+    "op": "==",
+    "value": 1,
+    "weight": 25,
+    "how": "看 B4 的输出灯：每个铝罐经过时都亮，铝罐之间灭"
+   }
+  ]
+ },
+ "test": {
+  "duration": 36,
+  "steps": [
+   {
+    "t": 5.96,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 6.21,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 6.68,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 7.07,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 10.52,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 11.75,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 11.76,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 11.96,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 12.5,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 12.74,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 13.26,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 13.26,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 14.0,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 14.0,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 14.02,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 14.76,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 14.77,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 14.78,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 14.98,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 15.52,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 15.76,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 16.28,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 16.28,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 16.58,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 17.02,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 17.78,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 17.79,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 17.8,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 18.0,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 18.54,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 18.78,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 19.3,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 19.3,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 20.02,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 20.04,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 20.04,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 20.8,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 20.81,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 20.82,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 21.02,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 21.56,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 21.8,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 22.32,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 22.32,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 22.6,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "within": 0.9,
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 23.06,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 23.82,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 23.83,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 23.84,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 24.04,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 24.58,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 24.82,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 25.34,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 25.34,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 26.08,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 26.08,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 26.08,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 26.84,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 26.85,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 26.86,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 27.06,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 27.6,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 27.84,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 28.36,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 28.36,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 28.66,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "within": 0.86,
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 29.1,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 29.86,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 29.87,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 29.88,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 30.08,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 30.58,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 30.62,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 30.86,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 31.38,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 31.38,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 31.64,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 32.12,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 32.88,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 32.89,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 32.9,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 33.1,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": true
+    },
+    "within": 1.06,
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 33.62,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 33.64,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 33.88,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": true
+    },
+    "within": 1.02,
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 34.4,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": false
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   },
+   {
+    "t": 34.4,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 34.66,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": true
+    },
+    "within": 0.94,
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 34.88,
+    "key": "b3_ok",
+    "check": {
+     "in": "B3",
+     "eq": false
+    },
+    "desc": "B3 应该在每个透明瓶经过时为 1、瓶子之间为 0"
+   },
+   {
+    "t": 35.25,
+    "key": "b4_ok",
+    "check": {
+     "in": "B4",
+     "eq": false
+    },
+    "desc": "B4 应该在每个铝罐经过时为 1、铝罐之间为 0"
+   },
+   {
+    "t": 35.6,
+    "key": "b1_ok",
+    "check": {
+     "in": "B1",
+     "eq": false
+    },
+    "desc": "B1 应该只在金属件经过时为 1（塑料件经过、没有零件时为 0）"
+   },
+   {
+    "t": 35.79,
+    "key": "b2_ok",
+    "check": {
+     "in": "B2",
+     "eq": true
+    },
+    "desc": "B2 应该在每个纸箱经过时为 1、纸箱之间为 0"
+   }
+  ]
+ },
+ "reference": {
+  "st": {
+   "id": "reference",
+   "name": "参考答案",
+   "lang": "ST",
+   "vars": [],
+   "source": "PROGRAM SensorBench\n    (* 四条输送线一直运行：这一课只选传感器，不用改程序 *)\n    C1_FWD := TRUE;\n    C2_FWD := TRUE;\n    C3_FWD := TRUE;\n    C4_FWD := TRUE;\nEND_PROGRAM\n",
+   "sensor_cell": {
+    "v": 1,
+    "set": {
+     "B1": {
+      "model": "IND-M18-8",
+      "out": "pnp",
+      "gap": 0.002,
+      "nc": false
+     },
+     "B2": {
+      "model": "PR-3M",
+      "out": "pnp",
+      "mode": "D"
+     },
+     "B3": {
+      "model": "PR-2M-C",
+      "out": "pnp",
+      "mode": "D"
+     },
+     "B4": {
+      "model": "PR-3M-P",
+      "out": "pnp",
+      "mode": "D"
+     }
+    },
+    "edits": {}
+   }
+  }
+ },
+ "faults": [
+  {
+   "comp": "B1",
+   "kind": "sensor_stuck_on",
+   "label": "B1 传感器常通（一直为 1）",
+   "symptom": "B1 一直为 1"
+  },
+  {
+   "comp": "B2",
+   "kind": "wire_break",
+   "label": "B2 断线（信号恒为 0）",
+   "symptom": "B2 没有信号"
+  },
+  {
+   "comp": "B3",
+   "kind": "sensor_flicker",
+   "label": "B3 传感器信号抖动",
+   "symptom": "B3 信号抖动"
+  }
+ ],
+ "version": 1
+}

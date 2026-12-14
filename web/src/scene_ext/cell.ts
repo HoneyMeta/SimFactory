@@ -696,6 +696,130 @@ function mkCapper(d: any): CV {
   };
 }
 
+function mkServoAxis(d: any): CV {
+  const g = new THREE.Group();
+  // Servo slide on a bench: the bench top (workpiece surface) is at pos z; a portal holds the rail above it, the carriage hangs below
+  // the rail with a marking head. Live view: x = carriage position from the left end (m), t = marking head down, mk = marks made.
+  const L = num(d.size?.[0], 1.2), z = num(d.pos?.[2], 0.8), x0 = -L / 2, rail = z + 0.36;
+  const top = box(L + 0.3, 0.04, 0.42, M(0xd9dde1, { roughness: 0.6 })); top.position.set(0, z - 0.02, 0); g.add(top);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = box(0.05, z - 0.04, 0.05, MAT.leg); l.position.set(sx * (L / 2 + 0.08), (z - 0.04) / 2, sz * 0.16); g.add(l); }
+  const work = box(L - 0.1, 0.02, 0.16, MAT.wood); work.position.set(0, z + 0.01, 0); g.add(work);
+  const tg = String(P(d, 'targets', '200,500,800')).split(/[,\uff0c]/).map((s) => parseFloat(s)).filter((v) => isFinite(v));
+  for (const t of tg) { const m = box(0.004, 0.003, 0.12, MAT.red); m.position.set(x0 + 0.05 + t / 1000, z + 0.0215, 0); g.add(m); }
+  for (const sx of [-1, 1]) { const p = box(0.06, rail - z + 0.05, 0.06, MAT.alu); p.position.set(sx * (L / 2 + 0.02), z + (rail - z + 0.05) / 2, -0.15); g.add(p); }
+  const beam = box(L + 0.1, 0.08, 0.1, MAT.alu); beam.position.set(0, rail, -0.12); g.add(beam);
+  const guide = box(L, 0.02, 0.03, MAT.chrome); guide.position.set(0, rail - 0.05, -0.08); g.add(guide);
+  const motor = box(0.12, 0.1, 0.1, MAT.motor); motor.position.set(x0 - 0.1, rail, -0.12); g.add(motor);
+  const cam = box(0.05, 0.02, 0.02, MAT.yellow); cam.position.set(x0 + 0.025, rail - 0.05, -0.05); g.add(cam);
+  for (const lx of [x0 + 0.01, -x0 - 0.01]) { const s = box(0.02, 0.03, 0.03, MAT.red); s.position.set(lx, rail - 0.03, -0.05); g.add(s); }
+  const car = new THREE.Group(); g.add(car);
+  const cb = box(0.14, 0.1, 0.12, MAT.orange); cb.position.set(0, rail - 0.08, -0.05); car.add(cb);
+  const arm = box(0.04, 0.04, 0.1, MAT.aluDark); arm.position.set(0, rail - 0.11, 0.02); car.add(arm);
+  const head = new THREE.Group(); car.add(head);
+  const pen = cylY(0.012, 0.22, MAT.black, 12); pen.position.y = 0.11; head.add(pen);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.025, 12), MAT.red); tip.rotation.x = Math.PI; tip.position.y = -0.012; head.add(tip);
+  const ready = led(0.01); ready.position.set(0.07, rail - 0.05, 0.015); car.add(ready);
+  const alarm = beacon(g, x0 - 0.1, rail + 0.05, -0.12);
+  const dots: THREE.Mesh[] = [];
+  const dotMat = M(0x111827, { roughness: 0.6 });
+  return {
+    g, d, up: (v: any) => {
+      const x = num(v?.x, 0.42);
+      car.position.x = x0 + x;
+      head.position.set(0, (v?.t ? z + 0.022 : z + 0.07) + 0.012, 0.07);
+      setLed(ready, !!v?.r, v?.h ? 0x22c55e : 0xf59e0b);
+      alarm(!!v?.f);
+      const mk: number[] = Array.isArray(v?.mk) ? v.mk : [];
+      while (dots.length < mk.length) { const m = cylY(0.008, 0.002, dotMat, 10); g.add(m); dots.push(m); }
+      dots.forEach((m, i) => { m.visible = i < mk.length; if (i < mk.length) m.position.set(x0 + num(mk[i], 0), z + 0.021, 0.07); });
+    },
+  };
+}
+
+function mkCasePacker(d: any): CV {
+  const g = new THREE.Group();
+  // Case packer at the end of the belt: the infeed (local -x end, on the belt) pushes bottles onto a grouping table, a gantry head picks a
+  // whole case worth of bottles and drops them into the open carton at the far end. Live view: n bottles on the table, g carried, ci in the
+  // carton, hx head position (0 table .. 1 carton), hz head height (0 up .. 1 down), k carton in place, a alarm, r ready.
+  const L = num(d.size?.[0], 1.2), W = num(d.size?.[1], 0.8), zb = num(d.pos?.[2], 0.25), band = num(P(d, 'infeed', 0.2), 0.2);
+  const per = Math.max(1, Math.round(num(P(d, 'per_case', 6), 6))), cols = Math.ceil(per / 2);
+  const x0 = -L / 2, tx = x0 + band + 0.2, cx = L / 2 - 0.25, gy = zb + 0.72, pitch = 0.09, up0 = zb + 0.62, dn0 = zb + 0.25;
+  const base = box(L - band, zb, W, MAT.panel); base.position.set(x0 + band + (L - band) / 2, zb / 2, 0); g.add(base);
+  const table = box(0.34, 0.02, 0.26, MAT.chrome); table.position.set(tx, zb - 0.01, 0); g.add(table);
+  for (const sz of [-1, 1]) {
+    const rail = box(L - band, 0.03, 0.02, MAT.aluDark); rail.position.set(x0 + band + (L - band) / 2, zb + 0.12, sz * 0.14); g.add(rail);
+    for (const px of [x0 + band + 0.03, L / 2 - 0.03]) { const p = box(0.05, gy + 0.08, 0.05, MAT.leg); p.position.set(px, (gy + 0.08) / 2, sz * (W / 2 - 0.03)); g.add(p); }
+    const beam = box(L - band, 0.06, 0.06, MAT.crane); beam.position.set(x0 + band + (L - band) / 2, gy + 0.08, sz * (W / 2 - 0.03)); g.add(beam);
+  }
+  const cardboard = M(0xb7884d, { roughness: 0.9 });
+  const carton = new THREE.Group(); g.add(carton);
+  const cw = cols * pitch + 0.03, cd = 2 * pitch + 0.03, ch = 0.2;
+  const floorC = box(cw, 0.01, cd, cardboard); floorC.position.y = 0.005; carton.add(floorC);
+  for (const [x, z, a, b] of [[0, cd / 2, cw, 0.01], [0, -cd / 2, cw, 0.01], [cw / 2, 0, 0.01, cd], [-cw / 2, 0, 0.01, cd]] as number[][]) {
+    const wall = box(a, ch, b, cardboard); wall.position.set(x, ch / 2, z); carton.add(wall);
+  }
+  for (let i = 0; i < 4; i++) { const f = box(0.36, 0.012, 0.26, cardboard); f.position.set(L / 2 - 0.25, 0.006 + i * 0.013, -W / 2 - 0.2); g.add(f); }
+  const trolley = box(0.16, 0.08, W - 0.1, MAT.orange); g.add(trolley);
+  const rod = box(0.04, 1, 0.04, MAT.chrome); g.add(rod);
+  const plate = box(cols * pitch + 0.02, 0.03, 2 * pitch + 0.02, MAT.black); g.add(plate);
+  const mk = () => makeBottle({ w: 0.08, h: 0.22, q: { l: 1, c: 'ok', b: 'ok' } });
+  const onTable: THREE.Object3D[] = [], carried: THREE.Object3D[] = [], inCase: THREE.Object3D[] = [];
+  const slot = (i: number) => [((i % cols) - (cols - 1) / 2) * pitch, (Math.floor(i / cols) - 0.5) * pitch];
+  for (let i = 0; i < per; i++) {
+    const [sx, sz] = slot(i);
+    const a = mk(); a.position.set(tx + sx, zb, sz); g.add(a); onTable.push(a);
+    const b = mk(); b.userData.sx = sx; b.position.z = sz; g.add(b); carried.push(b);
+    const c = mk(); c.position.set(sx, 0.012, sz); carton.add(c); inCase.push(c);
+  }
+  const ready = led(0.012); ready.position.set(x0 + band + 0.04, gy + 0.13, -W / 2 + 0.03); g.add(ready);
+  const alarm = beacon(g, L / 2 - 0.03, gy + 0.11, -W / 2 + 0.03);
+  return {
+    g, d, up: (v: any) => {
+      const hx = Math.max(0, Math.min(1, num(v?.hx, 0))), hz = Math.max(0, Math.min(1, num(v?.hz, 0)));
+      const x = tx + (cx - tx) * hx, plateY = up0 + (dn0 - up0) * hz;
+      trolley.position.set(x, gy + 0.08, 0);
+      const len = Math.max(0.05, gy + 0.04 - plateY); rod.scale.y = len; rod.position.set(x, plateY + len / 2, 0);
+      plate.position.set(x, plateY, 0);
+      carried.forEach((o) => { o.position.x = x + o.userData.sx; o.position.y = plateY - 0.015 - 0.22; });
+      const n = Math.round(num(v?.n, 0)), gN = Math.round(num(v?.g, 0)), ci = Math.round(num(v?.ci, 0));
+      onTable.forEach((o, i) => { o.visible = i < n; });
+      carried.forEach((o, i) => { o.visible = i < gN; });
+      carton.visible = !!v?.k || ci > 0; carton.position.set(cx, zb, 0);
+      inCase.forEach((o, i) => { o.visible = i < ci; });
+      setLed(ready, !!v?.r, 0x22c55e);
+      alarm(!!v?.a);
+    },
+  };
+}
+
+function mkRobot(d: any): CV {
+  const g = new THREE.Group();
+  // Palletizing robot: pedestal, a column that turns toward the tool, a horizontal boom out to the tool, a vertical wrist down to the suction plate.
+  // The live view gives the tool in the robot's own frame (x, y as in the cell; z = height of the suction plate above the floor).
+  const ped = cylY(0.22, 0.12, MAT.aluDark, 24); ped.position.y = 0.06; g.add(ped);
+  const turn = new THREE.Group(); turn.position.y = 0.12; g.add(turn);
+  const top = 1.25;
+  const col = box(0.2, top + 0.06, 0.2, MAT.orange); col.position.y = (top + 0.06) / 2; turn.add(col);
+  const boom = box(1, 0.12, 0.14, MAT.orange); turn.add(boom);
+  const rod = box(0.05, 1, 0.05, MAT.chrome); turn.add(rod);
+  const plate = box(0.2, 0.04, 0.2, MAT.black); turn.add(plate);
+  const vac = led(0.012); turn.add(vac);
+  const alarm = beacon(g, 0.14, 0.12, 0.12);
+  return {
+    g, d, up: (v: any) => {
+      const x = num(v?.x, 0), y = num(v?.y, 0.35), z = num(v?.z, 1.0) - 0.12;
+      const r = Math.max(0.05, Math.hypot(x, y));
+      turn.rotation.y = -Math.atan2(y, x);
+      boom.scale.x = r + 0.12; boom.position.set(r / 2, top, 0);
+      const len = Math.max(0.05, top - (z + 0.04));
+      rod.scale.y = len; rod.position.set(r, top - len / 2, 0);
+      plate.position.set(r, z + 0.02, 0); vac.position.set(r + 0.07, z + 0.06, 0);
+      setLed(vac, !!v?.g, 0x22c55e);
+      alarm(!!v?.a);
+    },
+  };
+}
+
 function mkLabeler(d: any): CV {
   const g = new THREE.Group();
   const z = num(d.pos?.[2], 0.42);
@@ -740,7 +864,7 @@ function mkCabinet(d: any): CV {
 }
 
 const MAKERS: Record<string, (d: any) => CV> = {
-  filler: mkFiller, capper: mkCapper, labeler: mkLabeler, check_sensor: mkDown,
+  filler: mkFiller, capper: mkCapper, labeler: mkLabeler, robot: mkRobot, servo_axis: mkServoAxis, case_packer: mkCasePacker, check_sensor: mkDown,
   belt_conveyor: mkConveyor, roller_conveyor: mkConveyor, curved_conveyor: mkCurved, chain_transfer: mkChainTransfer,
   emitter: mkEmitter, cell_entry: mkEmitter, remover: mkRemover, cell_exit: mkRemover,
   diffuse_sensor: mkBeam, retro_sensor: mkBeam, capacitive: mkProx, inductive: mkProx, vision_sensor: mkDown, height_sensor: mkDown, encoder: mkEncoder,

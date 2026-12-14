@@ -1144,6 +1144,852 @@
    "lang": "ST",
    "vars": [],
    "source": "PROGRAM FoodLine\nVAR\n    RUN : BOOL;\n    ALM : BOOL;                 (* 报警（灯） *)\n    F_STEP : INT := 0;          (* 灌装：0 等瓶  1 灌装  2 放行 *)\n    F_SET : TON;\n    F_TMO : TON;\n    F_PASS : TON;\n    C_STEP : INT := 0;          (* 旋盖：0 等瓶  1 旋盖  2 放行 *)\n    C_SET : TON;\n    C_TMO : TON;\n    C_PASS : TON;\n    LB_TRIG : R_TRIG;\n    LB_DLY : TON;\n    LB_ARM : BOOL;\n    LB_FEED : BOOL;\n    LB_SEEN : BOOL;             (* 送标后已经看到标签（GAP = 0） *)\n    LB_TMO : TON;\n    GAP_RISE : R_TRIG;\n    VC_RISE : R_TRIG;\n    NG_MEM : BOOL;\n    NG_TRIG : R_TRIG;\n    PUSH : BOOL;\nEND_VAR\n    (* 启停：启动按钮自锁，停止按钮和急停按钮都是常闭触点（没按时为 TRUE） *)\n    RUN := (START OR RUN) AND STOP AND ESTOP;\n    LAMP_RUN := RUN;\n    C1_FWD := RUN;\n    IF RESET THEN\n        ALM := FALSE;\n    END_IF;\n    CP1_RESET := RESET;\n\n    (* ---------- 灌装 ---------- *)\n    F_SET(IN := S_FILL AND F_STEP = 0, PT := T#300MS);\n    F_TMO(IN := F_STEP = 1, PT := T#8S);\n    F_PASS(IN := F_STEP = 2, PT := T#800MS);\n    CASE F_STEP OF\n        0: IF RUN AND F_SET.Q THEN F_STEP := 1; END_IF;\n        1: IF F1_LEVEL THEN F_STEP := 2;\n           ELSIF F_TMO.Q THEN ALM := TRUE; F_STEP := 2;\n           END_IF;\n        2: IF F_PASS.Q THEN F_STEP := 0; END_IF;\n    END_CASE;\n    F1_VALVE := RUN AND F_STEP = 1 AND NOT F1_LEVEL AND S_FILL;\n    ST1_RAISE := F_STEP <> 2;\n\n    (* ---------- 旋盖（和旋盖机握手） ---------- *)\n    C_SET(IN := S_CAP AND C_STEP = 0, PT := T#300MS);\n    C_TMO(IN := C_STEP = 1, PT := T#6S);\n    C_PASS(IN := C_STEP = 2, PT := T#800MS);\n    CASE C_STEP OF\n        0: IF RUN AND C_SET.Q AND CP1_READY THEN C_STEP := 1; END_IF;\n        1: IF CP1_DONE THEN C_STEP := 2;\n           ELSIF CP1_ALARM OR C_TMO.Q THEN ALM := TRUE; C_STEP := 2;\n           END_IF;\n        2: IF C_PASS.Q THEN C_STEP := 0; END_IF;\n    END_CASE;\n    CP1_START := C_STEP = 1;\n    ST2_RAISE := C_STEP <> 2;\n\n    (* ---------- 贴标：物料电眼 → 延时 → 送标到下一个间隙 ---------- *)\n    LB_TRIG(CLK := S_LB);\n    IF LB_TRIG.Q AND RUN THEN\n        LB_ARM := TRUE;\n    END_IF;\n    LB_DLY(IN := LB_ARM, PT := T#950MS);\n    IF LB_DLY.Q THEN\n        LB_ARM := FALSE;\n        LB_FEED := TRUE;\n        LB_SEEN := FALSE;\n    END_IF;\n    IF LB_FEED AND NOT LB1_GAP THEN\n        LB_SEEN := TRUE;\n    END_IF;\n    GAP_RISE(CLK := LB1_GAP);\n    IF LB_FEED AND LB_SEEN AND GAP_RISE.Q THEN\n        LB_FEED := FALSE;\n    END_IF;\n    LB_TMO(IN := LB_FEED, PT := T#1S);\n    IF LB_TMO.Q THEN\n        LB_FEED := FALSE;\n        ALM := TRUE;\n    END_IF;\n    IF NOT RUN THEN\n        LB_FEED := FALSE;\n        LB_ARM := FALSE;\n    END_IF;\n    LB1_FEED := LB_FEED;\n\n    (* ---------- 视觉检测 + 剔除 ---------- *)\n    VC_RISE(CLK := VC1_DETECT);\n    IF VC_RISE.Q THEN\n        NG_MEM := NOT VC1_OK;\n    END_IF;\n    NG_TRIG(CLK := S_NG);\n    IF NG_TRIG.Q AND NG_MEM AND RUN THEN\n        PUSH := TRUE;\n        NG_MEM := FALSE;\n    END_IF;\n    IF P_NG_FRONT OR NOT RUN THEN\n        PUSH := FALSE;\n    END_IF;\n    P_NG_EXTEND := PUSH;\n\n    LAMP_ALM := ALM OR LB1_LOW OR NOT F1_TANK_OK;\nEND_PROGRAM\n"
+  },
+  "ld": {
+   "id": "reference_ld",
+   "name": "参考答案（梯形图）",
+   "lang": "LD",
+   "vars": [
+    {
+     "name": "RUN",
+     "type": "BOOL",
+     "comment": ""
+    },
+    {
+     "name": "ALM",
+     "type": "BOOL",
+     "comment": "报警（灯）"
+    },
+    {
+     "name": "F_STEP",
+     "type": "INT",
+     "comment": "灌装：0 等瓶  1 灌装  2 放行",
+     "init": 0
+    },
+    {
+     "name": "C_STEP",
+     "type": "INT",
+     "comment": "旋盖：0 等瓶  1 旋盖  2 放行",
+     "init": 0
+    },
+    {
+     "name": "LB_ARM",
+     "type": "BOOL",
+     "comment": "看到瓶子，正在延时"
+    },
+    {
+     "name": "LB_FEED",
+     "type": "BOOL",
+     "comment": "送标"
+    },
+    {
+     "name": "LB_SEEN",
+     "type": "BOOL",
+     "comment": "送标后已经看到标签（GAP = 0）"
+    },
+    {
+     "name": "NG_MEM",
+     "type": "BOOL",
+     "comment": "这个瓶子不合格，到剔除位要推出"
+    },
+    {
+     "name": "PUSH",
+     "type": "BOOL",
+     "comment": ""
+    }
+   ],
+   "source": {
+    "rungs": [
+     {
+      "comment": "启停自锁：启动并联自锁触点，串常闭停止和急停",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "START"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "RUN"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "NO",
+        "var": "STOP"
+       },
+       {
+        "t": "NO",
+        "var": "ESTOP"
+       },
+       {
+        "t": "COIL",
+        "var": "RUN"
+       }
+      ]
+     },
+     {
+      "comment": "运行指示灯",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_RUN"
+       }
+      ]
+     },
+     {
+      "comment": "主输送线",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "COIL",
+        "var": "C1_FWD"
+       }
+      ]
+     },
+     {
+      "comment": "按复位：清除报警记忆",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RESET"
+       },
+       {
+        "t": "RESET",
+        "var": "ALM"
+       }
+      ]
+     },
+     {
+      "comment": "复位按钮同时复位旋盖机报警",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RESET"
+       },
+       {
+        "t": "COIL",
+        "var": "CP1_RESET"
+       }
+      ]
+     },
+     {
+      "comment": "灌装：瓶子到灌装位后等 0.3 s 停稳（步 0）",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "S_FILL"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "0"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "F_SET",
+        "in": {
+         "PT": "T#300MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "灌装超时 8 s（步 1）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "1"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "F_TMO",
+        "in": {
+         "PT": "T#8S"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "放行 0.8 s（步 2）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "2"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "F_PASS",
+        "in": {
+         "PT": "T#800MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "灌装步 0 → 1：瓶子停稳，开始灌装",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "0"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "NO",
+        "var": "F_SET.Q"
+       },
+       {
+        "t": "MOVE",
+        "in": "1",
+        "out": "F_STEP"
+       }
+      ]
+     },
+     {
+      "comment": "灌装步 1 → 2：液位到，放行",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "1"
+       },
+       {
+        "t": "NO",
+        "var": "F1_LEVEL"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "F_STEP"
+       }
+      ]
+     },
+     {
+      "comment": "灌装步 1 → 2：8 s 液位还没到，报警并放行",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "1"
+       },
+       {
+        "t": "NC",
+        "var": "F1_LEVEL"
+       },
+       {
+        "t": "NO",
+        "var": "F_TMO.Q"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "F_STEP"
+       },
+       {
+        "t": "SET",
+        "var": "ALM"
+       }
+      ]
+     },
+     {
+      "comment": "灌装步 2 → 0：放行时间到",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "2"
+       },
+       {
+        "t": "NO",
+        "var": "F_PASS.Q"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "F_STEP"
+       }
+      ]
+     },
+     {
+      "comment": "灌装阀：灌装步里有瓶、液位没到才开",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "F_STEP",
+        "b": "1"
+       },
+       {
+        "t": "NC",
+        "var": "F1_LEVEL"
+       },
+       {
+        "t": "NO",
+        "var": "S_FILL"
+       },
+       {
+        "t": "COIL",
+        "var": "F1_VALVE"
+       }
+      ]
+     },
+     {
+      "comment": "灌装挡瓶：放行步落下",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "<>",
+        "a": "F_STEP",
+        "b": "2"
+       },
+       {
+        "t": "COIL",
+        "var": "ST1_RAISE"
+       }
+      ]
+     },
+     {
+      "comment": "旋盖：瓶子到旋盖位后等 0.3 s 停稳（步 0）",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "S_CAP"
+       },
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "0"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "C_SET",
+        "in": {
+         "PT": "T#300MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "旋盖超时 6 s（步 1）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "1"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "C_TMO",
+        "in": {
+         "PT": "T#6S"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "放行 0.8 s（步 2）",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "2"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "C_PASS",
+        "in": {
+         "PT": "T#800MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "旋盖步 0 → 1：瓶子停稳、旋盖机就绪，启动旋盖",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "0"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "NO",
+        "var": "C_SET.Q"
+       },
+       {
+        "t": "NO",
+        "var": "CP1_READY"
+       },
+       {
+        "t": "MOVE",
+        "in": "1",
+        "out": "C_STEP"
+       }
+      ]
+     },
+     {
+      "comment": "旋盖步 1 → 2：旋盖完成，放行",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "1"
+       },
+       {
+        "t": "NO",
+        "var": "CP1_DONE"
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "C_STEP"
+       }
+      ]
+     },
+     {
+      "comment": "旋盖步 1 → 2：旋盖机报警或 6 s 没完成，报警并放行这个瓶子",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "1"
+       },
+       {
+        "t": "NC",
+        "var": "CP1_DONE"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "CP1_ALARM"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "C_TMO.Q"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "MOVE",
+        "in": "2",
+        "out": "C_STEP"
+       },
+       {
+        "t": "SET",
+        "var": "ALM"
+       }
+      ]
+     },
+     {
+      "comment": "旋盖步 2 → 0：放行时间到",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "2"
+       },
+       {
+        "t": "NO",
+        "var": "C_PASS.Q"
+       },
+       {
+        "t": "MOVE",
+        "in": "0",
+        "out": "C_STEP"
+       }
+      ]
+     },
+     {
+      "comment": "启动旋盖：旋盖步里一直保持，等旋盖机完成",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "=",
+        "a": "C_STEP",
+        "b": "1"
+       },
+       {
+        "t": "COIL",
+        "var": "CP1_START"
+       }
+      ]
+     },
+     {
+      "comment": "旋盖挡瓶：放行步落下",
+      "elements": [
+       {
+        "t": "CMP",
+        "op": "<>",
+        "a": "C_STEP",
+        "b": "2"
+       },
+       {
+        "t": "COIL",
+        "var": "ST2_RAISE"
+       }
+      ]
+     },
+     {
+      "comment": "贴标：物料电眼看到瓶子（上升沿），开始延时",
+      "elements": [
+       {
+        "t": "P",
+        "var": "S_LB"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "t": "SET",
+        "var": "LB_ARM"
+       }
+      ]
+     },
+     {
+      "comment": "延时 0.95 s：瓶子中心到剥标板尖时标签正好出来",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "LB_ARM"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "LB_DLY",
+        "in": {
+         "PT": "T#950MS"
+        }
+       }
+      ]
+     },
+     {
+      "comment": "延时到：开始送标",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "LB_DLY.Q"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "RESET",
+           "var": "LB_ARM"
+          }
+         ],
+         [
+          {
+           "t": "SET",
+           "var": "LB_FEED"
+          }
+         ],
+         [
+          {
+           "t": "RESET",
+           "var": "LB_SEEN"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "送标后先看到标签（标签电眼 = 0）",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "LB_FEED"
+       },
+       {
+        "t": "NC",
+        "var": "LB1_GAP"
+       },
+       {
+        "t": "SET",
+        "var": "LB_SEEN"
+       }
+      ]
+     },
+     {
+      "comment": "再看到下一个间隙（标签电眼上升沿）：停送标",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "LB_FEED"
+       },
+       {
+        "t": "NO",
+        "var": "LB_SEEN"
+       },
+       {
+        "t": "P",
+        "var": "LB1_GAP"
+       },
+       {
+        "t": "RESET",
+        "var": "LB_FEED"
+       }
+      ]
+     },
+     {
+      "comment": "送标超过 1 s 还没停到间隙：停送标并报警",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "LB_FEED"
+       },
+       {
+        "t": "FB",
+        "fb": "TON",
+        "inst": "LB_TMO",
+        "in": {
+         "PT": "T#1S"
+        }
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "RESET",
+           "var": "LB_FEED"
+          }
+         ],
+         [
+          {
+           "t": "SET",
+           "var": "ALM"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "停机：停止送标，取消延时",
+      "elements": [
+       {
+        "t": "NC",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "RESET",
+           "var": "LB_FEED"
+          }
+         ],
+         [
+          {
+           "t": "RESET",
+           "var": "LB_ARM"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "送标电机",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "LB_FEED"
+       },
+       {
+        "t": "COIL",
+        "var": "LB1_FEED"
+       }
+      ]
+     },
+     {
+      "comment": "瓶子经过视觉（上升沿）：记下合格与否",
+      "elements": [
+       {
+        "t": "P",
+        "var": "VC1_DETECT"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "NC",
+           "var": "VC1_OK"
+          },
+          {
+           "t": "SET",
+           "var": "NG_MEM"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "VC1_OK"
+          },
+          {
+           "t": "RESET",
+           "var": "NG_MEM"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "不合格的瓶子到剔除位（上升沿）：推出，清掉记忆",
+      "elements": [
+       {
+        "t": "P",
+        "var": "S_NG"
+       },
+       {
+        "t": "NO",
+        "var": "NG_MEM"
+       },
+       {
+        "t": "NO",
+        "var": "RUN"
+       },
+       {
+        "par": [
+         [
+          {
+           "t": "SET",
+           "var": "PUSH"
+          }
+         ],
+         [
+          {
+           "t": "RESET",
+           "var": "NG_MEM"
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "comment": "伸出到位或停机：剔除气缸缩回",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "P_NG_FRONT"
+          }
+         ],
+         [
+          {
+           "t": "NC",
+           "var": "RUN"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "RESET",
+        "var": "PUSH"
+       }
+      ]
+     },
+     {
+      "comment": "剔除气缸",
+      "elements": [
+       {
+        "t": "NO",
+        "var": "PUSH"
+       },
+       {
+        "t": "COIL",
+        "var": "P_NG_EXTEND"
+       }
+      ]
+     },
+     {
+      "comment": "报警灯：工位报警、标签将尽、储液罐空",
+      "elements": [
+       {
+        "par": [
+         [
+          {
+           "t": "NO",
+           "var": "ALM"
+          }
+         ],
+         [
+          {
+           "t": "NO",
+           "var": "LB1_LOW"
+          }
+         ],
+         [
+          {
+           "t": "NC",
+           "var": "F1_TANK_OK"
+          }
+         ]
+        ]
+       },
+       {
+        "t": "COIL",
+        "var": "LAMP_ALM"
+       }
+      ]
+     }
+    ]
+   }
   }
  },
  "faults": [
@@ -1220,5 +2066,8 @@
    "symptom": "剔除气缸不动，不合格品流到线尾"
   }
  ],
- "version": 1
+ "version": 1,
+ "circuit_layer": {
+  "style": "pnp"
+ }
 }

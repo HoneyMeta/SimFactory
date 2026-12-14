@@ -43,7 +43,10 @@ PLC 对象约定：station.plc（PlcRuntime 或 ExternalPlc，都有 scan(inputs
   GET  /api/p/{pid}/plc/status       每台 PLC 的 {bid, name, state, label, halt, bps, devices}（断点面板、暂停提示条用）
   GET  /api/p/{pid}/plc/{bid}/io     PLC 通道表 [{ch, dir, point, device, device_name, value, forced, name, type, addr, link}]
   GET  /api/p/{pid}/hmi              画面列表
-  GET/PUT/DELETE /api/p/{pid}/hmi/{id}
+  GET/PUT/DELETE /api/p/{pid}/hmi/{id}       7.0：格式 2（多画面 screens + 起始画面 start + 报警表 alarms，见 plc/hmi.py）；
+                                     6.x 单画面文档读的时候自动迁移；GET 另带 widgets = 起始画面的控件（老客户端用）
+  GET  /api/p/{pid}/hmi/{id}/alarms?cell=&hist=   报警视图 {active, history, unacked}（画面打开期间每 0.1 s 在服务器上评估）
+  POST /api/p/{pid}/hmi/{id}/alarms/ack {ids?}    确认（不给 ids = 全部确认）
 """
 from ..i18n import _tr
 import asyncio
@@ -54,6 +57,7 @@ import time
 from fastapi import Body, HTTPException, Request
 from fastapi.responses import Response
 
+from . import hmi as H
 from . import hw as HW
 from . import project as P
 from . import store
@@ -199,6 +203,7 @@ class PlcService:
         self.task = None
         self.ext_running = {}        # (pid, bid) → ExternalPlc（驱动在跑的）
         self.plc_seen = {}           # (pid, bid) → id(station.plc)：控制单元换了 PLC 对象就重新装程序
+        self.hmi_alarms = {}         # (pid, HMI 编号) → {eng, cell, seen}：打开着的画面的报警（每 0.1 s 评估，10 分钟没人看就停）
 
     # ------------------------------------------------ 查找
     def rt(self, pid):
@@ -334,12 +339,51 @@ class PlcService:
                 except Exception:
                     log.exception(_tr('练习 PLC 扫描出错'))
             n += 1
+            if n % 5 == 0 and self.hmi_alarms:
+                try:
+                    self.eval_alarms()
+                except Exception:
+                    log.exception(_tr('HMI 报警评估出错'))
             if n % 25 == 0:
                 for pid in list(self.mgr.rts):
                     try:
                         self.reconcile(pid)
                     except Exception:
                         log.exception(_tr('PLC 恢复程序失败'))
+
+
+ALARM_IDLE_S = 600
+
+
+def _alarm_plc(svc, pid, cell):
+    """The soft PLC an HMI document is bound to (None when it is not running in this server)."""
+    if not cell or cell == SANDBOX:
+        sb = svc.sandboxes.get(pid)
+        return sb.plc if sb is not None else None
+    rt = svc.mgr.rts.get(pid)
+    st = target_of(rt.plant, cell) if rt is not None else None
+    return getattr(st, 'plc', None) if st is not None else None
+
+
+def _plc_time(plc):
+    mem = getattr(plc, 'mem', None)
+    return (mem.now / 1e6) if mem is not None else 0.0
+
+
+def _eval_alarms(svc, only=None):
+    now = time.time()
+    for key, a in list(svc.hmi_alarms.items()):
+        if only is not None and key != only:
+            continue
+        if now - a['seen'] > ALARM_IDLE_S:
+            svc.hmi_alarms.pop(key, None)
+            continue
+        plc = _alarm_plc(svc, key[0], a['cell'])
+        if plc is not None and hasattr(plc, 'value'):
+            a['eng'].update(H.plc_reader(plc), _plc_time(plc))
+
+
+PlcService.eval_alarms = _eval_alarms
 
 
 def _scene_of(svc, pid, cd, st=None):
@@ -998,6 +1042,12 @@ def register(app, mgr):
             upd(pid, st, run=p.state == 'RUN')
         if bid != SANDBOX:
             _coach(mgr, pid, 'plc', action=a, body=body)
+        if a == 'run':                                  # 7.0 S11: PLC to RUN during a safety work order (the I/O checkout done first?)
+            try:
+                from ..teach.workorder import device_event
+                device_event(pid, 'plc_run', target=bid)
+            except Exception:                           # noqa: BLE001
+                pass
         return {'ok': True, **extra, **p.online(ld=False)}
 
     @app.get(C + '/explain')
@@ -1256,14 +1306,28 @@ def register(app, mgr):
                 seen.add(h)
                 continue
             src = 'user' if h not in sh else 'user+' + sh[h]['source']
-            out.append({'id': h, 'name': d.get('name') or h, 'cell': d.get('cell'), 'widgets': len(d.get('widgets') or []), 'source': src})
+            out.append({'id': h, 'name': d.get('name') or h, 'cell': d.get('cell'), 'widgets': H.widget_count(d),
+                        'screens': len(H.migrate(d).get('screens') or []), 'source': src})
             seen.add(h)
         for s in sh.values():
             if s['id'] not in seen:
-                out.append({'id': s['id'], 'name': s['name'], 'cell': s.get('cell'), 'widgets': len(s.get('widgets') or []), 'source': s['source']})
+                out.append({'id': s['id'], 'name': s['name'], 'cell': s.get('cell'), 'widgets': H.widget_count(s),
+                            'screens': len(H.migrate(s).get('screens') or []), 'source': s['source']})
         order = {'user': 0, 'model': 1, 'seed': 1, 'auto': 2, 'demo': 3}
         out.sort(key=lambda x: order.get(str(x['source']).split('+')[-1], 0))
         return {'items': out}
+
+    def hmi_out(d):
+        """Format 2 for the client, plus widgets = the start screen's widgets (6.x clients and tests read that)."""
+        d = H.migrate(d)
+        d['widgets'] = (H.screen(d, d.get('start')) or {}).get('widgets') or []
+        return d
+
+    def hmi_doc(pid, hid):
+        d = store.load(pid, 'hmi', hid)
+        if d is not None and not d.get('deleted'):
+            return d
+        return next((s for s in shipped(pid) if s['id'] == hid), None)
 
     @app.get('/api/p/{pid}/hmi/{hid}')
     async def hmi_get(pid: str, hid: str):
@@ -1274,27 +1338,59 @@ def register(app, mgr):
         if d is not None and not d.get('deleted'):
             if sh:
                 d['source'] = 'user+' + sh['source']
-            return d
+            return hmi_out(d)
         if sh:
-            return sh
-        return {'id': hid, 'name': _tr('新画面'), 'cell': None, 'size': [960, 560], 'widgets': [], 'new': True}
+            return hmi_out(sh)
+        return hmi_out({'id': hid, 'name': _tr('新画面'), 'cell': None, 'size': [960, 560], 'start': 'main',
+                        'screens': [{'id': 'main', 'name': _tr('主画面'), 'widgets': []}], 'alarms': [], 'new': True})
 
     @app.put('/api/p/{pid}/hmi/{hid}')
     async def hmi_put(pid: str, hid: str, body: dict = Body(...)):
         svc.rt(pid)
         if not store.safe_id(hid):
             raise HTTPException(400, _tr('画面编号只能包含字母、数字、下划线和短横线'))
-        ws = body.get('widgets') or []
-        if not isinstance(ws, list) or len(ws) > 500:
-            raise HTTPException(400, _tr('控件列表不对（最多 500 个）'))
-        allowed = {'button', 'switch', 'lamp', 'number', 'input', 'trend', 'text', 'bar', 'rect'}
-        for w in ws:
-            if not isinstance(w, dict) or w.get('type') not in allowed:
-                raise HTTPException(400, _tr('不认识的控件类型：{v}', v=w.get("type") if isinstance(w, dict) else w))
-        d = {'id': hid, 'name': str(body.get('name') or hid)[:60], 'cell': body.get('cell'), 'size': body.get('size') or [960, 560],
-             'widgets': ws, 'saved_at': time.strftime('%Y-%m-%d %H:%M:%S')}
+        try:
+            d = H.normalize(body, hid)
+        except H.HmiError as e:
+            raise HTTPException(400, str(e)) from None
         store.save(pid, 'hmi', hid, d)
-        return d
+        a = svc.hmi_alarms.get((pid, hid))
+        if a is not None:                                   # 报警表改了：正在看的报警视图马上按新表评估
+            a['eng'].sync(d['alarms'])
+            a['cell'] = d.get('cell') or a['cell']
+        return hmi_out(d)
+
+    @app.get('/api/p/{pid}/hmi/{hid}/alarms')
+    async def hmi_alarms(pid: str, hid: str, cell: str = '', hist: int = 100):
+        """报警视图：当前报警（未确认 / 已确认 / 已消失未确认）和历史，带出现、消失、确认的时间。第一次调用时开始评估这个画面的报警表。"""
+        if not store.safe_id(hid):
+            raise HTTPException(400, _tr('画面编号不对'))
+        svc.rt(pid)
+        key = (pid, hid)
+        a = svc.hmi_alarms.get(key)
+        if a is None:
+            d = H.migrate(hmi_doc(pid, hid) or {})
+            a = svc.hmi_alarms[key] = {'eng': H.AlarmEngine(d.get('alarms') or []), 'cell': d.get('cell') or cell or SANDBOX, 'seen': 0}
+        elif cell and not a['cell']:
+            a['cell'] = cell
+        a['seen'] = time.time()
+        svc.eval_alarms(only=key)
+        return a['eng'].view(max(0, min(int(hist), H.HIST_MAX)))
+
+    @app.post('/api/p/{pid}/hmi/{hid}/alarms/ack')
+    async def hmi_alarms_ack(pid: str, hid: str, body: dict = Body(None)):
+        """确认报警：{ids: [...]} 确认这几条，不给 = 全部确认（警告不用确认）。"""
+        if not store.safe_id(hid):
+            raise HTTPException(400, _tr('画面编号不对'))
+        a = svc.hmi_alarms.get((pid, hid))
+        if a is None:
+            return {'acked': 0, 'active': [], 'history': [], 'unacked': 0}
+        ids = (body or {}).get('ids')
+        ids = [str(x) for x in ids] if isinstance(ids, list) and ids else None
+        plc = _alarm_plc(svc, pid, a['cell'])
+        n = a['eng'].ack(ids, _plc_time(plc) if plc is not None else 0.0)
+        a['seen'] = time.time()
+        return dict(a['eng'].view(), acked=n)
 
     @app.post('/api/p/{pid}/hmi/_restore')
     async def hmi_restore(pid: str):

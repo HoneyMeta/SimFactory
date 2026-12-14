@@ -317,10 +317,16 @@ async def mqtt_checks():
     await asyncio.sleep(3)
     q1 = http(P + '/signals/status')['mqtt_stats']
     comm('mqtt', '')
-    await asyncio.sleep(1.5)
-    q2 = http(P + '/signals/status')['mqtt_stats']
-    ok('#74 断开期间 _mes 先存着（不发），恢复后补发', q1['mes_queue'] > q0['mes_queue'] and q2['mes_queue'] == 0,
-       f"断开中队列 {q0['mes_queue']} → {q1['mes_queue']}，恢复后 {q2['mes_queue']}")
+    # the backlog goes out in the next sends (every 0.2 s); the running plant keeps adding new parts and events, so a
+    # single reading can catch one that is waiting for the next send: wait until the queue is seen empty
+    t1, seen = time.time(), []
+    while time.time() - t1 < 6:
+        await asyncio.sleep(0.1)
+        seen.append(http(P + '/signals/status')['mqtt_stats']['mes_queue'])
+        if seen[-1] == 0:
+            break
+    ok('#74 断开期间 _mes 先存着（不发），恢复后补发', q1['mes_queue'] > q0['mes_queue'] and seen[-1] == 0,
+       f"断开中队列 {q0['mes_queue']} → {q1['mes_queue']}，恢复后 {seen[-1]}（{time.time() - t1:.1f} s）")
 
 
 # ------------------------------------------------------------------ Modbus

@@ -635,8 +635,10 @@ class Coil(Dev):
 
 
 class Contactor(Coil):
-    """KM: coil A1-A2, main poles 1-2 3-4 5-6 (NO), auxiliary contacts (default 13-14 NO, 21-22 NC)."""
-    defaults = {**Coil.defaults, 'main': True, 'va': 12.0}
+    """KM: coil A1-A2, main poles 1-2 3-4 5-6 (NO), auxiliary contacts (default 13-14 NO, 21-22 NC).
+    split: True draws the main poles one by one (parts '1-2', '3-4', '5-6'), for poles that sit in different circuits
+    (a braking contactor that switches a transformer and the DC to the motor)."""
+    defaults = {**Coil.defaults, 'main': True, 'va': 12.0, 'split': False}
 
     def init(self):
         super().init()
@@ -646,7 +648,9 @@ class Contactor(Coil):
     def parts(self):
         out = self.coil_parts()
         main = [c for c in self._cs if c.get('main')]
-        if main:
+        if main and self.p.get('split'):
+            out += [{'name': c['name'], 'sym': 'km', 'terms': [c['a'], c['b']], 'kind': 'main'} for c in main]
+        elif main:
             out.append({'name': 'main', 'sym': 'km', 'terms': [t for c in main for t in (c['a'], c['b'])], 'kind': 'main'})
         out += [{'name': c['name'], 'sym': self.contact_sym(c), 'terms': [c['a'], c['b']], 'kind': c['kind']} for c in self._cs if not c.get('main')]
         return out
@@ -845,10 +849,12 @@ class Limit(Dev):
     """SQ limit / position switch. Actuated by the machine ('act': {axis, at, band} | {axis, ge|le} | {dev, pos: [...]} | {mech, state}) or by hand
     (no 'act': doors, guards; operations actuate / release / toggle). Fault sq_misaligned: the machine no longer reaches it.
     'transit' (s): snap-action changeover, break before make: while it moves all its contacts are open (a change-speed jog
-    switch must not leave the contactor it pulsed latched through its own holding contact)."""
+    switch must not leave the contactor it pulsed latched through its own holding contact).
+    A contact can carry its own 'act' ({t: '11-12', kind: NC, act: {axis: ARM, ge: 590}}): one switch whose contacts are
+    operated by different positions (a combined up / down limit switch, a drum switch)."""
     cat = 'operator'
     phase = 3
-    defaults = {'act': None, 'contacts': None, 'normally': False, 'transit': 0.0}
+    defaults = {'act': None, 'contacts': None, 'normally': False, 'transit': 0.0, 'guard': False}     # guard: a guard-door switch (7.0 S11)
 
     def init(self):
         self._cs = [_contact_spec(c) for c in (self.p.get('contacts') or ['13-14:NO', '11-12:NC'])]
@@ -856,6 +862,7 @@ class Limit(Dev):
         self.on = self.manual
         self.operator = not self.p.get('act')
         self.tr = None                                   # end of a break-before-make transit
+        self.cact = {}                                   # contacts with an 'act' of their own: name -> operated
 
     def _set(self, on):
         on = bool(on)
@@ -878,6 +885,8 @@ class Limit(Dev):
         return self._cs
 
     def act(self, c):
+        if c['name'] in self.cact:
+            return self.cact[c['name']]
         return self.on
 
     def sense(self):
@@ -886,6 +895,9 @@ class Limit(Dev):
             self._set(self.manual)
         else:
             self._set(False if self.flt.get('sq_misaligned') else bool(self.ckt.mech_actuates(a)))
+        for c in self._cs:
+            if c.get('act') is not None:
+                self.cact[c['name']] = not self.flt.get('sq_misaligned') and bool(self.ckt.mech_actuates(c['act']))
 
     def emit(self, net):
         if self.ckt is not None:
@@ -915,13 +927,110 @@ class Limit(Dev):
         return [] if self.p.get('act') else ['actuate', 'release']
 
     def sig(self):
-        return (self.on, self.tr is not None)
+        return (self.on, self.tr is not None, tuple(sorted(self.cact.items())))
 
     def value(self):
         return self.on
 
     def view(self):
-        return {'on': self.on}
+        return {'on': self.on, **({'contacts': dict(self.cact)} if self.cact else {})}
+
+
+class Sensor(Dev):
+    """B: a field signal for a PLC input (the PLC I/O diagram, iodiagram.py).
+    wires 3: proximity / photoelectric sensor BN (+24 V) BU (0 V) BK (output); out pnp switches BK to BN, npn switches BK to BU,
+    only while it gets >= v_min between BN and BU (it draws about 10 mA itself).
+    wires 2: two-wire sensor (magnetic cylinder switch) in series with the PLC input, BN to the plus side: on ~r_on2, off a leakage
+    current of i_leak (a few volts stay on the input).
+    wires 0: a potential-free contact (contact '13-14:NO'; sym no | sq | fr | ks picks the drawing: plain, position switch,
+    thermal overload, rotation monitor).
+    on: the sensor sees its target / the contact is actuated (nc: the output works the other way round).
+    Operated by hand (actuate / release) unless linked: the PLC I/O diagram sets it from the control cell."""
+    cat = 'operator'
+    defaults = {'wires': 3, 'out': 'pnp', 'nc': False, 'contact': '13-14:NO', 'sym': 'no', 'linked': False, 'r_on': 2.0, 'r_self': 2400.0,
+                'r_on2': 300.0, 'i_leak': 0.001, 'v_min': 10.0}
+
+    def init(self):
+        self.on = False
+        self.powered = False
+        self.w = int(_f(self.p.get('wires'), 3))
+        self.w = self.w if self.w in (0, 2, 3) else 3
+        self.npn = str(self.p.get('out') or 'pnp').lower() == 'npn'
+        self.operator = not self.p.get('linked')
+        self._cs = [_contact_spec(self.p.get('contact') or '13-14:NO')] if self.w == 0 else []
+
+    def parts(self):
+        if self.w == 0:
+            c = self._cs[0]
+            k = 'nc' if c['kind'] == 'NC' else 'no'
+            s = str(self.p.get('sym') or 'no')
+            return [{'name': c['name'], 'sym': k if s not in ('sq', 'fr', 'ks') else f'{s}_{k}', 'terms': [c['a'], c['b']], 'kind': c['kind']}]
+        kind = 'NC' if self.p.get('nc') else 'NO'
+        if self.w == 2:
+            return [{'name': 'main', 'sym': 'bs2', 'terms': ['BU', 'BN'] if self.npn else ['BN', 'BU'], 'kind': kind}]
+        return [{'name': 'main', 'sym': 'bs3', 'terms': ['BN', 'BK', 'BU'], 'kind': kind, 'out': 'npn' if self.npn else 'pnp'}]
+
+    def contacts(self):
+        return self._cs
+
+    def act(self, c):
+        return self.on
+
+    def conducts(self):
+        """The output is switched on (wires 0: the contact is closed)."""
+        if self.w == 0:
+            return self.closed(self._cs[0]) if self.ckt is not None else self.on != (self._cs[0]['kind'] == 'NC')
+        w = self.flt.get('wrong')
+        return self.on != bool(w['nc'] if w else self.p.get('nc'))
+
+    def emit(self, net):
+        if self.w == 0:
+            self.emit_contacts(net)
+            return
+        if net.mode == 'ohm':                            # electronics: the ohm meter sees an open circuit
+            return
+        bn, bu = self.T('BN'), self.T('BU')
+        if self.w == 2:
+            r = _f(self.p.get('r_on2'), 300) if self.conducts() else 24.0 / max(1e-6, _f(self.p.get('i_leak'), 0.001))
+            net.y(bn, bu, 1.0 / max(1.0, r))
+            return
+        net.y(bn, bu, 1.0 / max(10.0, _f(self.p.get('r_self'), 2400)))
+        if self.powered and self.conducts():
+            npn = self.flt['wrong']['npn'] if self.flt.get('wrong') else self.npn
+            net.y(self.T('BK'), bu if npn else bn, 1.0 / max(0.01, _f(self.p.get('r_on'), 2)))
+
+    def drive(self, ac, dc):
+        if self.w == 3:
+            v = dc.vd(self.T('BN'), self.T('BU')) if dc is not None else 0.0
+            self.powered = v >= _f(self.p.get('v_min'), 10)
+
+    def op(self, action, value=None, hold=None):
+        if self.p.get('linked'):
+            return _tr('{id} 跟着控制单元里的设备动作，在单元里操作它', id=self.id)
+        if action in ('actuate', 'press', 'close'):
+            self.on = True
+        elif action in ('release', 'open'):
+            self.on = False
+        elif action == 'toggle':
+            self.on = not self.on
+        else:
+            return super().op(action, value, hold)
+        return ''
+
+    def ops(self):
+        return [] if self.p.get('linked') else ['actuate', 'release']
+
+    def sig(self):
+        return (self.on, self.powered)
+
+    def value(self):
+        return self.conducts()
+
+    def view(self):
+        v = {'on': self.on, 'out': self.conducts(), 'wires': self.w}
+        if self.w == 3:
+            v['powered'] = self.powered
+        return v
 
 
 class Selector(Dev):
@@ -1191,6 +1300,8 @@ class Motor(Dev):
         self._w = []
         x = self.BUCKETS[self.bk]
         ist, run = max(1.0, _f(self.p.get('ist'), 6.5)), 0.35 + 0.5 * max(0.0, min(1.0, _f(self.p.get('load'), 0.6)))
+        if self.flt.get('jam'):                          # a jammed machine: the motor still turns but draws jam x its load current
+            run = min(ist, run * float(self.flt['jam']))
         f = ist + (run - ist) * x ** 3
         if self.single:
             f *= 1.7
@@ -1211,15 +1322,15 @@ class Motor(Dev):
             v1 = [ac.v(T('1U')), ac.v(T('1V')), ac.v(T('1W'))]
             spread = max(abs(v1[0] - v1[1]), abs(v1[1] - v1[2]), abs(v1[2] - v1[0]))
             vn = _f(self.p.get('vn'), 380)
+            ws = self.windings()                # phase k = half windings 2k, 2k+1 (an open lead is cut off inside the motor)
             if spread < 0.1 * vn and max(abs(ac.vd(T('2U'), T('2V'))), abs(ac.vd(T('2V'), T('2W')))) > 0.3 * vn:
                 self.mode = 'YY'
-                s = sum(v1) / 3
-                ph = [ac.v(T('2U')) - s, ac.v(T('2V')) - s, ac.v(T('2W')) - s]
+                ph = [(ac.vd(ws[2 * k + 1][1], ws[2 * k + 1][2]) - ac.vd(ws[2 * k][1], ws[2 * k][2])) / 2 for k in range(3)]
                 vref = vn / SQ3
                 sgn = -1.0                  # the double-star field turns the other way for the same sequence (review)
             else:
                 self.mode = 'D'
-                ph = [v1[0] - v1[1], v1[1] - v1[2], v1[2] - v1[0]]
+                ph = [ac.vd(ws[2 * k][1], ws[2 * k][2]) + ac.vd(ws[2 * k + 1][1], ws[2 * k + 1][2]) for k in range(3)]
                 vref = vn
                 sgn = 1.0
         else:
@@ -1266,8 +1377,8 @@ class Motor(Dev):
             else:                                     # single phasing from standstill: hums, does not start
                 self.tgt, self.tau = 0.0, tau
                 self.hum = True
-        elif idc > 0.3 * iw:                          # DC injection braking
-            self.tgt, self.tau = 0.0, 0.3 + 0.2 * tau
+        elif idc > 0.3 * iw:                          # DC injection braking; the braking torque goes with I^2 (time constant at rated current)
+            self.tgt, self.tau = 0.0, (0.3 + 0.2 * tau) * min(8.0, max(0.5, (iw / idc) ** 2))
         else:
             self.tgt, self.tau = 0.0, tau_coast
 
@@ -1295,8 +1406,23 @@ class Motor(Dev):
 
     def view(self):
         d = 1 if self.s > 30 else -1 if self.s < -30 else 0
-        return {'rpm': round(self.s, 1), 'dir': d, 'running': self.running(), 'i': round(self.i_line, 2), 'mode': self.mode, 'hum': self.hum,
-                'single': self.single, 'kw': self.p.get('kw')}
+        v = {'rpm': round(self.s, 1), 'dir': d, 'running': self.running(), 'i': round(self.i_line, 2), 'mode': self.mode, 'hum': self.hum,
+             'single': self.single, 'kw': self.p.get('kw')}
+        if getattr(self, 'hand', None):
+            v['hand'] = self.hand
+        return v
+
+    def op(self, action, value=None, hold=None):
+        if action == 'turn':                             # 盘车: turn the shaft by hand (only safe with the power off and locked)
+            if abs(self.s) > 1.0:
+                return _tr('{id} 还在转，停稳以后再盘车', id=self.id)
+            self.hand = 'stiff' if self.flt.get('jam') else 'free'
+            self.ckt.ev('hand_turn', dev=self.id, result=self.hand, powered=self.ckt.powered() or None)
+            return ''
+        return super().op(action, value, hold)
+
+    def ops(self):
+        return ['turn']
 
 
 # ======================================================================= transformer, rectifier
@@ -1544,3 +1670,43 @@ TYPES = {'supply3': Supply3, 'supply_dc': SupplyDC, 'switch': Switch, 'fuse': Fu
          'timer': Timer, 'current_relay': CurrentRelay, 'speed_relay': SpeedRelay, 'button': Button, 'limit': Limit, 'selector': Selector,
          'lamp': Lamp, 'solenoid': Solenoid, 'motor': Motor, 'transformer': Transformer, 'rectifier': Rectifier, 'resistor': Resistor,
          'connector': Connector, 'terminal': Terminal, 'plc': Plc, 'handle': Handle}
+
+# 7.0 E2: field signals of the PLC I/O diagram (sensors, potential-free contacts)
+TYPES['sensor'] = Sensor
+TYPE_LABEL['sensor'] = '传感器'
+STD_CODE['B'] = ('BG', True)
+
+# 7.0 S11: the known live point for checking the test-for-dead meter
+class Prover(Dev):
+    """XS: a known live point to check the meter on before and after testing for dead (a test socket fed from another supply,
+    or a proving unit): L-N 230 V AC (N bonded to earth) and + / - 24 V DC. The circuit's power and lockout do not switch it."""
+    cat = 'supply'
+    needs_dc = True
+    defaults = {'v': 230.0, 'vdc': 24.0, 'r': 0.5}
+
+    def parts(self):
+        return [{'name': 'main', 'sym': 'prover', 'terms': ['L', 'N', '+', '-']}]
+
+    def emit(self, net):
+        net.link(self.T('N'), '0')
+        if net.mode == 'ohm':
+            return
+        r = max(1e-3, _f(self.p.get('r'), 0.5))
+        if net.mode == 'ac':
+            net.y(self.T('L'), '0', 1.0 / r)
+            net.isrc('0', self.T('L'), complex(_f(self.p.get('v'), 230.0) / r, 0.0))
+        else:
+            net.y(self.T('+'), self.T('-'), 1.0 / r)
+            net.isrc(self.T('-'), self.T('+'), _f(self.p.get('vdc'), 24.0) / r)
+
+    def view(self):
+        return {'v': _f(self.p.get('v'), 230.0), 'vdc': _f(self.p.get('vdc'), 24.0)}
+
+
+TYPES['prover'] = Prover
+TYPE_LABEL['prover'] = '验电器检验插座'
+STD_CODE.setdefault('XS', ('XD', False))
+
+# 7.0 变频器（vfactory/drive/circuit_dev.py）
+from ..drive import circuit_dev as _vfd_dev  # noqa: E402
+_vfd_dev.register()

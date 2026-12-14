@@ -101,3 +101,6 @@ tests:
       - {do: [FR1, reset]}
       - {wait: 0.5}
       - {expect: {KM1: false}}
+wiring_tasks:
+  - {id: ctrl, name: 起保停控制电路接线, remove: ctrl, desc: 主电路已经接好，按原理图接控制电路：停止按钮、起动按钮、自锁触点和接触器线圈。}
+  - {id: main, name: 起保停主电路接线, remove: main, desc: 控制电路已经接好，按原理图接主电路：电源开关、熔断器、接触器主触头、热继电器到电动机。}
