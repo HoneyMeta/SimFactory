@@ -1,5 +1,33 @@
 # Changelog
 
+## 7.0.1 (2026-12-18)
+
+A portable Windows build, and fixes found while checking the 7.0 reference programs in the Siemens programming
+software.
+
+- **Windows portable zip.** `SimFactory-7.0.1-windows-x64.zip` on the release page: unzip it and double-click
+  `start.cmd`, and the browser opens. No installer, no administrator rights and no Python needed on the PC. Data stays
+  in the `data` folder next to `start.cmd`, and the web UI listens on 127.0.0.1 only. Built by
+  `tools/build_portable.ps1`.
+- **Ladder: double coils.** The compiler's duplicate-coil warning counted every write in a rung, so two MOVE or ADD
+  boxes writing the same variable under different conditions were reported as a double coil. Only real coils count
+  now, as in the `double_coil` lint rule. The lint message shows a DB member (`"D".x`) as written.
+- **SCL export: tag table.** A project that declares its I/O again in its own tag table got every I/O tag twice in
+  `PLC_Tags.xlsx`, and the Siemens software stopped importing at the second one. Each name is written once now.
+- **SCL export: semicolons.** A program that ends `IF`, `CASE`, `FOR`, `WHILE` or `REPEAT` without a semicolon
+  (SimFactory accepts that) was exported the same way. The Siemens software generates and compiles such blocks, but
+  after the project is saved and opened again, compiling it (for example before a download) reports "Semicolon
+  missing" on each of those lines. The export now writes `END_IF;` and the others with a semicolon, as the Siemens
+  software's own export does.
+- **SCL export: cyclic interrupt OBs.** Generating blocks from an SCL source always makes a program cycle OB, so an
+  exported cyclic interrupt OB (OB30 to OB38) lost its type and cycle time. The README in the exported package now
+  says to create each cyclic interrupt OB by hand first, with the number and cycle time it lists (they are also in the
+  first comment of the OB's source), and then generate the blocks.
+- **Operator panel.** Clicking or dragging a potentiometer slider sent the old value, and the knob jumped back. The
+  slider now sends the value it was moved to.
+- **GitHub.** Issue forms for bugs, feature requests and questions (English / Chinese). The README starts with a short
+  recording of the app.
+
 ## 7.0.0 (2026-12-14)
 
 Realism for vocational training: frequency drives with a keypad, a multi-screen HMI with alarms, sensors chosen by

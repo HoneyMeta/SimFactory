@@ -8,7 +8,8 @@
         @click="act(c.id, v(c)?.s ? 'release' : 'press')">{{ v(c)?.s ? $t('common.reset') : $t('operatorPanel.eStop') }}</button>
       <button v-else-if="c.type === 'switch'" class="pb sw" :class="{ on: v(c)?.s }" @click="act(c.id, 'toggle')">{{ $t('common.n01', [name(c), v(c)?.s ? $t('operatorPanel.on') : $t('operatorPanel.off')]) }}</button>
       <span v-else-if="c.type === 'potentiometer'" class="pot">{{ name(c) }}
-        <el-slider :model-value="v(c)?.s || 0" :max="c.params?.max || 1000" size="small" style="width: 110px" @change="(x: any) => act(c.id, 'set', x)" /></span>
+        <el-slider :model-value="sv(c, v(c)?.s || 0)" :max="c.params?.max || 1000" size="small" style="width: 110px"
+          @update:model-value="(x: any) => (draft[c.id] = x)" @change="(x: any) => slideEnd(c, x)" /></span>
       <span v-else-if="c.type === 'lamp'" :data-tour="'lamp-' + c.id" class="lamp" :class="['c-' + (c.params?.color || 'green'), { on: v(c)?.on }]"><i />{{ name(c) }}</span>
       <span v-else-if="c.type === 'display'" class="disp mono">{{ name(c) }} <b>{{ v(c)?.v ?? 0 }}</b></span>
     </template>
@@ -32,6 +33,14 @@ const name = (c: any) => c.label || c.params?.label || c.id;
 const tip = (c: any) => $t('operatorPanel.n0HoldToPress1', [c.id, c.params?.nc ? $t('operatorPanel.ncContact1WhenReleased') : $t('operatorPanel.noContact1WhenPressed')]);
 /** Shift+click: latch a button in the pressed state (the mouse can only hold one button; use this to press Start and Stop simultaneously). */
 const latched = reactive(new Set<string>());
+/** Slider being moved: the value under the mouse until the live state has it. el-slider's change event carries model-value, which only
+ * follows the live state, so without this a click or drag sent the old value back. */
+const draft = reactive<Record<string, number>>({});
+const sv = (c: any, live: number) => draft[c.id] ?? live;
+async function slideEnd(c: any, x: number) {
+  await act(c.id, 'set', x);
+  setTimeout(() => { if (draft[c.id] === x) delete draft[c.id]; }, 1500);
+}
 function down(c: any, e: PointerEvent) {
   if (e.shiftKey) {
     if (latched.has(c.id)) { latched.delete(c.id); act(c.id, 'release'); } else { latched.add(c.id); act(c.id, 'set', 1); }

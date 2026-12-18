@@ -1,0 +1,71 @@
+name: Bug report / 缺陷报告
+description: Something does not work as described / 和说明不一致、出错或崩溃
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not paste passwords, licence keys or student data.
+        Security problems go to a private advisory (see SECURITY.md).
+        感谢反馈。请不要贴密码、授权码或学员数据；安全问题请走私下报告（见 SECURITY.md）。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 发生了什么
+      description: What you did, what you expected and what happened instead. / 做了什么、预期是什么、实际怎样。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. docker compose up (or run.cmd / start.cmd)
+        2. Log in as admin, open PLC Training → s07 Count boxes
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit / 版本或提交
+      placeholder: v7.0.0 or a commit hash
+    validations:
+      required: true
+  - type: dropdown
+    id: run
+    attributes:
+      label: How do you run it / 运行方式
+      options:
+        - docker compose
+        - Windows portable (start.cmd) / Windows 免安装包
+        - Windows desktop app / Windows 桌面版
+        - python -m vfactory serve
+        - other / 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 模块
+      options:
+        - Plant simulation and 3D workbench / 工厂仿真和三维工作台
+        - Soft PLC (ladder, ST, Siemens-style projects) / 软 PLC（梯形图、ST、西门子写法项目）
+        - HMI / 触摸屏
+        - Drives, sensors, robots, servo / 变频器、传感器、机器人、伺服
+        - Relay circuits and wiring / 继电器电路和接线
+        - Teaching (courses, work orders, exams, class board) / 教学（课程、工单、考试、班级看板）
+        - Protocols (OPC UA, Modbus, MQTT, S7) / 通信协议
+        - Install, deployment, i18n / 安装、部署、多语言
+        - Other / 其他
+  - type: input
+    id: env
+    attributes:
+      label: OS, browser, UI language / 系统、浏览器、界面语言
+      placeholder: Windows 11, Chrome 131, zh-CN
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or exported project / 日志或导出的项目
+      description: Server output, the browser console, or the exported PLC project (.zip / .json) if the problem is in a program. / 服务端输出、浏览器控制台，程序问题请附导出的 PLC 项目。
+      render: text

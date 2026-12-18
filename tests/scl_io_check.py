@@ -235,6 +235,16 @@ ok('变量表 xlsx：PLC Tags 页，TIA 的列，I/O 表在 VF_IO 表里（地�
 csvt = files['IO_map.csv'].decode('utf-8-sig').splitlines()
 ok('I/O 对照表：名字、方向、地址、S7 地址、类型、设备、信号、触点形式', csvt[0].startswith('Name,Direction,Address,S7 address,Data type,Component,Signal,Contact')
    and 'Stop,in,%I0.1,%I0.1,Bool,,,NC,' in csvt and 'Motor,out,%Q0.0,%Q0.0,Bool,M1,run,,' in csvt, csvt)
+# 项目变量表里又写了一遍 I/O（改造题的参考答案就是这样）、同名变量写了两次：变量表里每个名字只出现一次（编程软件导入同名变量报"对象已存在"），原样往返不变
+import copy as _copy  # noqa: E402
+DUPT = _copy.deepcopy(PJ)
+DUPT['tags'] = list(DUPT.get('tags') or []) + [{'name': 'START', 'type': 'Bool', 'addr': '%I0.0', 'comment': 'I/O 又写一遍'},
+                                              {'name': 'FLAG', 'type': 'Bool', 'addr': '%M10.0'}]
+fdup = sclio.export_files(DUPT, IO)
+names = [str(r[0]).upper() for r in load_workbook(io.BytesIO(fdup['PLC_Tags.xlsx']))['PLC Tags'].iter_rows(min_row=2, values_only=True) if r[0]]
+rdup = sclio.import_files(fdup, IO)
+ok('变量表不重名：和 I/O 同名的、重复的变量只写一次；原样往返项目不变', len(names) == len(set(names)) and 'START' in names and 'FLAG' in names
+   and rdup['exact'] and rdup['project'] == norm(DUPT), (sorted(n for n in names if names.count(n) > 1), rdup['errors'][:2]))
 rd = files['README.txt'].decode('utf-8-sig')
 man = json.loads(files['vfproject.json'])
 ok('README：导入西门子编程软件的步骤、提醒检查编译结果、不出现 TIA 字样；清单 verified_s7 = false、每个文件有哈希', 'PLC_Tags.xlsx' in rd and '从源生成块' in rd and '导入后请先检查编译结果' in rd and 'TIA' not in rd
@@ -265,6 +275,11 @@ ok('梯形图：IEC 写法的 SR（置位优先），取反线圈', 'IF "Main_Da
 ok('梯形图：计数器盒子后面接线圈 → 读 "C1".QU（西门子的 CTU 实例里输出 Q 存在 QU，写 .Q 编译不过）',
    '"mark" := TRUE;' in m60 and '"C1".QU' in m60 and not re.search(r'"C1"\s*\.\s*Q\b', m60), m60)
 fs = sclio.export_files(SIE, IO)
+rds = fs['README.txt'].decode('utf-8-sig')
+rd0 = sclio.export_files({'lang': 'ST', 'vars': [], 'source': 'x := 1;'}, [])['README.txt'].decode('utf-8-sig')
+ok('README：有循环中断 OB 时先在编程软件里手动建同名 OB（编号、循环时间），再从源生成（不先建会生成程序循环 OB123）；没有时不写这一步',
+   'Cyc：OB31，循环时间 200 ms' in rds and rds.index('先建好再从源生成') < rds.index('右键 → 从源生成块') and '先建好再从源生成' not in rd0
+   and '从源生成块' in rd0, rds[rds.find('3.'):rds.find('3.') + 400])
 ms = text(fs, 'Main.scl')
 ok('西门子写法：SR 复位优先、RS 置位优先，存储位写 %M2.0', 'IF "Stop" THEN\n        %M2.0 := FALSE;\n    ELSIF "Start" THEN\n        %M2.0 := TRUE;\n    END_IF;' in ms
    and 'IF "Start" THEN\n        %M2.1 := TRUE;\n    ELSIF "Stop" THEN\n        %M2.1 := FALSE;\n    END_IF;' in ms, ms)
@@ -351,6 +366,27 @@ ok('西门子编程软件导出的数据块（InstructionName、AUTHOR、NON_RET
 twice = TIA_MAIN.replace('"C7".CTD(CD', '"T9".TON(IN := "Stop", PT := T#1S);\r\n\t"C7".CTD(CD')
 r = sclio.import_files({'tia/T9.db': TIA_T9.encode('utf-8-sig'), 'tia/C7.db': TIA_C7.encode('utf-8-sig'), 'tia/Main.scl': twice.encode('utf-8-sig')}, IO)
 ok('同一个 IEC_TIMER 数据块被当成 TP 和 TON 调用：提示一次，按其中一种导入', any('T9' in w.get('msg', '') for w in r['warnings']), r['warnings'])
+
+# 7.1 T5：END_IF 等后面补分号（西门子编程软件重新打开项目再编译时，没有分号的报“缺少分号”；它自己导出的都带分号）
+SEMI = ('IF "Start" THEN\n    #x := 1;\nEND_IF\n'
+        'CASE #x OF\n    1: #y := 2;\nEND_CASE // 注释留着\n'
+        'FOR #i := 1 TO 3 DO #y := #y + 1; END_FOR\n'
+        'WHILE FALSE DO ; END_WHILE;\n'
+        'REPEAT #y := #y; UNTIL TRUE END_REPEAT (* END_IF 在注释里 *)\n'
+        'IF #x > 5 THEN #y := 0; END_IF;\n'
+        '"Motor" := #y > 3;')
+PJS = proj([ob1(SEMI, vars_=[{'name': n, 'type': 'Int', 'section': 'VAR_TEMP'} for n in ('x', 'y', 'i')])], dialect='siemens', device=DEV)
+fs = sclio.export_files(PJS, IO)
+ms = text(fs, '4_OB/Main.scl')
+ok('导出：END_IF / END_CASE / END_FOR / END_WHILE / END_REPEAT 后面都有分号，已有的不重复，注释原样',
+   ms.count('END_IF;') == 2 and 'END_CASE; // 注释留着' in ms and 'END_FOR;' in ms and 'END_WHILE;' in ms and 'END_REPEAT; (* END_IF 在注释里 *)' in ms
+   and not re.search(r'END_(IF|CASE|FOR|WHILE|REPEAT)\s*;\s*;', ms)
+   and not re.search(r'END_(IF|CASE|FOR|WHILE|REPEAT)\b(?! *;)', re.sub(r'\(\*.*?\*\)|//[^\n]*', '', ms)), ms)
+r = sclio.import_files(strip(fs), IO)
+same, why = same_behaviour(PJS, r['project'], IO) if r['ok'] else (False, r.get('errors'))
+ok('补了分号的源文件导回来（按 SCL 解析）：能编译，输出一样', same, why)
+r = sclio.import_files(fs, IO)
+ok('补了分号的导出包带清单导回来：原样还原', r['ok'] and r['exact'] and r['project_hash'] == P.project_hash(norm(PJS)), (r.get('errors'), r.get('files')))
 
 # ============================================================ 原样往返（有清单）：project_hash 相同
 for nm, pj in CASES:

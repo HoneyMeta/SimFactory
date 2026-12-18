@@ -21,13 +21,17 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/images/demo-en.gif" alt="Recorded in SimFactory: a frequency drive keypad in the PID water-supply scene, a palletizing robot cell, and a wiring task that ends with the motor running" width="960" />
+</p>
+
 > Formerly **HoneyFactory**: renamed to SimFactory; see [CHANGELOG.md](CHANGELOG.md) for what was kept for compatibility.
 
 > [!TIP]
-> **New in 6.1:** Siemens-style PLC projects (OB / FB / FC / DB, device configuration, SCL export for the Siemens
-> programming software, a PLCSIM Advanced connector), a relay and contactor circuit simulator with schematics and a
-> multimeter, troubleshooting work orders, and a class board and class control for teachers. See the
-> [changelog](CHANGELOG.md).
+> **New in 7.0:** frequency drives with a keypad panel, multi-screen HMIs with alarms, sensors chosen by part number,
+> robot and servo scenes, ten textbook motor circuits with wiring tasks, and work orders graded the way an electrician
+> has to work (lock out, test for dead, I/O checkout). On Windows you can also run the
+> [portable zip](#windows-portable-no-installation) without installing anything. See the [changelog](CHANGELOG.md).
 
 SimFactory is an open-source virtual factory. It simulates a plant from process models (melting, moulding, machining,
 inspection, conveyors, robots, AGVs, people) and publishes every signal over real OPC UA, Modbus TCP and MQTT servers,
@@ -61,6 +65,14 @@ as SmartMOM's live data source.
 </p>
 
 ## 🚀 Quick start
+
+### Windows portable (no installation)
+
+Download `SimFactory-<version>-windows-x64.zip` from the
+[latest release](https://github.com/HoneyMeta/SimFactory/releases/latest), unzip it and double-click `start.cmd`.
+It brings its own Python, needs no administrator rights, keeps its data in the `data` folder next to `start.cmd` and
+opens http://localhost:8800 with the demo accounts below. The web UI is reachable from this PC only; for a shared
+server use Docker. To build the zip yourself: `tools\build_portable.ps1`.
 
 ### Docker (demo)
 

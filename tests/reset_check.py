@@ -100,7 +100,7 @@ if sniff_ok:
         mes = [m for m in msgs if '/_mes/' in m['topic'] and json.loads(m['payload']).get('run') == run1 + 1]   # the old run may still flush a few
         ev = mes[0] if mes else None
         stat = next((m for m in msgs if m['topic'] == f'vfactory/{PID}/_status' and json.loads(m['payload']).get('run') == run1 + 1), None)
-        if ev and stat:
+        if ev and stat and len(mes) > 1:     # E checks the messages after sim_reset too: wait for one more
             break
         time.sleep(1)
     body = json.loads(ev['payload']) if ev else {}

@@ -18,7 +18,7 @@ from .addr import parse as parse_addr
 from .compiler import (MAX_DEPTH, BlockC, CompileError, Ctx, Emitter, Mem, Sym, TypeReg, UserFB, UserFC, _struct_of, const_value, finalize,
                        img_acc, is_array, is_struct, is_ufb, layout_struct, parse_type, sym_getter, sym_setter, tname, wrapper, zero)
 from .fb import FBInst
-from .ld import compile_ld, fb_instances
+from .ld import compile_ld, fb_instances, iter_elements
 from .project import program_hash
 
 IDENT = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
@@ -659,9 +659,12 @@ def _compile(proj, io, legacy_prog):
             blk.rungs = compile_ld(ld_src, ctx, em)
             if blk.rungs:
                 blk.src['source'] = ld_src
-            # 双线圈：同一个变量在两个以上梯级里用普通线圈（或运算/传送输出）赋值，后面的会覆盖前面的
+            # 双线圈：同一个变量在两个以上梯级里用普通线圈（--( )-- / --(/)--）输出，后面的会覆盖前面的。
+            # 传送、运算、转换盒子的输出只在 EN 有能流时才写，不算（和规范检查的 double_coil 一致）
+            coil_ids = {e.get('id') for rg in ((ld_src or {}).get('rungs') or []) if isinstance(rg, dict)
+                        for e in iter_elements(rg.get('elements')) if str(e.get('t') or '').upper() in ('COIL', 'NCOIL', 'OUT')}
             for nm, refs in ctx.xref.items():
-                rs = sorted({r['rung'] for r in refs if r['k'] == 'W' and r.get('rung') is not None and not r.get('f')})
+                rs = sorted({r['rung'] for r in refs if r['k'] == 'W' and r.get('rung') is not None and not r.get('f') and r.get('elem') in coil_ids})
                 if len(rs) > 1:
                     ctx.warnings.append({'rung': rs[-1], 'msg': _tr('双线圈：{nm} 在梯级 {join} 都有输出，后面的梯级会覆盖前面的结果（要分开控制请用中间变量，或用置位/复位线圈）', nm=nm, join=_tr('、').join(str(x + 1) for x in rs)), 'var': nm})
         blk.code = finalize(em.code)

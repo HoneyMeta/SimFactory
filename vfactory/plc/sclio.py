@@ -919,12 +919,18 @@ def _io_type(r):
 
 
 def _tag_rows(proj, io, cx, extra):
-    """变量表的行（不含 I/O 表的行）：[名, 表, 类型, 地址, 注释]。"""
+    """变量表的行（不含 I/O 表的行）：[名, 表, 类型, 地址, 注释]。
+    和 I/O 表同名的变量不再写（I/O 表里已经有；编程软件导入时同名变量报"对象已存在"，导回时也按 I/O 表算），同名的只留第一个。"""
+    seen = {str(r.get('name')).upper() for r in io or [] if isinstance(r, dict)}
     rows = []
     for t in list(proj.get('tags') or []) + extra:
         if not isinstance(t, dict) or not t.get('name'):
             continue
-        rows.append([_tname(t['name']), str(t.get('table') or DEFAULT_TABLE), cx.tia_type(t.get('type') or 'Bool'),
+        n = _tname(t['name'])
+        if n.upper() in seen:
+            continue
+        seen.add(n.upper())
+        rows.append([n, str(t.get('table') or DEFAULT_TABLE), cx.tia_type(t.get('type') or 'Bool'),
                      T.tia_addr(t.get('addr')) if t.get('addr') else '', str(t.get('comment') or '')])
     return rows
 
@@ -957,7 +963,7 @@ def _io_csv(io, cx):
     return buf.getvalue().encode('utf-8-sig')
 
 
-def _readme(name, files, notes):
+def _readme(name, files, notes, cyclic=()):
     L = [_tr('{name}：SCL 导出（西门子编程软件的外部源文件）', name=name), '',
          _tr('注意：文件按西门子编程软件的外部源文件格式写，用到的指令和写法没有全部在西门子编程软件里实测过，导入后请先检查编译结果。'), '',
          _tr('文件：'),
@@ -971,9 +977,16 @@ def _readme(name, files, notes):
          _tr('导入西门子编程软件的步骤：'),
          '  1. ' + _tr('新建项目，添加和本项目一样的 CPU（设备组态里的型号和 I/O 模块，地址要一致）。'),
          '  2. ' + _tr('PLC 变量 → 导入：选 PLC_Tags.xlsx。'),
-         '  3. ' + _tr('外部源文件 → 添加新的外部文件：把 Sources 下的文件都加进来。'),
-         '  4. ' + _tr('按 1_UDT、2_FB_FC（按序号）、3_DB、4_OB 的顺序，右键 → 从源生成块。'),
-         '  5. ' + _tr('检查 OB 的编号和事件（OB100 启动、OB30~OB38 循环中断的周期写在 OB 的注释里），然后编译下载。'), '',
+         '  3. ' + _tr('外部源文件 → 添加新的外部文件：把 Sources 下的文件都加进来。')]
+    n = 4
+    if cyclic:                 # 从源生成循环中断 OB 得到的是程序循环 OB123（7.1 T6 实测）；先手动建好同名 OB，再生成就保留编号和周期
+        L += [f'  {n}. ' + _tr('（有循环中断 OB，先做这一步）程序块 → 添加新块 → 组织块 → 循环中断：名称、编号、循环时间和下面列的一样。'
+                               '要先建好再从源生成：不先建，从源生成出来的是程序循环 OB（OB123）。')]
+        L += ['      ' + _tr('{name}：OB{n}，循环时间 {ms} ms', name=nm, n=num, ms=ms) for nm, num, ms in cyclic]
+        n += 1
+    L += [f'  {n}. ' + _tr('按 1_UDT、2_FB_FC（按序号）、3_DB、4_OB 的顺序，右键 → 从源生成块。'),
+          f'  {n + 1}. ' + _tr('编译下载前检查每个 OB 的编号和类型（OB 编号和循环时间写在源文件第一行的注释里）。'), '']
+    L += [
          _tr('说明：'),
          '  - ' + _tr('梯形图块导出成 SCL（西门子编程软件不能从文本导入梯形图）；临时变量 vfP<n> 存能流，vfEdge<n> 是沿存储位。'),
          '  - ' + _tr('西门子的 OB 没有静态变量：OB 里的静态变量放到全局数据块 <OB>_Data，功能块实例（包括定时器、计数器）放到同名背景数据块。'),
@@ -1043,7 +1056,8 @@ def export_files(project, io=None, name=None):
     files['PLC_Tags.xlsx'] = _xlsx(io, tag_rows, cx)
     files['IO_map.csv'] = _io_csv(io, cx)
     title = name or (proj.get('legacy') or {}).get('name') or 'PLC'
-    files['README.txt'] = _readme(title, files, notes)
+    cyclic = [(k.name, k.number, int(k.b.get('cycle_ms') or 100)) for k in ks if k.kind == 'OB' and k.number in P.CYCLIC_OBS]
+    files['README.txt'] = _readme(title, files, notes, cyclic)
     man = {'format': FORMAT, 'version': VERSION, 'generator': 'VirtualFactory', 'verified_s7': False,
            'exported_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'project_hash': P.project_hash(proj),
            'project': {k: v for k, v in proj.items() if k not in ('blocks', 'dbs', 'udts', 'tags')},

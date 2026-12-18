@@ -596,6 +596,13 @@ ok('交叉引用：Motor 两处写、一处读', [x['rung'] for x in xr['Motor']
 ok('交叉引用：置位/复位分开记', {x['k'] for x in xr['Lamp']} == {'S', 'RS'}, xr.get('Lamp'))
 ok('双线圈警告（梯级 1、2）', any('双线圈' in w['msg'] and 'Motor' in w['msg'] and '1、2' in w['msg'] for w in r['warnings']), r['warnings'])
 ok('置位+复位不算双线圈', not any('Lamp' in w['msg'] for w in r['warnings'] if '双线圈' in w['msg']))
+r = plc.compile(LD([{'elements': [{'t': 'NO', 'var': 'Start'}, {'t': 'MOVE', 'in': '1', 'out': 'Disp'}]},
+                    {'elements': [{'t': 'NO', 'var': 'S1'}, {'t': 'MATH', 'op': 'ADD', 'a': 'Disp', 'b': '1', 'out': 'Disp'}]},
+                    {'elements': [{'t': 'NO', 'var': 'Stop'}, {'t': 'MOVE', 'in': '0', 'out': 'Disp'}]},
+                    {'elements': [{'t': 'NO', 'var': 'Start'}, {'t': 'COIL', 'var': 'Lamp'}]},
+                    {'elements': [{'t': 'NO', 'var': 'S1'}, {'t': 'MOVE', 'in': 'FALSE', 'out': 'Lamp'}]},
+                    {'elements': [{'t': 'NO', 'var': 'Stop'}, {'t': 'CONV', 'in': 'Level', 'out': 'Disp', 'from': 'Int', 'to': 'Int'}]}]), IO)
+ok('传送 / 运算 / 转换盒子的输出（有能流才写）不算双线圈（7.0.1）', r['ok'] and not any('双线圈' in w['msg'] for w in r['warnings']), r['warnings'])
 r = plc.compile({'lang': 'ST', 'source': 'VAR T1: TON; END_VAR\nT1(IN := Start, PT := T#1s);\nMotor := T1.Q AND NOT Stop;'}, IO)
 ok('交叉引用（ST）：行号、功能块调用和成员读取', {'k': 'C', 'line': 2} in r['xref']['T1'] and {'k': 'R', 'line': 3, 'f': 'Q'} in r['xref']['T1']
    and r['xref']['Motor'] == [{'k': 'W', 'line': 3}], r['xref'])

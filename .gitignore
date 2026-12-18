@@ -30,6 +30,7 @@ config/*
 # Windows client build output
 dist-client/
 dist-electron/
+dist-portable/
 desktop/node_modules/
 desktop/.stage/
 desktop/.res/

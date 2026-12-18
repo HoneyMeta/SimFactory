@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability / 报告安全漏洞
+    url: https://github.com/HoneyMeta/SimFactory/security/advisories/new
+    about: Please report security problems privately (see SECURITY.md), not in a public issue. / 安全问题请私下报告，不要发公开 issue。
+  - name: Training Edition, commercial license and support / 实训版、商业授权和支持
+    url: https://www.honeymeta.com/simfactory/
+    about: Training benches, classroom licences, support and onboarding. E-mail dev@honeymeta.com.

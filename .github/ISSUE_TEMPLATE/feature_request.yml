@@ -1,0 +1,35 @@
+name: Feature request / 功能建议
+description: Suggest a change or a new feature / 建议改进或新功能
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / 要解决的问题
+      description: What do you need to teach, practise or simulate that SimFactory does not support today? / 现在做不了的教学、练习或仿真需求。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal / 建议怎么做
+      description: How it could work (screens, scenes, instructions, devices). / 设想的界面、场景、指令或设备。
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 模块
+      options:
+        - Plant simulation and 3D workbench / 工厂仿真和三维工作台
+        - Soft PLC (ladder, ST, Siemens-style projects) / 软 PLC（梯形图、ST、西门子写法项目）
+        - HMI / 触摸屏
+        - Drives, sensors, robots, servo / 变频器、传感器、机器人、伺服
+        - Relay circuits and wiring / 继电器电路和接线
+        - Teaching (courses, work orders, exams, class board) / 教学（课程、工单、考试、班级看板）
+        - Protocols (OPC UA, Modbus, MQTT, S7) / 通信协议
+        - Install, deployment, i18n / 安装、部署、多语言
+        - Other / 其他
+  - type: textarea
+    id: context
+    attributes:
+      label: Context / 使用场景
+      description: School or company, course, class size, the PLC brand you teach. / 学校或企业、课程、班级人数、教的 PLC 品牌。

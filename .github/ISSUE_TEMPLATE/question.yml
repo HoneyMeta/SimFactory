@@ -1,0 +1,20 @@
+name: Question / 使用问题
+description: How do I ... ? / 怎么用……？
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [docs](https://github.com/HoneyMeta/SimFactory/tree/main/docs) first. / 请先看一下 docs 文档。
+  - type: textarea
+    id: question
+    attributes:
+      label: Question / 问题
+      description: What are you trying to do, and what have you tried? / 想做什么，已经试过什么。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / 版本
+      placeholder: v7.0.0

@@ -180,9 +180,14 @@ _TOKEN = re.compile(r"""\(\*.*?\*\)|/\*.*?\*/|//[^\n]*|'(?:\$.|[^'$])*'|"(?:[^"]
                     r"""(?i:L?T(?:IME)?|TOD|D(?:ATE)?|DT|S5T)\#[^\s;,)]+|[A-Za-z_]\w*\#\S+?(?=[\s;,)]|$)|\d+\#[0-9A-Za-z_]+|[A-Za-z_]\w*|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|:=|=>|\.\.|\S""", re.S)
 
 
+_END_SEMI = {'END_IF', 'END_CASE', 'END_FOR', 'END_WHILE', 'END_REPEAT'}
+
+
 def qualify(text, rename, addr=True):
     """SCL 源程序文本里的名字改写。rename(形式, 名字) → 新文本，None = 不动；形式：'' 裸名字、'#' #局部、'"' "全局"。
-    成员名（. 后面）、命名参数（括号里 := / => 前面）、跳转标号、GOTO 的目标不改；地址改西门子写法；注释、字符串、REGION 标题原样保留。"""
+    成员名（. 后面）、命名参数（括号里 := / => 前面）、跳转标号、GOTO 的目标不改；地址改西门子写法；注释、字符串、REGION 标题原样保留。
+    END_IF / END_CASE / END_FOR / END_WHILE / END_REPEAT 后面没有分号的补上：本软件不要求，西门子编程软件从源生成和当场编译也能过，
+    但项目保存、重新打开以后再编译报"缺少分号"（7.1 T5 在 V21 实测；它自己导出的源文件都带分号）。"""
     out = []
     toks = [(m.start(), m.end(), m.group(0)) for m in _TOKEN.finditer(text)]
     pos = 0
@@ -222,5 +227,11 @@ def qualify(text, rename, addr=True):
                 if not (named or label or prev == 'GOTO'):
                     r = rename('', t)
         out.append(t if r is None else r)
+        if t.upper() in _END_SEMI:
+            j = i + 1
+            while j < len(toks) and toks[j][2].startswith(('//', '(*', '/*')):
+                j += 1
+            if j >= len(toks) or toks[j][2] != ';':
+                out.append(';')
     out.append(text[pos:])
     return ''.join(out)

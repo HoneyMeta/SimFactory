@@ -129,6 +129,14 @@ case('double_coil', '条件并联到一个线圈', ld([[{'par': [[E('NO', 'Start
 case('double_coil', '置位 / 复位线圈分在两个梯级', ld([[E('NO', 'Start'), E('SET', 'Lamp')], [E('NO', 'Sensor'), E('RESET', 'Lamp')]]), False)
 case('double_coil', 'SCL 里多处赋值不算', st('Lamp := Start;\nIF Sensor THEN Lamp := FALSE; END_IF;'), False)
 case('double_coil', '同一梯级两个并联线圈', ld([[E('NO', 'Start'), {'par': [[E('COIL', 'Lamp')], [E('COIL', 'Lamp2')]]}]]), False)
+case('double_coil', '传送 / 运算盒子写同一个变量', ld([[E('NO', 'Start'), {'t': 'MOVE', 'in': '1', 'out': 'Display'}],
+                                                  [E('NO', 'Sensor'), {'t': 'MATH', 'op': 'ADD', 'a': 'Display', 'b': '1', 'out': 'Display'}]]), False)
+_pj = proj([blk('Main', 'OB', {'rungs': [{'elements': [E('NO', 'Start'), E('COIL', '"D".x')]}, {'elements': [E('NO', 'Sensor'), E('COIL', '"D".x')]},
+                                         {'elements': [E('NO', 'Start'), E('COIL', '"D".y')]}]}, 1, lang='LAD')],
+           tags=[{'name': 'Start', 'type': 'Bool', 'addr': '%I0.0'}, {'name': 'Sensor', 'type': 'Bool', 'addr': '%I0.5'}], dialect='siemens')
+_pj['dbs'] = [{'name': 'D', 'number': 5, 'kind': 'global', 'vars': [{'name': 'x', 'type': 'Bool'}, {'name': 'y', 'type': 'Bool'}]}]
+_dc = has(LT.lint(_pj, [], {}, None), 'double_coil')
+ok('double_coil：DB 成员只报同一个成员，名字按 "D".x 显示（7.0.1）', len(_dc) == 1 and _dc[0]['var'] == '"D".x', [(f['var'], f['msg']) for f in _dc])
 r = run(DC_BAD, rules={'double_coil': {'enabled': False}})
 ok('设置：关掉的规则不报', not has(r, 'double_coil'), r['findings'])
 r = run(DC_BAD, rules={'double_coil': 'error'})

@@ -664,7 +664,9 @@ class _Lint:
             if len(spots) < 2:
                 continue
             b, w = ws[-1]
-            var = str(w.el.get('var') or '').strip().strip('"')
+            var = str(w.el.get('var') or '').strip()
+            if re.fullmatch(r'"[^"]*"', var):                # "Lamp" → Lamp；"DB".x 这种成员原样显示
+                var = var[1:-1]
             places = _tr('、').join(self.place(bn, {'rung': r}) for bn, r in spots)
             self.add('double_coil', b.name, w.loc, var,
                      _tr('双线圈：{var} 在 {places} 都用线圈输出，只有最后一个梯级的结果有效', var=var, places=places),

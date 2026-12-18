@@ -21,12 +21,16 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/images/demo-zh.gif" alt="在 SimFactory 里录的：PID 恒压供水场景的变频器操作面板、码垛机器人工作站、接好控制电路后启动电机的接线任务" width="960" />
+</p>
+
 > 原名 **HoneyFactory（蜂元虚拟工厂）**，现改名为 SimFactory（智能仿真工厂）；为兼容保留的标识见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!TIP]
-> **6.1 新增：**西门子风格的 PLC 项目（OB / FB / FC / DB、设备组态、导出给西门子编程软件的 SCL 源文件、PLCSIM Advanced
-> 连接器）、带原理图和万用表的继电接触器电路仿真、排故工单，以及给老师的班级看板和课堂控制。详见
-> [更新日志](CHANGELOG.md)（英文）。
+> **7.0 新增：**带操作面板的变频器、多画面 HMI 和报警、按型号选的传感器、机器人和伺服场景、十个教材电机电路和接线任务，
+> 以及按电工作业方式评分的工单（停电挂牌、验电、I/O 校线）。Windows 还可以用[免安装版](#windows-免安装版)，
+> 解压就能运行。详见[更新日志](CHANGELOG.md)（英文）。
 
 SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔炼、造型、机加工、检测、输送线、机器人、AGV、人员），
 每个点位都通过真实的 OPC UA、Modbus TCP、MQTT 服务对外发布，MES、SCADA、数据平台和 AI 算法可以像接真实工厂一样
@@ -51,6 +55,13 @@ SimFactory 的工厂，并订阅它的 `_mes` MQTT 主题。在 SmartMOM 的源�
 </p>
 
 ## 🚀 快速开始
+
+### Windows 免安装版
+
+从[最新发布](https://github.com/HoneyMeta/SimFactory/releases/latest)下载 `SimFactory-<版本>-windows-x64.zip`，
+解压后双击 `start.cmd`。自带 Python，不需要管理员权限，数据放在 `start.cmd` 旁边的 `data` 文件夹，
+浏览器自动打开 http://localhost:8800 ，演示账号见下文。网页只在本机能打开；多人共用的服务器请用 Docker。
+自己构建：`tools\build_portable.ps1`。
 
 ### Docker（演示）
 
