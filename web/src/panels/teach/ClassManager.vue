@@ -12,7 +12,7 @@
           <div class="vp-list">
             <div v-for="c in classes" :key="c.id" class="vp-item" :class="{ on: cid === c.id }" @click="open(c.id)" :data-class="c.id">
               <div class="t">{{ c.name }}</div>
-              <div class="vp-small vp-muted">{{ $t('classManager.n0Students1AssignmentsTeacher', [c.students, c.assignments, c.teacher]) }}</div>
+              <div class="vp-small vp-muted">{{ c.teacher === session.user?.username ? $t('classManager.n0Students1Assignments', [c.students, c.assignments]) : $t('classManager.n0Students1AssignmentsTeacher', [c.students, c.assignments, c.teacher_name || c.teacher]) }}</div>
             </div>
           </div>
         </div>
@@ -119,7 +119,7 @@
 import { $t } from '../../i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { del, get, patch, post } from '../../api';
+import { del, get, patch, post, session } from '../../api';
 import { classesChanged, openReview, saveFile, teachBus } from './util';
 import './panel.css';
 

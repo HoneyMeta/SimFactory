@@ -82,7 +82,7 @@ const val = (e: any) => props.values?.[e.name];
 const on = (e: any) => !!val(e) && (e.type || 'BOOL') === 'BOOL';
 const fmt = (v: any) => (v === undefined || v === null ? '—' : typeof v === 'boolean' ? (v ? 1 : 0) : v);
 const isLamp = (e: any) => ['lamp'].includes(comps.value[e.comp]?.type);
-const TYPE_CN: Record<string, string> = { button: $t('common.button'), estop: $t('ioWiring.eStopButton'), switch: $t('ioWiring.selectorSwitch'), potentiometer: $t('ioWiring.potentiometer'), diffuse_sensor: $t('ioWiring.diffusePhotoEye'),
+const TYPE_CN: Record<string, string> = { button: $t('common.button'), estop: $t('ioWiring.eStopButton'), switch: $t('ioWiring.selectorSwitch'), potentiometer: $t('ioWiring.potentiometer'), transmitter: $t('ioWiring.transmitter'), diffuse_sensor: $t('ioWiring.diffusePhotoEye'),
   retro_sensor: $t('ioWiring.throughBeamPhotoEye'), capacitive: $t('ioWiring.capacitiveProximitySwitch'), inductive: $t('ioWiring.inductiveProximitySwitch'), vision_sensor: $t('ioWiring.vision'), height_sensor: $t('ioWiring.heightMeasurement'), encoder: $t('ioWiring.encoder'), motor: $t('ioWiring.motor'),
   lamp: $t('ioWiring.indicatorLamp'), display: $t('ioWiring.sevenSegmentDisplay'), pusher: $t('ioWiring.pusherSolenoidValve'), stopper: $t('ioWiring.stopperSolenoidValve'), belt_conveyor: $t('ioWiring.conveyorContactor'), roller_conveyor: $t('ioWiring.conveyorContactor'),
   curved_conveyor: $t('ioWiring.conveyorContactor'), turntable: $t('ioWiring.turntable'), lift: $t('ioWiring.liftTable'), pick_place: $t('ioWiring.manipulator'), stacker_crane: $t('ioWiring.stackerCrane'), gripper: $t('ioWiring.gripper'), pivot_arm: $t('ioWiring.swingArm'),

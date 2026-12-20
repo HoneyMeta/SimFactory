@@ -33,7 +33,7 @@
         <el-button type="primary" size="large" style="width:100%" :loading="busy" @click="goDesk">{{ $t('common.signIn') }}</el-button>
       </el-form>
       <div class="demo">{{ $t('login.useYourWebAccountCreated') }}</div>
-      <div class="alone"><el-button link type="info" :disabled="busy" @click="goAlone">{{ $t('login.useStandaloneMode') }}</el-button></div>
+      <div v-if="alone" class="alone"><el-button link type="info" :disabled="busy" @click="goAlone">{{ $t('login.useStandaloneMode') }}</el-button></div>
       <div class="foot">{{ $t('login.simfactory0DesktopClientHoneymeta', [desk.version]) }}</div>
     </div>
     <!-- First run of a production install (no administrator yet): create one here (GET/POST /api/setup/admin) -->
@@ -88,7 +88,7 @@ const u = ref(''), p = ref(''), busy = ref(false);
 const WEAK = ['honey123', '123456', 'teach123'];   // Initial passwords from installation or roster import: require a password change on login
 const router = useRouter(), route = useRoute();
 const srv = ref('');
-const cloud = ref(''), cloudReady = ref(false);
+const cloud = ref(''), cloudReady = ref(false), alone = ref(true);   // alone: the installer can hide standalone use (server.json)
 const norm = (s: string) => s.trim().replace(/\/+$/, '').toLowerCase();
 const srvKind = computed(() => (cloud.value && norm(srv.value) === norm(cloud.value) ? 'cloud' : 'own'));
 function pickCloud() { srv.value = cloud.value; }
@@ -103,7 +103,7 @@ onMounted(async () => {
   try {
     const i = await (await fetch('/api/desktop/login_info')).json();
     srv.value = i.server || ''; u.value = u.value || i.username || '';
-    cloud.value = i.cloud || ''; cloudReady.value = !!i.cloud_ready;
+    cloud.value = i.cloud || ''; cloudReady.value = !!i.cloud_ready; alone.value = i.standalone !== false;
   } catch { /* */ }
 });
 /** Desktop client: the local service logs in to the server (keeping the server token locally) and gives the web page a local session. */

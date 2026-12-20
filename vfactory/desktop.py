@@ -80,6 +80,23 @@ def preset_server():
     return ''
 
 
+def standalone_allowed():
+    """登录页的"不连服务器，单机使用"：安装包可以关掉（server.json 的 "standalone": false，例如工厂都放在服务器上的客户端）。
+    环境变量 VF_STANDALONE=0/1 优先（测试用）。"""
+    v = os.environ.get('VF_STANDALONE')
+    if v in ('0', '1'):
+        return v == '1'
+    for p in (paths.app('server.json'), os.path.join(os.path.dirname(paths.APP), 'server.json')):
+        try:
+            with open(p, encoding='utf-8-sig') as f:
+                v = (json.load(f) or {}).get('standalone')
+            if v is not None:
+                return bool(v)
+        except (OSError, ValueError, AttributeError):
+            continue
+    return True
+
+
 CLOUD_PLACEHOLDER = 'https://vf-cloud.invalid'   # 蜂元云的地址还没定：占位（.invalid 永远解析不到）。用 VF_CLOUD_URL 配置
 
 
@@ -352,7 +369,7 @@ class Desktop:
     def resume(self):
         """一次性令牌换会话时：单机 → 本机管理员；联网且登录还有效 → 那个账号；否则 None（去登录页）。"""
         mode = self.settings.get('mode')
-        if mode == 'standalone':
+        if mode == 'standalone' and standalone_allowed():
             ensure_local_user()
             return LOCAL_USER
         if mode == 'server' and self.connected():
@@ -433,7 +450,7 @@ class Desktop:
             # 5.0：默认连蜂元云；装机时预置了学校服务器（server.json）或上次用过别的服务器，就预填那个
             return {'server': d.settings.get('server') or pre or cloud, 'preset': pre, 'cloud': cloud,
                     'cloud_ready': cloud != CLOUD_PLACEHOLDER, 'username': d.settings.get('username') or d.account.get('username') or '',
-                    'mode': d.settings.get('mode'), 'version': __version__}
+                    'mode': d.settings.get('mode'), 'version': __version__, 'standalone': standalone_allowed()}
 
         @app.post('/api/desktop/login')
         async def login(request: Request, body: dict = Body(...)):
@@ -451,6 +468,8 @@ class Desktop:
                 known = (a.get('server') == url and a.get('username') == user and a.get('token') and a.get('verifier')
                          and time.time() - float(a.get('login_at') or 0) < REMEMBER_S)
                 if not known:
+                    if not standalone_allowed():
+                        raise HTTPException(502, _tr('连不上服务器 {url}（{e}）。在这台电脑上 7 天内用这个账号登录过才能离线登录。', url=url, e=e))
                     raise HTTPException(502, _tr('连不上服务器 {url}（{e}）。在这台电脑上 7 天内用这个账号登录过才能离线登录；也可以选"不连服务器，单机使用"。', url=url, e=e))
                 if not hmac.compare_digest(_verifier(url, user, pw, a['verifier'].split('$')[0]), a['verifier']):
                     raise HTTPException(400, _tr('密码不对（现在连不上服务器，用的是这台电脑记住的登录来核对）'))
@@ -489,6 +508,8 @@ class Desktop:
         async def standalone(request: Request):
             """登录页"不连服务器，单机使用"：本机管理员，全部功能在本机；第一次用时放一个完整示范工厂。"""
             local_only(request)
+            if not standalone_allowed():
+                raise HTTPException(403, _tr('这个客户端只能连服务器使用'))
             d.settings['mode'] = 'standalone'
             save_settings(d.settings)
             ensure_local_user()

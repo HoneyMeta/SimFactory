@@ -480,6 +480,7 @@
   "n0RowsTotal1New": "{0} rows total: {1} new accounts, {2} existing accounts to add, {3} already in class,",
   "n0Students": "({0} students)",
   "n0Students1AssignmentsTeacher": "{0} students · {1} assignments · Teacher: {2}",
+  "n0Students1Assignments": "{0} students · {1} assignments",
   "n0WithIssues": "{0} with issues",
   "neverLoggedIn": "Never logged in",
   "newClass": "New Class",
@@ -2329,6 +2330,7 @@
   "manipulator": "Manipulator",
   "motor": "Motor",
   "potentiometer": "Potentiometer",
+  "transmitter": "Transmitter",
   "pusherSolenoidValve": "Pusher Solenoid Valve",
   "selectorSwitch": "Selector Switch",
   "sevenSegmentDisplay": "Seven-Segment Display",
@@ -2892,7 +2894,8 @@
   "noContact1WhenPressed": "(NO contact: 1 when pressed)",
   "off": "Off",
   "on": "On",
-  "thisCellHasNoOperator": "This cell has no operator panel components."
+  "thisCellHasNoOperator": "This cell has no operator panel components.",
+  "txTip": "Process value of {0} ({1}–{2} {3}): the transmitter turns it into 4–20 mA for the analog input module"
  },
  "opsApp": {
   "activeInLast30Days": "Active in Last 30 Days",
@@ -6661,6 +6664,7 @@
   "s4b": "After the download, switch the CPU to RUN.",
   "s4c": "Enter the instance's IP below and click Test connection: you should see the CPU type and RUN.",
   "s4d": "Click Apply and close: the simulated PLC now controls this cell. Run the factory to see it.",
+  "s4Hint": "After a download, until SimFactory is connected, the CPU runs with every input at 0. If the program latches an alarm when a normally closed contact opens (limit switch, emergency stop, overload relay), that alarm stays on once connected: press the reset button once. This happens after every download.",
   "back": "Back",
   "next": "Next",
   "applyAndClose": "Apply and close"

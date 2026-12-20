@@ -168,6 +168,22 @@ SANDBOXES = paths.data('sandboxes')
 MB_TABLE_EN = {'coil': 'coil', 'hr': 'holding_register'}
 
 
+def plant_limit():
+    """7.0.2：一台服务器最多几座工厂（环境变量 VF_MAX_PLANTS；不设或 0 = 不限）。学生沙箱另算（VF_SANDBOX_*）。"""
+    try:
+        return max(0, int(os.environ.get('VF_MAX_PLANTS') or 0))
+    except ValueError:
+        return 0
+
+
+def plant_count():
+    """数据目录 plants\\ 里的工厂（不含学生沙箱，沙箱在 data\\sandboxes）。"""
+    try:
+        return sum(1 for f in os.listdir(PLANTS) if f.endswith('.yaml'))
+    except OSError:
+        return 0
+
+
 def _endpoints(rt):
     from . import comm as _comm
     return _comm.endpoints(rt)
@@ -903,6 +919,9 @@ class Manager:
 
     async def create(self, name, template=None, copy_from=None, want_id=None):
         name = (name or '').strip()[:40] or _tr('新工厂')
+        lim = plant_limit()
+        if lim and plant_count() >= lim:   # 7.0.2：演示/共享服务器限制工厂数量（VF_MAX_PLANTS）
+            raise HTTPException(400, _tr('这台服务器最多 {n} 座工厂，已经满了：先删掉一座再新建', n=lim))
         if want_id:   # 用户自己起的编号（网址、OPC UA、MQTT 里都用它）
             pid = str(want_id).strip().lower()
             if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,39}', pid) or pid.startswith('sb-'):
@@ -1098,7 +1117,8 @@ def build_app(mgr: Manager) -> FastAPI:
     @app.get('/api/plants')
     async def plants(request: Request):
         lst, only = mgr.list(), store.token_plants(getattr(request.state, 'user', None))
-        return {'plants': [x for x in lst if x['id'] in only] if only else lst, 'templates': TEMPLATE_NAMES, 'template_info': template_info()}
+        return {'plants': [x for x in lst if x['id'] in only] if only else lst, 'templates': TEMPLATE_NAMES, 'template_info': template_info(),
+                'max_plants': plant_limit() or None}
 
     @app.post('/api/plants')
     async def create(body: dict = Body(...)):

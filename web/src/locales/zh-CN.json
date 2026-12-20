@@ -480,6 +480,7 @@
   "n0RowsTotal1New": "共 {0} 行：新建 {1}，已有账号加入 {2}，已在班里 {3}，",
   "n0Students": "（{0} 人）",
   "n0Students1AssignmentsTeacher": "{0} 名学生 · {1} 个作业 · 老师 {2}",
+  "n0Students1Assignments": "{0} 名学生 · {1} 个作业",
   "n0WithIssues": "有问题 {0}",
   "neverLoggedIn": "从未登录",
   "newClass": "新建班级",
@@ -2329,6 +2330,7 @@
   "manipulator": "机械手",
   "motor": "电机",
   "potentiometer": "电位器",
+  "transmitter": "变送器",
   "pusherSolenoidValve": "推杆电磁阀",
   "selectorSwitch": "旋钮开关",
   "sevenSegmentDisplay": "数码管",
@@ -2892,7 +2894,8 @@
   "noContact1WhenPressed": "（常开触点：按下为 1）",
   "off": "关",
   "on": "开",
-  "thisCellHasNoOperator": "这个单元没有操作台部件"
+  "thisCellHasNoOperator": "这个单元没有操作台部件",
+  "txTip": "{0} 的过程值（{1}–{2} {3}）：变送器把它变成 4–20 mA 送给模拟量输入模块"
  },
  "opsApp": {
   "activeInLast30Days": "30 天活跃",
@@ -6661,6 +6664,7 @@
   "s4b": "下载完让 CPU 运行（RUN）。",
   "s4c": "在下面填实例的 IP，点“测试连接”：应该看到 CPU 型号和“运行”。",
   "s4d": "点“应用并关闭”，这个单元就改由仿真 PLC 控制了。运行工厂看效果。",
+  "s4Hint": "下载以后、连上本软件之前，CPU 是按输入全为 0 运行的。程序里有“断开就报警并锁存”的（常闭的限位开关、急停、热继电器），连上后报警会一直亮着：按一次复位按钮就好。每次下载新程序后都一样。",
   "back": "上一步",
   "next": "下一步",
   "applyAndClose": "应用并关闭"

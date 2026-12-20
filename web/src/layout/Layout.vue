@@ -19,6 +19,8 @@
             <el-menu-item index="/teach" data-k="menu-teach"><el-icon><School /></el-icon><template #title>{{ $t('common.teaching') }}</template></el-menu-item>
             <el-menu-item v-if="!desk.on || saasSrv" index="/progress" data-k="menu-progress"><el-icon><TrendCharts /></el-icon><template #title>{{ $t('common.classProgress') }}</template></el-menu-item>
           </template>
+          <!-- 7.0.2: add-on entries of the main menu (Training Edition: exams and career pages for students) -->
+          <AddonSlot v-if="!saasSrv" name="nav.main" />
           <!-- Students in the desktop client: unlimited local factories, stored only on this computer; unavailable on the web -->
           <el-menu-item v-if="(stu || (teacherRole && saasSrv)) && desk.on" index="/mine" data-k="menu-mine"><el-icon><OfficeBuilding /></el-icon><template #title>{{ $t('common.myFactories') }}</template></el-menu-item>
           <!-- 5.0.1 Teaching MES: expands into MES groups in the desktop client (pages use this UI, no embedded web page); the web has one entry explaining "Use in the desktop client" -->
@@ -31,13 +33,17 @@
           </el-sub-menu>
           <el-menu-item v-else-if="!(stu && webOnly && !saasSrv)" index="/mes" data-k="menu-mes"><el-icon><Tickets /></el-icon><template #title>MES<small class="cli">{{ $t('common.desktopClient') }}</small></template></el-menu-item>
           <div v-if="pid && !collapsed && !stu && !saas" class="grp">
-            <span>{{ $t('commandsCore.currentFactory') }}</span>
-            <el-select :model-value="pid" size="small" class="psel" @change="(v: string) => router.push(`/p/${v}/${sub || 'workbench'}`)">
+            <!-- 7.0.2: teachers work in Courses and Teaching, so the factory pages fold away (click to open; open on a factory page) -->
+            <button v-if="plantFold && !onPlant" type="button" class="pj-grp-fold" data-k="nav-plant" :aria-expanded="plantShown" @click="plantOpen = !plantOpen">
+              <el-icon><ArrowDown v-if="plantShown" /><ArrowRight v-else /></el-icon><span>{{ $t('commandsCore.currentFactory') }}</span>
+            </button>
+            <span v-else>{{ $t('commandsCore.currentFactory') }}</span>
+            <el-select v-if="plantShown" :model-value="pid" size="small" class="psel" @change="(v: string) => router.push(`/p/${v}/${sub || 'workbench'}`)">
               <el-option v-for="p in session.plants" :key="p.id" :label="(p.local && desk.mode === 'server' ? $t('layout.local') : '') + p.name" :value="p.id" />
             </el-select>
           </div>
-          <template v-if="pid && !stu && !saas">
-            <el-menu-item v-for="m in PLANT_MENU" :key="m[0]" :index="`/p/${pid}/${m[0]}`"><el-icon><component :is="m[2]" /></el-icon><template #title>{{ m[1] }}</template></el-menu-item>
+          <template v-if="pid && !stu && !saas && plantShown">
+            <el-menu-item v-for="m in PLANT_MENU" :key="m[0]" :data-k="'nav-p-' + m[0]" :index="`/p/${pid}/${m[0]}`"><el-icon><component :is="m[2]" /></el-icon><template #title>{{ m[1] }}</template></el-menu-item>
           </template>
           <div v-if="!collapsed" class="grp"><span>{{ $t('layout.system') }}</span></div>
           <template v-for="m in SYS_MENU" :key="m[0]">
@@ -122,7 +128,7 @@
 import { $t } from '../i18n';
 import AddonSlot from '../addons/AddonSlot.vue';
 import { webOnly } from '../addons';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { desk, post, refreshDesk, saasServer, session, get } from '../api';
 import { PLANT_MENU, SYS_MENU, saasWeb } from '../router';
@@ -147,6 +153,11 @@ const mesRunning = computed(() => desk.mes?.state === 'running');
 // Students: only "Teaching" and "Help" in the sidebar; no factory selector or factory pages
 const stu = computed(() => session.user?.role === 'student');
 const teacherRole = computed(() => ['teacher', 'admin', 'orgadmin'].includes(session.user?.role));
+const onPlant = computed(() => route.path.startsWith('/p/'));
+const plantFold = computed(() => session.user?.role === 'teacher');
+const plantOpen = ref(localStorage.getItem('vf_nav_plant') === '1');
+watch(plantOpen, (v) => localStorage.setItem('vf_nav_plant', v ? '1' : '0'));
+const plantShown = computed(() => !plantFold.value || plantOpen.value || onPlant.value);
 const saas = computed(() => saasWeb());                                             // 5.0 SaaS web: no factories (they run in the desktop client)
 const saasSrv = computed(() => saasServer());                                       // Web or desktop client connected to SaaS: no API tokens (factory APIs are all local)
 const SERVER_ONLY = ['/tokens', '/users', '/audit'];                               // Not available in standalone mode (same as the web when online)
@@ -249,6 +260,8 @@ const pwOpen = ref(false);
 .cli { font-size: 10.5px; color: var(--hm-text-3); border: 1px solid var(--hm-border); border-radius: var(--hm-r-pill); padding: 0 6px; line-height: 16px; margin-left: 6px; }
 .grp { padding: 12px 10px 4px; color: var(--hm-text-3); font-size: var(--hm-fs-2xs); letter-spacing: .08em; display: grid; gap: 6px; }
 .psel :deep(.el-select__wrapper) { background: var(--hm-surface-2); }
+.pj-grp-fold { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; text-align: left; }
+.pj-grp-fold:hover { color: var(--hm-text); }
 .fold { display: flex; align-items: center; gap: 8px; margin: 4px 8px 4px; padding: 6px 10px; border: 0; background: transparent; border-radius: var(--hm-r-md); color: var(--hm-text-3);
   cursor: pointer; font: inherit; font-size: var(--hm-fs-xs); flex: none; }
 .fold:hover { background: var(--hm-surface-3); color: var(--hm-text); }

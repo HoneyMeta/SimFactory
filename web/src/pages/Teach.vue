@@ -86,6 +86,7 @@ const TABS = ['console', 'classes', 'publish', ...slotItems('teach.tabs').map((t
 const tab = ref(learner ? 'task' : (TABS.includes(String(route.query.tab)) ? String(route.query.tab) : 'console'));
 const stop = handleTeachOpen(() => '');
 watch(() => teachBus.review?.n, () => { if (teachBus.review) tab.value = 'console'; });   // Click a score in the gradebook → return to review in the console
+watch(() => route.query.tab, (q) => { if (!learner && TABS.includes(String(q))) tab.value = String(q); });   // 7.0.2: menu entries that open a tab (/teach?tab=exams)
 
 // ---- Student: course cards → details → lesson (URL ?l=<assignment-id> selects the lesson, ?c=<class:course> opens course details; no page reload)
 const view = ref<'home' | 'lesson'>('home');

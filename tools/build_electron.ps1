@@ -11,6 +11,10 @@
 #             蜂元教学 MES 在本仓库（vfmes\ 包，见 vfmes\README.md）：默认一起打包到 resources\vf\vfmes（客户端按需启动，见 vfactory\mes\sidecar.py），
 #             它多要的依赖（sqlalchemy，tools\client\mes-requirements.txt）装进同一个运行时。5.0.1 起 MES 的页面在智能仿真工厂自己的网页里（web\src\mes\），不再单独构建。
 # -NoMes      不带 MES（客户端里的"MES"页面会提示没带）。
+# -Cloud      7.0.2 登录页"蜂元云"按钮的地址（resources\server.json 的 cloud）；不填用 VF_CLOUD_URL 或占位地址。
+# -NoStandalone  7.0.2 登录页不给"不连服务器，单机使用"（工厂都在服务器上的客户端）。
+# -Brand      7.0.2 换品牌（实训版、白标）：目录里的 brand.json（productName、title、appId、shortcutName、artifactPrefix）、logo.png，
+#             以及和 desktop\build 同名的图片（icon.ico、installerSidebar.bmp…，缺的用 logo.png 生成）；brand.json 也放进 resources（窗口标题）。
 # -Mirror     cn（默认）= Electron 和打包工具从 npmmirror.com 下载（国内连不上 GitHub）；none = 用官方地址或已设好的环境变量。
 #
 # 产物（dist-electron\，已在 .gitignore 里）：
@@ -35,7 +39,10 @@ param(
     [switch]$SkipWeb,
     [switch]$NoPortable,
     [switch]$Dir,
-    [switch]$NoMes
+    [switch]$NoMes,
+    [string]$Cloud = '',
+    [switch]$NoStandalone,
+    [string]$Brand = ''
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -118,10 +125,25 @@ if (-not $NoMes) {
     Mirror "$Repo\vfmes" "$stage\vf\vfmes" @('__pycache__') @('*.pyc', '*.log', 'llm*.json', '*.db', '*.db-*', 'secret.key', '.env')
 }
 Get-ChildItem "$stage\extra" -File | Remove-Item -Force
+$srvCfg = [ordered]@{}
 if ($Server) {                                 # 预置服务器地址（vfactory/desktop.py 的 preset_server 读 resources\server.json）
     if ($Server -notmatch '^https?://') { $Server = 'http://' + $Server }
-    [IO.File]::WriteAllText("$stage\extra\server.json", (@{ server = $Server.TrimEnd('/') } | ConvertTo-Json -Compress), $utf8)
+    $srvCfg.server = $Server.TrimEnd('/')
     Step "预置服务器地址：$Server"
+}
+if ($Cloud) {                                  # 7.0.2 登录页"蜂元云"按钮的地址（desktop.py 的 cloud_url）
+    if ($Cloud -notmatch '^https?://') { $Cloud = 'https://' + $Cloud }
+    $srvCfg.cloud = $Cloud.TrimEnd('/')
+    Step "蜂元云地址：$Cloud"
+}
+if ($NoStandalone) { $srvCfg.standalone = $false; Step '登录页不给单机使用' }
+if ($srvCfg.Count) { [IO.File]::WriteAllText("$stage\extra\server.json", ($srvCfg | ConvertTo-Json -Compress), $utf8) }
+$brandCfg = $null
+if ($Brand) {                                  # 7.0.2 品牌：brand.json 进 resources（main.js 读窗口标题、AppUserModelId）
+    $Brand = (Resolve-Path $Brand).Path
+    $brandCfg = [IO.File]::ReadAllText((Join-Path $Brand 'brand.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    [IO.File]::WriteAllText("$stage\extra\brand.json", [IO.File]::ReadAllText((Join-Path $Brand 'brand.json'), [Text.Encoding]::UTF8).TrimStart([char]0xFEFF), $utf8)
+    Step "品牌：$($brandCfg.productName)（$Brand）"
 }
 if ($UpdateUrl) {
     [IO.File]::WriteAllText("$stage\extra\update.json", (@{ url = $UpdateUrl } | ConvertTo-Json -Compress), $utf8)
@@ -142,7 +164,14 @@ Step '图片资源（desktop\build，缺的用占位图）'
 $res = Join-Path $desk '.res'
 if (Test-Path $res) { Remove-Item $res -Recurse -Force }
 $logo = Join-Path $Repo 'web\public\logo.png'
-& (Join-Path $rt 'python.exe') "$PSScriptRoot\client\make_placeholders.py" (Join-Path $desk 'build') $logo $res; Check '图片资源'
+$artSrc = Join-Path $desk 'build'
+$phArgs = @()
+if ($Brand) {                                  # 品牌目录里的图片优先，缺的用品牌 logo 生成（不用 desktop\build 里核心的美术图）
+    $artSrc = $Brand
+    if (Test-Path (Join-Path $Brand 'logo.png')) { $logo = Join-Path $Brand 'logo.png' }
+    if ($brandCfg.title) { $phArgs = @($brandCfg.title) }
+}
+& (Join-Path $rt 'python.exe') "$PSScriptRoot\client\make_placeholders.py" $artSrc $logo $res @phArgs; Check '图片资源'
 
 # ---------------------------------------------------------------- 5. 外壳依赖 + electron-builder
 Push-Location $desk
@@ -154,6 +183,13 @@ try {
     }
     Step ('electron-builder（' + ($(if ($Dir) { '只出目录' } else { 'NSIS 安装包' })) + '）')
     $ebArgs = @('--win', '--x64', '--config', 'electron-builder.yml', '--publish', 'never', "-c.directories.output=$Out")
+    if ($brandCfg) {                           # 品牌：产品名、AppId、快捷方式、卸载项、安装包文件名
+        if ($brandCfg.productName) { $ebArgs += "-c.productName=$($brandCfg.productName)" }
+        if ($brandCfg.appId) { $ebArgs += "-c.appId=$($brandCfg.appId)" }
+        if ($brandCfg.shortcutName) { $ebArgs += "-c.nsis.shortcutName=$($brandCfg.shortcutName)" }
+        if ($brandCfg.productName) { $ebArgs += ('-c.nsis.uninstallDisplayName=' + $brandCfg.productName + ' ${version}') }
+        if ($brandCfg.artifactPrefix) { $ebArgs += ('-c.nsis.artifactName=' + $brandCfg.artifactPrefix + '-Setup-${version}.${ext}') }
+    }
     if ($Dir) { $ebArgs += '--dir' }
     & node 'node_modules\electron-builder\cli.js' @ebArgs
     Check 'electron-builder'
@@ -161,7 +197,9 @@ try {
 
 # ---------------------------------------------------------------- 6. 绿色版 zip（win-unpacked + portable.flag，外面套一层 SimFactory 目录）
 $unpacked = Join-Path $Out 'win-unpacked'
-$portable = Join-Path $Out "SimFactory-Portable-$ver.zip"
+$prefix = 'SimFactory'
+if ($brandCfg -and $brandCfg.artifactPrefix) { $prefix = $brandCfg.artifactPrefix }
+$portable = Join-Path $Out "$prefix-Portable-$ver.zip"
 if (-not $NoPortable -and -not $Dir) {
     Step '打包绿色版 zip'
     if (Test-Path $portable) { Remove-Item $portable -Force }
@@ -178,7 +216,7 @@ if (-not $NoPortable -and -not $Dir) {
 
 Step '完成'
 Write-Host ''
-$setup = Join-Path $Out "SimFactory-Setup-$ver.exe"
+$setup = Join-Path $Out "$prefix-Setup-$ver.exe"
 if (Test-Path $setup) { Write-Host ("  安装包    {0}  {1} MB" -f $setup, (SizeMB $setup)) }
 if (Test-Path $portable) { Write-Host ("  绿色版    {0}  {1} MB" -f $portable, (SizeMB $portable)) }
 $mesMB = 0

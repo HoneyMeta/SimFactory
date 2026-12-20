@@ -707,6 +707,23 @@ def unify(a, b, ctx, node, what='运算'):
     ctx.error(_tr('{what}两边类型不一致：{tname} 和 {tname2}', what=what, tname=tname(a), tname2=tname(b)), node)
 
 
+def _lit_num(n):
+    """字面常数（可带负号）→ 数值；不是字面常数 → None。"""
+    neg = False
+    if isinstance(n, st.Unary) and n.op == '-':
+        n, neg = n.e, True
+    if isinstance(n, st.Num) and n.kind in ('INT', 'REAL') and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+        return -n.value if neg else n.value
+    return None
+
+
+def _const_index(ix, lo, hi, nm, ctx):
+    """常量下标超出数组范围：编译时就报（西门子编程软件也在编译时报）。"""
+    i = _lit_num(ix)
+    if isinstance(i, int) and isinstance(lo, int) and isinstance(hi, int) and not lo <= i <= hi:
+        ctx.error(_tr('数组下标 {i} 超出 {nm} 的范围（{lo}..{hi}）', i=i, nm=nm, lo=lo, hi=hi), ix)
+
+
 def check_assign(target_t, value_t, ctx, node, what='赋值'):
     """能否把 value_t 赋给 target_t；不行就报错，可能丢精度就警告。"""
     if target_t == value_t:
@@ -720,6 +737,10 @@ def check_assign(target_t, value_t, ctx, node, what='赋值'):
     if target_t in ctx.reg.defs or value_t in ctx.reg.defs:
         ctx.error(_tr('功能块实例不能直接赋值（{tname} → {tname2}）', tname=tname(value_t), tname2=tname(target_t)), node)
     if value_t == 'ANY_INT' and (is_num(target_t)):
+        v = _lit_num(node)
+        if is_int(target_t) and isinstance(v, int) and target_t in INT_RANGE and not INT_RANGE[target_t][0] <= v <= INT_RANGE[target_t][1]:
+            ctx.warn(_tr('常量 {v} 超出 {tname} 的范围（{lo}…{hi}）', v=v, tname=tname(target_t), lo=INT_RANGE[target_t][0],
+                         hi=INT_RANGE[target_t][1]), node)
         return
     if value_t == 'ANY_INT' and target_t == 'TIME':
         ctx.error(_tr('{what}类型不匹配：时间要写成 T#2s 这种格式，或者用 DINT_TO_TIME(...)', what=what), node)
@@ -940,6 +961,7 @@ def _index(e, ctx):
         ctx.error(_tr('数组下标必须是整数，这里是 {tname}', tname=tname(xt)), e.index)
     lo, hi = bt[1], bt[2]
     nm = getattr(e.base, 'name', _tr('数组'))
+    _const_index(e.index, lo, hi, nm, ctx)
     soft = ctx.runtime_error(_tr('数组下标越界：{nm}（范围 {lo}..{hi}）', nm=nm, lo=lo, hi=hi), e)
     if soft is not None:
         z = zero(bt[3], ctx.reg) if not ctx.reg.is_fb(bt[3]) else None
@@ -1009,6 +1031,7 @@ def _dbimg_place(e, ctx):
             xf, xt = compile_expr(node.index, ctx)
             if not is_int(xt):
                 ctx.error(_tr('数组下标必须是整数，这里是 {tname}', tname=tname(xt)), node.index)
+            _const_index(node.index, t[1], t[2], s.name, ctx)
             dyn.append((xf, t[1], t[2], _stride(t[3]), s.name))
             t = t[3]
     if not isinstance(t, str) or (t not in _img.TYPE_BYTES):
@@ -1114,6 +1137,8 @@ def _binop(e, ctx):
     # 算术
     if 'BOOL' in (ta, tb):
         ctx.error(_tr('布尔量不能做算术运算“{op}”（逻辑运算用 AND / OR / NOT）', op=op), e)
+    if op in ('/', 'MOD') and _lit_num(e.b) == 0:
+        ctx.error(_tr('除数是常量 0：不能除以 0'), e.b)
     soft = ctx.runtime_error(_tr('除数为零'), e) if op in ('/', 'MOD') else None
     s7 = ctx.dialect == 'siemens'
     if soft is None and s7 and op in ('/', 'MOD'):
@@ -1633,6 +1658,7 @@ def compile_target(e, ctx, allow_fb_input=True):
         if not is_int(xt):
             ctx.error(_tr('数组下标必须是整数'), e.index)
         lo, hi, et = bt[1], bt[2], bt[3]
+        _const_index(e.index, lo, hi, nm, ctx)
         w = wrapper(et)
         soft = ctx.runtime_error(_tr('数组下标越界：{nm}（范围 {lo}..{hi}）', nm=nm, lo=lo, hi=hi), e)
 
@@ -1798,6 +1824,9 @@ def compile_user_call(target, inputs, outputs, ctx, node, pos=None, en=None, eno
         check_assign(tt, mm[1], ctx, tg, _tr('输出 {pn} ', pn=mm[0]))
         gets.append((mm[0], sf))
     missing = [dn for s_, dn in u.order if s_ == 'VAR_IN_OUT' and dn not in seen]
+    if missing and ctx.dialect == 'siemens':
+        # 西门子：功能块的基本类型 IN_OUT 参数可以不接（用背景里存的值）；结构、数组、字符串要接
+        missing = [dn for dn in missing if not (isinstance(u.member(dn)[1], str) and u.member(dn)[1] in ELEMENTARY and u.member(dn)[1] != 'STRING')]
     if missing:
         ctx.error(_tr('{type} 的 IN_OUT 参数 {join} 必须接变量', type=u.name, join=_tr('、').join(missing)), node)
     sets, gets, inouts = tuple(sets), tuple(gets), tuple(inouts)
@@ -2154,6 +2183,8 @@ class Emitter:
             if sym is not None and sym.type in ctx.reg.defs:
                 std = ('name', tgt.name)
             elif sym is None and tgt.name.upper() not in ctx.reg.fcs:
+                if tgt.name.upper() in ctx.reg.defs or tgt.name.upper() in ctx.reg.fbs:
+                    ctx.error(_tr('{name} 是功能块类型，要先声明实例（例如 T1 : {name};），再调用 T1(…)', name=tgt.name), tgt)
                 ctx.lookup(tgt.name, tgt)                   # 报"没有声明"
         elif isinstance(tgt, st.Member) and tgt.field.upper() in ctx.reg.defs:
             bt = _base_expr(tgt.base, ctx)[1]                 # "T_DB".TON(…)
@@ -2177,6 +2208,10 @@ class Emitter:
             self.emit(STMT, fn, None, None, 0 if n else s.line)
             return
         spec = compile_user_call(tgt, s.inputs, s.outputs, ctx, tgt, pos=s.pos)
+        fc = ctx.reg.fcs.get(tgt.name.upper()) if isinstance(tgt, (st.Name, st.GName)) else None
+        if fc is not None and spec.block is fc.block and fc.ret is not None and ctx.dialect == 'siemens' and \
+                not any(str(o[0]).upper() in ('RET_VAL', fc.name.upper()) for o in s.outputs):
+            ctx.error(_tr('函数 {name} 有返回值，要把结果赋给变量，例如 #x := "{name}"(…);', name=fc.name), tgt)
         n = self.flush(s.line)
         self.emit(CALL, spec, None, None, 0 if n else s.line)
 

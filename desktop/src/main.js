@@ -13,9 +13,14 @@ const { Prefs } = require('./prefs');
 const { Updater } = require('./updater');
 const { badgeImage } = require('./badge');
 
-const APP_ID = 'com.honeymeta.vfactory';
-const PRODUCT = 'SimFactory';
 const PACKAGED = app.isPackaged;
+// 7.0.2 品牌（实训版、白标）：resources\brand.json（tools\build_electron.ps1 -Brand）给窗口标题和 AppUserModelId；没有就是开源版
+const BRAND = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(PACKAGED ? process.resourcesPath : path.join(__dirname, '..', '.stage', 'extra'), 'brand.json'), 'utf8').replace(/^\uFEFF/, '')); }
+  catch { return {}; }
+})();
+const APP_ID = BRAND.appId || 'com.honeymeta.vfactory';
+const PRODUCT = BRAND.title || 'SimFactory';
 const DEV = !PACKAGED || process.argv.includes('--dev');
 const DEBUG = DEV || process.env.VF_DEBUG === '1';
 const SRC_ROOT = path.resolve(process.env.VF_SOURCE || path.join(__dirname, '..', '..'));

@@ -224,7 +224,7 @@ def _lex(src, st):
                     toks.append(Tok('TPFX', tt.group(1).upper(), line, col, col + len(tt.group(0))))
                     i += len(tt.group(0))
                     continue
-                raise StError(_tr('不认识的常量写法：{v}…（时间写法例：T#2s、T#500ms、T#1m30s）', v=src[i:i + len(word) + 6]), line, col)
+                raise StError(_tr('不认识的常量写法：{v}…（时间写法例：T#2s、T#500ms、T#1m30s）', v=src[i:i + len(word) + 6].splitlines()[0]), line, col)
             up = word.upper()
             if up == 'REGION' and not src[col0:i].strip():
                 rest = src[i + len(word):]
@@ -406,6 +406,10 @@ class Parser:
 
     def expect_kw(self, v, what=''):
         if not self.iskw(v):
+            prev = self.toks[self.i - 1] if self.i else self.t
+            if v in ('THEN', 'DO', 'OF') and self.t.line > prev.line:
+                # 条件后面漏了 THEN / DO / OF：报在条件那一行（下一行的内容不是错处）
+                raise StError(_tr('缺少 {v}', v=v) + (_tr('（{what}）', what=what) if what else ''), prev.line, prev.end or prev.col)
             self.err(_tr('这里应该是 {v}', v=v) + (_tr('（{what}）', what=what) if what else '') + _tr('，实际是 {desc}', desc=self.desc(self.t)))
         return self.adv()
 
@@ -795,13 +799,13 @@ class Parser:
                 self.adv()
                 else_ = self.stmts(('END_IF',))
                 if not self.iskw('END_IF'):
-                    self.err(_tr('IF（第 {line} 行）缺少 END_IF', line=t.line))
+                    self.err(_tr('IF（第 {line} 行）缺少 END_IF', line=t.line), t)
             elif self.iskw('END_IF'):
                 self.adv()
                 self._semi()
                 return If(arms, else_, line=t.line, col=t.col)
             else:
-                self.err(_tr('IF（第 {line} 行）缺少 END_IF', line=t.line))
+                self.err(_tr('IF（第 {line} 行）缺少 END_IF', line=t.line), t)
 
     def case_stmt(self):
         t = self.adv()
@@ -818,7 +822,7 @@ class Parser:
                 else_ = self.stmts(('END_CASE',))
                 continue
             if self.is_('EOF'):
-                self.err(_tr('CASE（第 {line} 行）缺少 END_CASE', line=t.line))
+                self.err(_tr('CASE（第 {line} 行）缺少 END_CASE', line=t.line), t)
             labels = []
             lt = self.t
             while True:

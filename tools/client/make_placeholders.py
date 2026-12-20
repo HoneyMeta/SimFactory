@@ -1,6 +1,8 @@
 """Electron 客户端的图片资源：把 desktop/build/ 里美术给的文件拷到输出目录，缺的用 logo.png 生成占位图。
 
-    python make_placeholders.py <desktop/build> <logo.png> <输出目录>
+    python make_placeholders.py <desktop/build> <logo.png> <输出目录> [标题]
+
+标题（7.0.2，换品牌时）：启动画面和安装向导侧边图上的产品名，默认"智能仿真工厂"；侧边图太窄时在"工厂"后面换行。
 
 文件（和美术约定的名字、尺寸）：icon.ico（多尺寸）、icon.png（256）、tray-16/32.png、tray-dark-16/32.png（深色任务栏用的浅色图标）、
 splash.png（640×400 启动画面）、installerSidebar.bmp（164×314，安装/卸载向导左侧）、installerHeader.bmp（150×57，向导右上角）。
@@ -13,6 +15,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 src_dir, logo_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
+TITLE = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4].strip() else '智能仿真工厂'
 os.makedirs(out, exist_ok=True)
 BG, ACCENT = (30, 35, 41), (242, 201, 76)
 
@@ -52,7 +55,7 @@ def splash(p):
         d.line([(0, y), (640, y)], fill=c)
     lg = logo(150)
     im.paste(lg, (440, 90), lg)
-    d.text((48, 118), '智能仿真工厂', font=font(38), fill=(255, 255, 255))
+    d.text((48, 118), TITLE, font=font(38 if len(TITLE) <= 7 else 32), fill=(255, 255, 255))
     d.text((50, 176), '工艺模型 · 控制层 · 教学实训', font=font(15), fill=ACCENT)
     im.save(p)
 
@@ -62,8 +65,11 @@ def sidebar(p):
     lg = logo(96)
     im.paste(lg, (34, 40), lg)
     d = ImageDraw.Draw(im)
-    d.text((22, 160), '智能仿真工厂', font=font(19), fill=(255, 255, 255))
-    d.rectangle([22, 192, 64, 195], fill=ACCENT)
+    lines = [TITLE] if len(TITLE) <= 6 else [TITLE[:6], TITLE[6:]]     # 164 像素宽：一行最多 6 个字
+    for i, t in enumerate(lines):
+        d.text((22, 160 + 26 * i), t, font=font(19), fill=(255, 255, 255))
+    y = 192 + 26 * (len(lines) - 1)
+    d.rectangle([22, y, 64, y + 3], fill=ACCENT)
     im.save(p, format='BMP')
 
 

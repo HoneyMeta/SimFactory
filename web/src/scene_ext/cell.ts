@@ -578,6 +578,65 @@ function mkMotor(d: any): CV {
   return { g, d, up: (v: any, c) => { ang += num(v?.s, 0) * c.dt * 25; shaft.rotation.x = ang; setLed(trip, !!v?.trip, 0xef4444); } };
 }
 
+// 7.0.2 field devices of the drive package and the generic transmitter (were not drawn before)
+function mkTransmitter(d: any): CV {
+  const g = new THREE.Group();
+  const z = Math.max(0.15, num(d.pos?.[2], 0.6));
+  sensorPost(g, z - 0.07, 0.05);
+  const hex = cylY(0.02, 0.02, MAT.chrome, 6); hex.position.set(0, z - 0.06, 0.02); g.add(hex);
+  const stem = cylY(0.011, 0.05, MAT.chrome); stem.position.set(0, z - 0.03, 0.02); g.add(stem);
+  const head = cylZ(0.042, 0.075, M(0x3f6fa8, { metalness: 0.4, roughness: 0.35 }), 24); head.position.set(0, z + 0.03, 0.02); g.add(head);
+  const cover = cylZ(0.036, 0.008, MAT.aluDark, 24); cover.position.set(0, z + 0.03, -0.021); g.add(cover);
+  const gland = cylX(0.01, 0.03, MAT.black); gland.position.set(0.055, z + 0.03, 0.02); g.add(gland);
+  let shown = '';
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.02), new THREE.MeshBasicMaterial({ map: digitTexture('4.0') }));
+  scr.rotation.y = Math.PI; scr.position.set(0, z + 0.034, -0.0255); g.add(scr);
+  const l = led(0.005); l.position.set(0, z + 0.012, -0.026); g.add(l); setLed(l, true, 0x22c55e);
+  return {
+    g, d, up: (v: any) => {
+      const raw = num(v?.v, 0), ma = 4 + 16 * raw / 27648, s = ma.toFixed(1);
+      if (s !== shown) { shown = s; const m = scr.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.map = digitTexture(s); m.needsUpdate = true; }
+      setLed(l, true, raw < 0 || raw > 27648 ? 0xef4444 : 0x22c55e);
+    },
+  };
+}
+
+function mkVfd(d: any): CV {
+  const g = new THREE.Group();
+  const z = num(d.pos?.[2], 0);
+  const stand = box(0.06, 0.55, 0.06, MAT.leg); stand.position.set(0, z + 0.275, 0.06); g.add(stand);
+  const foot = box(0.2, 0.012, 0.2, MAT.aluDark); foot.position.set(0, z + 0.006, 0.06); g.add(foot);
+  const body = box(0.2, 0.32, 0.13, M(0x4a5560, { metalness: 0.3, roughness: 0.5 })); body.position.set(0, z + 0.7, 0); g.add(body);
+  const fins = box(0.17, 0.08, 0.004, MAT.black); fins.position.set(0, z + 0.58, -0.067); g.add(fins);
+  const pad = box(0.12, 0.1, 0.006, MAT.black); pad.position.set(0, z + 0.76, -0.067); g.add(pad);
+  let shown = '';
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.03), new THREE.MeshBasicMaterial({ map: digitTexture('0.00') }));
+  scr.rotation.y = Math.PI; scr.position.set(0, z + 0.785, -0.0705); g.add(scr);
+  const run = led(0.006); run.position.set(-0.04, z + 0.735, -0.071); g.add(run);
+  const flt = led(0.006); flt.position.set(0.04, z + 0.735, -0.071); g.add(flt);
+  return {
+    g, d, up: (v: any) => {
+      const s = num(v?.hz, 0).toFixed(2);
+      if (s !== shown) { shown = s; const m = scr.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.map = digitTexture(s.slice(-5)); m.needsUpdate = true; }
+      setLed(run, num(v?.hz, 0) > 0.05, 0x22c55e); setLed(flt, !!v?.flt, 0xef4444);
+    },
+  };
+}
+
+function mkPump(d: any): CV {
+  const g = new THREE.Group();
+  const z = num(d.pos?.[2], 0);
+  const base = box(0.5, 0.03, 0.26, MAT.aluDark); base.position.set(0, z + 0.015, 0); g.add(base);
+  const motor = cylX(0.08, 0.24, MAT.motor, 24); motor.position.set(-0.1, z + 0.12, 0); g.add(motor);
+  const volute = cylZ(0.1, 0.07, M(0x2c66ad, { metalness: 0.35, roughness: 0.4 }), 28); volute.position.set(0.12, z + 0.13, 0); g.add(volute);
+  const fan = new THREE.Group(); fan.position.set(0.12, z + 0.13, -0.04); g.add(fan);
+  for (let i = 0; i < 3; i++) { const b = box(0.012, 0.13, 0.006, MAT.chrome); b.rotation.z = i * Math.PI / 3; fan.add(b); }
+  const outlet = cylY(0.025, 0.2, MAT.chrome); outlet.position.set(0.12, z + 0.31, 0); g.add(outlet);
+  const inlet = cylX(0.025, 0.14, MAT.chrome); inlet.position.set(0.27, z + 0.13, 0); g.add(inlet);
+  let ang = 0;
+  return { g, d, up: (v: any, c) => { ang += Math.min(40, num(v?.q, 0)) * c.dt * 0.8; fan.rotation.z = ang; } };
+}
+
 function mkPanelItem(d: any): CV {
   const g = new THREE.Group();
   const z = num(d.pos?.[2], 0.95);
@@ -871,6 +930,7 @@ const MAKERS: Record<string, (d: any) => CV> = {
   pusher: mkPusher, stopper: mkStopper, pivot_arm: mkPivot, turntable: mkTurntable, lift: mkLift, pick_place: mkPickPlace, stacker_crane: mkCrane,
   gripper: mkGripper, motor: mkMotor, button: mkPanelItem, switch: mkPanelItem, estop: mkPanelItem, lamp: mkPanelItem, display: mkPanelItem,
   potentiometer: mkPanelItem, rack: mkRack, pallet: mkPallet, circuit: mkCabinet,
+  transmitter: mkTransmitter, pressure_tx: mkTransmitter, vfd: mkVfd, pump: mkPump,
 };
 export const PANEL_TYPES = new Set(['button', 'switch', 'estop', 'lamp', 'display', 'potentiometer']);
 

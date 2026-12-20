@@ -70,6 +70,9 @@ def main(argv=None):
     if argv and argv[0] == 'edge':                 # 边缘代理：python -m vfactory edge --server https://… --token T
         from .edge import main as edge_main
         sys.exit(edge_main(argv[1:]))
+    if argv and argv[0] == 'prune':                # 7.0.2 定时清理运行数据（服务停着时跑）：python -m vfactory prune --days 7
+        from .prune import main as prune_main
+        sys.exit(prune_main(argv[1:]))
     ap = argparse.ArgumentParser(prog='vfactory')
     ap.add_argument('cmd', choices=['serve', 'sim', 'desktop', 'create-admin'])
     ap.add_argument('--config', default='plants/foundry-housing.yaml')

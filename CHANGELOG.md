@@ -1,5 +1,42 @@
 # Changelog
 
+## 7.0.2 (2026-12-20)
+
+Analog signals, compile checks for the mistakes students make most, a tidier menu for teachers, and settings for
+running one server for many users.
+
+- **4–20 mA transmitter.** A new cell component: a two-wire transmitter (level, temperature, pressure, flow) on an
+  analog input module. Its process value is set in engineering units with a slider on the operator panel or by a test
+  step (`set`). The module reads the measuring range as 0 to 27648; outside it the reading stops at -4864 (1.185 mA)
+  and 32511 (22.81 mA). Faults: zero drift (+5 % of span), stuck value and wire break. The operator panel shows the
+  value and the loop current. The transmitter, the frequency drive and the pump are now drawn in 3D.
+- **SCL: common student mistakes.** New errors: a function with a return value called as a statement (Siemens
+  dialect), a constant array index outside the declared range, division by the constant 0, and an assignment to a
+  constant of OB1 (was reported as "not declared"). An integer constant outside the range of its target type is a
+  warning. In the Siemens dialect an FB call may leave out an IN_OUT parameter of an elementary type (the instance
+  keeps its value); structured, array and string IN_OUT parameters must still be connected. A missing `THEN`, `DO`
+  or `OF` is reported on the condition's line, a missing `END_IF` or `END_CASE` on the `IF` or `CASE` line. Clearer
+  messages for an FB type called like a function and for recursion. `tests/student_errors_check.py` covers 36 such
+  mistakes.
+- **Teacher menu.** Teachers find the factory pages under a "Current factory" fold that starts closed and remembers
+  its state; on a factory page it is open. Other roles see the menu as before. A class card names the teacher instead
+  of showing the account, and shows no teacher on the teacher's own classes. `/teach?tab=...` opens that tab. Add-ons
+  can put entries into the main menu (slot `nav.main`).
+- **PLCSIM wizard.** Step 4 now explains that after a download the CPU runs with every input at 0 until SimFactory is
+  connected. A program that latches an alarm when a normally closed contact opens (limit switch, emergency stop,
+  overload relay) therefore shows that alarm once connected; pressing the reset button once clears it.
+- **One server for many users.**
+  - `VF_MAX_PLANTS` caps how many factories a server holds. Creating or copying one more is refused with a clear
+    message, and `GET /api/plants` reports `max_plants`.
+  - `python -m vfactory prune [--days 7] [--dry-run]` removes run data older than the given number of days: idle
+    student sandboxes, recordings, drafts, delivery exports, the warm cache, orphan PLC programs, and old audit, test,
+    work-order, progress and session rows. Then it compacts the database. Factories, accounts, courses and grades are
+    kept. Run it while the service is stopped, for example from a scheduled task.
+  - Desktop client: `"standalone": false` in `server.json` (or `VF_STANDALONE=0`) hides "use without a server" on the
+    login page.
+  - `tools/build_electron.ps1` takes `-Cloud`, `-NoStandalone` and `-Brand` (logo, product name, app id, shortcut and
+    file names) to build a client for one organisation.
+
 ## 7.0.1 (2026-12-18)
 
 A portable Windows build, and fixes found while checking the 7.0 reference programs in the Siemens programming

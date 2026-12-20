@@ -259,6 +259,25 @@ if not only or 'comp' in only:
     c = s.inputs()
     ok('按钮常开/常闭、急停常闭且自锁、电位器', (a['B1'], a['B2'], a['ES'], b['B1'], b['B2'], b['ES'], b['POT'], c['B1'], c['ES']) ==
        (False, True, True, True, False, False, 640, False, False), (a, b, c))
+    # 7.0.2 变送器：过程值（工程单位）→ 4–20 mA → 模块读数 0–27648；超量程到 1.185 / 22.81 mA 为止；零点漂移 +5 % 量程、断线读 0
+    s = sim_of([{'id': 'LT1', 'type': 'transmitter', 'pos': [0, 0.5, 0.6], 'params': {'lo': 0, 'hi': 4, 'unit': 'm', 'value': 1.0}},
+                {'id': 'TT1', 'type': 'transmitter', 'pos': [0.3, 0.5, 0.6], 'params': {'quantity': 'temperature', 'lo': -20, 'hi': 120, 'unit': '°C'}}])
+    a = s.inputs()
+    s.panel('LT1', 'set', 0.5)
+    s.panel('TT1', 'set', 25)
+    b = s.inputs()
+    s.panel('LT1', 'set', 9)
+    c = s.inputs()['LT1']
+    s.panel('LT1', 'set', -3)
+    d = s.inputs()['LT1']
+    s.panel('LT1', 'set', 2.0)
+    vw = s.comps['LT1'].view()
+    ok('变送器：初始过程值、量程换算（含负的下限）、超量程封顶 32511 / −4864、面板显示 mA', (a['LT1'], a['TT1'], b['LT1'], b['TT1'], c, d) ==
+       (6912, 3950, 3456, 8887, 32511, -4864) and vw == {'s': 2.0, 'v': 13824, 'ma': 12.0}, (a, b, c, d, vw))
+    e = s.inject('LT1', 'tx_offset') == '' and (run(s, 0.05), s.inputs()['LT1'])[1]   # 读数在下一步仿真里跟上
+    s.clear_faults()
+    f = s.inject('LT1', 'wire_break') == '' and s.inputs()['LT1']
+    ok('变送器故障：零点漂移（2.0 m 读成 2.2 m）、断线读 0', (e, f) == (15206, 0), (e, f))
     # 掉件、接收条件、周转箱计数
     s = sim_of([BELT, {'id': 'R1', 'type': 'remover', 'pos': [3.2, 0, 0], 'size': [0.4, 0.8], 'params': {'accept': {'color': 'blue'}}}])
     part_at(s, 2.5, color='green')

@@ -552,7 +552,7 @@ def _compile(proj, io, legacy_prog):
         for kind, d, nm in rows:
             try:
                 row = _json_row(d, nm, ctx) if kind == 'json' else _st_row(d, ctx)
-                if blk is main and row.section != 'VAR_TEMP':
+                if blk is main and row.section != 'VAR_TEMP' and not (row.constant and ctx.dialect == 'siemens'):
                     s = _declare_global(row, ctx, d if kind == 'st' else None)
                 else:
                     s = _declare_local(row, ctx, blk, d if kind == 'st' else None)
@@ -970,7 +970,7 @@ def _link(reg, c, blk_err):
                 continue
             if state.get(v) == 1:
                 cyc = path[path.index(v):] + [v]
-                blk_err(_tr('块 {name} 递归调用（{path}）：PLC 不支持递归调用', name=reg.blocks[v].name,
+                blk_err(_tr('块 {name} 递归调用（{path}）：本软件不支持递归调用，请改成循环', name=reg.blocks[v].name,
                             path=' → '.join(reg.blocks[k].name for k in cyc)), reg.blocks[v].name)
                 continue
             if state.get(v) is None:

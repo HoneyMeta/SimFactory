@@ -1393,7 +1393,11 @@ def import_files(files, io=None, base=None):
     target = P.to_program(proj) if P.is_legacy(proj) else proj
     c = compile_program(target, io)
     all_exact = man is not None and all(r['how'] == 'exact' for r in report if r['file'] in texts)
-    return {'ok': not errors and c.ok, 'errors': errors + [dict(e, compile=True) for e in c.errors], 'warnings': warnings + list(c.warnings),
+    cerr = c.errors
+    if errors:              # 有文件没解析出来，它里面的块就没导入："没有 OB1"只是这个错误的后果，不再单独报
+        no_ob1 = _tr('项目里没有主程序 OB1（每个项目都要有一个 OB1）')
+        cerr = [e for e in cerr if e.get('msg') != no_ob1]
+    return {'ok': not errors and c.ok, 'errors': errors + [dict(e, compile=True) for e in cerr], 'warnings': warnings + list(c.warnings),
             'project': proj, 'project_hash': P.project_hash(proj), 'files': sorted(report, key=lambda r: r['file']), 'exact': all_exact, 'mode': mode,
             'compile': {'ok': c.ok, 'errors': c.errors}, 'verified_s7': False}
 

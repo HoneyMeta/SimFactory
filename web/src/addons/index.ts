@@ -17,6 +17,7 @@
 //   task.group       student task panel, an item of a grouped assignment (spec.parent, e.g. an exam)   { aid, parent }
 //   device.actions   device block actions (workbench device pane, factory device page)                 { pid, block, mode, conns }
 //   user.menu        web user menu (self-hosted server), inside <el-dropdown-menu>                     { }
+//   nav.main         left main menu, after Courses / Teaching, inside <el-menu>: render <el-menu-item>   { }
 //   settings.sections  desktop client settings page, cards                                            { }
 //   org.tabs         organization admin page, inside <el-tabs>                                         { info }
 //   ops.org.features platform ops: organization form, extra feature fields (edit features in place)    { features }

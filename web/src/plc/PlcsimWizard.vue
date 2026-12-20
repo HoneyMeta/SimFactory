@@ -54,6 +54,7 @@
             <button class="plc-btn" :disabled="busy || !cfg.endpoint" data-act="pw-test" @click="test"><el-icon><Connection /></el-icon>{{ $t('externalPanel.testConnection') }}</button>
           </div>
           <ProbeResult v-if="result" :r="result" />
+          <div class="pw-hint">{{ $t('plcsimWizard.s4Hint') }}</div>
         </template>
       </div>
     </div>

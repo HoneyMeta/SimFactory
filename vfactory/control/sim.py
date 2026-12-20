@@ -1317,6 +1317,8 @@ class Panel(Comp):
         self.until = None
         if self.type == 'potentiometer':
             self.state = 0
+        elif self.type == 'transmitter':
+            self.state = _f(self.p.get('value'), 0.0)       # 过程值（工程单位）
 
     def step(self, dt):
         if self.until is not None and self.sim.t >= self.until:
@@ -1337,8 +1339,22 @@ class Panel(Comp):
                 self.sig['value'] = bool(self.state)
         elif t == 'potentiometer':
             self.sig['value'] = int(_clamp(_f(self.state), 0, _f(self.p.get('max'), 1000)))
+        elif t == 'transmitter':
+            self.sig['value'] = self.reading()
+
+    TX_OFFSET = 0.05            # tx_offset：零点漂移，量程的 5 %
+
+    def reading(self):
+        """变送器：过程值 → 4–20 mA → 模拟量模块读数（0–27648 对应量程；超量程到 1.185 mA / 22.81 mA 为止：−4864 … 32511）。"""
+        lo, hi = _f(self.p.get('lo'), 0.0), _f(self.p.get('hi'), 100.0)
+        span = (hi - lo) or 1.0
+        pv = _f(self.state, lo) + (self.TX_OFFSET * span if self.fault('tx_offset') else 0.0)
+        return int(round(_clamp(27648 * (pv - lo) / span, -4864, 32511)))
 
     def view(self):
+        if self.type == 'transmitter':
+            v = self.reading()
+            return {'s': round(_f(self.state), 4), 'v': v, 'ma': round(4 + 16 * v / 27648, 2)}
         return {'s': self.state}
 
 
@@ -2352,7 +2368,7 @@ CLASSES = {'belt_conveyor': Conveyor, 'roller_conveyor': Conveyor, 'curved_conve
            'vision_sensor': DownSensor, 'height_sensor': DownSensor, 'encoder': Encoder,
            'pusher': Pusher, 'stopper': Stopper, 'pivot_arm': PivotArm, 'turntable': Turntable, 'lift': Lift, 'pick_place': PickPlace,
            'stacker_crane': StackerCrane, 'gripper': Gripper, 'motor': Motor,
-           'button': Panel, 'switch': Panel, 'estop': Panel, 'potentiometer': Panel, 'lamp': Lamp, 'display': Lamp,
+           'button': Panel, 'switch': Panel, 'estop': Panel, 'potentiometer': Panel, 'transmitter': Panel, 'lamp': Lamp, 'display': Lamp,
            'rack': Rack, 'pallet': PalletTable,
            'filler': Filler, 'capper': Capper, 'robot': Robot, 'servo_axis': ServoAxis, 'case_packer': CasePacker, 'labeler': Labeler, 'check_sensor': CheckSensor, 'circuit': CircuitComp}
 
@@ -2746,8 +2762,8 @@ class CellSim:
                 return cc.ckt.operate(dev, action, value, hold)
         if not isinstance(c, Panel):
             return _tr('{comp} 不是面板按钮/开关', comp=comp)
-        if c.type == 'potentiometer' or action == 'set':
-            c.state = value if c.type != 'potentiometer' else int(_f(value))
+        if c.type in ('potentiometer', 'transmitter') or action == 'set':
+            c.state = int(_f(value)) if c.type == 'potentiometer' else _f(value) if c.type == 'transmitter' else value
             c.until = None
         elif action == 'press':
             c.state = 1

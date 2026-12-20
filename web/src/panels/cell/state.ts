@@ -117,7 +117,7 @@ export function defaultComp(type: string, id: string, pos: number[]) {
   const t = typeOf(type);
   const z: Record<string, number> = { diffuse_sensor: 0.35, retro_sensor: 0.35, capacitive: 0.32, inductive: 0.32, vision_sensor: 0.9, height_sensor: 0.9,
     pusher: 0.35, pivot_arm: 0.33, emitter: 0.27, cell_entry: 0.27, button: 0.95, switch: 0.95, estop: 0.95, lamp: 0.95, display: 0.95, potentiometer: 0.95,
-    encoder: 0.27, gripper: 0.35 };
+    encoder: 0.27, gripper: 0.35, transmitter: 0.6 };
   return { id, type, pos: [round(pos[0]), round(pos[1]), z[type] ?? 0], rot: 0, size: [...(t.size || [0.5, 0.5])], params: {} };
 }
 export const round = (v: number, s = 0.05) => +(Math.round(v / s) * s).toFixed(3);

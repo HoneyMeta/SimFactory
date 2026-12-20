@@ -10,6 +10,10 @@
       <span v-else-if="c.type === 'potentiometer'" class="pot">{{ name(c) }}
         <el-slider :model-value="sv(c, v(c)?.s || 0)" :max="c.params?.max || 1000" size="small" style="width: 110px"
           @update:model-value="(x: any) => (draft[c.id] = x)" @change="(x: any) => slideEnd(c, x)" /></span>
+      <span v-else-if="c.type === 'transmitter'" class="pot pj-tx" :title="$t('operatorPanel.txTip', [c.id, lo(c), hi(c), c.params?.unit || ''])">{{ name(c) }}
+        <el-slider :model-value="sv(c, txVal(c))" :min="lo(c)" :max="hi(c)" :step="(hi(c) - lo(c)) / 200" :show-tooltip="false" size="small" style="width: 110px"
+          @update:model-value="(x: any) => (draft[c.id] = x)" @change="(x: any) => slideEnd(c, x)" />
+        <b class="mono">{{ fmtPv(c) }}</b><small class="muted mono">{{ (v(c)?.ma ?? 4).toFixed(1) }} mA</small></span>
       <span v-else-if="c.type === 'lamp'" :data-tour="'lamp-' + c.id" class="lamp" :class="['c-' + (c.params?.color || 'green'), { on: v(c)?.on }]"><i />{{ name(c) }}</span>
       <span v-else-if="c.type === 'display'" class="disp mono">{{ name(c) }} <b>{{ v(c)?.v ?? 0 }}</b></span>
     </template>
@@ -25,11 +29,17 @@ import { toast } from '../../api';
 import { press } from './state';
 
 const props = defineProps<{ pid: string; cell: any; live: any; big?: boolean }>();
-const TYPES = ['estop', 'button', 'switch', 'potentiometer', 'lamp', 'display'];
+const TYPES = ['estop', 'button', 'switch', 'potentiometer', 'transmitter', 'lamp', 'display'];
 const comps = computed(() => (props.cell?.components || []).filter((c: any) => TYPES.includes(c.type))
   .sort((a: any, b: any) => (a.pos?.[0] ?? 0) - (b.pos?.[0] ?? 0)));
 const v = (c: any) => props.live?.comps?.[c.id];
 const name = (c: any) => c.label || c.params?.label || c.id;
+// 7.0.2 transmitter: the slider sets the process value (level, temperature ...) in engineering units; the PLC reads 4–20 mA as 0–27648
+const n = (x: any, d: number) => (typeof x === 'number' && isFinite(x) ? x : Number.isFinite(parseFloat(x)) ? parseFloat(x) : d);
+const lo = (c: any) => n(c.params?.lo, 0);
+const hi = (c: any) => n(c.params?.hi, 100);
+const txVal = (c: any) => n(v(c)?.s, n(c.params?.value, lo(c)));
+const fmtPv = (c: any) => `${txVal(c).toFixed(Math.abs(hi(c) - lo(c)) <= 10 ? 2 : 1)} ${c.params?.unit || ''}`.trim();
 const tip = (c: any) => $t('operatorPanel.n0HoldToPress1', [c.id, c.params?.nc ? $t('operatorPanel.ncContact1WhenReleased') : $t('operatorPanel.noContact1WhenPressed')]);
 /** Shift+click: latch a button in the pressed state (the mouse can only hold one button; use this to press Start and Stop simultaneously). */
 const latched = reactive(new Set<string>());
@@ -71,6 +81,7 @@ async function act(comp: string, action: string, value: any = null) {
 .lamp.on.c-yellow i { background: #f5c518; box-shadow: 0 0 8px #f5c518; } .lamp.on.c-blue i { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
 .disp b { background: #0c0f12; color: #ff3b30; padding: 1px 6px; border-radius: 3px; font-family: Consolas, monospace; letter-spacing: 1px; }
 .pot { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.pj-tx b { min-width: 56px; } .pj-tx small { font-size: 10.5px; }
 .mono { font-family: Consolas, monospace; } .muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; }
 /* Large buttons (floating operator panel) */
 .opp.big { gap: 10px; }

@@ -534,9 +534,15 @@ def register(app, mgr):
         rows = db.q('select * from classes where org=? order by id', (org_of(u),)) if u['role'] in ('admin', 'orgadmin') \
             else db.q('select * from classes where teacher=? order by id', (u['username'],))
         rows = [r for r in rows if (r.get('descr') or '') != '__preview__']      # 4.6 课程预览用的隐藏班
+        names = {}                                                              # 7.0.2 班级卡片写老师的姓名，不写账号
         for r in rows:
             r['students'] = db.q('select count(*) n from class_members where class_id=?', (r['id'],), one=True)['n']
             r['assignments'] = db.q('select count(*) n from assignments where class_id=?', (r['id'],), one=True)['n']
+            t = r.get('teacher') or ''
+            if t not in names:
+                x = store.q('select name from users where username=?', (t,), one=True)
+                names[t] = (x and x['name']) or t
+            r['teacher_name'] = names[t]
         return rows
 
     @app.post('/api/teach/classes')

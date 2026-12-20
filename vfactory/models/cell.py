@@ -105,6 +105,10 @@ class Cell(Block):
                 nm = 'Panel/' + c['id']
                 if nm not in self.tags:
                     pot = c['type'] == 'potentiometer'
+                    if c['type'] == 'transmitter':          # 过程值（工程单位，可写：SCADA / 测试脚本改液位、温度）
+                        self.add_tag(nm, 0.0, str((c.get('params') or {}).get('unit') or ''), _tr('{label} {id}（过程值）', label=K.COMP_TYPES[c['type']]['label'], id=c['id']),
+                                     dtype='float', writable=True)
+                        continue
                     self.add_tag(nm, 0 if pot else False, '', _tr('{label} {id}（按下/档位/旋钮值）', label=K.COMP_TYPES[c['type']]['label'], id=c['id']),
                                  dtype='int' if pot or c['type'] == 'switch' else 'bool', writable=True)
 
@@ -429,7 +433,7 @@ class Cell(Block):
         for c in sim.comps.values():
             nm = 'Panel/' + c.id
             if nm in self.tags:
-                self.tags[nm].value = c.state if c.type in ('potentiometer', 'switch') else bool(c.state)
+                self.tags[nm].value = c.state if c.type in ('potentiometer', 'switch', 'transmitter') else bool(c.state)
         estop = any(c.type == 'estop' and c.state for c in sim.comps.values())
         exit_busy = any(getattr(c, 'busy', False) for c in sim.comps.values())
         plc_st = self.plc_state()
@@ -485,6 +489,8 @@ class Cell(Block):
                 return
             if c.type == 'potentiometer':
                 self.sim.panel(c.id, 'set', int(float(value)))
+            elif c.type == 'transmitter':
+                self.sim.panel(c.id, 'set', float(value))
             elif c.type == 'switch':
                 self.sim.panel(c.id, 'set', int(float(value)))
             else:

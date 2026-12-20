@@ -129,6 +129,14 @@ COMP_TYPES = {
     'lamp': {'label': '指示灯', 'cat': '面板', 'size': [0.06, 0.06], 'params': dict(PANEL)},
     'display': {'label': '数码管', 'cat': '面板', 'size': [0.2, 0.08], 'params': {'label': P('铭牌文字', 'text', ''), 'digits': P('位数', 'int', 4)}},
     'potentiometer': {'label': '电位器', 'cat': '面板', 'size': [0.08, 0.08], 'params': {'label': P('铭牌文字', 'text', ''), 'max': P('满量程', 'int', 1000)}},
+    # 7.0.2：通用变送器（液位、温度……）。过程值没有工艺模型时由操作面板的滑块或测试序列（set，工程单位）给
+    'transmitter': {'label': '变送器', 'cat': '传感器', 'size': [0.12, 0.12],
+                    'params': {'label': P('铭牌文字', 'text', ''),
+                               'quantity': P('测量量', 'enum', 'level', options={'level': '液位', 'temperature': '温度', 'pressure': '压力', 'flow': '流量'}),
+                               'lo': P('量程下限', 'num', 0.0), 'hi': P('量程上限', 'num', 100.0), 'unit': P('单位', 'text', '%'),
+                               'value': P('初始过程值', 'num', 0.0, help='仿真开始时的液位、温度……（工程单位）；运行中在操作面板上拖动滑块改变')},
+                    'help': '两线制变送器接模拟量输入模块：量程下限—上限对应 4–20 mA，模块读数 0–27648；超出量程时读数到 −4864（1.185 mA）或 '
+                            '32511（22.81 mA）为止。过程值在操作面板上拖动设定，测试序列用 set 写工程值'},
     # ---------------- 货架/托盘 ----------------
     'rack': {'label': '货架', 'cat': '货架托盘', 'size': [2.4, 0.6], 'surface': True,
              'params': {'cols': P('列数', 'int', 4), 'rows': P('层数', 'int', 3), 'cell_h': P('层高', 'num', 0.5, 'm'), 'base': P('底层高度', 'num', 0.3, 'm'),
@@ -174,11 +182,11 @@ CATS = ['输送', '出入口', '传感器', '执行器', '面板', '货架托盘
 ID_PREFIX = {'belt_conveyor': 'C', 'roller_conveyor': 'C', 'curved_conveyor': 'CC', 'chain_transfer': 'CT', 'emitter': 'E', 'remover': 'R', 'cell_entry': 'IN',
              'cell_exit': 'OUT', 'diffuse_sensor': 'S', 'retro_sensor': 'S', 'capacitive': 'CAP', 'inductive': 'IND', 'vision_sensor': 'V', 'height_sensor': 'H',
              'encoder': 'ENC', 'pusher': 'P', 'stopper': 'ST', 'pivot_arm': 'PA', 'turntable': 'T', 'lift': 'L', 'pick_place': 'PP', 'stacker_crane': 'SC',
-             'gripper': 'G', 'motor': 'M', 'button': 'B', 'switch': 'SW', 'estop': 'ES', 'lamp': 'LP', 'display': 'D', 'potentiometer': 'POT', 'rack': 'RK',
+             'gripper': 'G', 'motor': 'M', 'button': 'B', 'switch': 'SW', 'estop': 'ES', 'lamp': 'LP', 'display': 'D', 'potentiometer': 'POT', 'transmitter': 'TX', 'rack': 'RK',
              'pallet': 'PL', 'filler': 'FL', 'capper': 'CP', 'labeler': 'LB', 'check_sensor': 'VC', 'circuit': 'EC', 'robot': 'RB', 'servo_axis': 'AX', 'case_packer': 'PK'}
 SENSORS = {'diffuse_sensor', 'retro_sensor', 'capacitive', 'inductive', 'vision_sensor', 'height_sensor', 'encoder', 'check_sensor'}
 PROCESS = {'filler', 'capper', 'labeler', 'case_packer'}
-PANEL_IN = {'button', 'switch', 'estop', 'potentiometer'}
+PANEL_IN = {'button', 'switch', 'estop', 'potentiometer', 'transmitter'}
 CONVEYORS = {'belt_conveyor', 'roller_conveyor', 'curved_conveyor'}
 ACTUATORS = {'pusher', 'stopper', 'pivot_arm', 'turntable', 'lift', 'pick_place', 'stacker_crane', 'gripper', 'motor', 'chain_transfer'} | CONVEYORS
 
@@ -197,6 +205,8 @@ def faults_for(typ):
     """这类部件可以注入的故障。"""
     if typ in EXT_FAULTS:
         return list(EXT_FAULTS[typ])
+    if typ == 'transmitter':
+        return ['tx_offset', 'sensor_stuck_off', 'wire_break']
     if typ in SENSORS or typ in PANEL_IN:
         return ['sensor_stuck_on', 'sensor_stuck_off', 'sensor_flicker', 'wire_break']
     if typ in ('motor',) or typ in CONVEYORS or typ == 'chain_transfer':
@@ -326,6 +336,8 @@ def signals(c):
             I.append(('value', 'BOOL', _tr('接通')))
     elif t == 'potentiometer':
         I.append(('value', 'INT', _tr('旋钮值')))
+    elif t == 'transmitter':
+        I.append(('value', 'INT', _tr('测量值（模块读数 0–27648）')))
     elif t == 'lamp':
         O.append(('on', 'BOOL', _tr('点亮')))
     elif t == 'display':
