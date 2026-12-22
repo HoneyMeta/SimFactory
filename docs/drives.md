@@ -18,9 +18,8 @@ in the drive panel. Each style's parameter values are turned into the same model
 | Mitsubishi style | Pr.1 … Pr.250, ALLC | simple mode unless Pr.160 = 0; operation mode Pr.79 (PU, External, combined) and the PU/EXT key; writing a parameter while running shows Er2; faults E.OC1 … |
 
 The interface shows the style names only (Generic / Siemens style / Mitsubishi style) and names no drive product or
-model. Parameter numbers, ranges and fault codes follow the manuals of common small drives of each style. The ones
-that have not been checked against a manual yet are marked `review: true` in `vfactory/drive/dialects.py` (see
-[Open review items](#open-review-items)).
+model. Parameter numbers, ranges and fault codes follow the manuals of common small drives of each style. They were
+checked against the manuals in December 2026; see [Checked against the manuals](#checked-against-the-manuals).
 
 ## Cross-reference table
 
@@ -73,8 +72,8 @@ style RL, RM, RH select low, middle and high speed and their combinations select
 | Undervoltage | DC link below 65 % while running: mains lost | LU | F0003 | E.UVT |
 | Motor overload | motor I²t: current above the overload setting for a while (150 % for 60 s) | OL | F0011 | E.THM |
 | Drive overload | drive I²t: current above the drive's rating for a while | OL2 | F0005 | E.THT |
-| Input phase loss | a mains phase missing under load | LP | F0020 (review) | E.ILF (review) |
-| Output phase loss | a motor lead open | LF | F0023 (review) | E.LF |
+| Input phase loss | a mains phase missing under load | LP | F0020 | E.ILF |
+| Output phase loss | a motor lead open | LF | F0023 | E.LF |
 
 In the Mitsubishi style the digit after E.OC and E.OV is the phase: 1 accelerating, 2 constant speed, 3 decelerating.
 A trip switches the output off and the fault relay on. A fault can be reset (keypad, reset terminal, power cycle)
@@ -196,14 +195,23 @@ A teacher trying the work order can pick the variant: `POST /api/teach/assignmen
 Students reach only their own sandboxes. Parameter changes are stored in the part's parameters (cell definition and
 model), so they survive a reload.
 
-## Open review items
+## Checked against the manuals
 
-Marked `review: true` in `vfactory/drive/dialects.py`, to be checked against the manuals:
+All parameter numbers, ranges, defaults and fault codes of the two styles were checked against the manufacturers'
+public manuals in December 2026 (facts only: number, name, range, default, codes). The Siemens style follows the
+numbering of the larger small-drive parameter list (six digital inputs P0701 … P0706, fault codes with leading zeros);
+the Mitsubishi style follows the 50 Hz market versions of the common compact drives (base, gain and monitoring
+frequencies default to 50 Hz). Where SimFactory deliberately differs:
 
-- Siemens style: P0732 (function of digital output 2), P2000 (base frequency for analog scaling); fault codes F0020
-  (input phase loss) and F0023 (output phase loss).
-- Mitsubishi style: Pr.3, Pr.4, Pr.20, Pr.24 … Pr.27, Pr.55, Pr.73, Pr.125, Pr.126, Pr.160, Pr.184, Pr.190, Pr.192,
-  Pr.250; fault code E.ILF (input phase loss).
+- **P0732** (function of digital output 2): the factory setting is 52.7 (warning active). The model has no warnings,
+  so SimFactory starts with 52.2 (drive running); 52.3 (fault) is the other choice.
+- **P2000** (reference frequency): range 1.00 … 650.00 Hz as in the larger parameter list; the smallest drives of this
+  style stop at 550 Hz.
+- **Pr.160**: behaves as on the smaller compact drives (extended function display selection, initial 9999 = simple-mode
+  parameters only, 0 = all). Some larger drives use Pr.160 for the user group read selection with initial value 0.
+- **Pr.73** and **Pr.250** offer only the values the model uses (Pr.73: 0 = terminal 2 0–10 V, 1 = 0–5 V; Pr.250:
+  9999 = decelerate to stop, 0 = coast to stop).
+- **E.ILF** (input phase loss): on drives that have it, a parameter switches the detection; in SimFactory it is always on.
 
 ## Checks
 

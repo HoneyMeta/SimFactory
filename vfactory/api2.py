@@ -52,7 +52,9 @@ def register(app, mgr):
         """登录（5.0：连续输错锁定、同一 IP 失败太多限流、单位停用/到期拦截；会话可吊销）。"""
         from .tenancy import policy, security
         ip = request.client.host if request.client else ''
-        u = security.login_user(body.get('username'), body.get('password'), ip)
+        # 7.0.3：密码校验（PBKDF2 12 万轮，约 60 ms）放到线程里：hashlib 算的时候放开 GIL，一个班同时登录时几个核一起算，
+        # 也不卡住事件循环（以前 40 人同时登录，整个服务要停 2 秒多：仿真状态推送、别的请求都在排队）
+        u = await asyncio.to_thread(security.login_user, body.get('username'), body.get('password'), ip)
         if body.get('client') == 'desktop' and not mgr.desktop:          # 客户端登录：单位要开通了"客户端"功能包
             from .tenancy import seats
             if not seats.feature(u.get('org'), 'client'):
@@ -112,7 +114,7 @@ def register(app, mgr):
     @app.post('/api/me/password')
     async def change_pw(request: Request, body: dict = Body(...)):
         u = store.q('select * from users where username=?', (me_of(request)['username'],), one=True)
-        if not store.check_pw(body.get('old') or '', u['pw']):
+        if not await asyncio.to_thread(store.check_pw, body.get('old') or '', u['pw']):     # 7.0.3：哈希放线程里（首次登录全班一起改密码）
             raise HTTPException(400, _tr('原密码不对'))
         new = body.get('new') or ''
         if len(new) < 6:
@@ -123,7 +125,7 @@ def register(app, mgr):
             raise HTTPException(400, _tr('不能用初始密码（honey123、123456、teach123 这类大家都知道的密码）'))
         from .tenancy import security
         security.check_password(new, u['username'])        # 5.0：SaaS 的密码规则更严（见 tenancy/security.py）
-        store.x('update users set pw=?, pw_at=? where id=?', (store.hash_pw(new), store.now(), u['id']))
+        store.x('update users set pw=?, pw_at=? where id=?', (await asyncio.to_thread(store.hash_pw, new), store.now(), u['id']))
         store.revoke_sessions(username=u['username'], keep=me_of(request).get('sid'))     # 别处的登录都要重新登录
         return {'ok': True}
 

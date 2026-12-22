@@ -10,7 +10,7 @@
 
 A parameter: id, name, unit, range (lo / hi / step) or options, default, xref (the row of the cross-reference table), level (Siemens
 user access level), simple (shown in the Mitsubishi simple mode), run (may be written while running), needs ('qc': Siemens quick
-commissioning P0010 = 1), review (number, default or value set not yet checked against a manual).
+commissioning P0010 = 1), review (number, default or value set not yet checked against a manual; none since 7.0.3, see docs/drives.md).
 canon(dialect, pv, motor, pu) turns the native values into the settings the model works with.
 """
 from __future__ import annotations
@@ -39,7 +39,7 @@ FAULT_CODE = {
     'siemens': {'oc': 'F0001', 'ov': 'F0002', 'lu': 'F0003', 'olinv': 'F0005', 'ol': 'F0011', 'lp': 'F0020', 'lf': 'F0023'},
     'mitsubishi': {'oc': 'E.OC', 'ov': 'E.OV', 'lu': 'E.UVT', 'ol': 'E.THM', 'olinv': 'E.THT', 'lp': 'E.ILF', 'lf': 'E.LF'},
 }
-FAULT_REVIEW = {('siemens', 'lp'), ('siemens', 'lf'), ('mitsubishi', 'lp')}
+FAULT_REVIEW = set()      # 7.0.3: all fault codes checked against the manuals (docs/drives.md)
 PHASE_NO = {'acc': '1', 'const': '2', 'dec': '3', 'stop': '3'}
 
 
@@ -116,7 +116,7 @@ SIEMENS = [
     _p('P0700', '选择命令源', 2, opts={1: 'BOP（面板）', 2: '端子'}, xref='cmd'),
     *[_p(f'P070{k + 1}', SI_DI_NAME[k], d, opts=SI_DI, xref=f'di{k + 1}', level=2) for k, d in enumerate((1, 12, 9, 15, 15, 15))],
     _p('P0731', '数字输出 1 的功能（继电器 1）', 52.3, opts=SI_OUT, xref='ro_fn', level=2),
-    _p('P0732', '数字输出 2 的功能（继电器 2）', 52.2, opts=SI_OUT, xref='do_fn', level=2, review=True),
+    _p('P0732', '数字输出 2 的功能（继电器 2）', 52.2, opts=SI_OUT, xref='do_fn', level=2),
     _p('P0756', 'ADC 的类型', 0, opts={0: '单极性电压输入 0–10 V', 2: '单极性电流输入 0–20 mA'}, xref='ai_type', level=2),
     _p('P0757', 'ADC 标定 x1', 0.0, 'V/mA', 0.0, 20.0, 0.1, xref='ai_x1', level=2),
     _p('P0758', 'ADC 标定 y1', 0.0, '%', -300.0, 300.0, 0.1, xref='ai_y1', level=2),
@@ -131,7 +131,7 @@ SIEMENS = [
     _p('P1082', '最高频率', 50.0, 'Hz', 0.0, 650.0, 0.01, xref='f_max'),
     _p('P1120', '斜坡上升时间', 10.0, 's', 0.0, 650.0, 0.01, xref='acc', run=True),
     _p('P1121', '斜坡下降时间', 10.0, 's', 0.0, 650.0, 0.01, xref='dec', run=True),
-    _p('P2000', '基准频率', 50.0, 'Hz', 1.0, 650.0, 0.01, xref='ao_full', level=2, review=True),
+    _p('P2000', '基准频率', 50.0, 'Hz', 1.0, 650.0, 0.01, xref='ao_full', level=2),
 ]
 SI_DI_FN = {1: 'on', 2: 'onrev', 3: 'coast', 9: 'reset', 12: 'revdir', 15: 'ffd', 16: 'ffdon', 17: 'ffb'}
 
@@ -146,28 +146,28 @@ MI_MS_NAME = ('多段速设定（4 速）', '多段速设定（5 速）', '多�
 MITSUBISHI = [
     _p('Pr.1', '上限频率', 120.0, 'Hz', 0.0, 120.0, 0.01, xref='f_max', simple=True),
     _p('Pr.2', '下限频率', 0.0, 'Hz', 0.0, 120.0, 0.01, xref='f_min', simple=True, run=True),
-    _p('Pr.3', '基准频率', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='f_base', simple=True, review=True),
-    _p('Pr.4', '多段速设定（高速）', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='ff1', simple=True, run=True, review=True),
+    _p('Pr.3', '基准频率', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='f_base', simple=True),
+    _p('Pr.4', '多段速设定（高速）', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='ff1', simple=True, run=True),
     _p('Pr.5', '多段速设定（中速）', 30.0, 'Hz', 0.0, 400.0, 0.01, xref='ff2', simple=True, run=True),
     _p('Pr.6', '多段速设定（低速）', 10.0, 'Hz', 0.0, 400.0, 0.01, xref='ff3', simple=True, run=True),
     _p('Pr.7', '加速时间', 5.0, 's', 0.0, 3600.0, 0.1, xref='acc', simple=True, run=True),
     _p('Pr.8', '减速时间', 5.0, 's', 0.0, 3600.0, 0.1, xref='dec', simple=True, run=True),
     _p('Pr.9', '电子过电流保护', 8.8, 'A', 0.0, 500.0, 0.01, xref='ol', simple=True, run=True),
-    _p('Pr.20', '加减速基准频率', 50.0, 'Hz', 1.0, 400.0, 0.01, xref='acc_ref', review=True),
-    *[_p(f'Pr.{24 + k}', MI_MS_NAME[k], 9999, 'Hz', 0.0, 400.0, 0.01, xref=f'ff{4 + k}', run=True, review=True) for k in range(4)],
-    _p('Pr.55', '频率监视基准', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='ao_full', review=True),
-    _p('Pr.73', '模拟量输入选择', 1, opts={0: '端子 2：0–10 V', 1: '端子 2：0–5 V'}, xref='ai_type', review=True),
+    _p('Pr.20', '加减速基准频率', 50.0, 'Hz', 1.0, 400.0, 0.01, xref='acc_ref'),
+    *[_p(f'Pr.{24 + k}', MI_MS_NAME[k], 9999, 'Hz', 0.0, 400.0, 0.01, xref=f'ff{4 + k}', run=True) for k in range(4)],
+    _p('Pr.55', '频率监视基准', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='ao_full'),
+    _p('Pr.73', '模拟量输入选择', 1, opts={0: '端子 2：0–10 V', 1: '端子 2：0–5 V'}, xref='ai_type'),
     _p('Pr.79', '运行模式选择', 0, opts={0: '外部/PU 切换（上电为外部）', 1: 'PU 运行模式固定', 2: '外部运行模式固定',
                                        3: '外部/PU 组合 1（外部启动，PU 设定频率）', 4: '外部/PU 组合 2（PU 启动，外部设定频率）'},
        xref='cmd', simple=True),
-    _p('Pr.125', '端子 2 频率设定增益频率', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='ai_y2', simple=True, review=True),
-    _p('Pr.126', '端子 4 频率设定增益频率', 50.0, 'Hz', 0.0, 400.0, 0.01, simple=True, review=True),
-    _p('Pr.160', '扩展功能显示选择', 9999, opts={9999: '只显示简单模式参数', 0: '显示全部参数'}, xref='access', simple=True, review=True),
+    _p('Pr.125', '端子 2 频率设定增益频率', 50.0, 'Hz', 0.0, 400.0, 0.01, xref='ai_y2', simple=True),
+    _p('Pr.126', '端子 4 频率设定增益频率', 50.0, 'Hz', 0.0, 400.0, 0.01, simple=True),
+    _p('Pr.160', '扩展功能显示选择', 9999, opts={9999: '只显示简单模式参数', 0: '显示全部参数'}, xref='access', simple=True),
     *[_p(f'Pr.{178 + k}', MI_TERM_NAME[k], d, opts=MI_DI, xref=f'di{k + 1}') for k, d in enumerate((60, 61, 0, 1, 2))],
-    _p('Pr.184', 'RES 端子功能选择', 62, opts=MI_DI, xref='di6', review=True),
-    _p('Pr.190', 'RUN 端子功能选择', 0, opts=MI_OUT, xref='do_fn', review=True),
-    _p('Pr.192', 'A、B、C 端子功能选择', 99, opts=MI_OUT, xref='ro_fn', review=True),
-    _p('Pr.250', '停止选择', 9999, opts={9999: '减速停止', 0: '自由停止'}, xref='stop', review=True),
+    _p('Pr.184', 'RES 端子功能选择', 62, opts=MI_DI, xref='di6'),
+    _p('Pr.190', 'RUN 端子功能选择', 0, opts=MI_OUT, xref='do_fn'),
+    _p('Pr.192', 'A、B、C 端子功能选择', 99, opts=MI_OUT, xref='ro_fn'),
+    _p('Pr.250', '停止选择', 9999, opts={9999: '减速停止', 0: '自由停止'}, xref='stop'),
     _p('ALLC', '参数全部清除', 0, opts={0: '不清除', 1: '全部清除'}, xref='init', simple=True),
     _p('PU.F', 'PU 设定频率', 0.0, 'Hz', 0.0, 400.0, 0.01, xref='panel_f', run=True, hidden=True),
 ]

@@ -1,5 +1,27 @@
 # Changelog
 
+## 7.0.3 (2026-12-22)
+
+Clearer import steps in the SCL export package, drive parameters checked against the manuals, and faster sign-in
+when a whole class logs in at once.
+
+- **SCL export README.** The import steps now follow what happens in the Siemens programming software:
+  - add only the CPU, no I/O modules: an input address that belongs to a configured input module is overwritten by the
+    module every cycle, so the inputs SimFactory writes would never reach the program;
+  - the tag import's warning about a missing version ID is harmless; the tags that are not I/O land in
+    "Default tag table";
+  - add the external source files one folder at a time, and generate the blocks folder by folder (all at once goes by
+    file name and fails where a data block is not there yet);
+  - a cyclic interrupt OB is created by hand first: its type is listed in English, and the cycle time is entered in
+    µs (the README gives both);
+  - the compiler warning about inputs and outputs not in use comes from leaving out the modules.
+- **Faster sign-in for a whole class.** The password check ran on the server's main loop, so 40 students signing in
+  together waited for each other, and live updates paused meanwhile. It now runs in a worker thread: in the 40-user
+  load test on 4 cores, sign-in p95 went from 1.7 s to 0.6 s. Changing the initial password works the same way.
+- **Drive parameters checked.** Every drive parameter and fault code that was marked for review was checked against the
+  manufacturers' public manuals (number, name, range, default, codes). `docs/drives.md` lists where SimFactory differs
+  on purpose.
+
 ## 7.0.2 (2026-12-20)
 
 Analog signals, compile checks for the mistakes students make most, a tidier menu for teachers, and settings for
