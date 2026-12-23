@@ -2450,7 +2450,10 @@
   "standalone": "Standalone",
   "standaloneModeAllFactoriesAnd": "Standalone mode: All factories and data are on this computer. Click to open settings.",
   "system": "System",
-  "whatSNew0": "What's New{0}"
+  "whatSNew0": "What's New{0}",
+  "tryLeft": "Trial: {0} left",
+  "tryEnd": "End trial",
+  "tryEndConfirm": "Ending the trial deletes the trial account and its work right away."
  },
  "layoutProps": {
   "addDoorOpening": "Add Door Opening",
@@ -2605,7 +2608,10 @@
   "theServerIsCurrentlyUnreachable": "The server is currently unreachable. You are signed in offline using your saved login and can open local factories and locally installed lessons.",
   "useStandaloneMode": "Use Standalone Mode ›",
   "useYourWebAccountCreated": "Use your web account, created by your school or company administrator under \"Users & Roles\". Access is based on your role. Your login is remembered for 7 days, so you can open local factories and locally installed lessons even when offline.",
-  "youAreUsingTheInitial": "You are using the initial password. Set a new password that only you know."
+  "youAreUsingTheInitial": "You are using the initial password. Set a new password that only you know.",
+  "tryWithoutAccount": "Try it without an account",
+  "tryNote": "No sign-up: try it as a student for {0} minutes. Open the simulated equipment in the lessons, write PLC programs, wire circuits and submit for scoring. You are signed out when the time is up and your work is not kept.",
+  "tryEnded": "Your trial has ended: the trial account and its work have been deleted. You can start a new one."
  },
  "machDefects": {
   "details": "Details",

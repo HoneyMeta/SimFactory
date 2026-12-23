@@ -140,6 +140,7 @@ jobs:
           python tests/devio_api.py
           python tests/adapter_conformance.py
           python tests/plugins_check.py   # add-on hooks: auth.request / auth.login_block / auth.login, open prefixes (own temp server)
+          python tests/visitor_check.py   # visitor trial: temporary student accounts, limits, clean-up; well-known passwords only from the LAN (own temp server)
           python tests/edge_agent.py
           python tests/plc_s7server.py
 

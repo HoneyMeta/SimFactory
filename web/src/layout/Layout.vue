@@ -75,6 +75,9 @@
         <el-tooltip v-if="desk.on" :content="deskTip">
           <span class="local-badge" :class="{ off: desk.mode === 'server' && desk.online === false }" @click="router.push('/settings')">
             <el-icon><component :is="desk.mode === 'standalone' ? 'Monitor' : 'Connection'" /></el-icon>{{ deskLabel }}</span></el-tooltip>
+        <!-- 7.0.4 Visitor trial: time left; "End trial" deletes the trial account and its work at once -->
+        <span v-if="vis" class="pj-try-chip" data-k="hdr-try"><el-icon><Timer /></el-icon>{{ $t('layout.tryLeft', [visLeft]) }}
+          <button type="button" class="pj-try-end" data-k="hdr-try-end" @click="endTry">{{ $t('layout.tryEnd') }}</button></span>
         <LangSwitch compact />
         <el-dropdown trigger="click" @command="onHelp">
           <button class="ib" data-k="hdr-help" :title="$t('common.help')" :aria-label="$t('common.help')"><el-icon><QuestionFilled /></el-icon></button>
@@ -97,8 +100,8 @@
               <el-dropdown-item command="deskout" divided><el-icon><SwitchButton /></el-icon>{{ desk.mode === 'standalone' ? $t('layout.exitStandaloneMode') : $t('layout.signOut') }}</el-dropdown-item>
             </el-dropdown-menu>
             <el-dropdown-menu v-else>
-              <el-dropdown-item command="pw"><el-icon><Key /></el-icon>{{ $t('passwordDialog.changePassword') }}</el-dropdown-item>
-              <el-dropdown-item v-if="!saasSrv" command="tokens"><el-icon><Ticket /></el-icon>{{ $t('common.apiTokens') }}</el-dropdown-item>
+              <el-dropdown-item v-if="!vis" command="pw"><el-icon><Key /></el-icon>{{ $t('passwordDialog.changePassword') }}</el-dropdown-item>
+              <el-dropdown-item v-if="!saasSrv && !vis" command="tokens"><el-icon><Ticket /></el-icon>{{ $t('common.apiTokens') }}</el-dropdown-item>
               <AddonSlot v-if="!saasSrv" name="user.menu" />
               <el-dropdown-item command="help"><el-icon><QuestionFilled /></el-icon>{{ $t('common.helpCenter') }}</el-dropdown-item>
               <!-- 4.7 No settings page on the web: change layout here (under "Settings" in the desktop client) -->
@@ -126,6 +129,7 @@
 
 <script setup lang="ts">
 import { $t } from '../i18n';
+import { ElMessageBox } from 'element-plus';
 import AddonSlot from '../addons/AddonSlot.vue';
 import { webOnly } from '../addons';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -205,8 +209,26 @@ async function refresh() {
 }
 onMounted(() => { t = setInterval(refresh, 5000); });
 onUnmounted(() => clearInterval(t));
+// 7.0.4 Visitor trial (VF_VISITOR): /api/me gives left_s; count down locally from when it was loaded, then leave (the server deletes the account)
+const vis = computed(() => session.user?.visitor || null);
+const nowMs = ref(Date.now());
+let visEnd = 0, vt: any;
+watch(vis, (v) => { visEnd = v ? Date.now() + v.left_s * 1000 : 0; }, { immediate: true });
+const visLeft = computed(() => {
+  const s = Math.max(0, Math.round((visEnd - nowMs.value) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+});
+onMounted(() => { vt = setInterval(() => { nowMs.value = Date.now(); if (vis.value && visEnd && nowMs.value >= visEnd) leaveTry(); }, 1000); });
+onUnmounted(() => clearInterval(vt));
+function leaveTry() { session.token = ''; session.user = null; localStorage.removeItem('vf_token'); router.push('/login?ended=try'); }
+async function endTry() {
+  try { await ElMessageBox.confirm($t('layout.tryEndConfirm'), $t('layout.tryEnd'), { type: 'warning' }); } catch { return; }
+  await post('/api/me/visitor/end', {}).catch(() => null);
+  leaveTry();
+}
 async function onCmd(c: unknown) {
   if (typeof c !== 'string') return;                       // 7.0: add-on items in the user.menu slot navigate on @click and send no command
+  if (c === 'out' && vis.value) { await post('/api/me/visitor/end', {}).catch(() => null); leaveTry(); return; }   // signing out ends the trial
   if (c === 'out') {
     await post('/api/me/logout', {}).catch(() => null);      // 5.0: Revoke the server session too (token expires immediately)
     session.token = ''; session.user = null; localStorage.removeItem('vf_token'); router.push('/login');
@@ -262,6 +284,11 @@ const pwOpen = ref(false);
 .psel :deep(.el-select__wrapper) { background: var(--hm-surface-2); }
 .pj-grp-fold { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; text-align: left; }
 .pj-grp-fold:hover { color: var(--hm-text); }
+.pj-try-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--hm-primary-soft);
+  color: var(--hm-primary); font-size: var(--hm-fs-sm); white-space: nowrap; }
+.pj-try-end { border: 1px solid var(--hm-primary); background: var(--hm-surface); color: var(--hm-primary); border-radius: 999px; padding: 1px 10px;
+  font: inherit; font-size: var(--hm-fs-xs); cursor: pointer; }
+.pj-try-end:hover { background: var(--hm-primary); color: #fff; }
 .fold { display: flex; align-items: center; gap: 8px; margin: 4px 8px 4px; padding: 6px 10px; border: 0; background: transparent; border-radius: var(--hm-r-md); color: var(--hm-text-3);
   cursor: pointer; font: inherit; font-size: var(--hm-fs-xs); flex: none; }
 .fold:hover { background: var(--hm-surface-3); color: var(--hm-text); }

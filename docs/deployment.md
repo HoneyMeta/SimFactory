@@ -187,6 +187,42 @@ Desktop clients without their own model configuration call the server's `/api/ai
 stays on the server; usage is metered per organisation and month, and AI is switched off for an organisation whose
 quota is used up.
 
+## Shared and public servers
+
+For a demo server, or one shared by several groups:
+
+- `VF_MAX_PLANTS=<n>`: at most n plants; creating or copying one more is refused (HTTP 400). Student sandboxes do not
+  count, they have their own limits (`VF_SANDBOX_*` in [Configuration](configuration.md#teaching)).
+- `python -m vfactory prune [--days 7] [--dry-run]`: deletes run data older than the given number of days: sandboxes
+  nobody opened, recordings, delivery packages, drafts, the warm-up cache, PLC programs of deleted plants, old audit,
+  test-run and progress rows. Accounts, plants, classes and submissions stay. Run it while the server is stopped, for
+  example from a nightly task.
+- `VF_STANDALONE=0`, or `"standalone": false` in the client's `server.json`: the desktop client cannot be used without
+  the server.
+
+### Visitor trial
+
+`VF_VISITOR=1` adds **Try it without an account** to the login page. A visitor gets a temporary student account
+(`try_<random>`, no password) for `VF_VISITOR_MINUTES` minutes (default 30), in a class "Visitor trial" with the
+courses from `VF_VISITOR_COURSES` and all lessons open. The header shows the time left and an **End trial** button.
+When the time is up, or the visitor ends the trial or signs out, the account and its sessions, sandboxes, PLC programs,
+submissions and progress are deleted; trials that ran out while the server was stopped are deleted at the next start.
+
+- Visitors can do what students do in their own sandboxes. They cannot change a password, create API tokens, see the
+  plant list or use the AI tutor (`VF_VISITOR_AI=1` allows the tutor; model calls are paid per request).
+- Limits: `VF_VISITOR_MAX` trials at a time (default 20; each running trial uses one student sandbox, plan about 5 per
+  CPU core), `VF_VISITOR_PER_IP` per network address (default 2) and `VF_VISITOR_COOLDOWN_S` seconds between two
+  starts from one address (default 20). When the places are taken the button answers "try again in a few minutes".
+- While the trial is on, accounts that still use a well-known initial password (`honey123`, `123456`, `teach123`;
+  all demo accounts do) can sign in only from this computer or a private network (`10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16`, link-local). Change those passwords from inside before you sign in from outside.
+- Behind a reverse proxy the client address comes from `X-Forwarded-For`, trusted from `FORWARDED_ALLOW_IPS`
+  (default `127.0.0.1`). A request that carries other proxy headers (`X-Forwarded-Proto`, `X-Real-IP`, `Forwarded`,
+  `Via`) but no `X-Forwarded-For` counts as external. Configure the proxy as in the Nginx example above.
+- Not available in SaaS mode or in the desktop client.
+- Visitors' PLC programs and simulations run on the server's CPU. Use a machine that hosts nothing else important.
+- Extensions can delete their own per-user data through the `visitor.purge(username)` hook.
+
 ## Security checklist
 
 | Topic | What SimFactory does |

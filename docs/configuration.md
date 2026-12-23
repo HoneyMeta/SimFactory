@@ -62,6 +62,23 @@ The AI features are off until all three `VF_LLM_*` values are set (or `base_url`
 | `VF_SANDBOX_MAX_LOADED` | `200` | ... when more than this many sandboxes are in memory. |
 | `VF_STUCK_MIN` | `10` | Minutes on the same step before the class progress board marks a student as stuck. |
 
+### Shared and public servers
+
+See [Deployment → Shared and public servers](deployment.md#shared-and-public-servers).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `VF_MAX_PLANTS` | `0` (no limit) | Plants the server may hold; creating or copying one more is refused. Student sandboxes do not count. |
+| `VF_STANDALONE` | `1` | `0`: the desktop client offers no standalone use without a server (also `"standalone": false` in `server.json`). |
+| `VF_VISITOR` | off | `1`: **Try it without an account** on the login page (self-hosted servers only). |
+| `VF_VISITOR_MINUTES` | `30` | Length of one trial; then the trial account and everything it made are deleted. |
+| `VF_VISITOR_MAX` | `20` | Trials at the same time. Each running trial uses one student sandbox (about 5 per CPU core). |
+| `VF_VISITOR_PER_IP` | `2` | Trials at the same time from one network address. |
+| `VF_VISITOR_COOLDOWN_S` | `20` | Seconds between two trial starts from one network address. |
+| `VF_VISITOR_COURSES` | `plc_basics,machining` | Courses published to the trial class (all lessons open). |
+| `VF_VISITOR_AI` | off | `1`: trial accounts may use the AI tutor (model calls are paid per request). |
+| `VF_VISITOR_SWEEP_S` | `30` | Seconds between two clean-up passes for expired trials. |
+
 ### Security and accounts
 
 These can also be set in `config/deploy.json` under the lower-case name without the `VF_` prefix (for example

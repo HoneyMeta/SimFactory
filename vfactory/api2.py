@@ -55,6 +55,11 @@ def register(app, mgr):
         # 7.0.3：密码校验（PBKDF2 12 万轮，约 60 ms）放到线程里：hashlib 算的时候放开 GIL，一个班同时登录时几个核一起算，
         # 也不卡住事件循环（以前 40 人同时登录，整个服务要停 2 秒多：仿真状态推送、别的请求都在排队）
         u = await asyncio.to_thread(security.login_user, body.get('username'), body.get('password'), ip)
+        from .teach import visitor                # 7.0.4 开了免登录体验：用公开初始密码的账号只能从本机或内网登录
+        vwhy = visitor.login_block(u, body.get('password') or '', request)
+        if vwhy:
+            store.audit(u['username'], 'LOGIN', '/api/login', 403, vwhy, ip)
+            raise HTTPException(403, vwhy)
         if body.get('client') == 'desktop' and not mgr.desktop:          # 客户端登录：单位要开通了"客户端"功能包
             from .tenancy import seats
             if not seats.feature(u.get('org'), 'client'):
@@ -77,7 +82,12 @@ def register(app, mgr):
         from .tenancy import orgs
         o = orgs.get(u.get('org')) or {}
         return {'username': u['username'], 'name': u['name'], 'role': u['role'], 'role_name': store.ROLES.get(u['role']), 'company': _tr('蜂元科技（郑州）有限责任公司'),
-                'org': {'id': o.get('id'), 'name': o.get('name'), 'features': o.get('features')}, 'deploy': tenancy.mode()}
+                'org': {'id': o.get('id'), 'name': o.get('name'), 'features': o.get('features')}, 'deploy': tenancy.mode(),
+                'visitor': _visitor_of(u['username'])}
+
+    def _visitor_of(username):
+        from .teach import visitor                # 7.0.4 免登录体验：{expires, left_s}，别的账号是 None
+        return visitor.info(username)
 
     @app.post('/api/me/logout')
     async def logout(request: Request):

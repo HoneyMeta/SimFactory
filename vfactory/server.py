@@ -833,6 +833,8 @@ class Manager:
             files = ['foundry-housing']
         for pid in files:
             await self.launch(pid)
+        for fn in getattr(self, 'on_start', ()):     # 7.0.4：启动后才能开的后台任务（免登录体验的定时清理）
+            fn()
 
     async def set_protocols(self, on):
         """桌面模式：在运行中打开/关闭协议服务（OPC UA / Modbus / MQTT）。所有工厂按新设置重建（仿真从头运行）。失败抛 RuntimeError。"""
@@ -1002,7 +1004,7 @@ def build_app(mgr: Manager) -> FastAPI:
     from . import apidocs
     app = FastAPI(title=_tr('智能仿真工厂 API'), version='1.0.0', description=apidocs.DESCRIPTION, openapi_tags=apidocs.TAGS,
                   docs_url=None, redoc_url=None)        # 接口文档用本地打包的 Swagger UI / ReDoc（内网、离线可用），见 apidocs.py
-    OPEN = {'/api/login', '/api/health', '/api/setup/admin'}
+    OPEN = {'/api/login', '/api/health', '/api/setup/admin', '/api/visitor/start'}
     if mgr.desktop:                               # 桌面模式：一次性令牌换会话、启动器接口（只认本机，见 vfactory/desktop.py）
         OPEN |= mgr.desktop.OPEN
     from .client_update import OPEN_PREFIXES      # 客户端自动更新的下载地址（electron-updater 不带登录）
@@ -1048,6 +1050,10 @@ def build_app(mgr: Manager) -> FastAPI:
                 log.exception('audit')
         return resp
 
+    def _visitor_info():
+        from .teach import visitor                # 7.0.4 免登录体验：登录页据此显示按钮
+        return visitor.public_info()
+
     @app.get('/api/health')
     async def health():
         from . import __version__
@@ -1057,14 +1063,14 @@ def build_app(mgr: Manager) -> FastAPI:
         if mgr.desktop:
             d.update(mgr.desktop.health())        # edition、protocols
         # i18n: server default language, available languages, demo mode, first-run administrator still to be created
-        d.update({'lang': i18n.default_lang(), 'langs': list(i18n.LANGS), 'demo': i18n.demo_mode(),
+        d.update({'lang': i18n.default_lang(), 'langs': list(i18n.LANGS), 'demo': i18n.demo_mode(), 'visitor': _visitor_info(),
                   'setup_needed': (not mgr.desktop) and store.admin_needed()})
         return d
 
     @app.get('/api/setup/admin')
     async def setup_admin_info():
         """First run (production): {needed, demo, lang}. needed = no active administrator yet (not in SaaS / the desktop client)."""
-        return {'needed': (not mgr.desktop) and store.admin_needed(), 'demo': i18n.demo_mode(), 'lang': i18n.default_lang()}
+        return {'needed': (not mgr.desktop) and store.admin_needed(), 'demo': i18n.demo_mode(), 'lang': i18n.default_lang(), 'visitor': _visitor_info()}
 
     @app.post('/api/setup/admin')
     async def setup_admin(request: Request, body: dict = Body(...)):

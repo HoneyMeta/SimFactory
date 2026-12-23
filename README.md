@@ -269,6 +269,9 @@ Demo plant: a fictional ductile-iron foundry with machining.
 - Self-hosted (plants run on the server) or SaaS mode (accounts, organisations, seats, courses and grades on the server;
   plants run in the desktop clients), signed offline licence files for seats, an operations console with TOTP. See
   [docs/deployment.md](docs/deployment.md).
+- Visitor trial for a public demo server (`VF_VISITOR=1`): "Try it without an account" on the login page gives a
+  temporary student account for 30 minutes, deleted with its work afterwards. See
+  [docs/deployment.md](docs/deployment.md#shared-and-public-servers).
 - Windows desktop client (Electron) that runs plants locally, works offline and submits homework to a school server.
   See [docs/desktop-client.md](docs/desktop-client.md).
 

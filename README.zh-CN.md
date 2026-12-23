@@ -236,6 +236,8 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 - 自部署（服务器上跑工厂）或 SaaS 模式（服务器只管账号、单位、席位、课程和成绩，工厂在桌面客户端里跑）；离线激活的
   签名授权文件、带 TOTP 的运维后台。见 [docs/deployment.md](docs/deployment.md)（英文）和
   [docs/部署-自部署与SaaS.md](docs/部署-自部署与SaaS.md)。
+- 公开演示服务器的免登录体验（`VF_VISITOR=1`）：登录页点"免登录体验"，拿一个 30 分钟的临时学生账号，到时连同做的东西一起删除。
+  见 [docs/deployment.md](docs/deployment.md#shared-and-public-servers)（英文）和 [docs/部署-自部署与SaaS.md](docs/部署-自部署与SaaS.md) 2.4 节。
 - Windows 桌面客户端（Electron）：本机跑工厂、可离线、向学校服务器交作业。见 [docs/desktop-client.md](docs/desktop-client.md)（英文）。
 
 ## 🔌 协议

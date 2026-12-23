@@ -6279,5 +6279,20 @@
 "仿真开始时的液位、温度……（工程单位）；运行中在操作面板上拖动滑块改变": "Level, temperature … when the simulation starts (engineering units); while running, drag the slider on the operator panel to change it",
 "两线制变送器接模拟量输入模块：量程下限—上限对应 4–20 mA，模块读数 0–27648；超出量程时读数到 −4864（1.185 mA）或 32511（22.81 mA）为止。过程值在操作面板上拖动设定，测试序列用 set 写工程值": "Two-wire transmitter on an analog input module: range low to high is 4–20 mA, read by the module as 0–27648; out of range the reading stops at −4864 (1.185 mA) or 32511 (22.81 mA). Set the process value by dragging on the operator panel; test sequences write it in engineering units with set",
 "测量值（模块读数 0–27648）": "Measured value (module reading 0–27648)",
-"{label} {id}（过程值）": "{label} {id} (process value)"
+"{label} {id}（过程值）": "{label} {id} (process value)",
+"这个账号还在用公开的初始密码：开了免登录体验的服务器上，只能在本机或内网登录。请在内网改掉密码再从外网登录": "This account still uses a well-known initial password: on a server with the visitor trial turned on it can only sign in from this computer or the local network. Change the password from the local network, then sign in from outside.",
+"体验班老师": "Trial class teacher",
+"免登录体验": "Visitor trial",
+"外网访客的临时账号，到时自动删除": "Temporary accounts for visitors from outside; deleted automatically when their time is up",
+"免登录体验：课程 %s 发布失败": "Visitor trial: could not publish course %s",
+"免登录体验：清理失败": "Visitor trial: cleanup failed",
+"免登录体验（VF_VISITOR=1）只在自部署服务器上可用，桌面客户端和 SaaS 里不打开": "The visitor trial (VF_VISITOR=1) only works on a self-hosted server; it stays off in the desktop client and in SaaS",
+"免登录体验已打开：每次 %s 分钟，同时最多 %s 个": "Visitor trial on: %s minutes each, at most %s at a time",
+"刚开始过一次体验：请 {s} 秒后再试": "A trial was just started from here: try again in {s} seconds",
+"体验名额已满（同时最多 {n} 人）：请过几分钟再试": "All trial places are taken (at most {n} at a time): please try again in a few minutes",
+"同一个网络地址已经有 {n} 个体验在进行：先在那边点\"结束体验\"，或等它到时": "There are already {n} trials running from this network address: click \"End trial\" in one of them, or wait until it runs out",
+"访客 {n}": "Visitor {n}",
+"这不是体验账号": "This is not a trial account",
+"体验账号没有密码，不能改": "Trial accounts have no password to change",
+"免登录体验不能用 AI 助教": "The AI tutor is not available in the visitor trial"
 }

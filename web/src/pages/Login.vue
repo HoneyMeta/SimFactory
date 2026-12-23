@@ -55,6 +55,11 @@
         <el-form-item :label="$t('common.password')"><el-input v-model="p" type="password" size="large" show-password @keyup.enter="go" /></el-form-item>
         <el-button type="primary" size="large" style="width:100%" :loading="busy" @click="go">{{ $t('common.signIn') }}</el-button>
       </el-form>
+      <!-- 7.0.4 Visitor trial (server started with VF_VISITOR=1): a time-limited student account without sign-up -->
+      <div v-if="visitor" class="pj-try" data-k="login-try">
+        <el-button size="large" style="width:100%" :loading="tryBusy" :disabled="busy" @click="goTry">{{ $t('login.tryWithoutAccount') }}</el-button>
+        <div class="pj-try-note">{{ $t('login.tryNote', [visitor.minutes]) }}</div>
+      </div>
       <div class="demo">{{ $t('login.studentsAndTeachersShouldSign') }}<br>{{ $t('login.seeTheInstallationInstructionsFor') }}</div>
       <div class="foot">{{ $t('login.honeymetaTechnologyZhengzhouCoLtd') }}</div>
     </div>
@@ -94,10 +99,15 @@ const srvKind = computed(() => (cloud.value && norm(srv.value) === norm(cloud.va
 function pickCloud() { srv.value = cloud.value; }
 function pickOwn() { if (srvKind.value === 'cloud') srv.value = ''; }
 const setup = reactive({ needed: false, name: '', username: 'admin', pw: '', pw2: '' });
+const visitor = ref<{ minutes: number } | null>(null), tryBusy = ref(false);   // 7.0.4 visitor trial: shown when the server offers it
 onMounted(async () => {
   if (!desk.on) {
     // production install without any administrator yet (backend: GET /api/setup/admin -> { needed }); older servers: 404 -> normal login
-    try { const r = await fetch('/api/setup/admin'); if (r.ok) setup.needed = !!(await r.json()).needed; } catch { /* */ }
+    try {
+      const r = await fetch('/api/setup/admin');
+      if (r.ok) { const j = await r.json(); setup.needed = !!j.needed; visitor.value = j.visitor || null; }
+    } catch { /* */ }
+    if (route.query.ended === 'try') ElMessage.info($t('login.tryEnded'));
     return;
   }
   try {
@@ -131,6 +141,16 @@ async function afterLogin(pw: string, must = false) {
   if (pw && (WEAK.includes(pw) || must)) await forceChange(pw, ['student', 'teacher'].includes(session.user?.role) || must);
   const role = session.user?.role;
   router.replace(nextOr(role));
+}
+/** 7.0.4 Visitor trial: the server creates a temporary student account (deleted when the time is up) and returns a session like /api/login. */
+async function goTry() {
+  tryBusy.value = true;
+  try {
+    const r = await post('/api/visitor/start', {});
+    session.token = r.token; localStorage.setItem('vf_token', r.token);
+    await loadSession();
+    router.replace(homeFor('student'));
+  } catch { /* post() already showed the reason (all places taken, try again in a few seconds) */ } finally { tryBusy.value = false; }
 }
 async function createAdmin() {
   if (setup.pw.length < 8) { ElMessage.warning($t('login.setupShort')); return; }
@@ -195,4 +215,6 @@ h2 { margin: 0 0 14px; font-size: var(--hm-fs-xl); font-weight: var(--hm-fw-semi
 .srv-pick button.on { border-color: var(--hm-primary); color: var(--hm-primary); background: var(--hm-primary-soft); font-weight: 600; }
 .cloud-tip { font-size: var(--hm-fs-xs); color: var(--hm-idle-ink); margin: -4px 0 8px; line-height: 1.5; }
 .foot { margin-top: 14px; text-align: center; font-size: var(--hm-fs-xs); color: var(--hm-text-3); }
+.pj-try { margin-top: 12px; }
+.pj-try-note { margin-top: 6px; font-size: var(--hm-fs-xs); color: var(--hm-text-2); line-height: 1.6; }
 </style>

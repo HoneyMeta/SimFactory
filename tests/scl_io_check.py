@@ -367,7 +367,7 @@ twice = TIA_MAIN.replace('"C7".CTD(CD', '"T9".TON(IN := "Stop", PT := T#1S);\r\n
 r = sclio.import_files({'tia/T9.db': TIA_T9.encode('utf-8-sig'), 'tia/C7.db': TIA_C7.encode('utf-8-sig'), 'tia/Main.scl': twice.encode('utf-8-sig')}, IO)
 ok('同一个 IEC_TIMER 数据块被当成 TP 和 TON 调用：提示一次，按其中一种导入', any('T9' in w.get('msg', '') for w in r['warnings']), r['warnings'])
 
-# 7.1 T5：END_IF 等后面补分号（西门子编程软件重新打开项目再编译时，没有分号的报“缺少分号”；它自己导出的都带分号）
+# END_IF 等后面补分号（西门子编程软件重新打开项目再编译时，没有分号的报“缺少分号”；它自己导出的都带分号）
 SEMI = ('IF "Start" THEN\n    #x := 1;\nEND_IF\n'
         'CASE #x OF\n    1: #y := 2;\nEND_CASE // 注释留着\n'
         'FOR #i := 1 TO 3 DO #y := #y + 1; END_FOR\n'

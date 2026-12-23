@@ -133,6 +133,11 @@ def guard(u, method, path):
         return None
     m = _PID.match(path)
     pid = unquote(m.group(1)) if m else None
+    if role == 'student' and str(u.get('username') or '').startswith('try_'):
+        from .visitor import deny as visitor_deny      # 7.0.4 免登录体验：不能改密码、不能用 AI 助教
+        r = visitor_deny(u, method, path)
+        if r:
+            return r
     if role == 'student':
         from .. import plugins
         if plugins.HOOKS.get('teach.guard'):          # 7.0 X：考试进行中（实训版）：只能做考试里的题，关 AI 助教、参考答案、讲解
@@ -220,6 +225,8 @@ def register(app, mgr):
     course_api.register(app, mgr, app.state.teach_drop)
     aigrade.register(app, mgr)                   # 4.6 AI 辅助评分
     demo.register(app, mgr)
+    from . import visitor
+    visitor.register(app, mgr)                   # 7.0.4 免登录体验（VF_VISITOR=1）
     from . import coach
     coach.register(app, mgr)                     # 4.5 运行日志、实时检查表、诊断、演示
     from .. import tutor

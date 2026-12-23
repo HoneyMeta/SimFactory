@@ -2450,7 +2450,10 @@
   "standalone": "单机",
   "standaloneModeAllFactoriesAnd": "单机使用：所有工厂和数据都在这台电脑上。点击打开设置",
   "system": "系统",
-  "whatSNew0": "新功能{0}"
+  "whatSNew0": "新功能{0}",
+  "tryLeft": "体验还剩 {0}",
+  "tryEnd": "结束体验",
+  "tryEndConfirm": "结束后，体验账号和练习记录马上删除。"
  },
  "layoutProps": {
   "addDoorOpening": "加门洞",
@@ -2605,7 +2608,10 @@
   "theServerIsCurrentlyUnreachable": "服务器现在连不上：已用记住的登录离线进入，可以打开本机工厂和已装到本机的课",
   "useStandaloneMode": "不连服务器，单机使用 ›",
   "useYourWebAccountCreated": "账号就是网页端的账号（学校或公司的管理员在「用户与角色」里建），权限按角色。登录后记住 7 天，期间断网也能打开本机工厂和已经装到本机的课。",
-  "youAreUsingTheInitial": "你正在使用初始密码，请设一个只有你知道的新密码。"
+  "youAreUsingTheInitial": "你正在使用初始密码，请设一个只有你知道的新密码。",
+  "tryWithoutAccount": "免登录体验",
+  "tryNote": "不用注册，以学生身份体验 {0} 分钟：进课程里的仿真设备，写 PLC 程序、接线、交作业看评分。到时自动退出，练习记录不保存。",
+  "tryEnded": "体验结束了：体验账号和练习记录已经删除。想再试可以重新开始。"
  },
  "machDefects": {
   "details": "明细",

@@ -1,5 +1,31 @@
 # Changelog
 
+## 7.0.4 (2026-12-23)
+
+A visitor trial for public servers: people can try SimFactory in the browser without signing up.
+
+- **Visitor trial (`VF_VISITOR=1`).** The login page gets "Try it without an account": a temporary student account
+  (no password) in a "Visitor trial" class with the courses from `VF_VISITOR_COURSES` (default
+  `plc_basics,machining`), all lessons open, for `VF_VISITOR_MINUTES` minutes (default 30). The header shows the time
+  left and "End trial". When the time is up, or the visitor ends the trial or signs out, the account and its sessions,
+  sandboxes, PLC programs, submissions and progress are deleted; trials that ran out while the server was down go at
+  the next start.
+  - Trial accounts cannot change a password, create API tokens or use the AI tutor (`VF_VISITOR_AI=1` allows it), and
+    they take no seats.
+  - Limits: `VF_VISITOR_MAX` trials at a time (default 20), `VF_VISITOR_PER_IP` per network address (default 2),
+    `VF_VISITOR_COOLDOWN_S` seconds between two starts from one address (default 20).
+  - While the trial is on, accounts that still use a well-known initial password (the demo accounts) can sign in only
+    from this computer or a private network. Behind a reverse proxy the address comes from `X-Forwarded-For`; a
+    proxied request without it counts as external.
+  - Self-hosted servers only: it stays off in SaaS mode and in the desktop client. Visitors' PLC programs and
+    simulations run on the server, so use a machine that hosts nothing else important.
+  - Add-ons: a trial start goes through the `auth.login_block` and `auth.login` hooks, and `visitor.purge` runs when a
+    trial account is deleted.
+- **Docs.** `docs/deployment.md` and `docs/configuration.md` have a new section on shared and public servers: the plant
+  limit (`VF_MAX_PLANTS`), `python -m vfactory prune`, a desktop client without standalone use (`VF_STANDALONE=0`)
+  and the visitor trial.
+- Tests: `tests/visitor_check.py` (44 checks, in CI).
+
 ## 7.0.3 (2026-12-22)
 
 Clearer import steps in the SCL export package, drive parameters checked against the manuals, and faster sign-in

@@ -194,7 +194,9 @@ def all_orgs():
 # ---------------------------------------------------------------- 用量
 def counts(oid):
     r = {k: 0 for k in ('teachers', 'students', 'orgadmins', 'archived', 'others')}
-    for x in store.q('select role, archived, active, count(*) n from users where org=? group by role, archived, active', (oid,)):
+    # 7.0.4 免登录体验的临时账号（try_ 开头、没有密码，到时删除）不占席位
+    for x in store.q("select role, archived, active, count(*) n from users where org=? and not (substr(username, 1, 4)='try_' and pw='!') "
+                     'group by role, archived, active', (oid,)):
         if x['archived']:
             r['archived'] += x['n']
             continue

@@ -3,7 +3,7 @@
   <router-view :key="String(route.params.pid || '')" />
   <!-- /mes/**: Teaching MES pages (no AI); do not overlay the SimFactory Modeling Assistant -->
   <!-- 5.0 SaaS web has no factories; use the Modeling Assistant in the desktop client (LLM via the server AI proxy) -->
-  <AssistantDock v-if="session.user && !route.meta.public && !/^\/mes(\/|$)/.test(route.path) && session.user.deploy !== 'saas' && !shell.hideAssistant" />
+  <AssistantDock v-if="session.user && !route.meta.public && !/^\/mes(\/|$)/.test(route.path) && session.user.deploy !== 'saas' && !shell.hideAssistant && !(session.user.visitor && !session.user.visitor.ai)" />
   <!-- All pages (including Workbench): Ctrl+K Command Palette, F1 help drawer, What's New after upgrades, keyboard shortcuts -->
   <template v-if="session.user && !route.meta.public">
     <CommandPalette />
