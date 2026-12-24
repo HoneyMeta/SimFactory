@@ -416,3 +416,39 @@ def task_of(a):
     if not s:
         raise HTTPException(404, _tr('场景库里没有 {get}', get=a.get('scene')))
     return CellTask(s, requires=a.get('requires'))
+
+
+def task_head(a):
+    """作业的 (任务名称, 实体设备要求)，和 task_of(a) 的 name、requires 一样，找不到内容时同样 404；不加载场景和课程的正文。
+    列表页用：一次要列几十个作业。"""
+    kind = a.get('kind')
+    if kind == 'factory':
+        return a.get('title') or _tr('工厂设计'), None
+    if kind == 'workorder':
+        from . import workorder
+        sp = a.get('spec') if isinstance(a.get('spec'), dict) else {}
+        w = workorder.get(sp.get('wo'))
+        if not w:
+            raise HTTPException(404, _tr('没有这张工单：{v}', v=sp.get('wo')))
+        s = scenes.title_of(w.get('scene'))
+        if s is None:
+            raise HTTPException(404, _tr('场景库里没有 {scene}', scene=w.get('scene')))
+        return w.get('title') or s, None
+
+    def req(les):
+        r = a.get('requires') or (les or {}).get('requires')
+        return dict(r) if isinstance(r, dict) and r.get('template') else None
+    if a.get('course') and a.get('lesson'):
+        _c, l = courses.peek_lesson(a['course'], a['lesson'])
+        if not l:
+            raise HTTPException(404, _tr('课程里没有这课：{course}/{lesson}', course=a['course'], lesson=a['lesson']))
+        if l.get('kind') != 'cell':
+            return l['title'], None
+        s = scenes.title_of(l['scene'])
+        if s is None:
+            raise HTTPException(404, _tr('场景库里没有 {scene}', scene=l['scene']))
+        return l.get('title') or s, req(l)
+    s = scenes.title_of(a.get('scene'))
+    if s is None:
+        raise HTTPException(404, _tr('场景库里没有 {get}', get=a.get('scene')))
+    return s, req(None)

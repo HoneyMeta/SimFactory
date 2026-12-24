@@ -209,9 +209,9 @@ def findings(r):
     out = []
     bn = r.get('bottleneck_analysis') or {}
     if bn.get('verdict'):
-        out.append(bn['verdict'] + (_tr('提高整线产量要先提高它（加设备、缩短节拍、减少停机）。') if bn.get('top') and not bn.get('tie') else ''))
+        out.append(bn['verdict'] + (_tr('提高整线产量要先提高它（加设备、缩短节拍、减少停机）。') if bn.get('top') and not bn.get('tie') and bn.get('enough', True) else ''))
         rest = [it for it in bn.get('items', []) if it['group'] not in bn.get('top', [])]
-        if rest and rest[0]['share'] > 0 and bn.get('top'):
+        if rest and rest[0]['share'] > 0 and bn.get('top') and bn.get('enough', True):
             s = rest[0]
             out.append(_tr('次瓶颈是{name}（瓶颈时间占比 {v:.0f}%），瓶颈缓解后它会成为新的限制。', name=s['name'], v=s['share'] * 100))
         ex = [e for e in bn.get('excluded', []) if e.get('id')]

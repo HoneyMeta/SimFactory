@@ -1,6 +1,6 @@
 <template>
   <div class="aid-root" :class="{ wb: inWorkbench }">
-    <button v-if="!open" class="aid-pill" :title="$t('assistantDock.openAiAssistant')" @click="openPanel()"><span class="sp" aria-hidden="true" />{{ $t('common.aiAssistant') }}</button>
+    <button v-if="!open" class="aid-pill" :class="{ slim }" :title="$t('assistantDock.openAiAssistant')" @click="openPanel()"><span class="sp" aria-hidden="true" /><span class="tx">{{ $t('common.aiAssistant') }}</span></button>
     <aside v-else class="aid-panel" @keydown.esc="onEsc">
       <header class="aid-h">
         <b>{{ view === 'history' ? $t('assistantDock.chatHistory') : tutor ? $t('common.aiTutor') : $t('common.aiAssistant') }}</b>
@@ -126,6 +126,9 @@ import { applyOps, ed } from '../editor/store';
 
 const route = useRoute(), router = useRouter();
 const open = ref(localStorage.getItem('vf_ai_open') === '1');
+// 7.0.5: the button is only its star once the user knows it (opened it before) or scrolls the page, so it covers less; the name shows on hover
+const slim = ref(localStorage.getItem('vf_ai_open') !== null);
+function onScroll(e: Event) { if (((e.target as HTMLElement)?.scrollTop || 0) > 30) slim.value = true; }
 const tid = ref<number | null>(Number(localStorage.getItem('vf_ai_thread')) || null);
 const view = ref<'chat' | 'history'>('chat');
 const msgs = ref<any[]>([]), threads = ref<any[]>([]);
@@ -150,7 +153,7 @@ const openers = computed(() => {
 });
 const TOOL_HINT: Record<string, string> = { try_changes: $t('assistantDock.testingOnACopy'), get_report: $t('assistantDock.reviewingReports'), get_runtime: $t('assistantDock.readingLiveStatus') };
 
-watch(open, (v) => { localStorage.setItem('vf_ai_open', v ? '1' : '0'); if (v) nextTick(() => { ta.value?.focus(); scroll(); }); });
+watch(open, (v) => { slim.value = true; localStorage.setItem('vf_ai_open', v ? '1' : '0'); if (v) nextTick(() => { ta.value?.focus(); scroll(); }); });
 watch(tid, (v) => localStorage.setItem('vf_ai_thread', v ? String(v) : ''));
 
 function scroll() { nextTick(() => { if (list.value) list.value.scrollTop = list.value.scrollHeight; }); }
@@ -293,8 +296,8 @@ async function startExperiment(c: any) { await post(P(plant.value) + '/experimen
 
 function onAsk(e: any) { open.value = true; nextTick(() => send(e.detail.prompt, true)); }
 function onToggle() { if (open.value) open.value = false; else openPanel(); }
-onMounted(() => { addEventListener('vf:assistant-ask', onAsk); addEventListener('vf:assistant-toggle', onToggle); if (open.value && tid.value && !tutor.value) loadThread(tid.value, false); });
-onUnmounted(() => { removeEventListener('vf:assistant-ask', onAsk); removeEventListener('vf:assistant-toggle', onToggle); });
+onMounted(() => { addEventListener('scroll', onScroll, { capture: true, passive: true }); addEventListener('vf:assistant-ask', onAsk); addEventListener('vf:assistant-toggle', onToggle); if (open.value && tid.value && !tutor.value) loadThread(tid.value, false); });
+onUnmounted(() => { removeEventListener('scroll', onScroll, { capture: true }); removeEventListener('vf:assistant-ask', onAsk); removeEventListener('vf:assistant-toggle', onToggle); });
 </script>
 
 <style>
@@ -306,6 +309,8 @@ onUnmounted(() => { removeEventListener('vf:assistant-ask', onAsk); removeEventL
   transition: box-shadow var(--hm-dur-2) var(--hm-ease), transform var(--hm-dur-2) var(--hm-ease); }
 .aid-pill:hover { box-shadow: var(--hm-e3); transform: translateY(-1px); }
 .aid-pill:active { background: var(--hm-ai-grad) border-box; color: #fff; } .aid-pill:active .sp { background: #fff; }
+.aid-pill .tx { max-width: 160px; overflow: hidden; white-space: nowrap; transition: max-width var(--hm-dur-2) var(--hm-ease); }
+.aid-pill.slim:not(:hover, :focus-visible) { gap: 0; padding: 0 9px; } .aid-pill.slim:not(:hover, :focus-visible) .tx { max-width: 0; }
 .aid-pill .sp { width: 14px; height: 14px; background: var(--hm-ai-grad); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); flex: none; }
 .aid-panel { width: min(400px, calc(100vw - 30px)); height: min(600px, calc(100vh - 80px)); display: flex; flex-direction: column; background: var(--hm-surface); color: var(--hm-text);
   border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); box-shadow: var(--hm-e3); overflow: hidden; position: relative; }

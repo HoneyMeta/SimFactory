@@ -37,7 +37,8 @@ a { color: var(--hm-primary); text-decoration: none; } a:hover { text-decoration
 .hm-glass { background: var(--hm-glass); backdrop-filter: var(--hm-glass-blur); -webkit-backdrop-filter: var(--hm-glass-blur); border: 1px solid var(--hm-hairline); }
 
 /* ---------------- Page structure ---------------- */
-.page, .hm-page { padding: var(--hm-sp-4) var(--hm-sp-5) var(--hm-sp-8); max-width: calc(1920px * var(--hm-scale)); }
+/* bottom: room for the floating AI button, so it never lies on the last row (7.0.5) */
+.page, .hm-page { padding: var(--hm-sp-4) var(--hm-sp-5) 68px; max-width: calc(1920px * var(--hm-scale)); }
 .page-head, .hm-page-head { display: flex; align-items: center; gap: 10px; margin-bottom: var(--hm-sp-4); flex-wrap: wrap; min-height: 34px; }
 .page-head h2, .hm-page-head h2 { font-size: var(--hm-fs-xl); margin: 0; font-weight: var(--hm-fw-semibold); letter-spacing: .01em; color: var(--hm-text); }
 .page-head .sub, .hm-page-head .sub { color: var(--hm-text-3); font-size: var(--hm-fs-xs); }

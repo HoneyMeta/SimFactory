@@ -74,7 +74,7 @@ const api = async (tok, method, url, body) => (await fetch(B + url, { method, he
     ok('瓶颈着色', (await p.locator('.v3-legend').count()) === 1);
     await shot('w06_bottleneck');
     await p.click('.split-btn'); await wait(2500);
-    ok('三维 + 流程图分屏', (await p.locator('.vp.split .vue-flow__node').count()) > 10 && (await p.locator('.vp.split canvas').count()) >= 1);
+    ok('三维 + 流程图分屏', (await p.locator('.ed-vp.split .vue-flow__node').count()) > 10 && (await p.locator('.ed-vp.split canvas').count()) >= 1);
     await shot('w06b_split');
     await p.click('.split-btn'); await wait(800);
     // 重置：放弃改动 → 编辑状态

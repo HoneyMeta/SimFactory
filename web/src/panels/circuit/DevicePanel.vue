@@ -5,7 +5,7 @@
       <div v-for="it in items" :key="it.dev" class="dp-it" :class="['t-' + it.c.type, { wide: isWide(it) }]" :style="place(it.at)" :data-dev="it.dev" :title="`${it.dev} ${it.c.label || ''}`">
         <!-- push buttons: pressed while held -->
         <template v-if="it.c.type === 'button' && it.c.params?.kind !== 'estop'">
-          <button class="pb" :class="['c-' + (dv(it).color || 'green'), { down: dv(it).pressed }]" :disabled="!can" @pointerdown.prevent="press(it.dev)"
+          <button class="pj-pb" :class="['c-' + (dv(it).color || 'green'), { down: dv(it).pressed }]" :disabled="!can" @pointerdown.prevent="press(it.dev)"
             @pointerup="release(it.dev)" @pointerleave="release(it.dev)" />
         </template>
         <template v-else-if="it.c.type === 'button'">
@@ -27,7 +27,7 @@
           </div>
         </template>
         <template v-else-if="it.c.type === 'limit' && it.momentary">
-          <button class="pb mom" :class="{ down: dv(it).on }" :disabled="!can || !(it.c.ops || []).length" @pointerdown.prevent="actuate(it.dev)"
+          <button class="pj-pb mom" :class="{ down: dv(it).on }" :disabled="!can || !(it.c.ops || []).length" @pointerdown.prevent="actuate(it.dev)"
             @pointerup="unactuate(it.dev)" @pointerleave="unactuate(it.dev)" />
         </template>
         <template v-else-if="it.c.type === 'limit'">
@@ -39,7 +39,7 @@
             {{ dv(it).plugged ? $t('circuit.plugged') : $t('circuit.unplugged') }}</button>
         </template>
         <template v-else-if="it.c.type === 'lamp'">
-          <span class="lamp" :class="[dv(it).lit ? 'lit c-' + (dv(it).color || 'green') : '']" />
+          <span class="pj-lamp" :class="[dv(it).lit ? 'lit c-' + (dv(it).color || 'green') : '']" />
         </template>
         <template v-else-if="it.c.type === 'motor'">
           <span class="mot" :class="{ run: dv(it).running, hum: dv(it).hum }">M</span>
@@ -153,9 +153,9 @@ function springBack(it: any, p: string) {
 .dp-it.wide .cap { text-align: left; max-width: 120px; }
 .cap { font-size: 10.5px; text-align: center; line-height: 1.2; color: #1f2937; max-width: 70px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .cap b { font-weight: 700; }
-.pb { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #475569; cursor: pointer; box-shadow: 0 3px 0 #334155; transition: transform 0.05s; }
-.pb.down { transform: translateY(2px); box-shadow: 0 1px 0 #334155; filter: brightness(0.85); }
-.pb:disabled, .es:disabled, .lever:disabled { cursor: default; opacity: 0.6; }
+.pj-pb { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #475569; cursor: pointer; box-shadow: 0 3px 0 #334155; transition: transform 0.05s; }
+.pj-pb.down { transform: translateY(2px); box-shadow: 0 1px 0 #334155; filter: brightness(0.85); }
+.pj-pb:disabled, .es:disabled, .lever:disabled { cursor: default; opacity: 0.6; }
 .c-green { background: #22c55e; } .c-red { background: #ef4444; } .c-yellow { background: #facc15; } .c-black { background: #1f2937; } .c-blue { background: #3b82f6; } .c-white { background: #f8fafc; }
 .es { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f87171, #b91c1c); border: 4px solid #facc15; cursor: pointer; }
 .es.down { transform: scale(0.92); filter: brightness(0.8); }
@@ -169,11 +169,11 @@ function springBack(it: any, p: string) {
 .sel button { border: 0; background: #f1f5f9; font-size: 10.5px; padding: 3px 5px; cursor: pointer; min-width: 20px; }
 .sel button.on { background: #1e40af; color: #fff; }
 .sel.hd { background: #78350f; } .sel.hd button.on { background: #b45309; }
-.pb.mom { border-radius: 6px; background: #cbd5e1; width: 30px; height: 26px; }
+.pj-pb.mom { border-radius: 6px; background: #cbd5e1; width: 30px; height: 26px; }
 .sq { font-size: 10.5px; border: 1px solid #64748b; border-radius: 4px; background: #fff; padding: 3px 6px; cursor: pointer; }
 .sq.on { background: #dbeafe; border-color: #2563eb; }
-.lamp { width: 24px; height: 24px; border-radius: 50%; background: #cbd5e1; border: 2px solid #64748b; }
-.lamp.lit { box-shadow: 0 0 10px 3px rgba(250, 204, 21, 0.65); }
+.pj-lamp { width: 24px; height: 24px; border-radius: 50%; background: #cbd5e1; border: 2px solid #64748b; }
+.pj-lamp.lit { box-shadow: 0 0 10px 3px rgba(250, 204, 21, 0.65); }
 .mot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; background: #fff; }
 .mot.run { background: #dcfce7; border-color: #15803d; } .mot.hum { background: #fee2e2; border-color: #b91c1c; }
 .pj-vfd { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 5px; background: #1f2937; border-radius: 4px; }

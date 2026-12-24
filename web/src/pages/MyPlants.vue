@@ -44,7 +44,7 @@
           <div class="tpl-list">
             <template v-for="g in groups" :key="g.name">
               <div class="tpl-g">{{ g.name }}</div>
-              <div v-for="t in g.items" :key="t.key" class="tpl" :class="{ on: form.template === t.key }" :data-tpl="t.key" @click="form.template = t.key">
+              <div v-for="t in g.items" :key="t.key" class="pj-tpl" :class="{ on: form.template === t.key }" :data-tpl="t.key" @click="form.template = t.key">
                 <el-icon v-if="form.template === t.key" class="ok"><CircleCheckFilled /></el-icon>
                 <b>{{ t.name }}</b><span class="muted small">{{ t.desc }}</span>
               </div>
@@ -156,10 +156,10 @@ onMounted(load);
 .em-d { font-size: var(--hm-fs-sm); color: var(--hm-text-3); margin-top: 6px; line-height: 1.7; }
 .tpl-list { width: 100%; max-height: 52vh; overflow: auto; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; padding: 6px; }
 .tpl-g { font-size: 12px; color: var(--el-text-color-secondary); margin: 8px 4px 4px; }
-.tpl { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 5px; cursor: pointer; line-height: 1.5; }
-.tpl:hover { background: var(--el-fill-color-light); }
-.tpl.on { background: var(--el-color-primary-light-9); box-shadow: 0 0 0 1px var(--el-color-primary-light-5) inset; }
-.tpl .ok { color: var(--el-color-primary); align-self: center; }
-.tpl b { white-space: nowrap; font-weight: 500; }
+.pj-tpl { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 5px; cursor: pointer; line-height: 1.5; }
+.pj-tpl:hover { background: var(--el-fill-color-light); }
+.pj-tpl.on { background: var(--el-color-primary-light-9); box-shadow: 0 0 0 1px var(--el-color-primary-light-5) inset; }
+.pj-tpl .ok { color: var(--el-color-primary); align-self: center; }
+.pj-tpl b { white-space: nowrap; font-weight: 500; }
 .em-img { width: min(220px, 60%); height: auto; margin-bottom: 6px; }
 </style>

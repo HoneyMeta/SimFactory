@@ -111,7 +111,7 @@
               <tr v-for="m in mapping" :key="m.name">
                 <td class="mono">{{ m.name }}</td><td><span class="dir" :class="m.dir">{{ m.dir === 'in' ? $t('externalPanel.sensorPlc') : $t('externalPanel.plcActuator') }}</span></td>
                 <td class="mono muted">{{ m.type }}</td>
-                <td><input class="ci mono" :value="userAddr[m.name] ?? ''" :placeholder="ph(m)" :list="ptList ? dlId : undefined" :disabled="cfg.protocol === 'opcua_server'" @change="userAddr[m.name] = ($event.target as any).value" /></td>
+                <td><input class="pj-ci mono" :value="userAddr[m.name] ?? ''" :placeholder="ph(m)" :list="ptList ? dlId : undefined" :disabled="cfg.protocol === 'opcua_server'" @change="userAddr[m.name] = ($event.target as any).value" /></td>
               </tr>
             </tbody>
           </table>
@@ -296,7 +296,7 @@ onBeforeUnmount(() => clearInterval(t));
 .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
 .tbl th { text-align: left; color: var(--ld-mu); font-weight: 500; padding: 3px 4px; border-bottom: 1px solid var(--ld-ln); }
 .tbl td { padding: 2px 4px; border-bottom: 1px solid var(--ld-ln); }
-.ci { width: 100%; height: 22px; border: 1px solid var(--ld-ln); border-radius: 3px; background: var(--ld-card); color: var(--ld-tx); padding: 0 5px; font-size: 12px; }
+.pj-ci { width: 100%; height: 22px; border: 1px solid var(--ld-ln); border-radius: 3px; background: var(--ld-card); color: var(--ld-tx); padding: 0 5px; font-size: 12px; }
 .dir { font-size: 10.5px; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 .dir.in { background: var(--ld-in-bg); color: var(--ld-in); } .dir.out { background: var(--ld-pow-bg); color: var(--ld-pow); }
 .stat { margin-top: 8px; padding: 8px; border: 1px solid var(--ld-ln); border-radius: 6px; background: var(--ld-card); display: flex; flex-direction: column; gap: 3px; }

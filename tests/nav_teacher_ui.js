@@ -2,7 +2,7 @@
 //   VF_URL=http://127.0.0.1:<scratch port> node tests/nav_teacher_ui.js       (never a live server)
 // Teacher: "Current factory" folds away (no factory pages in the menu), opens on click and stays open after a reload,
 // and is open on a factory page; the class card of the teacher's own class does not repeat the teacher's account.
-// Admin: the factory pages are always there (nothing folds); the class card names the teacher by name, not by account.
+// Admin (7.0.5): the factory pages fold away in the same manner; the class card names the teacher by name, not by account.
 const path = require('path');
 const fs = require('fs');
 const pw = require(path.join(process.env.APPDATA, 'npm', 'node_modules', 'playwright'));
@@ -87,7 +87,14 @@ const wait = (p, ms) => p.waitForTimeout(ms);
     // ---------- admin ----------
     const a = await page(admin);
     await a.goto(SV + '/teach?tab=classes', { waitUntil: 'networkidle' }); await wait(a, 1200);
-    ok('admin: nothing folds (no fold button, factory pages in the menu)', await a.locator('[data-k="nav-plant"]').count() === 0 && (await plantCount(a)) > 3, await plantCount(a));
+    const af = a.locator('[data-k="nav-plant"]');
+    ok('admin: folded by default too', await af.count() === 1 && (await plantCount(a)) === 0, await plantCount(a));
+    await a.setViewportSize({ width: 1366, height: 768 }); await wait(a, 400);
+    const sb = await a.evaluate(() => { const w = document.querySelector('.side .el-scrollbar__wrap'); return w ? [w.scrollHeight, w.clientHeight] : null; });
+    ok('admin: the folded menu fits 1366×768 without scrolling', sb && sb[0] <= sb[1] + 1, JSON.stringify(sb));
+    await a.setViewportSize({ width: 1600, height: 1000 });
+    await af.click(); await wait(a, 400);
+    ok('admin: click opens the factory pages', (await plantCount(a)) > 3, await plantCount(a));
     const at = (await a.locator(`[data-class="${cls.id}"]`).textContent().catch(() => '')) || '';
     ok('admin: class card names the teacher by name', at.includes('石老师') && !at.includes(tu), at);
     await a.screenshot({ path: `${OUT}/admin_classes.png` });

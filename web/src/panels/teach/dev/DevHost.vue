@@ -99,7 +99,7 @@ watch(cur, async () => { await nextTick(); drawCanvas(); history.replaceState(nu
 onMounted(async () => { await init(); await nextTick(); drawCanvas(); });
 </script>
 
-<style>
+<style scoped>
 html, body { margin: 0; height: 100%; font-family: var(--hm-font); }
 .dev { min-height: 100vh; background: var(--hm-canvas); }
 .bar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--el-bg-color); border-bottom: 1px solid var(--el-border-color); flex-wrap: wrap; }

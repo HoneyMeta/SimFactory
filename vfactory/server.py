@@ -8,6 +8,7 @@ import asyncio
 import contextvars
 import copy
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -21,8 +22,11 @@ from datetime import datetime
 import uvicorn
 import yaml
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import store, tracking
 from .comm import Recorder
@@ -1014,6 +1018,20 @@ def build_app(mgr: Manager) -> FastAPI:
     from . import plugins as _plugins             # 6.0 扩展包自己验证的接口（实训版续期，见 vfactory/plugins.py）
     from .tenancy import policy as tenant_policy   # 5.0 单位隔离、SaaS 不跑工厂（vfactory/tenancy/policy.py）
 
+    def _refused(request, why):
+        """记下拒绝请求的原因，auth_mw 写操作审计时带上（只有状态码的话，事后查不出用户为什么没做成）。"""
+        request.state.refused = (why if isinstance(why, str) else json.dumps(why, ensure_ascii=False, default=str))[:300]
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_exc(request, exc):
+        _refused(request, exc.detail)
+        return await http_exception_handler(request, exc)
+
+    @app.exception_handler(RequestValidationError)
+    async def _invalid(request, exc):
+        _refused(request, '; '.join(f"{'.'.join(str(x) for x in e.get('loc') or ())}: {e.get('msg')}" for e in exc.errors()[:5]))
+        return await request_validation_exception_handler(request, exc)
+
     @app.middleware('http')
     async def auth_mw(request, call_next):
         path = request.url.path
@@ -1045,7 +1063,8 @@ def build_app(mgr: Manager) -> FastAPI:
         if u and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
             try:
                 store.audit(u['username'] + (_tr('（令牌 {via_token}）', via_token=u['via_token']) if u.get('via_token') else ''), request.method, path, resp.status_code,
-                            str(request.url.query or ''), request.client.host if request.client else '')
+                            ' | '.join(x for x in (str(request.url.query or ''), getattr(request.state, 'refused', '') if resp.status_code >= 400 else '') if x),
+                            request.client.host if request.client else '')
             except Exception:
                 log.exception('audit')
         return resp
@@ -1316,10 +1335,29 @@ def build_app(mgr: Manager) -> FastAPI:
     if os.path.isdir(WEB):
         # 4.6.2 缓存：assets/ 里的文件名带内容哈希（换了内容就换名字），浏览器可以一直缓存；index.html 每次都要问服务器（no-cache），
         # 发新版以后刷新一下就拿到新的入口。构建时保留上一次构建的 assets（web/vite.config.ts），开着的旧页面照样能按需加载面板。
+        # 7.0.5 压缩：js / css 用 gzip 发（大约是原来的三分之一，机房几十台同时第一次打开时差别很大），压一次放在内存里。
+        #      只压这两类静态文件，不压接口：AI 助手等流式接口被压缩后会攒着不发。前面有 nginx 时它看到已压缩就原样转发。
+        zipped: dict = {}                        # 文件 → (修改时间, 压缩后的内容)
+
+        def _gzip(f):
+            mt = os.path.getmtime(f)
+            c = zipped.get(f)
+            if not (c and c[0] == mt):
+                with open(f, 'rb') as h:
+                    c = zipped[f] = (mt, gzip.compress(h.read(), 6))
+            return c[1]
+
         class HashedFiles(StaticFiles):
             async def get_response(self, path, scope):
                 r = await super().get_response(path, scope)
                 if r.status_code == 200:
+                    f = getattr(r, 'path', None)
+                    h = {k.decode('latin-1').lower(): v.decode('latin-1') for k, v in scope.get('headers') or []}
+                    if f and str(f).endswith(('.js', '.css')):
+                        r.headers['Vary'] = 'Accept-Encoding'
+                        if scope['method'] == 'GET' and 'range' not in h and re.search(r'\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))', h.get('accept-encoding', '')):
+                            z = await asyncio.to_thread(_gzip, str(f))
+                            r = Response(z, 200, {k: v for k, v in r.headers.items() if k.lower() not in ('content-length', 'accept-ranges')} | {'Content-Encoding': 'gzip'})
                     r.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
                 return r
         for sub in ('assets', 'models'):

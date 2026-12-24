@@ -62,7 +62,7 @@
                 <span class="vp-small vp-muted">{{ $t('classManager.usesTheHighestScoreFor') }}</span>
               </div>
               <div class="gb-wrap">
-                <table class="vp-tbl gb" v-if="grades">
+                <table class="vp-tbl pj-gb" v-if="grades">
                   <tr><th v-for="(h, i) in grades.head" :key="i" :class="{ num: i >= 2 }">{{ h }}</th></tr>
                   <tr v-for="r in grades.rows" :key="r[0]">
                     <td v-for="(v, i) in r" :key="i" :class="{ num: i >= 2, mono: i === 0, link: i >= 2 && i < r.length - 1 }"
@@ -262,10 +262,10 @@ onMounted(load);
 
 <style scoped>
 .gb-wrap { overflow: auto; max-height: 60vh; }
-.gb th.num, .gb td.num { text-align: center; }
-.gb th:nth-child(-n+2), .gb td:nth-child(-n+2) { white-space: nowrap; }   /* account and name: one line (the many score columns squeezed them) */
-.gb td.link { cursor: pointer; color: var(--el-color-primary); }
-.gb td.link:hover { text-decoration: underline; }
+.pj-gb th.num, .pj-gb td.num { text-align: center; }
+.pj-gb th:nth-child(-n+2), .pj-gb td:nth-child(-n+2) { white-space: nowrap; }   /* account and name: one line (the many score columns squeezed them) */
+.pj-gb td.link { cursor: pointer; color: var(--el-color-primary); }
+.pj-gb td.link:hover { text-decoration: underline; }
 .batch { margin-bottom: 6px; padding: 4px 6px; background: var(--el-fill-color-light); border-radius: 4px; }
 .members { margin-bottom: 64px; }
 .prev-wrap { max-height: 240px; overflow: auto; }

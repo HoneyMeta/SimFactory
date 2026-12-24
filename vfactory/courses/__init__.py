@@ -173,6 +173,40 @@ def get_course(cid):
     return copy.deepcopy(c) if c else None
 
 
+_peek: dict = {}         # (路径, 语言) → (文件时间, 英文对照的时间, 课程)
+
+
+def peek_course(cid):
+    """和 get_course 一样取课程，但不复制、按语言缓存：只能读，不能改返回的内容。
+    作业列表、课程地图一次要看几十门课，每次整份复制（英文界面还要整份翻译）太慢。"""
+    from ..i18n import content_map_path, lang
+    cid = _safe(cid)
+    p = _builtin_path(cid)
+    authored = False
+    if not p:
+        p = os.path.join(authored_dir(), f'{cid}.json')
+        authored = os.path.exists(p)
+        if not authored:
+            return _load_installed(cid)
+    mt = os.path.getmtime(p)
+    try:
+        mm = os.path.getmtime(content_map_path(p))
+    except OSError:
+        mm = 0
+    k = (p, lang())
+    c = _peek.get(k)
+    if not (c and c[0] == mt and c[1] == mm):
+        d = _load(p)
+        c = _peek[k] = (mt, mm, {**d, 'origin': 'authored'} if authored else d)
+    return c[2]
+
+
+def peek_lesson(cid, lid):
+    """(课程, 课)，只读，见 peek_course。"""
+    c = peek_course(cid)
+    return c, next((l for _ch, l in lessons(c) if l['id'] == lid), None) if c else None
+
+
 def lessons(course):
     """按顺序展开：[(章, 课)]"""
     return [(ch, l) for ch in course.get('chapters') or [] for l in ch.get('lessons') or []]

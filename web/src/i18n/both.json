@@ -1,0 +1,20 @@
+[
+ "blockNode.advanced",
+ "classProgress.submitted",
+ "common.connections",
+ "common.inProgress",
+ "common.stuck",
+ "courseEditor.lesson0",
+ "courseHome.notStarted",
+ "details.layout",
+ "scene.meltingArea",
+ "scene.shiftLead",
+ "teachUtil.awaitingGrading",
+ "teachUtil.away",
+ "teachUtil.faulted",
+ "teachUtil.fullScore",
+ "teachUtil.noProgramDownloaded",
+ "teachUtil.sleeping",
+ "teacherConsole.graded",
+ "tour.downloadToPlc"
+]

@@ -33,7 +33,8 @@
           </el-sub-menu>
           <el-menu-item v-else-if="!(stu && webOnly && !saasSrv)" index="/mes" data-k="menu-mes"><el-icon><Tickets /></el-icon><template #title>MES<small class="cli">{{ $t('common.desktopClient') }}</small></template></el-menu-item>
           <div v-if="pid && !collapsed && !stu && !saas" class="grp">
-            <!-- 7.0.2: teachers work in Courses and Teaching, so the factory pages fold away (click to open; open on a factory page) -->
+            <!-- 7.0.2 teachers, 7.0.5 everyone: away from a factory page the 16 factory pages fold away (click to open; open on a factory page),
+                 so the whole menu fits a 1366×768 screen -->
             <button v-if="plantFold && !onPlant" type="button" class="pj-grp-fold" data-k="nav-plant" :aria-expanded="plantShown" @click="plantOpen = !plantOpen">
               <el-icon><ArrowDown v-if="plantShown" /><ArrowRight v-else /></el-icon><span>{{ $t('commandsCore.currentFactory') }}</span>
             </button>
@@ -61,7 +62,7 @@
     <el-container class="col">
       <el-header class="top" :height="density.on ? '44px' : '52px'">
         <button class="cmd" data-k="hdr-palette" :aria-label="$t('layout.searchPagesFactoriesEquipmentCommand')" @click="openCommandPalette()">
-          <el-icon class="ci"><Search /></el-icon><span class="ph">{{ $t('layout.searchPagesFactoriesEquipmentCommand2') }}</span><kbd>Ctrl</kbd><kbd>K</kbd>
+          <el-icon class="pj-ci"><Search /></el-icon><span class="ph">{{ $t('layout.searchPagesFactoriesEquipmentCommand2') }}</span><kbd>Ctrl</kbd><kbd>K</kbd>
         </button>
         <span class="grow" />
         <template v-if="plant">
@@ -90,7 +91,7 @@
           </el-dropdown-menu></template>
         </el-dropdown>
         <el-dropdown trigger="click" @command="onCmd">
-          <button class="user"><span class="av">{{ (session.user?.name || '?').slice(0, 1) }}</span>
+          <button class="user"><span class="pj-av">{{ (session.user?.name || '?').slice(0, 1) }}</span>
             <span class="uname">{{ session.user?.name }} <small>{{ session.user?.role_name }}</small></span><el-icon class="dd"><ArrowDown /></el-icon></button>
           <template #dropdown>
             <el-dropdown-menu v-if="desk.on">
@@ -158,7 +159,7 @@ const mesRunning = computed(() => desk.mes?.state === 'running');
 const stu = computed(() => session.user?.role === 'student');
 const teacherRole = computed(() => ['teacher', 'admin', 'orgadmin'].includes(session.user?.role));
 const onPlant = computed(() => route.path.startsWith('/p/'));
-const plantFold = computed(() => session.user?.role === 'teacher');
+const plantFold = computed(() => !stu.value);
 const plantOpen = ref(localStorage.getItem('vf_nav_plant') === '1');
 watch(plantOpen, (v) => localStorage.setItem('vf_nav_plant', v ? '1' : '0'));
 const plantShown = computed(() => !plantFold.value || plantOpen.value || onPlant.value);
@@ -303,7 +304,7 @@ const pwOpen = ref(false);
 .cmd { flex: 1 1 auto; max-width: 520px; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border: 1px solid var(--hm-border); border-radius: var(--hm-r-md);
   background: var(--hm-surface-2); cursor: text; font: inherit; color: var(--hm-text-3); transition: border-color var(--hm-dur-1), background var(--hm-dur-1); min-width: 0; }
 .cmd:hover { border-color: var(--hm-border-strong); background: #fff; }
-.ci { font-size: 15px; } .ph { flex: 1; text-align: left; font-size: var(--hm-fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-ci { font-size: 15px; } .ph { flex: 1; text-align: left; font-size: var(--hm-fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 kbd { font-family: var(--hm-font-mono); font-size: 10.5px; border: 1px solid var(--hm-border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; color: var(--hm-text-2); line-height: 16px; }
 .dm { display: inline-flex; gap: 14px; justify-content: space-between; min-width: 150px; align-items: center; }
 .ib { display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: var(--hm-r-md); background: transparent;
@@ -324,7 +325,7 @@ kbd { font-family: var(--hm-font-mono); font-size: 10.5px; border: 1px solid var
 .user { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 6px 0 4px; margin-left: 2px; border: 0; border-radius: var(--hm-r-pill); background: transparent;
   cursor: pointer; font: inherit; color: var(--hm-text); }
 .user:hover { background: var(--hm-surface-3); }
-.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #e09a45, var(--hm-amber)); flex: none; }
+.pj-av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #e09a45, var(--hm-amber)); flex: none; }
 .uname { font-size: var(--hm-fs-sm); white-space: nowrap; } .uname small { color: var(--hm-text-3); font-size: var(--hm-fs-xs); } .dd { font-size: 11px; color: var(--hm-text-3); }
 
 /* ---- Main area ---- */

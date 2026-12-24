@@ -45,7 +45,7 @@
 import { $t } from '../../i18n';
 import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { ck, holdable, meter, meterRead, swapMeter } from './state';
+import { ck, holdable, meter, meterBlank, meterRead, swapMeter } from './state';
 
 const props = defineProps<{ pid: string }>();
 const MODES = ['acv', 'dcv', 'ohm', 'cont'];
@@ -60,18 +60,18 @@ const modeShort = (m: string) => ({ acv: 'V~', dcv: 'V=', ohm: 'Ω', cont: '♪'
 
 function setMode(m: string) {
   if (meter.mode === m) return;
-  meter.mode = m; meter.res = null;
+  meterBlank(); meter.mode = m;
   // voltage ranges read at once; resistance / continuity wait for "measure again" (the probes may still sit on live terminals)
   if (meter.a && meter.b && (m === 'acv' || m === 'dcv')) meterRead(props.pid);
 }
 function swap() { const a = meter.a; meter.a = meter.b || a; meter.b = meter.b ? a : ''; if (meter.a && meter.b) meterRead(props.pid); }
-function clear() { meter.a = ''; meter.b = ''; meter.res = null; meter.err = ''; meter.armed = 'a'; }
+function clear() { meterBlank(); meter.a = ''; meter.b = ''; meter.armed = 'a'; }
 /** A circuit with a test socket (XS, a known live point): the meter in hand may have failed; fetch another one from the tool store. */
 const hasProver = computed(() => (ck.data?.netlist?.components || []).some((c: any) => c.type === 'prover'));
 const swapping = ref(false);
 async function newMeter() {
   swapping.value = true;
-  try { await swapMeter(props.pid); meter.res = null; meter.err = ''; ElMessage.success($t('circuit.meterSwapped')); }
+  try { await swapMeter(props.pid); meterBlank(); ElMessage.success($t('circuit.meterSwapped')); }
   catch (e: any) { ElMessage.warning(e?.message || String(e)); }
   finally { swapping.value = false; }
 }

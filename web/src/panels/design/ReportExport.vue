@@ -43,7 +43,7 @@
       </div>
       <div class="vp-sec">
         <div class="lbl">{{ $t('reportExport.companyTemplate') }}</div>
-        <div v-for="k in (['docx', 'pptx'] as const)" :key="k" class="vp-row tpl">
+        <div v-for="k in (['docx', 'pptx'] as const)" :key="k" class="vp-row pj-tpl">
           <span class="tk">{{ k === 'docx' ? 'Word' : 'PPT' }}</span>
           <span v-if="opts.templates?.[k]" class="vp-small">{{ opts.templates[k].name }} <span class="vp-muted">{{ $t('reportExport.n0Kb1', [(opts.templates[k].size / 1024).toFixed(0), opts.templates[k].uploaded?.slice(0, 16)]) }}</span></span>
           <span v-else class="vp-small vp-muted">{{ $t('reportExport.noTemplateUploadedUsingDefault') }}</span>
@@ -197,7 +197,7 @@ onMounted(load);
 .skip { color: var(--el-text-color-placeholder); font-size: 11px; }
 .pre { margin-top: 6px; line-height: 1.7; }
 .warn { margin-left: 4px; font-size: 11px; color: var(--el-color-warning); }
-.tpl { gap: 8px; margin-bottom: 4px; } .tk { width: 36px; font-weight: 600; font-size: 12px; } .grow { flex: 1; }
+.pj-tpl { gap: 8px; margin-bottom: 4px; } .tk { width: 36px; font-weight: 600; font-size: 12px; } .grow { flex: 1; }
 .foot { border-top: 1px solid var(--el-border-color-lighter); padding: 8px 10px; }
 .check { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 6px; line-height: 1.5; }
 .check.ok { color: var(--el-color-success); } .check.bad { color: var(--el-color-danger); }

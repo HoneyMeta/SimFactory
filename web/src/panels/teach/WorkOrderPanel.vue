@@ -51,8 +51,8 @@
             <span class="vp-small vp-muted">{{ pickItems.length ? $t('workOrder.pickedOnDrawing') : $t('workOrder.pickOnDrawingHint') }}</span>
             <button v-for="t in pickItems" :key="t.id" class="pj-wo-chip" :class="{ on: dg.target === t.id }" :data-pick="t.id" @click="usePick(t.id)">{{ chipLabel(t) }}</button>
           </div>
-          <div v-if="dg.msg" class="vp-small msg" :class="dg.ok === true ? 'vp-pass' : dg.ok === false ? 'vp-fail' : 'vp-muted'" data-k="wo-dg-msg">{{ dg.msg }}</div>
-          <div v-else-if="run.diagnoses" class="vp-small vp-muted msg">{{ $t('workOrder.diagnosesN', [run.diagnoses]) }}</div>
+          <div v-if="dg.msg" class="vp-small pj-msg" :class="dg.ok === true ? 'vp-pass' : dg.ok === false ? 'vp-fail' : 'vp-muted'" data-k="wo-dg-msg">{{ dg.msg }}</div>
+          <div v-else-if="run.diagnoses" class="vp-small vp-muted pj-msg">{{ $t('workOrder.diagnosesN', [run.diagnoses]) }}</div>
         </div>
 
         <div class="vp-card wo-sec" data-k="wo-safety">
@@ -114,7 +114,7 @@
             <div class="vp-row"><el-button size="small" type="primary" plain :loading="busy === 'prestart'" data-k="wo-prestart-go" @click="prestart">{{ $t('workOrder.prestartGo') }}</el-button>
               <el-button size="small" text @click="ps.open = false">{{ $t('workOrder.psClose') }}</el-button></div>
           </div>
-          <div v-if="safetyMsg" class="vp-small msg" :class="safetyOk ? 'vp-pass' : 'vp-fail'" data-k="wo-safety-msg">{{ safetyMsg }}</div>
+          <div v-if="safetyMsg" class="vp-small pj-msg" :class="safetyOk ? 'vp-pass' : 'vp-fail'" data-k="wo-safety-msg">{{ safetyMsg }}</div>
         </div>
 
         <WoCheckout v-if="sf?.checkout?.length" :aid="aid" @changed="load()" />
@@ -134,9 +134,9 @@
             </el-select>
             <el-button size="small" type="warning" plain :disabled="!fx.target || !fx.action" :loading="busy === 'fix'" data-k="wo-fix-btn" @click="fix">{{ $t('workOrder.doRepair') }}</el-button>
           </div>
-          <div v-if="fx.msg" class="vp-small msg" :class="fx.bad ? 'vp-fail' : fx.effect === 'fixed' ? 'vp-pass' : 'vp-muted'" data-k="wo-fix-msg">{{ fx.msg }}</div>
-          <div v-if="isCkt" class="vp-small vp-muted msg">{{ $t('workOrder.circuitRepairNote') }}</div>
-          <div v-if="!cktOnly" class="vp-small vp-muted msg">{{ $t('workOrder.programNote') }}
+          <div v-if="fx.msg" class="vp-small pj-msg" :class="fx.bad ? 'vp-fail' : fx.effect === 'fixed' ? 'vp-pass' : 'vp-muted'" data-k="wo-fix-msg">{{ fx.msg }}</div>
+          <div v-if="isCkt" class="vp-small vp-muted pj-msg">{{ $t('workOrder.circuitRepairNote') }}</div>
+          <div v-if="!cktOnly" class="vp-small vp-muted pj-msg">{{ $t('workOrder.programNote') }}
             <el-button size="small" text type="primary" data-k="wo-open-plc" @click="emit('go', 'editor')">{{ $t('workOrder.openPlc') }}</el-button></div>
         </div>
 
@@ -147,8 +147,8 @@
             <el-button v-else size="small" type="success" plain :loading="busy === 'test'" data-k="wo-test-end" @click="test('end')"><el-icon><Finished /></el-icon>{{ $t('workOrder.finishTest') }}</el-button>
             <span v-if="run.testing" class="vp-small vp-muted">{{ $t('workOrder.testing') }}</span>
           </div>
-          <div v-if="sf?.estop_test" class="vp-small vp-muted msg" data-k="wo-estop-hint">{{ $t('workOrder.estopTestHint', [sf.estop_test]) }}</div>
-          <div v-if="ts.msg" class="vp-small msg" :class="ts.ok === true ? 'vp-pass' : ts.ok === false ? 'vp-fail' : 'vp-muted'" data-k="wo-test-msg">{{ ts.msg }}</div>
+          <div v-if="sf?.estop_test" class="vp-small vp-muted pj-msg" data-k="wo-estop-hint">{{ $t('workOrder.estopTestHint', [sf.estop_test]) }}</div>
+          <div v-if="ts.msg" class="vp-small pj-msg" :class="ts.ok === true ? 'vp-pass' : ts.ok === false ? 'vp-fail' : 'vp-muted'" data-k="wo-test-msg">{{ ts.msg }}</div>
         </div>
 
         <div class="vp-card wo-sec" data-k="wo-record">
@@ -168,7 +168,7 @@
 
         <el-collapse class="wo-log">
           <el-collapse-item :title="$t('workOrder.log', [run.log?.length || 0])" name="log">
-            <div v-for="(e, i) in [...(run.log || [])].reverse()" :key="i" class="vp-small ev" :data-kind="e.kind">
+            <div v-for="(e, i) in [...(run.log || [])].reverse()" :key="i" class="vp-small pj-ev" :data-kind="e.kind">
               <span class="mono vp-muted">{{ fmtClock(e.at) }}</span> {{ evText(e) }}</div>
           </el-collapse-item>
         </el-collapse>
@@ -435,7 +435,7 @@ defineExpose({ load });
 .sec-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .wrap { flex-wrap: wrap; }
 .sel-t { width: 210px; } .sel-c { width: 230px; }
-.msg { margin-top: 6px; }
+.pj-msg { margin: 6px 0 10px; }
 .opt-r { float: right; margin-left: 12px; }
 .loto { display: flex; flex-direction: column; gap: 6px; }
 .loto .li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--el-border-color-lighter); }
@@ -443,7 +443,7 @@ defineExpose({ load });
 .loto .li.dead, .loto .li.ok { border-color: var(--el-color-success-light-5); background: color-mix(in srgb, var(--el-color-success) 6%, transparent); }
 .rec-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; } .rec-l { width: 64px; flex: none; padding-top: 4px; }
 .submit-row { gap: 10px; }
-.wo-log .ev { padding: 2px 0; } .mono { font-family: Consolas, monospace; }
+.wo-log .pj-ev { padding: 2px 0; font-size: 12px; border-bottom: 1px dashed var(--hm-border); } .mono { font-family: Consolas, monospace; }
 .wo-res .det { padding: 6px 0; border-top: 1px solid var(--el-border-color-lighter); } .wo-res .det.bad > .vp-row span:first-child { color: var(--el-color-danger); }
 .wo-res .answer { margin-top: 8px; padding: 6px 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .rubric { line-height: 1.6; }

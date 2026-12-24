@@ -278,7 +278,7 @@ async function totp() {
   await t.locator('[data-k="pf-stuck"]').click(); await t.waitForTimeout(400);
   ok('"卡住"筛选：只剩卡住的学生', (await t.locator('[data-k="progress-table"] .el-table__body-wrapper tbody tr').count()) === 1);
   await t.screenshot({ path: `${OUT}/s14_teacher_live_stuck.png` });
-  await t.evaluate((id) => localStorage.setItem('vf_teach_console_aid', String(id)), asg.id);   // 控制台打开学生正在做的那一课
+  await t.evaluate((id) => localStorage.setItem('vf_teach_console_pick', String(id)), asg.id);   // 控制台打开学生正在做的那一课
   await t.goto(`${SV}/teach`, { waitUntil: 'networkidle' });
   await t.waitForSelector('.teacher-console', { timeout: 20000 }).catch(() => null);
   await t.waitForTimeout(2500);

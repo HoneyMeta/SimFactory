@@ -59,6 +59,7 @@
 .ed-tabs > .el-tabs__content { flex: 1; min-height: 0; }
 .ed-tabs .el-tab-pane { height: 100%; }
 .ed-right .el-scrollbar { height: 100%; }
+.ed-right .ed-tabs > .el-tabs__header .el-tabs__item { padding: 0 9px; }     /* 7.0.5: Properties / Connections / Run fit the default width in English too */
 
 /* Object tree / asset library */
 .ol, .lib { height: 100%; display: flex; flex-direction: column; }
@@ -211,6 +212,7 @@
 .dt .el-collapse-item__header { height: 32px; font-weight: 600; font-size: 12.5px; color: var(--tx); border-bottom-color: var(--ln); }
 .dt .el-collapse-item__wrap { border-bottom-color: var(--ln); } .dt .el-collapse-item__content { padding-bottom: 10px; color: var(--tx); font-size: 12.5px; }
 .dt .f { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.dt:lang(en) .f > label { width: 118px; }
 .dt .f > label { width: 92px; flex: none; color: var(--mu); font-size: 12px; display: flex; align-items: center; gap: 2px; }
 .dt .f > .pi, .dt .f > .el-input, .dt .f > .el-select, .dt .f > .ex { flex: 1; min-width: 0; }
 .dt .f.wide { flex-direction: column; align-items: stretch; gap: 3px; } .dt .f.wide > label { width: auto; }
@@ -285,7 +287,7 @@
 .ed-clock span { color: var(--mu); }
 .ed-busy { display: flex; align-items: center; gap: 6px; }
 .rt-pop .row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; } .rt-pop .row > span:first-child { width: 30px; color: var(--el-text-color-secondary); }
-.vp { position: absolute; inset: 0; display: flex; } .vp-a, .vp-b { position: relative; flex: 1; min-width: 0; } .vp.split .vp-a { border-right: 2px solid var(--ln2); }
+.ed-vp { position: absolute; inset: 0; display: flex; } .vp-a, .vp-b { position: relative; flex: 1; min-width: 0; } .ed-vp.split .vp-a { border-right: 2px solid var(--ln2); }
 .ed-view::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .ed-view.mode-paused::after { box-shadow: inset 0 0 0 2px var(--hm-idle); } .ed-view.mode-edit::after { box-shadow: inset 0 0 0 3px var(--hm-amber); }
 .ed-view.mode-replay::after { box-shadow: inset 0 0 0 3px var(--sel); }
@@ -439,7 +441,8 @@
 .ed-actual { font-size: 11.5px; color: var(--warn); margin-left: 4px; white-space: nowrap; }
 .ed-offset { margin-left: 8px; }                /* 5.3: "3 days ahead of real time · Back to now" */
 /* 3D label collision avoidance: collapse to status-colored dots */
-.lbl.mini { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.pj-lab-off { visibility: hidden; }          /* 7.0.5: a label that would lie on a more important one (scene.ts declutter) */
+.lbl.mini { z-index: 0 !important; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .lbl.mini b, .lbl.mini small, .lbl.mini em.wv { display: none; }
 .lbl.mini .dot { width: 9px; height: 9px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 /* Flowchart semantic zoom: show only names and status when zoomed out (ports and parameters fade but retain space; connections remain attached) */
@@ -464,6 +467,11 @@
 @media (max-width: 1500px) { .ed-bar .rb .el-button { padding: 5px 8px; } .ed-clock span { display: none; } }
 /* 4.6: keep the second toolbar row unwrapped on 1280-1400 px laptops ("Run to", "Architecture", and "Status" previously wrapped to two lines) */
 .ed-bar .rb, .ed-bar .ed-views, .ed-bar .el-button-group { flex: none; white-space: nowrap; display: inline-flex; }
+/* 7.0.5: nothing in row 2 shrinks or wraps; when it does not fit, Workbench.vue (fitBar) raises the level: 1 short clock and time-offset button, 2 "More", 3 run buttons as icons, 4 view buttons as icons */
+.ed-bar > * { flex-shrink: 0; white-space: nowrap; } .ed-bar > .grow { flex: 1 1 0; }
+.ed-bar.lv1 { gap: 8px; } .ed-bar.lv1 .ed-clock span, .ed-bar.lv1 .ed-simlbl, .ed-bar.lv1 .ed-offset .ot { display: none; }
+.ed-bar.lv3 .rb .el-button > span, .ed-bar.lv4 .ed-views .el-radio-button__inner, .ed-bar.lv4 .fb-btn > span { font-size: 0; }
+.ed-bar.lv3 .rb .el-icon, .ed-bar.lv4 .ed-views .el-icon, .ed-bar.lv4 .fb-btn .el-icon { font-size: 14px; margin: 0; }
 @media (max-width: 1420px) {
   .ed-bar { gap: 6px; padding: 0 8px; } .ed-speed { width: 84px; }
   .ed-bar .ed-views .el-radio-button__inner { padding: 5px 8px; }
@@ -726,13 +734,13 @@ html.compact .ed-status .muted.click:last-child { overflow: hidden; text-overflo
 /* In narrow right panels (about 200px at 1280px width), shrink number inputs and stack two-column forms to prevent clipping */
 .dt.el-form { container-type: inline-size; }
 .dt .f > .el-input-number { flex: 1 1 auto; min-width: 0; width: auto; }
-.dt .row.area-row > .el-input-number { flex: 1 1 56px; min-width: 0; width: auto; max-width: 90px; }
-.dt .row.area-row > .el-input:first-child { flex: 0 1 60px; min-width: 0; }
+.dt .row.area-row > .el-input-number { flex: 0 1 52px; min-width: 40px; width: auto; }
+.dt .row.area-row > .el-input:first-child { flex: 1 1 110px; min-width: 60px; }
 .dt .row.area-row > .el-button { flex: none; padding: 4px; margin-left: 0; }
 @container (max-width: 290px) {
   .dt .grid2 { grid-template-columns: minmax(0, 1fr); }
   .dt .grid2 .f > label { width: 72px; }
-  .dt .f > label { width: 72px; }
+  .dt .f > label { width: 72px; } .dt:lang(en) .f > label { width: 96px; }
 }
 
 /* 6.0 real-type blocks (device / real station / shadow / handoff): real / twin / offline badge on the graph card */

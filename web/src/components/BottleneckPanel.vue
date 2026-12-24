@@ -46,7 +46,7 @@ const opt = computed(() => ({
       + (r.evidence_text ? `<br/><span style="color:${CH.text3}">${r.evidence_text}</span>` : '');
   } },
   legend: { top: 0 },
-  grid: { left: 140, right: 76, top: 28, bottom: 18 },
+  grid: { left: 140, right: rows.value.some((r: any) => r.tie) ? 76 : 48, top: 28, bottom: 18 },
   xAxis: { type: 'value', max: (v: any) => Math.max(0.1, Math.min(1, Math.ceil(v.max * 10) / 10)), axisLabel: { formatter: (v: number) => Math.round(v * 100) + '%' } },
   yAxis: { type: 'category', inverse: true, data: rows.value.map((r: any) => r.name), axisLabel: { width: 130, overflow: 'truncate', color: CH.text2 } },
   series: [

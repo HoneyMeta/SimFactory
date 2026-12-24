@@ -42,7 +42,7 @@ body { font-size: var(--hm-fs-sm); }
 
 /* 4.7 compact layout (compact.ts: enabled automatically below 1366×800; minimum 1280×720): reduce spacing, font sizes, and cards */
 html.compact body { font-size: 12.5px; }
-html.compact .page { padding: 10px 12px 18px; }
+html.compact .page { padding: 10px 12px 62px; }
 html.compact .page-head { margin-bottom: 8px; gap: 8px; min-height: 0; } html.compact .page-head h2 { font-size: 16px; } html.compact .page-head .sub { font-size: 12px; }
 html.compact .card { padding: 10px 12px; border-radius: var(--hm-r-md); } html.compact .card h3 { margin-bottom: 8px; font-size: 13.5px; }
 html.compact .grid { gap: 10px; }

@@ -29,9 +29,9 @@
       <CourseStudio v-if="!editId" ref="studioEl" @edit="(id: string) => (editId = id)" />
       <div v-else-if="!pv" class="ce-wrap"><CourseEditor :id="editId" @back="editId = ''" @preview="(v: any) => (pv = v)" @published="() => undefined" /></div>
       <div v-else class="pv-wrap" data-k="course-preview">
-        <div class="pv-bar"><el-button size="small" text @click="pv = null; pvAid = 0"><el-icon><Back /></el-icon>{{ $t('teach.backToEditor') }}</el-button>
+        <div class="pj-pv-bar"><el-button size="small" text @click="pv = null; pvAid = 0"><el-icon><Back /></el-icon>{{ $t('teach.backToEditor') }}</el-button>
           <b>{{ $t('teach.preview0', [pv.name]) }}</b><span class="vp-small vp-muted">{{ $t('teach.tryTheLessonAsA') }}</span></div>
-        <div class="pv-main">
+        <div class="pj-pv-main">
           <div class="pv-detail"><CourseDetail :course="pv" @open="(aid: number) => (pvAid = aid)" /></div>
           <div class="pv-lesson tp-box">
             <TaskPanel v-if="pvAid" :key="'pv' + pvAid" :initial-aid="pvAid" no-map />
@@ -210,9 +210,9 @@ onUnmounted(() => { stop(); });
 .tp-box.pad { padding: 12px; height: auto; }
 .ce-wrap { padding: 12px 16px; height: calc(100vh - var(--vf-shell-top)); box-sizing: border-box; }
 .pv-wrap { padding: 10px 16px; height: calc(100vh - var(--vf-shell-top)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
-.pv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pv-bar b { color: var(--el-text-color-primary); }
-.pv-main { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.pj-pv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pj-pv-bar b { color: var(--el-text-color-primary); }
+.pj-pv-main { flex: 1; min-height: 0; display: flex; gap: 12px; }
 .pv-detail { width: 440px; flex: none; overflow: auto; border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); background: var(--hm-surface); box-shadow: var(--hm-e1); }
 .pv-lesson { flex: 1; height: auto; min-width: 0; }
 .pv-pick { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }

@@ -37,7 +37,7 @@
       <BottleneckPanel :data="r.bottleneck_analysis" :top="12" /></div>
     <div class="card" v-if="tab === 'time' && st"><h3>{{ $t('reports.equipmentTimeBreakdown') }} <small>{{ $t('reports.n012Hours3', [st.from, st.to, st.hours, warm && st.warmup_h ? $t('reports.warmUpExcluded0Hours', [st.warmup_h]) : '']) }}</small><span class="grow" />
       <el-checkbox v-model="passive" size="small">{{ $t('reports.includesBuffersSourcesSinksEtc') }}</el-checkbox></h3>
-      <div class="grid g6 tiles">
+      <div class="grid g6 pj-tiles">
         <div class="kpi ok"><small>{{ $t('common.acceptedQty') }}</small><b>{{ st.plant.good }}</b><i>{{ $t('reports.n0PcsH', [st.plant.good_per_h]) }}</i></div>
         <div class="kpi"><small>{{ $t('experiments.averageWip') }}</small><b>{{ st.plant.wip_avg }}</b><i>{{ $t('reports.peak0SampledEveryMinute', [st.plant.wip_max ?? '—']) }}</i></div>
         <div class="kpi"><small>{{ $t('experiments.averageProductionCycleTime') }}</small><b>{{ st.plant.lead_mean_h ?? '—' }}</b><i>h · P50 {{ st.plant.lead_p50_h ?? '—' }} · P90 {{ st.plant.lead_p90_h ?? '—' }}</i></div>
@@ -114,7 +114,7 @@ const enOpt = computed(() => ({ tooltip: {}, series: [{ type: 'pie', radius: ['3
 </script>
 
 <style scoped>
-.concl { background: var(--hm-surface-2); line-height: 1.9; color: var(--hm-text-2); } .rtabs { margin-bottom: 2px; } .tiles .kpi b { font-size: 19px; }
+.concl { background: var(--hm-surface-2); line-height: 1.9; color: var(--hm-text-2); } .rtabs { margin-bottom: 2px; } .pj-tiles .kpi b { font-size: 19px; }
 .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .g6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

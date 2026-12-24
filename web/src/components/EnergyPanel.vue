@@ -4,7 +4,7 @@
       <el-button size="small" @click="load" :loading="busy"><el-icon><Refresh /></el-icon></el-button>
       <el-button v-if="editable && canEdit()" size="small" @click="openSet">{{ $t('energyPanel.tariffEmissionsSettings') }}</el-button></div>
     <template v-if="e">
-      <div class="grid g6 tiles">
+      <div class="grid g6 pj-tiles">
         <div class="kpi"><small>{{ $t('common.power') }}</small><b>{{ Math.round(e.kwh) }}</b><i>{{ $t('energyPanel.kwhPerPart0', [e.kwh_per_good ?? '—']) }}</i></div>
         <div class="kpi"><small>{{ $t('energyPanel.electricityCostTimeOfUse') }}</small><b>{{ Math.round(e.cost) }}</b><i>{{ $t('energyPanel.cnyAverageRate0', [e.avg_price ?? '—']) }}</i></div>
         <div class="kpi warn"><small>{{ $t('energyPanel.n15MinutePeakDemand') }}</small><b>{{ e.peak_kw }}</b><i>kW · {{ e.peak_at || '—' }}</i></div>
@@ -94,7 +94,7 @@ const stOpt = computed(() => {
 <style scoped>
 .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .st { font-size: 12.5px; color: var(--hm-text-2); margin-bottom: 2px; }
-.tiles .kpi b { font-size: 19px; }
+.pj-tiles .kpi b { font-size: 19px; }
 .r { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 @media (max-width: 1100px) { .g6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .g6, .g2 { grid-template-columns: 1fr 1fr; } }

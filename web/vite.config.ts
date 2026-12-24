@@ -50,11 +50,48 @@ function keepRecentAssets(): Plugin {
   };
 }
 
+// 7.0.5 界面只加载当前语言的词条（src/i18n/catalogue.ts）。少数词条要同时认两种语言（后端文字可能是中文也可能是英文），列在 src/i18n/both.json，
+// 这里只把这几条的两种文字打进包里。
+export function vfBothTexts(): Plugin {
+  const ID = 'virtual:vf-both-texts', dir = path.resolve(__dirname, 'src');
+  return {
+    name: 'vf-both-texts',
+    resolveId(id) { return id === ID ? '\0' + ID : null; },
+    load(id) {
+      if (id !== '\0' + ID) return null;
+      const read = (f: string) => { const p = path.join(dir, f); this.addWatchFile(p); return JSON.parse(fs.readFileSync(p, 'utf8')); };
+      const en = read('locales/en.json'), zh = read('locales/zh-CN.json'), out: Record<string, [string, string]> = {};
+      for (const key of read('i18n/both.json') as string[]) {
+        const [ns, k] = key.split('.');
+        if (!en[ns]?.[k] || !zh[ns]?.[k]) this.error(`src/i18n/both.json: no text for ${key}`);
+        out[key] = [en[ns][k], zh[ns][k]];
+      }
+      return 'export default ' + JSON.stringify(out);
+    },
+  };
+}
+
+// 7.0.5 入口（main.ts）先取词条再加载程序本体（boot.ts）；页面头里写上预加载，两边同时下载，不用一个等一个。
+function preloadApp(): Plugin {
+  return {
+    name: 'vf-preload-app',
+    apply: 'build',
+    transformIndexHtml: { order: 'post', handler(_html, ctx) {
+      const all = Object.values(ctx.bundle || {});
+      const boot = all.find((c) => c.type === 'chunk' && c.isDynamicEntry && c.moduleIds.some((id) => /[\\/]src[\\/]boot\.ts$/.test(id)));
+      if (!boot || boot.type !== 'chunk') throw new Error('vf-preload-app: no chunk for src/boot.ts');
+      return [boot.fileName, ...boot.imports].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + f }, injectTo: 'head' as const }));
+    } },
+  };
+}
+
 export default defineConfig({
-  plugins: [vue(), keepRecentAssets()],
+  plugins: [vue(), vfBothTexts(), preloadApp(), keepRecentAssets()],
   // 构建标记：平时是空的（内容不变、文件名就不变，浏览器缓存照用）；tests/chunk_reload_ui.js 设 VF_BUILD_TAG 造一次"内容变了的新版本"
   define: { __VF_BUILD_TAG__: JSON.stringify(process.env.VF_BUILD_TAG || '') },
   base: '/',
   server: { proxy: { '/api': 'http://127.0.0.1:8800', '/ws': { target: 'ws://127.0.0.1:8800', ws: true }, '/docs': 'http://127.0.0.1:8800', '/openapi.json': 'http://127.0.0.1:8800' } },
-  build: { outDir: 'dist', emptyOutDir: false, chunkSizeWarningLimit: 3000 },
+  build: { outDir: 'dist', emptyOutDir: false, chunkSizeWarningLimit: 3000,
+    // 7.0.5 框架和组件库单独一个文件：发新版时它一般不变，浏览器用缓存，只重新下载程序本身
+    rollupOptions: { output: { manualChunks: { vendor: ['vue', 'vue-router', 'vue-i18n', 'element-plus', '@element-plus/icons-vue'] } } } },
 });

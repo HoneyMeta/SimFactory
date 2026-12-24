@@ -15,7 +15,7 @@ import HmToolbar from './components/HmToolbar.vue';
 export { HmAutoScroll, HmCard, HmDataTable, HmEmpty, HmKpi, HmNumber, HmSkeleton, HmStatus, HmTag, HmToolbar };
 export * from './format';
 export { reducedMotion, useTickUp } from './motion';
-export { CH, PALETTE, STATE_COLOR, seq, targetLine } from './chart';
+export { CH, PALETTE, STATE_COLOR, seq, targetLine } from './colors';     // not ./chart: that one brings in ECharts (1 MB)
 
 const noop: Directive = {};
 export function installDesign(app: App) {

@@ -30,7 +30,7 @@
           <p v-if="!d.alarms.length" class="ok small">{{ $t('screen.allEquipmentOperatingNormally') }}</p>
           <h3 style="margin-top:12px">{{ $t('screen.workOrderProgress') }}</h3>
           <div v-for="o in d.orders.slice(0, 4)" :key="o.id" class="wo"><span>{{ o.code }} {{ o.customer }}</span>
-            <div class="pb"><div :style="{ width: Math.min(100, (o.qty_done || 0) / o.qty * 100) + '%' }" /></div><em>{{ o.qty_done || 0 }}/{{ o.qty }}</em></div>
+            <div class="pj-pb"><div :style="{ width: Math.min(100, (o.qty_done || 0) / o.qty * 100) + '%' }" /></div><em>{{ o.qty_done || 0 }}/{{ o.qty }}</em></div>
         </div>
       </div>
     </template>
@@ -96,7 +96,7 @@ header img { height: 40px; width: 40px; }
 .al .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hm-fault); flex: none; }
 .wo { display: grid; grid-template-columns: 1fr 120px 70px; gap: 8px; align-items: center; font-size: var(--hm-fs-xs); margin: 5px 0; }
 .wo em { color: var(--hm-text-3); font-style: normal; text-align: right; font-family: var(--hm-font-num); }
-.pb { height: 8px; background: var(--hm-surface-3); border-radius: 4px; overflow: hidden; } .pb div { height: 100%; background: var(--hm-primary); }
+.pj-pb { height: 8px; background: var(--hm-surface-3); border-radius: 4px; overflow: hidden; } .pj-pb div { height: 100%; background: var(--hm-primary); }
 @media (max-width: 1400px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .body { grid-template-columns: minmax(0, 1fr); } .panel { grid-column: auto !important; } }
 </style>

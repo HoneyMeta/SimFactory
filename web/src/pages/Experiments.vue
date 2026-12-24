@@ -31,7 +31,7 @@
             <!-- Scenario comparison -->
             <template v-else-if="cur.kind !== 'optimize'">
               <div class="concl"><div v-for="t in conclText" :key="t">{{ t }}</div></div>
-              <el-alert v-if="q && !q.ok" type="warning" :closable="false" show-icon class="qa" :title="$t('experiments.theResultsAreNotReliable', [q.recommended_reps])">
+              <el-alert v-if="q && !q.ok" type="warning" :closable="false" show-icon class="pj-qa" :title="$t('experiments.theResultsAreNotReliable', [q.recommended_reps])">
                 <div v-for="w in q.warnings.slice(0, -1)" :key="w" class="small">{{ w }}</div>
                 <el-button v-if="edit" size="small" style="margin-top:6px" @click="rerun">{{ $t('experiments.runAgainWith0Replications', [q.recommended_reps]) }}</el-button></el-alert>
               <p v-if="q?.clamped_note" class="small muted">{{ q.clamped_note }}</p>
@@ -58,7 +58,7 @@
             <!-- Parameter optimization -->
             <template v-else>
               <div class="concl"><div v-for="t in conclText" :key="t">{{ t }}</div></div>
-              <el-alert v-if="q && !q.ok" type="warning" :closable="false" show-icon class="qa" :title="$t('experiments.differencesBetweenCandidatesMayBe')">
+              <el-alert v-if="q && !q.ok" type="warning" :closable="false" show-icon class="pj-qa" :title="$t('experiments.differencesBetweenCandidatesMayBe')">
                 <div v-for="w in q.warnings" :key="w" class="small">{{ w }}</div></el-alert>
               <div class="grid g2" style="margin-top:10px">
                 <div><div class="kbar"><span class="small muted">{{ $t('experiments.xAxis') }}</span><el-select v-model="px" size="small" style="width:130px"><el-option v-for="k in cur.result.kpis" :key="k.key" :label="k.label" :value="k.key" /></el-select>
@@ -337,7 +337,7 @@ async function remove() { await del(`${api}/experiments/${cur.value.id}`); cur.v
 .concl { background: var(--hm-surface-2); border: 1px solid var(--hm-border); color: var(--hm-text-2); border-radius: var(--hm-r-md); padding: 10px 12px; line-height: 1.8; }
 .kbar { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; flex-wrap: wrap; }
 .wrap { white-space: normal; } .reps { padding: 4px 12px 8px 40px; }
-.qa { margin: 8px 0 4px; } .empty { line-height: 1.7; }
+.pj-qa { margin: 8px 0 4px; } .empty { line-height: 1.7; }
 .vr { border: 1px solid var(--ln); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; } .vh { display: flex; align-items: center; margin-bottom: 6px; }
 :deep(.cr) { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 h4 { margin: 12px 0 6px; font-size: 13.5px; } h4 small { font-weight: 400; }

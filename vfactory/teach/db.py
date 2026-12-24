@@ -90,7 +90,11 @@ def jl(s, default=None):
 
 
 def assignment(aid):
-    a = q('select * from assignments where id=?', (aid,), one=True)
+    return parsed(q('select * from assignments where id=?', (aid,), one=True))
+
+
+def parsed(a):
+    """assignments 表的一行 → 作业（JSON 列解开、开关变成布尔）。"""
     if a:
         a['faults'] = jl(a['faults'], [])
         a['start_faults'] = jl(a['start_faults'], [])

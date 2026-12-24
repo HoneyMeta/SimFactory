@@ -64,7 +64,7 @@ const api = async (tok, method, url, body) => (await fetch(B + url, { method, he
      && await panel.locator('[data-act="ext-tags"]').count() === 1 && await panel.locator('[data-act="ext-wizard"]').count() === 1, '');
   const note = await panel.innerText();
   ok('说明文字：PUT/GET、TCP/IP，不出现 TIA 字样', /PUT\/GET/.test(note) && /TCP\/IP/.test(note) && !/TIA|博途|SIMATIC|STEP ?7/i.test(note), note.replace(/\s+/g, ' ').slice(0, 160));
-  const ph = await panel.locator('table.tbl input.ci').evaluateAll((xs) => xs.map((x) => x.getAttribute('placeholder')));
+  const ph = await panel.locator('table.tbl input.pj-ci').evaluateAll((xs) => xs.map((x) => x.getAttribute('placeholder')));
   ok('信号映射：默认地址是 I / Q（START → I0.2，M1_RUN → Q0.0）', ph.includes('I0.2') && ph.includes('Q0.0'), ph.join(' '));
   await shot('x01_plcsim');
 

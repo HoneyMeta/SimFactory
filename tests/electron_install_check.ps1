@@ -1,10 +1,10 @@
 ﻿# 安装包端到端：起一个临时服务器 → 静默安装到一次性目录 → tests\electron_install_check.js（启动、登录服务器、打开工厂、检查更新、退出）→ 静默卸载 → 查干净了没有。
 #   powershell -ExecutionPolicy Bypass -File tests\electron_install_check.ps1 -Setup dist-electron\SimFactory-Setup-<版本>.exe [-Dir <安装目录>] [-Port 8840]
-#     [-Py python] [-Entry <启动脚本>] [-OpcUa 4880] [-Modbus 6300] [-Mqtt 1923]
+#     [-Py python] [-Entry <启动脚本>] [-OpcUa 4880] [-Modbus 6300] [-Mqtt 2923]
 # 会动当前 Windows 账号的：开始菜单和桌面快捷方式、"应用和功能"卸载项、.vfhw/.vfplant 关联、vfactory:// —— 卸载时全部删掉，脚本最后检查。
 #   -NextDir <另一次构建的输出目录>（tools\build_electron.ps1 -Version 更高版本 -Out …）：再测一次真的自动更新（下载 + 静默安装）
 param([Parameter(Mandatory = $true)][string]$Setup, [string]$Dir = '', [int]$Port = 8840, [string]$Py = 'python', [string]$Entry = '',
-      [int]$OpcUa = 4880, [int]$Modbus = 6300, [int]$Mqtt = 1923, [string]$Shots = '', [string]$NextDir = '')
+      [int]$OpcUa = 4880, [int]$Modbus = 6300, [int]$Mqtt = 2923, [string]$Shots = '', [string]$NextDir = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $Setup = (Resolve-Path $Setup).Path

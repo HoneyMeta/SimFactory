@@ -13,14 +13,14 @@
         <tbody>
           <tr v-for="(v, i) in shownVars" :key="'v' + i" :class="{ err: errOf(v.name) }">
             <td class="muted idx">{{ i + 1 }}</td>
-            <td><input :disabled="ro" class="ci mono" :value="v.name" :placeholder="$t('common.name')" @change="setV(v, 'name', ($event.target as any).value)" /></td>
+            <td><input :disabled="ro" class="pj-ci mono" :value="v.name" :placeholder="$t('common.name')" @change="setV(v, 'name', ($event.target as any).value)" /></td>
             <td>
-              <input :disabled="ro" class="ci mono" :value="v.type" list="plc-types" placeholder="BOOL" @change="setV(v, 'type', ($event.target as any).value.toUpperCase())" />
+              <input :disabled="ro" class="pj-ci mono" :value="v.type" list="plc-types" placeholder="BOOL" @change="setV(v, 'type', ($event.target as any).value.toUpperCase())" />
             </td>
-            <td><input :disabled="ro" class="ci mono" :value="v.addr || ''" :placeholder="$t('varTable.none')" @change="setV(v, 'addr', ($event.target as any).value)" /></td>
-            <td><input :disabled="ro" class="ci mono" :value="v.init ?? ''" placeholder="—" @change="setV(v, 'init', ($event.target as any).value)" /></td>
+            <td><input :disabled="ro" class="pj-ci mono" :value="v.addr || ''" :placeholder="$t('varTable.none')" @change="setV(v, 'addr', ($event.target as any).value)" /></td>
+            <td><input :disabled="ro" class="pj-ci mono" :value="v.init ?? ''" placeholder="—" @change="setV(v, 'init', ($event.target as any).value)" /></td>
             <td class="c"><input type="checkbox" :disabled="ro" :checked="!!v.retain" @change="setV(v, 'retain', ($event.target as any).checked)" /></td>
-            <td><input :disabled="ro" class="ci" :value="v.comment || ''" :placeholder="$t('common.description')" @change="setV(v, 'comment', ($event.target as any).value)" /></td>
+            <td><input :disabled="ro" class="pj-ci" :value="v.comment || ''" :placeholder="$t('common.description')" @change="setV(v, 'comment', ($event.target as any).value)" /></td>
             <td class="mono live" :class="cls(v.name)">
               <span v-if="isFb(v.type)" class="fbv">{{ fbLive(v.name) }}</span>
               <template v-else>{{ live(v.name) }}<em v-if="forced(v.name)" class="fz">F</em></template>
@@ -107,8 +107,8 @@ function adopt(s: any) { sess.change((p) => p.vars.push({ name: s.name, type: s.
 .tbl tr.err td { background: var(--ld-bad-bg); }
 .tbl tr.sec td { background: var(--ld-bar); color: var(--ld-mu); font-size: 11.5px; padding: 4px 8px; height: auto; }
 .tbl tr.ro td { color: var(--ld-tx); }
-.ci { width: 100%; height: 23px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ld-tx); padding: 0 5px; font-size: 12.5px; outline: none; }
-.ci:hover { border-color: var(--ld-ln); } .ci:focus { border-color: var(--ld-sel); background: var(--ld-bg); }
+.pj-ci { width: 100%; height: 23px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ld-tx); padding: 0 5px; font-size: 12.5px; outline: none; }
+.pj-ci:hover { border-color: var(--ld-ln); } .pj-ci:focus { border-color: var(--ld-sel); background: var(--ld-bg); }
 .mono { font-family: Consolas, monospace; }
 .muted { color: var(--ld-mu); } .c { text-align: center; } .pad { padding: 14px !important; } .idx { font-size: 11px; text-align: right; }
 .live { white-space: nowrap; } .live.on { color: var(--ld-pow); font-weight: 600; } .live.off { color: var(--ld-mu); }

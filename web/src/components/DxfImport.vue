@@ -11,7 +11,7 @@
       <div>{{ $t('dxfImport.n01MUnit2', [r.w, r.h, r.unit, r.n_polylines, r.n_texts]) }}<span v-if="r.truncated" class="warn">{{ $t('dxfImport.excessLinesTruncated') }}</span></div>
       <div class="layers">{{ $t('dxfImport.layers') }}<el-checkbox-group v-model="layers" size="small"><el-checkbox v-for="(n, k) in r.layers" :key="k" :value="k">{{ $t('common.n012', [k, n]) }}</el-checkbox></el-checkbox-group>
         <el-button size="small" link type="primary" @click="reparse">{{ $t('dxfImport.regenerateUsingOnlyTheSelected') }}</el-button></div>
-      <img :src="r.underlay.url + '&token=' + tok()" class="pv" />
+      <img :src="r.underlay.url + '&token=' + tok()" class="pj-pv" />
     </div>
   </div>
 </template>
@@ -51,5 +51,5 @@ function reparse() { if (last) send(last, layers.value); }
 <style scoped>
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .info { margin-top: 8px; } .layers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
-.pv { max-width: 100%; max-height: 260px; border: 1px solid var(--ln); border-radius: var(--hm-r-sm); background: var(--hm-surface); display: block; margin-top: 6px; }
+.pj-pv { max-width: 100%; max-height: 260px; border: 1px solid var(--ln); border-radius: var(--hm-r-sm); background: var(--hm-surface); display: block; margin-top: 6px; }
 </style>

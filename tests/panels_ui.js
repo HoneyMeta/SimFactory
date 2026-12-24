@@ -167,7 +167,7 @@ const selfDo = async (pg) => { const b = pg.locator('.tour-ask button:has-text("
   ok('旁观：学生 I/O 表', (await tp.locator('.detail .vp-tbl tr').count()) > 5);
   await shot(tp, 'p12_console_watch');
   await tp.locator('.detail .el-tabs__item:has-text("注入故障")').click();
-  await tp.locator('.detail .fault button:has-text("注入")').first().click();
+  await tp.locator('.detail .tfd-f button:has-text("注入")').first().click();
   await tp.waitForTimeout(800);
   const live2 = await api(S2, 'GET', `/api/teach/assignments/${asg.id}/live`);
   ok('界面注入故障进了学生沙箱', live2.stats && live2.stats.faults === 1, live2.stats && live2.stats.faults);
@@ -197,6 +197,7 @@ const selfDo = async (pg) => { const b = pg.locator('.tour-ask button:has-text("
   await tp.waitForTimeout(600);
   await tp.locator('.detail .sub .el-input-number input').first().fill('70');
   await tp.locator('.detail .sub input[placeholder="总评语"]').first().fill('推杆输出接错了，自锁也没做');
+  await tp.locator('.detail .sub input[data-k="review-reason"]').first().fill('程序没有自锁');   // 改分要写理由
   await tp.locator('.detail .sub button:has-text("保存复核")').first().click();
   await tp.waitForTimeout(1200);
   const subs = await api(T, 'GET', `/api/teach/assignments/${asg.id}/submissions?username=tt_u02`);

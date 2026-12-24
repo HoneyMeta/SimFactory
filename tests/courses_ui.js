@@ -184,7 +184,7 @@ const I = (k) => `input[data-k="${k}"], [data-k="${k}"] input`;
   await t.locator('[data-k="ce-publish"]').click(); await wait(t, 500);
   await t.locator('.el-message-box button:has-text("发布")').click(); await wait(t, 2500);
   ok('发布 v1', /已发布 v1/.test(await t.locator('[data-k="ce-status"]').innerText().catch(() => '')), await t.locator('[data-k="ce-status"]').innerText().catch(() => ''));
-  await t.locator('.ce-top button:has-text("课程")').first().click(); await wait(t, 1500);
+  await t.locator('.pj-ce-top button:has-text("课程")').first().click(); await wait(t, 1500);
   await t.locator(`[data-k="my-courses"] .cc[data-course="${cid}"] button:has-text("发布到班级")`).click(); await wait(t, 1200);
   await t.locator('.course-publish .cp-foot .el-select').first().click(); await wait(t, 400);
   await t.locator(`.el-select-dropdown__item:visible:has-text("课程界面班 ${STAMP}")`).click(); await wait(t, 300);

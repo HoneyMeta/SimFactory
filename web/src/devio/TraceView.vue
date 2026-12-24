@@ -28,7 +28,7 @@
       </el-table>
       <div class="tv-log">
         <div class="sub-t">{{ $t('devio.connLog') }} <small class="muted">{{ log.length }}</small></div>
-        <div v-for="(e, i) in log" :key="i" class="ev" :class="e.level"><time class="mono">{{ fmtTime(e.t) }}</time> <b v-if="e.level !== 'info'">{{ e.level }}</b> {{ e.msg }}</div>
+        <div v-for="(e, i) in log" :key="i" class="pj-ev" :class="e.level"><time class="mono">{{ fmtTime(e.t) }}</time> <b v-if="e.level !== 'info'">{{ e.level }}</b> {{ e.msg }}</div>
         <p v-if="!log.length" class="muted small">{{ $t('devio.noLog') }}</p>
       </div>
     </template>
@@ -88,7 +88,7 @@ onUnmounted(() => clearInterval(timer));
 .dir.tx { color: var(--el-color-primary); } .dir.rx { color: var(--el-color-success); }
 .hex { word-break: break-all; }
 .tv-log { margin-top: 10px; max-height: 200px; overflow: auto; }
-.tv-log .ev { font-size: 12px; line-height: 1.5; }
-.tv-log .ev.warn { color: var(--el-color-warning); } .tv-log .ev.error { color: var(--el-color-danger); }
+.tv-log .pj-ev { font-size: 12px; line-height: 1.5; }
+.tv-log .pj-ev.warn { color: var(--el-color-warning); } .tv-log .pj-ev.error { color: var(--el-color-danger); }
 .sub-t { font-weight: 600; font-size: 13px; margin: 4px 0; }
 </style>

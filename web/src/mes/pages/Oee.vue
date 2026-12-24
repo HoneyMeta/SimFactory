@@ -16,7 +16,7 @@
       </el-table></div>
     <div class="card" style="margin-top:14px" v-if="tr"><h3>{{ $t('oee.n0Last24H', [curName]) }} <small>{{ $t('oee.hourlyOeeStateTimeline') }}</small></h3>
       <Chart :option="trend" :height="220" />
-      <div class="tl"><div v-for="s in tr.timeline" :key="s.id" :class="'s-' + s.state" :style="seg(s)" :title="`${s.state} ${s.start} ~ ${s.end || $t('oee.now')}`" /></div>
+      <div class="pj-tl"><div v-for="s in tr.timeline" :key="s.id" :class="'s-' + s.state" :style="seg(s)" :title="`${s.state} ${s.start} ~ ${s.end || $t('oee.now')}`" /></div>
       <div class="small muted">{{ $t('oee.greenRunningYellowIdleBlue') }}</div></div>
   </div>
 </template>
@@ -51,6 +51,6 @@ function seg(s: any) {
 </script>
 
 <style scoped>
-.tl { position: relative; height: 22px; background: var(--hm-surface-3); border-radius: var(--hm-r-sm); margin: 10px 0 4px; overflow: hidden; } .tl div { position: absolute; top: 0; bottom: 0; }
+.pj-tl { position: relative; height: 22px; background: var(--hm-surface-3); border-radius: var(--hm-r-sm); margin: 10px 0 4px; overflow: hidden; } .pj-tl div { position: absolute; top: 0; bottom: 0; }
 .s-Executing { background: var(--hm-run); } .s-Idle { background: var(--hm-idle); } .s-Setup { background: var(--hm-setup); } .s-Stopped { background: var(--hm-fault); }
 </style>

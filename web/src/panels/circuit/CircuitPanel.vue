@@ -84,7 +84,7 @@
                   <el-button v-for="p in selState.positions" :key="p" size="small" :type="selState.pos === p ? 'primary' : ''" :disabled="!can" @click="selectPos(selComp.id, p)">
                     {{ (selComp.params?.pos_labels || {})[p] || p }}</el-button></div>
                 <div class="sub">{{ $t('circuit.terminals') }}</div>
-                <div class="chips"><span v-for="t in nl.terminals?.[selComp.id] || []" :key="t" class="chip mono" :class="{ pa: meter.a === selComp.id + ':' + t, pb: meter.b === selComp.id + ':' + t }"
+                <div class="chips"><span v-for="t in nl.terminals?.[selComp.id] || []" :key="t" class="chip mono" :class="{ pa: meter.a === selComp.id + ':' + t, 'pj-pb': meter.b === selComp.id + ':' + t }"
                   @click="onTerm(selComp.id + ':' + t)">{{ t }}</span></div>
                 <div class="muted small">{{ $t('circuit.terminalChipHint') }}</div>
               </template>
@@ -398,7 +398,7 @@ async function setLayer(on: boolean) {
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { border: 1px solid var(--el-border-color); border-radius: 3px; padding: 0 5px; cursor: pointer; font-size: 11.5px; background: var(--el-fill-color-blank); }
 .chip:hover { border-color: var(--el-color-primary); }
-.chip.pa { background: #fee2e2; border-color: #ef4444; } .chip.pb { background: #e5e7eb; border-color: #111827; }
+.chip.pa { background: #fee2e2; border-color: #ef4444; } .chip.pj-pb { background: #e5e7eb; border-color: #111827; }
 .warnline { font-size: 12px; color: #b45309; }
 .chk { border-radius: 4px; padding: 5px 8px; display: flex; flex-direction: column; gap: 3px; }
 .chk.good { background: var(--el-color-success-light-9); border: 1px solid var(--el-color-success-light-5); }

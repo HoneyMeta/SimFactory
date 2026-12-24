@@ -32,7 +32,7 @@
     </header>
 
     <!-- Row 2: run controls + views -->
-    <header class="ed-bar">
+    <header ref="barEl" class="ed-bar" :class="[1, 2, 3, 4].filter((n) => barLv >= n).map((n) => 'lv' + n)" :data-lv="barLv">
       <span class="ed-mode" :class="mode">{{ MODE_CN[mode] }}</span>
       <el-button-group size="small" class="rb" data-tour="wb-run-ctl">
         <el-tooltip :content="$t('workbench.resetRebuildTheFactoryFrom')"><el-button :disabled="!canEdit() || busyCtl" @click="reset"><el-icon><RefreshLeft /></el-icon>{{ $t('workbench.reset2') }}</el-button></el-tooltip>
@@ -69,19 +69,19 @@
         <span class="ed-actual">{{ $t('workbench.actual0', [actual >= 10 ? Math.round(actual) : actual.toFixed(1)]) }}</span></el-tooltip>
       <div class="ed-clock" :title="$t('workbench.simulationTimeNotTheCurrent')"><b class="mono"><small class="ed-simlbl">{{ ed.replay ? $t('common.replay') : $t('workbench.simulation') }}</small>{{ ed.replay?.time || ed.runtime?.time || '--' }}</b>
         <span v-if="ed.runtime" class="small muted">{{ ed.runtime.off || ed.runtime.shift }} · {{ ed.runtime.product }}{{ ed.runtime.order ? ' · ' + ed.runtime.order : '' }}</span></div>
-      <el-tooltip v-if="!ed.replay && offsetShown(ed.runtime?.offset_s)" :content="$t('simClock.backToNowTip')">
-        <el-button size="small" type="warning" plain class="ed-offset" data-test="back-to-now" :disabled="!canEdit() || busyCtl" @click="toNow">{{ offsetText(ed.runtime.offset_s) }} · {{ $t('simClock.backToNow') }}</el-button></el-tooltip>
+      <el-tooltip v-if="!ed.replay && offsetShown(ed.runtime?.offset_s)" :content="offsetText(ed.runtime.offset_s) + ' · ' + $t('simClock.backToNowTip')">
+        <el-button size="small" type="warning" plain class="ed-offset" data-test="back-to-now" :disabled="!canEdit() || busyCtl" @click="toNow"><span class="ot">{{ offsetText(ed.runtime.offset_s) }} ·&nbsp;</span>{{ $t('simClock.backToNow') }}</el-button></el-tooltip>
       <div v-if="busy" class="ed-busy"><el-progress :percentage="Math.round(busy.progress * 100)" :stroke-width="6" style="width:110px" /><span class="small">{{ $t('workbench.runTo0', [busy.goal]) }}</span>
         <el-button size="small" text @click="ctl('cancel')">{{ $t('common.cancel') }}</el-button></div>
       <span class="grow" />
       <el-radio-group v-model="ed.view" size="small" class="ed-views" data-tour="wb-views">
-        <el-radio-button value="3d" data-tour="wb-view-3d"><el-icon><Box /></el-icon> {{ $t('workbench.n3d') }}</el-radio-button>
-        <el-radio-button value="plan" data-tour="wb-view-plan"><el-icon><Grid /></el-icon> {{ $t('workbench.floorPlan') }}</el-radio-button>
-        <el-radio-button value="graph" data-tour="wb-view-graph"><el-icon><Share /></el-icon> {{ $t('workbench.flow') }}</el-radio-button>
-        <el-radio-button value="arch" data-tour="wb-view-arch"><el-icon><Connection /></el-icon> {{ $t('archView.architecture') }}</el-radio-button>
+        <el-radio-button value="3d" data-tour="wb-view-3d" :title="$t('workbench.n3d')"><el-icon><Box /></el-icon> {{ $t('workbench.n3d') }}</el-radio-button>
+        <el-radio-button value="plan" data-tour="wb-view-plan" :title="$t('workbench.floorPlan')"><el-icon><Grid /></el-icon> {{ $t('workbench.floorPlan') }}</el-radio-button>
+        <el-radio-button value="graph" data-tour="wb-view-graph" :title="$t('workbench.flow')"><el-icon><Share /></el-icon> {{ $t('workbench.flow') }}</el-radio-button>
+        <el-radio-button value="arch" data-tour="wb-view-arch" :title="$t('archView.architecture')"><el-icon><Connection /></el-icon> {{ $t('archView.architecture') }}</el-radio-button>
       </el-radio-group>
       <FilterBar />
-      <template v-if="!density.on">
+      <template v-if="barLv < 2">
         <el-tooltip :content="$t('workbench.findEquipmentPlcChannelsAnd')"><el-button size="small" @click="ed.searchOpen = true"><el-icon><Search /></el-icon></el-button></el-tooltip>
         <el-tooltip :content="$t('workbench.sideBySide3dOn')"><el-button size="small" class="split-btn" :type="ed.split ? 'primary' : ''" @click="ed.split = !ed.split"><el-icon><Operation /></el-icon></el-button></el-tooltip>
       </template>
@@ -89,13 +89,13 @@
         <el-tooltip :content="ed.undo.length ? $t('workbench.undo0CtrlZ', [ed.undo[ed.undo.length - 1].label]) : $t('workbench.nothingToUndo')"><el-button :disabled="!ed.undo.length" @click="undo"><el-icon><RefreshLeft /></el-icon></el-button></el-tooltip>
         <el-tooltip :content="$t('workbench.redoCtrlY')"><el-button :disabled="!ed.redo.length" @click="redo"><el-icon><RefreshRight /></el-icon></el-button></el-tooltip>
       </el-button-group>
-      <DeliveryExport ref="deliveryRef" :pid="pid" size="small" :button="!density.on" />
-      <template v-if="!density.on">
+      <DeliveryExport ref="deliveryRef" :pid="pid" size="small" :button="barLv < 2" />
+      <template v-if="barLv < 2">
         <el-tooltip :content="$t('workbench.exploreFromNowCopyThe')">
           <el-button size="small" :disabled="!canEdit()" @click="forkOpen = true"><el-icon><Connection /></el-icon>{{ $t('workbench.explore') }}</el-button></el-tooltip>
         <el-tooltip :content="$t('workbench.overlayLiveStatusOnCards')"><el-switch v-model="ed.overlay" size="small" :active-text="$t('common.status')" /></el-tooltip>
       </template>
-      <!-- 4.7 compact layout: move row 2 overflow into "More" -->
+      <!-- 4.7 compact layout, 7.0.5 also whenever row 2 does not fit: these go into "More" -->
       <el-dropdown v-else trigger="click" size="small" popper-class="bar-more-pop" @command="onMore">
         <el-button size="small" data-k="bar-more" :title="$t('workbench.more')"><el-icon><MoreFilled /></el-icon></el-button>
         <template #dropdown><el-dropdown-menu>
@@ -135,7 +135,7 @@
         <Pane :size="(leftP ? sizes.main[1] : sizes.main[0] + sizes.main[1]) + (ed.rightOpen ? 0 : sizes.main[2])" :min-size="30">
           <Splitpanes horizontal @resized="saveSizes('center', $event)">
             <Pane :size="ed.tlOpen ? sizes.center[0] : 100" :min-size="40" class="ed-view" :class="'mode-' + mode">
-              <div class="vp" :class="{ split: ed.split }" data-tour="wb-viewport">
+              <div class="ed-vp" :class="{ split: ed.split }" data-tour="wb-viewport">
                 <div v-if="showGuide" class="ed-guide">
                   <b>{{ $t('workbench.startBuildingAFactoryHere') }}</b>
                   <ol>
@@ -289,6 +289,30 @@ const vs = viewState;
 const alarms = computed(() => (vs.value?.stations || []).filter((s: any) => s.alarm).length);
 const speed = ref(10), busyCtl = ref(false), forkOpen = ref(false), deliveryRef = ref<any>(null);
 const rt = reactive({ hours: 4, at: '', id: '', state: 'Stopped' });
+
+// 7.0.5: row 2 gives way when it does not fit (English labels are longer, chips come and go): 0 everything, 1 shorter clock and time-offset
+// button, 2 the less used items move to "More", 3 run buttons as icons, 4 view buttons as icons. The compact layout starts at 2.
+const barEl = ref<HTMLElement>(), barLv = ref(density.on ? 2 : 0);
+let barNeed: number[] = [], barRo: ResizeObserver | null = null;      // barNeed[level] = width that level needed when it last did not fit
+function fitBar() {
+  const el = barEl.value; if (!el || !el.clientWidth) return;
+  const low = density.on ? 2 : 0, lv = barLv.value;
+  const need = el.lastElementChild!.getBoundingClientRect().right - el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingRight);
+  let to = Math.max(lv, low);
+  if (to === lv) {
+    if (need > el.clientWidth + 1) { barNeed[lv] = need; if (lv < 4) to = lv + 1; }
+    else if (lv > low && el.clientWidth >= (barNeed[lv - 1] || 0)) to = lv - 1;     // room again; the next pass checks that it fits
+  }
+  if (to !== lv) { barLv.value = to; nextTick(fitBar); }
+}
+watch(barEl, (el) => {
+  barRo?.disconnect(); if (!el) return;
+  barRo = new ResizeObserver(() => fitBar()); barRo.observe(el); const g = el.querySelector(':scope > .grow'); if (g) barRo.observe(g);
+  fitBar();
+}, { flush: 'post' });
+watch(() => [density.on, running.value, !!busy.value, !!ed.replay, !!ed.runtime?.devio, !!ed.runtime?.devio?.estop, offsetShown(ed.runtime?.offset_s), !!ed.runtime?.order],
+  () => { barNeed = []; nextTick(fitBar); });
+onUnmounted(() => barRo?.disconnect());
 // 6.0: stop all writes to real equipment of this factory (any signed-in user; outputs go to their safe values)
 async function stopWrites() {
   const r = await post(`/api/p/${encodeURIComponent(pid.value)}/devio/stop`, { reason: $t('devio.stopAllReason') });

@@ -38,7 +38,7 @@ export function follow() {
 export function pick(bid: string, comp: string) {
   if (bid === ck.bid && comp === ck.comp) return;
   ck.bid = bid; ck.comp = comp; ck.data = null; ck.st = null; ck.err = ''; ck.events = []; ck.eseq = 0; ck.faults = null; ck.check = null; ck.picked = '';
-  meter.a = ''; meter.b = ''; meter.res = null; meter.err = ''; meter.armed = 'a'; meter.hold = '';
+  meterBlank(); meter.a = ''; meter.b = ''; meter.armed = 'a'; meter.hold = '';
 }
 
 const base = (pid: string) => P(pid) + `/cells/${encodeURIComponent(ck.bid)}/circuit`;
@@ -102,26 +102,37 @@ export async function meterTerm(pid: string, ref: string) {
     meter.b = ref; meter.armed = 'a';
     await meterRead(pid);
   } else {
-    meter.a = ref; meter.b = ''; meter.res = null; meter.err = ''; meter.armed = 'b';
+    meterBlank(); meter.a = ref; meter.b = ''; meter.armed = 'b';
   }
 }
+let asked = 0;                                   // number of the newest reading asked for
+let last: Promise<void> = Promise.resolve();
+/** Nothing on the display; a reading still on its way (of the probes / the range before) is dropped when it arrives. */
+export function meterBlank() { asked++; meter.busy = false; meter.res = null; meter.err = ''; }
 /** Devices that can be held operated while measuring (push buttons, hand-operated position switches). */
 export function holdable(nl: any) {
   return (nl?.components || []).filter((c: any) => (c.type === 'button' && c.params?.kind !== 'estop') || (c.type === 'limit' && (c.ops || []).includes('actuate')));
 }
-export async function meterRead(pid: string) {
-  if (!meter.a || !meter.b || meter.busy) return;
+/** Read the meter. Readings run one after another (a held button is released before the next one); only the newest one is shown. */
+export function meterRead(pid: string) {
+  if (!meter.a || !meter.b) return;
+  const n = ++asked;
   meter.busy = true; meter.err = '';
+  last = last.then(() => (n === asked ? read1(pid, n) : undefined));
+  return last;
+}
+async function read1(pid: string, n: number) {
   const hd = meter.hold ? (ck.data?.netlist?.components || []).find((c: any) => c.id === meter.hold) : null;
   const on = hd?.type === 'limit' ? 'actuate' : 'press';
   try {
     if (hd) await operate(pid, hd.id, on);
-    meter.res = await measure(pid, meter.a, meter.b, meter.mode);
+    const r = await measure(pid, meter.a, meter.b, meter.mode);
+    if (n === asked) meter.res = r;
   } catch (e: any) {
-    meter.err = e?.message || String(e); meter.res = null;
+    if (n === asked) { meter.err = e?.message || String(e); meter.res = null; }
   } finally {
     if (hd) await operate(pid, hd.id, 'release').catch(() => null);
-    meter.busy = false;
+    if (n === asked) meter.busy = false;
   }
 }
 

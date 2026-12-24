@@ -7,7 +7,8 @@
 //   routes    extra pages under the main layout ({ path: 'pro', component }); meta.student lets student accounts open them,
 //             meta.title (() => string) names the page (breadcrumb and window title)
 //   topRoutes full-window pages outside the main layout ({ path: '/screen', component }); meta.public: no login needed
-//   messages  { en: {...}, 'zh-CN': {...} } merged into the UI messages (namespaced, e.g. "benches.title")
+//   messages  { en: () => import('./locales/en.json'), 'zh-CN': () => import(...) } merged into the UI messages (namespaced, e.g. "benches.title");
+//             only the UI language is loaded (plain objects are accepted too)
 //   webOnly   true: students of this product use only the browser (no desktop client); the student menu and course page
 //             leave out the desktop-client hints (MES entry, "my factories in the client"), except on a SaaS server
 // Slots used by the core pages (props passed to every component of the slot):
@@ -34,7 +35,7 @@ export interface Addon {
   slots?: Record<string, SlotItem[]>;
   routes?: RouteRecordRaw[];
   topRoutes?: RouteRecordRaw[];
-  messages?: Record<string, Record<string, any>>;
+  messages?: Record<string, Record<string, any> | (() => Promise<{ default: Record<string, any> }>)>;
   webOnly?: boolean;
 }
 
@@ -78,9 +79,13 @@ export function hasFeature(f: string): boolean {
 }
 
 /** main.ts: merge add-on messages and pages (before the router resolves the first page). */
-export function installAddons(_app: App, router: Router, i18n: any) {
+export async function installAddons(_app: App, router: Router, i18n: any) {
+  const lang = i18n.global.locale?.value ?? i18n.global.locale;
+  await Promise.all(ADDONS.map(async (a) => {
+    const m = a.messages?.[lang];
+    if (m) i18n.global.mergeLocaleMessage(lang, typeof m === 'function' ? (await m()).default : m);
+  }));
   for (const a of ADDONS) {
-    for (const [lang, msgs] of Object.entries(a.messages || {})) i18n.global.mergeLocaleMessage(lang, msgs);
     for (const r of a.routes || []) router.addRoute('layout', r);
     for (const r of a.topRoutes || []) router.addRoute(r);
   }

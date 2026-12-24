@@ -232,7 +232,7 @@
                 <!-- 4.6 AI-assisted grading: teachers accept or edit suggested scores and comments per criterion; grades count only after saving the review -->
                 <div class="ai-box" :class="{ on: s._ai }" data-k="ai-box">
                   <div class="vp-row sp">
-                    <span class="ai-h"><el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.aiSuggestion') }}<small>{{ $t('teacherConsole.forReferenceOnlyCountsToward') }}</small></span>
+                    <span class="pj-ai-h"><el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.aiSuggestion') }}<small>{{ $t('teacherConsole.forReferenceOnlyCountsToward') }}</small></span>
                     <el-button size="small" text type="primary" :loading="busy === 'ai' + s.id" data-k="ai-suggest" @click="aiOne(s)">{{ s._ai ? $t('teacherConsole.regenerate') : $t('teacherConsole.requestAiReview') }}</el-button>
                   </div>
                   <template v-if="s._ai">
@@ -416,15 +416,27 @@ const ruleKeys = computed<string[]>(() => prog.value?.rule_keys || []);
 
 async function loadAssigns() {
   assigns.value = await get('/api/teach/assignments');
-  if (!aid.value && assigns.value.length) {
-    let last = 0;
-    try { last = Number(localStorage.getItem('vf_teach_console_aid') || 0); } catch { /* */ }
-    aid.value = assigns.value.some((a) => a.id === last) ? last : assigns.value[0].id;
-  }
+  if (!aid.value && assigns.value.length) aid.value = pickedToday() || currentLesson();
+}
+// 7.0.5: open on the lesson the class is at: in the newest course (tasks come newest first) the first lesson that fewer than half of the students
+// have handed in. A lesson the teacher picked is kept for that day. (Before: the newest task, which is the last lesson of a published course.)
+const PICK = 'vf_teach_console_pick';                       // "<task>@<day>"
+const today = () => new Date().toDateString();
+function pickedToday(): number {
+  try {
+    const [id, day] = (localStorage.getItem(PICK) || '').split('@');
+    return (!day || day === today()) && assigns.value.some((a) => a.id === Number(id)) ? Number(id) : 0;
+  } catch { return 0; }
+}
+function currentLesson(): number {
+  const n = assigns.value[0];
+  if (!n.course) return n.id;
+  const ls = assigns.value.filter((a) => a.course === n.course && a.class_id === n.class_id).sort((x, y) => (x.seq || 0) - (y.seq || 0) || x.id - y.id);
+  const open = ls.filter((a) => a.status !== 'closed');
+  return (open.find((a) => (a.submitted || 0) * 2 < (a.students || 1)) || open[open.length - 1] || ls[ls.length - 1]).id;
 }
 async function loadProgress() {
   if (!aid.value) return;
-  try { localStorage.setItem('vf_teach_console_aid', String(aid.value)); } catch { /* */ }
   prog.value = await get(`/api/teach/assignments/${aid.value}/progress`, true);
   if (isFactory.value) {
     allSubs.value = await get(`/api/teach/assignments/${aid.value}/submissions`, true).catch(() => []);
@@ -641,9 +653,10 @@ async function onCoursePublished(v: { course: string; class_id: number }) {
   if (first) { aid.value = first.id; view.value = 'course'; }
   await loadProgress();
 }
-function onPickAssign() { view.value = 'lesson'; sel.value = ''; loadProgress(); }
+function onPickAssign() { keepPick(); view.value = 'lesson'; sel.value = ''; loadProgress(); }
+function keepPick() { try { localStorage.setItem(PICK, `${aid.value}@${today()}`); } catch { /* */ } }
 function gotoLesson(a: number, username?: string) {
-  aid.value = a; view.value = 'lesson';
+  aid.value = a; view.value = 'lesson'; keepPick();
   loadProgress().then(() => { if (username) pick(username); });
 }
 async function makeDemo() {
@@ -707,8 +720,8 @@ onBeforeUnmount(() => { stopProg?.(); stopWatch?.(); stopNotice?.(); stopJob?.()
 .fs-row { cursor: pointer; }
 .ai-job { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--el-border-color-lighter); background: var(--el-color-primary-light-9); flex-wrap: wrap; }
 .ai-box { margin: 6px 0 2px; border: 1px dashed var(--hm-ai-ring); border-radius: var(--hm-r-sm); padding: 5px 8px; background: var(--hm-ai-soft); }
-.ai-box .ai-h { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--hm-primary-press); }
-.ai-box .ai-h small { font-weight: 400; color: var(--el-text-color-secondary); margin-left: 4px; }
+.ai-box .pj-ai-h { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--hm-primary-press); }
+.ai-box .pj-ai-h small { font-weight: 400; color: var(--el-text-color-secondary); margin-left: 4px; }
 .ai-c { border-top: 1px solid var(--el-border-color-extra-light); padding: 4px 0; }
 .ai-l { font-size: 12px; }
 .ai-cm { color: var(--el-text-color-regular); line-height: 1.5; }

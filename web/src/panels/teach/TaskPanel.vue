@@ -1,5 +1,5 @@
 <template>
-  <div class="vp task-panel" ref="root" :class="{ narrow, split: splitOn }">
+  <div class="vp task-panel" ref="root" :class="{ narrow, 'pj-split': splitOn }">
     <ClassCtlBar v-if="cur && !review" :ctl="live.ctl" :aid="cur.assignment.id" :cur-pid="pid || ''" />
     <div class="vp-head">
       <span class="ttl">{{ cur && !splitOn ? cur.assignment.title : $t('common.myCourses') }}</span>
@@ -892,10 +892,10 @@ onBeforeUnmount(() => { stopLive?.(); cancelPick(); clearInterval(timer); ro?.di
 .task-panel :deep(.el-tabs__header) { margin: 0; padding: 0 10px; }
 .tp-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tp-detail { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.split .tp-main { flex-direction: row; }
-.split .tp-map { flex: 0 0 clamp(360px, 30%, 480px); border-right: 1px solid var(--el-border-color-lighter); background: var(--el-fill-color-lighter); }
-.split .tp-detail .vp-body { padding: 12px 18px; }
-.split .book-md { max-width: 1200px; }
+.pj-split .tp-main { flex-direction: row; }
+.pj-split .tp-map { flex: 0 0 clamp(360px, 30%, 480px); border-right: 1px solid var(--el-border-color-lighter); background: var(--el-fill-color-lighter); }
+.pj-split .tp-detail .vp-body { padding: 12px 18px; }
+.pj-split .book-md { max-width: 1200px; }
 .dtl-head { gap: 10px; }
 .dtl-head .ttl { font-size: 15px; margin-right: 0; }
 .tp-pick { align-items: center; justify-content: center; }

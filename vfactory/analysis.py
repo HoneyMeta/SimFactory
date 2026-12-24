@@ -128,6 +128,7 @@ def stats(plant, t0, t1, s=None):
 # ---------------- 瓶颈：活跃期法（shifting bottleneck）+ 堵料/缺料旁证 ----------------
 ACTIVE_CLS = ('run', 'setup', 'failed')          # 活跃：在加工、换型、故障修理；等待（缺料、堵料、待机）不算
 TIE_GAP = 0.05                                   # 前两名瓶颈时间占比相差不到 5 个百分点 → 并列瓶颈
+MIN_PRODUCTION_S = 3600      # 设备工作的时间至少这么久才下瓶颈结论（秒，仿真时间）
 EXCLUDE_KIND = {
     'furnace': '连续保温/熔炼，运行时间里含保温，不能说明它在限制产出',
     'sand': '砂处理按造型线需要连续循环供砂',
@@ -345,7 +346,8 @@ def bottleneck(plant, t0, t1, objs=None, timeline=False):
         for it in top:
             it['tie'] = True
     gap = round(items[0]['share'] - items[len(top)]['share'], 4) if top and len(items) > len(top) else None
-    verdict, conf = _verdict(top, gap)
+    enough = prod >= MIN_PRODUCTION_S
+    verdict, conf = _verdict(top, gap) if enough or not top else _too_short(top, prod)
     by_station = {}
     for it in items:
         for sid in it['ids']:
@@ -359,7 +361,7 @@ def bottleneck(plant, t0, t1, objs=None, timeline=False):
     return {'method': 'active_period', 'method_label': _tr('活跃期法（shifting bottleneck）+ 堵料/等料旁证'),
             'from': clock(plant, t0)[:16], 'to': clock(plant, t1)[:16], 'hours': round((t1 - t0) / 3600, 2), 'production_h': round(prod / 3600, 2),
             'tie_gap': TIE_GAP, 'items': items, 'top': [it['group'] for it in top], 'tie': len(top) > 1, 'gap': gap,
-            'verdict': verdict, 'confidence': conf, 'confidence_label': {'high': _tr('高'), 'medium': _tr('中'), 'low': _tr('低')}[conf],
+            'verdict': verdict, 'enough': enough, 'confidence': conf, 'confidence_label': {'high': _tr('高'), 'medium': _tr('中'), 'low': _tr('低')}[conf],
             'excluded': excluded, 'by_station': by_station,
             **({'timeline': [[k, round(a, 1), round(b, 1)] for k, a, b in tl[-400:]]} if timeline else {}),
             'note': (_tr('瓶颈时间占比 = 该设备（同组设备则整组都在忙时）处在"当前活跃期最长"位置的时间 ÷ 有设备在工作的时间。活跃 = 运行、换型、故障修理；缺料、堵料、待机算等待。独占 = 只有它在限制产出；交替 = 和前后一个瓶颈重叠的转移期，两边都记。前两名相差小于 {v:.0f} 个百分点时写"并列瓶颈"。', v=TIE_GAP * 100))}
@@ -405,6 +407,12 @@ def _evidence_text(ev):
         parts.append(_tr('下游 {join} 等料 {v:.0f}%、堵料 {v2:.0f}%', join=_tr('、').join(ev['down'][:2]), v=ev['down_waiting'] * 100, v2=ev['down_blocked'] * 100))
     tail = {True: _tr('符合瓶颈特征'), False: _tr('不像瓶颈'), None: ''}[ev.get('agree')]
     return _tr('；').join(parts) + (_tr('（{tail}）', tail=tail) if tail and parts else '')
+
+
+def _too_short(top, prod):
+    """7.0.5：设备工作的时间太短时不下结论（刚开机几分钟，谁先干活谁就像瓶颈）。"""
+    return _tr('设备一共只工作了 {m} 分钟，时间太短，还判断不出瓶颈。目前占用时间最多的是{join}，仅供参考；让工厂至少运行 {h} 小时再看。',
+               m=max(1, round(prod / 60)), join=_tr('、').join(x['name'] for x in top), h=round(MIN_PRODUCTION_S / 3600)), 'low'
 
 
 def _verdict(top, gap):

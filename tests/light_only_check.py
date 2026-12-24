@@ -68,7 +68,7 @@ ok('客户端自己的小窗口（关闭确认、启动画面）也只有浅色'
 theme_ts = os.path.join(SRC, 'theme.ts')
 txt = open(theme_ts, encoding='utf-8').read() if os.path.exists(theme_ts) else ''
 ok('theme.ts 把以前存的深色设置悄悄迁移成浅色', 'removeItem' in txt and 'vf_theme' in txt and "classList.remove('dark')" in txt)
-main = open(os.path.join(SRC, 'main.ts'), encoding='utf-8').read()
+main = open(os.path.join(SRC, 'main.ts'), encoding='utf-8').read() + open(os.path.join(SRC, 'boot.ts'), encoding='utf-8').read()      # 7.0.5：main.ts 先取词条再加载 boot.ts
 ok('main.ts 引入设计令牌、基础样式和迁移', all(k in main for k in ("./design/tokens.css", "./design/base.css", "./theme")))
 tokens = open(os.path.join(SRC, 'design', 'tokens.css'), encoding='utf-8').read()
 ok('设计令牌是钴蓝主色（和智能 MOM 一致）', '--hm-primary: #1463d6' in tokens and '--el-color-primary: #1463d6' in tokens)

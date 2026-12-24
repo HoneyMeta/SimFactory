@@ -2,10 +2,11 @@
 // 接口代理到 PLC_API（默认 http://127.0.0.1:8820，PLC 助手在 B 机的副本）。
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { vfBothTexts } from './vite.config';
 
 const API = process.env.PLC_API || 'http://127.0.0.1:8820';
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), vfBothTexts()],
   build: { outDir: 'dist-plc', rollupOptions: { input: 'plc-dev.html' }, chunkSizeWarningLimit: 4000 },
   server: { port: Number(process.env.PLC_DEV_PORT || 5182), strictPort: true, proxy: { '/api': API, '/ws': { target: API.replace('http', 'ws'), ws: true } } },
 });

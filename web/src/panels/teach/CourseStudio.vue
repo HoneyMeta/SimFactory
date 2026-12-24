@@ -1,5 +1,5 @@
 <template>
-  <div class="cs" data-k="course-studio">
+  <div class="pj-cs" data-k="course-studio">
     <section class="cs-hero">
       <div>
         <h1>{{ $t('common.courses') }}</h1>
@@ -15,7 +15,7 @@
       <img v-if="hero.src" class="cs-art" :src="hero.src" :srcset="hero.srcset" alt="" />
     </section>
 
-    <h2 class="cs-h">{{ $t('courseStudio.myCourses') }} <span class="vp-small vp-muted">{{ $t('courseStudio.n0Courses', [mine.length]) }}</span></h2>
+    <h2 class="pj-cs-h">{{ $t('courseStudio.myCourses') }} <span class="vp-small vp-muted">{{ $t('courseStudio.n0Courses', [mine.length]) }}</span></h2>
     <div v-if="mine.length" class="cs-grid" data-k="my-courses">
       <article v-for="c in mine" :key="c.id" class="cc" :data-course="c.id">
         <div class="cc-cover" @click="editOf(c)"><img v-if="courseCover(c)" :src="courseCover(c)" alt="" />
@@ -45,7 +45,7 @@
       <b>{{ $t('courseStudio.youHavenTCreatedAny') }}</b><span>{{ $t('courseStudio.clickNewCourseToStart') }}</span>
     </div>
 
-    <h2 class="cs-h">{{ $t('common.courseLibrary') }} <span class="vp-small vp-muted">{{ $t('courseStudio.builtInCoursesAndCourses') }}</span></h2>
+    <h2 class="pj-cs-h">{{ $t('common.courseLibrary') }} <span class="vp-small vp-muted">{{ $t('courseStudio.builtInCoursesAndCourses') }}</span></h2>
     <div class="cs-grid" data-k="library">
       <article v-for="c in library" :key="c.id" class="cc lib" :data-course="c.id">
         <div class="cc-cover"><img v-if="courseCover(c)" :src="courseCover(c)" alt="" />
@@ -133,7 +133,7 @@ defineExpose({ load });
 
 <style scoped>
 /* 5.0.1: light theme (shared with SmartMOM) */
-.cs { color: var(--hm-text); max-width: calc(1720px * var(--hm-scale)); margin: 0 auto; padding: var(--hm-sp-4) var(--hm-sp-5) 40px; box-sizing: border-box; }
+.pj-cs { color: var(--hm-text); max-width: calc(1720px * var(--hm-scale)); margin: 0 auto; padding: var(--hm-sp-4) var(--hm-sp-5) 40px; box-sizing: border-box; }
 .cs-hero { position: relative; border-radius: var(--hm-r-lg); overflow: hidden; border: 1px solid var(--hm-border); min-height: 190px; box-shadow: var(--hm-e1);
   background: radial-gradient(700px 260px at 92% -20%, rgba(11, 165, 196, .08), transparent 60%), radial-gradient(500px 220px at 100% 120%, rgba(217, 130, 43, .06), transparent 60%), var(--hm-surface); display: flex; }
 .cs-hero > div { position: relative; z-index: 1; padding: 24px 28px; max-width: 640px; }
@@ -141,7 +141,7 @@ defineExpose({ load });
 .cs-hero p { margin: 0; line-height: 1.75; font-size: var(--hm-fs-sm); color: var(--hm-text-2); }
 .cs-art { position: absolute; right: 0; top: 0; height: 100%; max-width: 62%; object-fit: cover; object-position: right center; pointer-events: none;
   filter: saturate(.7) brightness(1.03); -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%); mask-image: linear-gradient(90deg, transparent, #000 28%); }
-.cs-h { font-size: var(--hm-fs-lg); font-weight: var(--hm-fw-semibold); margin: 24px 0 12px; display: flex; align-items: baseline; gap: 10px; }
+.pj-cs-h { font-size: var(--hm-fs-lg); font-weight: var(--hm-fw-semibold); margin: 24px 0 12px; display: flex; align-items: baseline; gap: 10px; }
 .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(290px * var(--hm-scale)), 1fr)); gap: var(--hm-gap); }
 .cc { display: flex; flex-direction: column; background: var(--hm-surface); border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); overflow: hidden; box-shadow: var(--hm-e1);
   transition: box-shadow var(--hm-dur-2) var(--hm-ease), transform var(--hm-dur-2) var(--hm-ease), border-color var(--hm-dur-2) var(--hm-ease); }
@@ -160,6 +160,6 @@ defineExpose({ load });
 .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 .cs-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px; color: var(--hm-text-3); text-align: center; background: var(--hm-surface); border: 1px dashed var(--hm-border-strong); border-radius: var(--hm-r-lg); }
 .cs-empty img { width: 200px; } .cs-empty b { color: var(--hm-text); }
-@media (max-width: 900px) { .cs-art { opacity: .3; } .cs { padding: 12px; } }
-html.compact .cs { padding: 10px 14px 24px; } html.compact .cs-hero { min-height: 150px; }
+@media (max-width: 900px) { .cs-art { opacity: .3; } .pj-cs { padding: 12px; } }
+html.compact .pj-cs { padding: 10px 14px 24px; } html.compact .cs-hero { min-height: 150px; }
 </style>

@@ -94,6 +94,7 @@ jobs:
           python tests/course_dirs_check.py
           python tests/courses_check.py --offline
           python tests/tutor_point_check.py
+          python tests/teach_list_check.py   # list heads and batch queries give the same as the full versions
 
       - name: Headless test script (JUnit)
         run: python -m vfactory test tests/scripts/smoke_foundry.json --junit test-results/junit.xml
@@ -129,6 +130,7 @@ jobs:
 
       - name: Core, drivers, protocol faces, safety, faults and packet traces
         run: |
+          python tests/opcua_teardown_check.py   # a plant leaves the OPC UA server at once and without leftovers
           python tests/devio_core.py
           python tests/devio_drivers.py
           python tests/faces_cross.py
@@ -256,6 +258,8 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Frontend i18n (no CJK outside zh-CN.json, en/zh-CN key parity)
         run: python tests/i18n_web_check.py
+      - name: Style sheets (no global class name used by two components)
+        run: python tests/css_clash_check.py
       - name: Build
         working-directory: web
         run: |

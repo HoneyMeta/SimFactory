@@ -7,32 +7,8 @@
 import { $t } from '../i18n';
 import * as echarts from 'echarts';
 
-/** Categorical colors: cobalt, cyan, amber, purple, turquoise, magenta, slate, sky blue. The first three are most common, with distinct lightness for color-vision accessibility. */
-export const PALETTE = ['#1463d6', '#0ba5c4', '#d9822b', '#6d5ae6', '#12a37f', '#d9466f', '#64748b', '#5b9bf0'];
-
-/** Semantic colors (match status colors in tokens.css) */
-export const CH = {
-  primary: '#1463d6', cyan: '#0ba5c4', amber: '#d9822b', violet: '#6d5ae6',
-  ok: '#15a34a', warn: '#d99a16', bad: '#dc2b2b', idle: '#d99a16', setup: '#1463d6', offline: '#94a3b8',
-  /** Reference lines (target, average, control limits): medium-gray dashed lines; use bad for limit violations. */
-  ref: '#7b8aa0', grid: '#edf1f6', axis: '#cbd5e1', text: '#0f1b2d', text2: '#44536a', text3: '#7b8aa0',
-  /** Light bar fill (comparison baseline, previous period) */
-  soft: 'rgba(20, 99, 214, .16)',
-};
-/** Equipment state → color (running/idle/changeover/downtime/offline) */
-export const STATE_COLOR: Record<string, string> = { running: CH.ok, Executing: CH.ok, idle: CH.idle, Idle: CH.idle, setup: CH.setup, Setup: CH.setup, down: CH.bad, Stopped: CH.bad, offline: CH.offline };
-
-/** Sequential color scale (heatmaps, ranges): light → dark cobalt */
-export function seq(n: number, from = '#d3e3fb', to = '#0c479f') {
-  const a = hex(from), b = hex(to);
-  return Array.from({ length: n }, (_, i) => { const t = n === 1 ? 1 : i / (n - 1); return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`; });
-}
-function hex(h: string) { const s = h.replace('#', ''); return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16)); }
-
-/** Reference line style: spread into a markLine data item: { yAxis: v, ...targetLine('Target') } */
-export function targetLine(label: string, color = CH.ref) {
-  return { name: label, lineStyle: { color, type: 'dashed', width: 1 }, label: { formatter: label, position: 'insideEndTop', color, fontSize: 11 } };
-}
+export * from './colors';
+import { CH, PALETTE } from './colors';
 
 const FONT = '"HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif';
 const NUMF = '"DIN Alternate", Bahnschrift, "Segoe UI", system-ui, sans-serif';
@@ -82,9 +58,10 @@ export function themeName(k = chartScale()) {
 }
 
 /** Inspect only the page-provided grid: enable containLabel if omitted to prevent axis label clipping. */
-function fixGrid(g: any) {
-  if (!g) return { left: 8, right: 12, top: 30, bottom: 8, containLabel: true };
-  const one = (x: any) => (x.containLabel === undefined ? { ...x, containLabel: true, left: shrink(x.left), right: shrink(x.right), bottom: shrink(x.bottom) } : x);
+function fixGrid(g: any, endLabel = false) {
+  if (!g) return { left: 8, right: endLabel ? 44 : 12, top: 30, bottom: 8, containLabel: true };
+  // endLabel: bars with their value written behind the end; containLabel does not reserve room for it, so the right margin stays (7.0.5: "100%" was cut off to "10")
+  const one = (x: any) => (x.containLabel === undefined ? { ...x, containLabel: true, left: shrink(x.left), right: endLabel ? Math.max(44, Number(x.right) || 0) : shrink(x.right), bottom: shrink(x.bottom) } : x);
   return Array.isArray(g) ? g.map(one) : one(g);
 }
 // Legacy pages reserve grid.left for axis labels (40~120); with containLabel, this leaves too much space
@@ -120,7 +97,7 @@ export function themed(opt: any, height = 260, k = 1) {
   if (!opt) return opt;
   const o: any = { ...opt };
   const hasAxis = o.xAxis || o.yAxis;
-  if (hasAxis) o.grid = fixGrid(o.grid);
+  if (hasAxis) o.grid = fixGrid(o.grid, [o.series].flat().some((s: any) => s?.type === 'bar' && s.label?.show && s.label.position === 'right'));
   if (o.legend && !Array.isArray(o.legend) && o.legend.top === undefined && o.legend.bottom === undefined) o.legend = { ...o.legend, top: 0 };
   if (o.legend && !Array.isArray(o.legend) && o.legend.type === undefined) o.legend = { type: 'scroll', ...o.legend };
   if (o.series) {

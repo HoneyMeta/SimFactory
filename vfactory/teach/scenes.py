@@ -44,6 +44,42 @@ def load_scene(sid):
     return _layer(content(s, path))
 
 
+_titles: dict = {}       # (场景, 语言) → (文件时间, 英文对照的时间, 名称)
+
+
+def title_of(sid):
+    """场景的名称；没有这个场景返回 None。只取名称，不加载整个场景（作业列表一次要取几十个名称）。"""
+    from ..control import scenes as cs
+    from ..i18n import content, content_map_path, lang
+    path = cs.scene_path(sid)
+    mt = mm = 0
+    if path:
+        mt = os.path.getmtime(path)
+        try:
+            mm = os.path.getmtime(content_map_path(path))
+        except OSError:
+            pass
+    k = (path or str(sid), lang())
+    c = _titles.get(k)
+    if c and c[0] == mt and c[1] == mm:
+        return c[2]
+    if path:
+        r = _cache.get(path)
+        if not (r and r[0] == mt):
+            with open(path, encoding='utf-8') as f:
+                s = json.load(f)
+            s.setdefault('id', os.path.basename(path)[:-5])
+            r = _cache[path] = (mt, s)
+        name = name_of(content({x: r[1].get(x) for x in ('id', 'name', 'title')}, path))
+    else:
+        s = load_scene(sid)                     # 代码里定义的场景（变频器、触摸屏、电路任务）
+        if not s:
+            return None
+        name = name_of(s)
+    _titles[k] = (mt, mm, name)
+    return name
+
+
 def _layer(s):
     """7.0 E2: a scene with the circuit layer on gets the PLC I/O wiring diagram in its cell (as control.scenes.get_scene does)."""
     if not s.get('circuit_layer'):
@@ -57,6 +93,23 @@ def _layer(s):
 def scene_ids():
     from ..control import scenes as cs
     return list(cs.scene_files())
+
+
+def task_ids():
+    """能布置成作业、放进考试的全部场景编号：场景库里的文件，加上代码里定义的变频器任务和触摸屏任务。
+    列出场景和检查场景要用同一份清单（考试向导列得出、保存时却说没有，就是两边用了不同的清单）。"""
+    out = scene_ids()
+    try:                                                  # 7.0 变频器任务（vfactory/drive/tasks.py）
+        from ..drive import tasks as drive_tasks
+        out += [i for i in drive_tasks.scene_ids() if i not in out]
+    except Exception:                                     # noqa: BLE001
+        pass
+    try:                                                  # 7.0 触摸屏任务（vfactory/plc/hmi_tasks.py）
+        from ..plc import hmi_tasks
+        out += [i for i in hmi_tasks.scene_ids() if i not in out]
+    except Exception:                                     # noqa: BLE001
+        pass
+    return out
 
 
 def _get(s, *keys, default=None):
@@ -129,22 +182,11 @@ def summary(s):
 
 def list_scenes():
     out = []
-    for sid in scene_ids():
+    for sid in task_ids():
         try:
-            s = load_scene(sid)
-            out.append(summary(s))
-        except Exception as e:
+            out.append(summary(load_scene(sid)))
+        except Exception as e:                            # noqa: BLE001
             out.append({'id': sid, 'name': sid, 'error': str(e)})
-    try:                                                  # 7.0 变频器任务（vfactory/drive/tasks.py）也能发布成作业
-        from ..drive import tasks as drive_tasks
-        out += [summary(drive_tasks.get_scene(sid)) for sid in drive_tasks.scene_ids()]
-    except Exception:                                     # noqa: BLE001
-        pass
-    try:                                                  # 7.0 触摸屏任务（vfactory/plc/hmi_tasks.py）
-        from ..plc import hmi_tasks
-        out += [summary(hmi_tasks.get_scene(sid)) for sid in hmi_tasks.scene_ids()]
-    except Exception:                                     # noqa: BLE001
-        pass
     out.sort(key=lambda x: (x.get('level') if isinstance(x.get('level'), (int, float)) else 999, x['id']))
     return out
 

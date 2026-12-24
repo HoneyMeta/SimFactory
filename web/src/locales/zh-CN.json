@@ -1372,7 +1372,7 @@
   "editInTheControlUnit": "在控制单元编辑器里编辑",
   "end": "终点",
   "factoryName": "工厂名称",
-  "factoryPropertiesShownWhenNothing": "工厂属性 · 什么都没选时显示",
+  "factoryPropertiesShownWhenNothing": "工厂设置 · 选中设备后显示该设备的属性",
   "floor": "楼层",
   "formulaEGLagPower": "公式，如 lag(power*0.8+25, 300) + noise(0.3)",
   "group0": "分组「{0}」",

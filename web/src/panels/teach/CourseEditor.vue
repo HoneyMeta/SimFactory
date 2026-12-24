@@ -1,6 +1,6 @@
 <template>
-  <div class="ce" data-k="course-editor">
-    <header class="ce-top">
+  <div class="pj-ce" data-k="course-editor">
+    <header class="pj-ce-top">
       <el-button size="small" text @click="emit('back')"><el-icon><Back /></el-icon>{{ $t('common.courses') }}</el-button>
       <b class="ce-name">{{ c.name || $t('teach.newCourse') }}</b>
       <el-tag size="small" :type="st.version ? (st.dirty ? 'warning' : 'success') : 'info'" effect="plain" data-k="ce-status">
@@ -59,12 +59,12 @@
         <div class="tn meta" :class="{ on: sel.t === 'course' }" @click="sel = { t: 'course' }"><el-icon><Notebook /></el-icon>{{ $t('courseEditor.courseInformation') }}</div>
         <div v-for="(ch, ci) in c.chapters" :key="ch._k" class="tch">
           <div class="tn ch" :class="{ on: sel.t === 'ch' && sel.ci === ci }" @click="sel = { t: 'ch', ci }">
-            <span class="num">{{ ci + 1 }}</span><span class="tt">{{ ch.title || $t('courseEditor.untitledChapter') }}</span>
+            <span class="num">{{ ci + 1 }}</span><span class="pj-tt">{{ ch.title || $t('courseEditor.untitledChapter') }}</span>
             <span class="ops" @click.stop><el-button link size="small" :disabled="!ci" :title="$t('courseEditor.moveUp')" @click="moveCh(ci, -1)"><el-icon><Top /></el-icon></el-button>
               <el-button link size="small" :disabled="ci === c.chapters.length - 1" :title="$t('courseEditor.moveDown')" @click="moveCh(ci, 1)"><el-icon><Bottom /></el-icon></el-button></span>
           </div>
           <div v-for="(l, li) in ch.lessons" :key="l._k" class="tn ls" :class="{ on: sel.t === 'l' && sel.ci === ci && sel.li === li, bad: lessonBad(l) }" :data-lesson="l.id" @click="sel = { t: 'l', ci, li }">
-            <el-icon><component :is="KIND_ICON[l.kind] || 'Reading'" /></el-icon><span class="tt">{{ l.title || $t('courseEditor.untitledLesson') }}</span>
+            <el-icon><component :is="KIND_ICON[l.kind] || 'Reading'" /></el-icon><span class="pj-tt">{{ l.title || $t('courseEditor.untitledLesson') }}</span>
             <span class="ops" @click.stop><el-button link size="small" :title="$t('courseEditor.moveUp')" @click="moveL(ci, li, -1)"><el-icon><Top /></el-icon></el-button>
               <el-button link size="small" :title="$t('courseEditor.moveDown')" @click="moveL(ci, li, 1)"><el-icon><Bottom /></el-icon></el-button></span>
           </div>
@@ -621,8 +621,8 @@ defineExpose({ save, c });
 </script>
 
 <style scoped>
-.ce { color: var(--el-text-color-primary); display: flex; flex-direction: column; height: 100%; min-height: 560px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 12px; overflow: hidden; }
-.ce-top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--el-border-color-lighter); flex-wrap: wrap; }
+.pj-ce { color: var(--el-text-color-primary); display: flex; flex-direction: column; height: 100%; min-height: 560px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 12px; overflow: hidden; }
+.pj-ce-top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--el-border-color-lighter); flex-wrap: wrap; }
 .ce-name { font-size: 15px; }
 .grow { flex: 1; }
 .ce-checks { padding: 8px 16px 10px; border-bottom: 1px solid var(--el-border-color-lighter); background: var(--el-fill-color-lighter); max-height: 40vh; overflow: auto; font-size: 13px; }
@@ -646,14 +646,14 @@ defineExpose({ save, c });
 .ck-base tr.tot td { font-weight: 600; }
 .ck-ref { margin-top: 4px; color: var(--el-text-color-regular); }
 .rl-goal { margin-top: 6px; padding-left: 4px; }
-.ce { --ck-warn: var(--hm-idle-ink); --ck-warn-bg: var(--hm-idle-soft); --ck-err-bg: var(--hm-fault-soft); }
+.pj-ce { --ck-warn: var(--hm-idle-ink); --ck-warn-bg: var(--hm-idle-soft); --ck-err-bg: var(--hm-fault-soft); }
 .ce-main { flex: 1; min-height: 0; display: flex; }
 .ce-tree { width: 290px; flex: none; border-right: 1px solid var(--el-border-color-lighter); overflow: auto; padding: 10px 8px; background: var(--el-fill-color-lighter); }
 .tn { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 13px; }
 .tn:hover { background: var(--el-fill-color); }
 .tn.on { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
-.tn.bad .tt { color: var(--el-color-danger); }
-.tn .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn.bad .pj-tt { color: var(--el-color-danger); }
+.tn .pj-tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tn .ops { display: none; } .tn:hover .ops, .tn.on .ops { display: inline-flex; }
 .tn.meta { font-weight: 600; margin-bottom: 6px; }
 .tn.ch { font-weight: 600; margin-top: 6px; }

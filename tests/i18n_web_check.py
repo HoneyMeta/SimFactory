@@ -5,6 +5,8 @@
    course content, validation categories ...) is written with backslash-u escapes. ALLOW lists exact (file, substring) exceptions.
 2. en.json and zh-CN.json have the same keys, and the same {n} placeholders per key; en.json has no CJK.
 3. Every literal $t('ns.key') used in web/src exists in en.json.
+4. Every literal key passed to textIn / variants / matches / localize is listed in web/src/i18n/both.json (only the UI language is loaded,
+   so a key missing there would silently never match the other language).
 Exit code 1 on any failure.
 """
 import json, os, re, sys
@@ -18,8 +20,8 @@ SKIP = {os.path.normpath('locales/zh-CN.json')}
 ALLOW = [  # (path relative to web/src, substring of the line that may contain CJK)
 ]
 
-fails = {'cjk': [], 'locale': [], 'missing': []}
-used = set()
+fails = {'cjk': [], 'locale': [], 'missing': [], 'both': []}
+used, two = set(), set()
 
 
 def scan(path, label):
@@ -41,6 +43,7 @@ for dp, dn, fn in os.walk(ROOT):
             continue
         src = scan(p, rel.replace(os.sep, '/'))
         used.update(re.findall(r"\$t\('(\w+\.\w+)'", src))
+        two.update(re.findall(r"\b(?:variants|matches|localize|textIn)\([^()]*?'(\w+\.\w+)'", src))
 for extra in ('index.html', 'panels-dev.html', 'plc-dev.html', os.path.join('public', 'brand', 'manifest.json')):
     p = os.path.join(WEB, extra)
     if os.path.exists(p):
@@ -62,8 +65,14 @@ for k in sorted(set(fe) & set(fz)):
 for k in sorted(used - set(fe)):
     fails['missing'].append('MISSING key used in code: %s' % k)
 
+both = set(json.load(open(os.path.join(ROOT, 'i18n', 'both.json'), encoding='utf-8')))
+for k in sorted(two - both):
+    fails['both'].append('NOT in i18n/both.json (matched in both languages by the code): %s' % k)
+for k in sorted(both - set(fe)):
+    fails['both'].append('i18n/both.json lists a key without a text: %s' % k)
+
 allf = [x for v in fails.values() for x in v]
 for f in allf[:200]:
     print('FAIL', f.encode('ascii', 'backslashreplace').decode())
-print('%d/3 i18n web checks passed (%d keys, %d used in code)' % (sum(1 for v in fails.values() if not v), len(fe), len(used)))
+print('%d/4 i18n web checks passed (%d keys, %d used in code)' % (sum(1 for v in fails.values() if not v), len(fe), len(used)))
 sys.exit(1 if allf else 0)

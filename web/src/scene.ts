@@ -97,7 +97,7 @@ export class FactoryScene {
   ray = new THREE.Raycaster(); mouse = new THREE.Vector2(); clock = new THREE.Clock(); selected = ''; assets = new Assets();
   nodes: Record<string, any> = {}; workers = new Map<string, any>(); bounds = { x0: 0, x1: 0, y0: 0, y1: 0 };
   // Transfer lines / tracking
-  flow = new THREE.Group(); flowTex = chevronTexture(); flowSteps: CSS2DObject[] = []; showFlow = true;
+  flow = new THREE.Group(); flowTex = chevronTexture(); flowSteps: CSS2DObject[] = []; showFlow = true; areaLabs: CSS2DObject[] = [];
   marker = new THREE.Group(); markerLabel!: CSS2DObject; trackPos: THREE.Vector3 | null = null; follow = false; curStep = -1;
   // Editing
   editMode = false; tc: TransformControls; tcHelper: THREE.Object3D; justDragged = false;
@@ -168,23 +168,37 @@ export class FactoryScene {
   lastDeclutter = 0;
   /** Auto-generated building shell (walls, roof trusses, window bands). */
   shellG = new THREE.Group();
-  /** Label collision avoidance: place by priority (selected > alarm > breakpoint/watch > large equipment); collapse overlaps to status-colored dots. Selected or hovered equipment always shows its full name. */
+  /** Label collision avoidance: place all 3D labels by priority (tracked part > selected > alarm > breakpoint/watch > current step > zone > equipment by size >
+   *  route steps > AGVs > stops > workers). Equipment that does not fit becomes a status-colored dot (its name shows on hover), other labels disappear
+   *  until there is room (7.0.5; before, only equipment labels avoided each other and AGV, step and worker labels lay on top). */
   declutter() {
-    if (!this.layers.labels) return;
     const W = this.el.clientWidth, H = this.el.clientHeight, v = new THREE.Vector3(), placed: number[][] = [];
-    const list = [...this.items.values()].filter((it) => it.label);
-    const pri = (it: any) => (it.s.id === this.selected ? 0 : it.label.element.classList.contains('alarm') ? 1 : this.marks[it.s.id] ? 2 : 3 + 1 / (1 + (it.s.size?.[0] || 1) * (it.s.size?.[1] || 1)));
-    list.sort((a, b) => pri(a) - pri(b));
-    for (const it of list) {
-      const el = it.label.element as HTMLElement;
-      it.label.getWorldPosition(v); v.project(this.camera);
-      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue;
-      if (!el.classList.contains('mini')) { it.lw = el.offsetWidth || it.lw || 80; it.lh = el.offsetHeight || it.lh || 20; }
-      const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H - 14, w = it.lw || 80, h = it.lh || 20;
-      const r = [x - w / 2, y - h, x + w / 2, y];
-      const hit = placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]);
-      const keep = pri(it) < 2 || !hit;
-      el.classList.toggle('mini', !keep);
+    type L = { lab: CSS2DObject; pri: number; it?: any; w: number; h: number; x: number; y: number };
+    const all: L[] = [];
+    const add = (lab: CSS2DObject | undefined, pri: number, it?: any) => {
+      const el = lab?.element as HTMLElement | undefined;
+      if (!lab || !el || !el.isConnected || el.style.display === 'none') return;
+      lab.getWorldPosition(v); v.project(this.camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return;
+      let w = el.offsetWidth, h = el.offsetHeight;
+      if (it) { if (!el.classList.contains('mini')) { it.lw = w || it.lw; it.lh = h || it.lh; } w = it.lw || 80; h = it.lh || 20; }
+      all.push({ lab, pri, it, w, h, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H });      // CSS2DRenderer centers the label on the projected point
+    };
+    if (this.marker.visible) add(this.markerLabel, 0);
+    if (this.layers.labels) for (const it of this.items.values()) {
+      if (!it.label) continue;
+      add(it.label, it.s.id === this.selected ? 0.5 : it.label.element.classList.contains('alarm') ? 1 : this.marks[it.s.id] ? 2 : 4 + 1 / (1 + (it.s.size?.[0] || 1) * (it.s.size?.[1] || 1)), it);
+    }
+    for (const l of this.areaLabs) add(l, 3);
+    if (this.showFlow) this.flowSteps.forEach((l, i) => add(l, i === this.curStep ? 2.5 : 5.5));
+    for (const it of this.items.values()) if (it.agvs) for (const gr of it.agvs.values()) if (gr.visible) add(gr.userData.lab, 6);
+    for (const n of Object.values(this.nodes) as any[]) add(n.lab, 7);
+    for (const o of this.workers.values()) if (o.g.visible) add(o.lab, 8);
+    all.sort((a, b) => a.pri - b.pri);
+    for (const l of all) {                                            // sizes were read above; only class changes here
+      const r = [l.x - l.w / 2 - 1, l.y - l.h / 2, l.x + l.w / 2 + 1, l.y + l.h / 2];
+      const keep = l.pri < 2 || !placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]);
+      l.lab.element.classList.toggle(l.it ? 'mini' : 'pj-lab-off', !keep);
       if (keep) placed.push(r);
     }
   }
@@ -237,7 +251,7 @@ export class FactoryScene {
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, y1 - y0 - 5), M(new THREE.Color(a.color).getHex(), { roughness: 1, transparent: true, opacity: 0.55 }));
       pl.rotation.x = -Math.PI / 2; pl.position.copy(this.P(a.x[0] + w / 2, (y0 + y1) / 2 - 2.5, 0.01)); pl.receiveShadow = true;
       this.scene.add(pl);
-      const lab = this.label(`<div class="area">${a.name}</div>`); lab.position.copy(this.P(a.x[0] + w / 2, y1 + 0.5, 0)); this.scene.add(lab);
+      const lab = this.label(`<div class="area">${a.name}</div>`); lab.position.copy(this.P(a.x[0] + w / 2, Math.min(y1 + 0.5, this.contentBox().y1 + 4), 0)); this.scene.add(lab); this.areaLabs.push(lab);
       // Yellow zone markings
       for (const ex of [a.x[0] + 0.3, a.x[1] - 0.3]) {
         const ln = box(0.14, 0.02, y1 - y0 - 5, yellow, false); ln.position.copy(this.P(ex, (y0 + y1) / 2 - 2.5, 0.02)); this.scene.add(ln);
@@ -685,7 +699,7 @@ export class FactoryScene {
       this.scene.add(ng);
       const im = this.assets.instanced('box-small', 120, 1.0);
       if (im) this.scene.add(im.grp);
-      this.nodes[k] = { g: ng, im };
+      this.nodes[k] = { g: ng, im, lab };
     }
     it.agvs = new Map<string, THREE.Group>();
   }
@@ -1191,6 +1205,48 @@ export class FactoryScene {
     const t = this.controls.target; return [+(t.x + this.cx).toFixed(1), +(t.z + this.cy).toFixed(1)];
   }
 
+  /** Floor rectangle taken up by equipment and AGV stops (without the crew, which has no place of its own). */
+  contentBox(): { x0: number; x1: number; y0: number; y1: number } {
+    const xs: number[] = [], ys: number[] = [];
+    for (const s of this.meta?.stations || []) {
+      if (s.kind === 'crew' || s.kind === 'agv' || !s.pos) continue;
+      const turned = Math.abs(Math.sin((s.rot || 0) * Math.PI / 180)) > 0.7, w = (s.size?.[turned ? 1 : 0] || 2) / 2, d = (s.size?.[turned ? 0 : 1] || 2) / 2;
+      xs.push(s.pos[0] - w, s.pos[0] + w); ys.push(s.pos[1] - d, s.pos[1] + d);
+    }
+    const agv = this.meta?.stations?.find((s: any) => s.kind === 'agv');
+    for (const n of Object.values(agv?.cfg?.nodes || {}) as any[]) { xs.push(n[0]); ys.push(n[1]); }
+    if (!xs.length) { const b = this.bounds; return b ? { ...b } : { x0: this.cx - 30, x1: this.cx + 30, y0: this.cy - 20, y1: this.cy + 20 }; }
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  }
+
+  /** Camera for the overview (50° from above): moves until every station, AGV stop and zone name lies inside the viewport, with room for a label at the sides and for the toolbar on top. */
+  fitPoints(tgt: THREE.Vector3, pos: THREE.Vector3): number {
+    const pts: THREE.Vector3[] = [], c = this.contentBox();
+    for (const s of this.meta?.stations || []) {
+      if (s.kind === 'crew' || s.kind === 'agv' || !s.pos) continue;
+      const w = (s.size?.[0] || 2) / 2; for (const dx of [-w, w]) pts.push(this.P(s.pos[0] + dx, s.pos[1], 0));
+      pts.push(this.P(s.pos[0], s.pos[1], (s.elev || 0) + 4));
+    }
+    const agv = this.meta?.stations?.find((s: any) => s.kind === 'agv');
+    for (const n of Object.values(agv?.cfg?.nodes || {}) as any[]) pts.push(this.P(n[0], n[1], 0));
+    for (const a of this.meta?.areas || []) pts.push(this.P((a.x[0] + a.x[1]) / 2, c.y1 + 4, 0));
+    if (!pts.length) pts.push(this.P(c.x0, c.y0), this.P(c.x1, c.y0), this.P(c.x0, c.y1), this.P(c.x1, c.y1));
+    const v = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2), hf = v * (this.camera.aspect || 1.6), el = THREE.MathUtils.degToRad(50), dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
+    const W = this.el.clientWidth || 900, H = this.el.clientHeight || 600, mx = Math.min(0.35, 150 / W), top = Math.min(0.4, 130 / H), low = Math.min(0.25, 60 / H);   // margins in half-viewports
+    const cam = this.camera.clone(), q = new THREE.Vector3();
+    let dist = 120; tgt.copy(this.P((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2));
+    for (let i = 0; i < 12; i++) {
+      cam.position.copy(tgt).addScaledVector(dir, dist); cam.lookAt(tgt); cam.updateMatrixWorld(true);
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9, behind = false;
+      for (const p of pts) { q.copy(p).project(cam); if (q.z > 1) { behind = true; break; } x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+      if (behind) { dist *= 1.6; continue; }
+      tgt.x += (x0 + x1) / 2 * hf * dist; tgt.z -= ((y0 + y1) / 2 - (low - top) / 2) * v * dist / Math.sin(el);
+      dist = Math.max(25, dist * Math.max((x1 - x0) / (2 - 2 * mx), (y1 - y0) / (2 - top - low)));
+    }
+    pos.copy(tgt).addScaledVector(dir, dist);
+    return dist;
+  }
+
   // ---------- Cockpit tools ----------
   viewPreset(name: string, area?: any) {
     const s = this.span;
@@ -1198,13 +1254,8 @@ export class FactoryScene {
     if (name === 'top') { tgt.set(0, 0, 0); pos.set(0, s * 0.95, 0.01); }
     else if (name === 'front') { tgt.set(0, 0, 0); pos.set(0, s * 0.22, s * 0.62); }
     else if (name === 'area' && area) { const x = (area.x[0] + area.x[1]) / 2 - this.cx, w = area.x[1] - area.x[0]; tgt.set(x, 0, 0); pos.set(x - w * 0.15, Math.max(30, w * 1.1), Math.max(34, w * 1.15)); }
-    else {   // Overview: compute distance from the plant bounding box and viewport aspect ratio to fit the entire plant
-      const b = this.bounds || { x0: -s / 2, x1: s / 2, y0: -s / 4, y1: s / 4 };
-      const W = b.x1 - b.x0, D = b.y1 - b.y0, v = THREE.MathUtils.degToRad(this.camera.fov) / 2;
-      const hf = Math.atan(Math.tan(v) * (this.camera.aspect || 1.6)), el = THREE.MathUtils.degToRad(50);
-      const dist = Math.max((W / 2) * 1.06 / Math.tan(hf), ((D * Math.sin(el)) / 2 + 5) * 1.12 / Math.tan(v), 25);
-      tgt.set(0, 0, 0); pos.set(0, dist * Math.sin(el), dist * Math.cos(el));
-      this.controls.maxDistance = Math.max(280, dist * 1.6);
+    else {   // Overview: fit what stands on the floor (equipment, AGV stops, zone names) into the viewport; 7.0.5: not the whole building, which left the equipment small
+      const dist = this.fitPoints(tgt, pos); this.controls.maxDistance = Math.max(280, Math.max(s, dist) * 1.6);
     }
     this.controls.target.copy(tgt); this.camera.position.copy(pos); this.follow = false;
     this.autoView = name === 'overview';

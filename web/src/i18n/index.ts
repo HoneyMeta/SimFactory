@@ -1,7 +1,9 @@
 // UI language (vue-i18n). Same setup as SmartMOM (web/src/i18n/index.ts there):
 // - Default: a stored choice (localStorage vf_lang, or ?lang=en|zh-CN on any page URL, which is stored), else the browser language
 //   (zh* -> zh-CN, otherwise English).
-// - Messages live in ../locales/{en,zh-CN}.json, namespaced per page/component ("workbench.runToHere").
+// - Messages live in ../locales/{en,zh-CN}.json, namespaced per page/component ("workbench.runToHere"). Only the file of the UI language is
+//   loaded (7.0.5, ./catalogue.ts): an entry point calls loadCatalogue() and then imports the app, so $t works in module bodies.
+//   Texts needed in both languages (to recognise backend texts that may be in either) are listed in ./both.json.
 // - Placeholders are positional: "{0} pcs" -> $t(key, [n]). Named templates such as ECharts' "{b}: {c}" pass through untouched.
 // - Switching language stores the choice and reloads the page, so module-level labels (menus, enums, command lists) are rebuilt.
 // - Every same-origin request carries the UI language: fetch() gets an X-Lang header (installed here, once), URLs the browser
@@ -9,41 +11,10 @@
 import { createI18n } from 'vue-i18n';
 import elEn from 'element-plus/es/locale/lang/en';
 import elZhCn from 'element-plus/es/locale/lang/zh-cn';
-import en from '../locales/en.json';
-import zhCN from '../locales/zh-CN.json';
+import BOTH from 'virtual:vf-both-texts';
+import { catalogue, isZh, lang, LANG_KEY, type Lang } from './catalogue';
 
-export type Lang = 'en' | 'zh-CN';
-export const LANG_KEY = 'vf_lang';
-/** Language names are shown in their own language. */
-export const LANGS: { code: Lang; label: string; short: string }[] = [
-  { code: 'en', label: 'English', short: 'EN' },
-  { code: 'zh-CN', label: '\u4e2d\u6587', short: '\u4e2d' },
-];
-
-function norm(v: string | null | undefined): Lang | '' {
-  if (!v) return '';
-  if (v === 'en' || v.toLowerCase().startsWith('en')) return 'en';
-  if (v.toLowerCase().startsWith('zh')) return 'zh-CN';
-  return '';
-}
-
-function initial(): Lang {
-  try {
-    const q = norm(new URLSearchParams(location.search).get('lang'));
-    if (q) localStorage.setItem(LANG_KEY, q);
-    const v = q || norm(localStorage.getItem(LANG_KEY));
-    if (v) return v;
-  } catch { /* storage blocked */ }
-  // No stored choice: follow the browser language (Chinese browsers get zh-CN), else English.
-  try {
-    const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-    if (nav.toLowerCase().startsWith('zh')) return 'zh-CN';
-  } catch { /* no navigator */ }
-  return 'en';
-}
-
-export const lang: Lang = initial();
-export const isZh = lang === 'zh-CN';
+export { LANG_KEY, LANGS, lang, isZh, type Lang } from './catalogue';
 /** BCP-47 tag for Intl / toLocaleString. */
 export const intlLocale = isZh ? 'zh-CN' : 'en-US';
 /** Element Plus locale for app.use(ElementPlus, { locale: elLocale }). */
@@ -64,7 +35,7 @@ export const i18n = createI18n({
   globalInjection: true,
   locale: lang,
   fallbackLocale: 'en',
-  messages: { en, 'zh-CN': zhCN } as any,
+  messages: { [lang]: catalogue() } as any,
   messageCompiler: compile as any,
   missingWarn: false,
   fallbackWarn: false,
@@ -80,11 +51,11 @@ export function $t(key: string, list?: unknown[]): string {
 /** Pick the text for the UI language: tr('Run', '\u8fd0\u884c'). For the rare case where a catalogue key is overkill. */
 export const tr = (enText: string, zhText: string) => (isZh ? zhText : enText);
 
-/** Text of a catalogue key in a given language (no fallback). */
+/** Text of a catalogue key in a given language (no fallback). The other language: only keys listed in ./both.json. */
 export function textIn(l: Lang, key: string): string {
+  if (l !== lang) return BOTH[key]?.[l === 'en' ? 0 : 1] ?? '';
   const i = key.indexOf('.');
-  const cat: any = l === 'en' ? en : zhCN;
-  return cat?.[key.slice(0, i)]?.[key.slice(i + 1)] ?? '';
+  return catalogue()?.[key.slice(0, i)]?.[key.slice(i + 1)] ?? '';
 }
 /** Both language texts of a catalogue key: for backend texts that may arrive in either language (status words, categories). */
 export const variants = (key: string): string[] => [...new Set([textIn('en', key), textIn('zh-CN', key)].filter(Boolean))];

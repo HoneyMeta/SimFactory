@@ -65,9 +65,9 @@ const page4 = async (b, tok, w, h) => {
     await p.locator('[data-k="course-editor"]').waitFor({ state: 'visible', timeout: 20000 }).catch(async (e) => { await p.screenshot({ path: require('path').join(process.env.SHOT_DIR || require('os').tmpdir(), 'editor_fail.png') }); console.log('DBG', p.url(), (await p.locator('body').innerText()).slice(0, 300).split(String.fromCharCode(10)).join(' | ')); throw e; });
     await p.waitForTimeout(800);
     const m = await p.evaluate(() => {
-      const main = document.querySelector('.main'), top = document.querySelector('.ce-top').getBoundingClientRect(), cr = document.querySelector('.crumbs');
+      const main = document.querySelector('.main'), top = document.querySelector('.pj-ce-top').getBoundingClientRect(), cr = document.querySelector('.crumbs');
       main.scrollTop = 9999;
-      const after = document.querySelector('.ce-top').getBoundingClientRect(), crb = cr ? cr.getBoundingClientRect().bottom : 0;
+      const after = document.querySelector('.pj-ce-top').getBoundingClientRect(), crb = cr ? cr.getBoundingClientRect().bottom : 0;
       return { over: main.scrollHeight - main.clientHeight, scrolled: main.scrollTop, topBefore: top.top, topAfter: after.top, crumbsBottom: crb };
     });
     ok(`${w}×${h} 编辑器工具栏不被面包屑挡住`, m.topAfter >= m.crumbsBottom - 0.5 && m.scrolled <= 1, JSON.stringify(m));

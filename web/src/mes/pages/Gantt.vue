@@ -11,7 +11,7 @@
         <div class="row wo"><div class="lab"><b class="click" @click="router.push('/mes/e/work_order?id=' + o.id)">{{ o.code }}</b>
           <span class="tag-st" :class="'st-' + o.status">{{ ST[o.status] }}</span><span class="muted small"> {{ o.customer }} {{ o.qty_done || 0 }}/{{ o.qty }}</span></div>
           <div class="track"><span v-if="o.due" class="due" :style="{ left: x(o.due) + '%' }" :title="$t('gantt.due') + o.due">{{ $t('gantt.due2') }}</span></div></div>
-        <div v-for="op in ops(o.id)" :key="op.id" class="row"><div class="lab op">{{ op.seq }} {{ op.process__label?.split(' ').slice(1).join(' ') }} <span class="muted small">{{ op.station_group }}</span></div>
+        <div v-for="op in ops(o.id)" :key="op.id" class="row"><div class="lab pj-op">{{ op.seq }} {{ op.process__label?.split(' ').slice(1).join(' ') }} <span class="muted small">{{ op.station_group }}</span></div>
           <div class="track"><div v-if="op.plan_start" class="bar" :class="'b-' + op.status" :style="bar(op)" :title="$t('gantt.n01Completed23', [op.plan_start, op.plan_end, op.qty_good, op.qty_plan, op.qty_ng])">
             <div class="fill" :style="{ width: Math.min(100, (op.qty_good || 0) / (op.qty_plan || 1) * 100) + '%' }" /></div>
             <span v-if="op.plan_start" class="blab" :style="{ left: (x(op.plan_end) + 0.4) + '%' }">{{ op.qty_good || 0 }}/{{ op.qty_plan }}</span></div></div>
@@ -56,7 +56,7 @@ onMounted(load);
 <style scoped>
 .gantt { overflow-x: auto; } .row, .axis { display: flex; align-items: center; min-width: 900px; } .row { height: 28px; border-bottom: 1px solid var(--hm-border); }
 .row.wo { background: var(--hm-surface-2); height: 32px; } .lab { width: 280px; flex: none; font-size: var(--hm-fs-sm); padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--hm-text); }
-.lab.op { padding-left: 18px; color: var(--hm-text-2); } .track { position: relative; flex: 1; height: 100%; }
+.lab.pj-op { padding-left: 18px; color: var(--hm-text-2); } .track { position: relative; flex: 1; height: 100%; }
 .axis { height: 26px; border-bottom: 1px solid var(--hm-border-strong); font-size: var(--hm-fs-2xs); color: var(--hm-text-3); } .tick { position: absolute; top: 6px; transform: translateX(-50%); white-space: nowrap; font-family: var(--hm-font-num); }
 .now { position: absolute; top: 3px; color: #fff; background: var(--hm-primary); border-radius: var(--hm-r-pill); padding: 0 6px; line-height: 18px; font-weight: 600; transform: translateX(-50%); }
 .bar { position: absolute; top: 6px; height: 16px; border-radius: 3px; background: var(--hm-primary-soft-2, #d3e3fb); overflow: hidden; font-size: 11px; line-height: 16px; color: var(--hm-text-2); }

@@ -363,10 +363,7 @@ class PlantOpcUa:
         for x in self.vars:
             nids += [x[0], ua.NodeId(f'{x[0].Identifier}#EngineeringUnits', x[0].NamespaceIndex), ua.NodeId(f'{x[0].Identifier}#EURange', x[0].NamespaceIndex)]
         try:
-            items = [ua.DeleteNodesItem(NodeId=n, DeleteTargetReferences=True) for n in dict.fromkeys(nids)]
-            for i in range(0, len(items), 2000):
-                await s.iserver.isession.delete_nodes(ua.DeleteNodesParameters(NodesToDelete=items[i:i + 2000]))
-                await asyncio.sleep(0)
+            self._drop(nids)
             if self.top.nodeid in s.iserver.aspace:                # 账本没删干净：兜底递归删
                 await s.delete_nodes([self.top], recursive=True)
         except Exception:
@@ -375,6 +372,22 @@ class PlantOpcUa:
                 await s.delete_nodes([self.top], recursive=True)
             except Exception:
                 pass
+
+    def _drop(self, nids):
+        """7.0.5：一次拿掉一批节点，别处指向它们的引用只扫一遍。asyncua 的 delete_nodes 每删一个节点就把整个地址空间扫一遍：
+        示范工厂几千个节点要 40 多秒，这段时间整个服务都停着（一个人点"重置"，所有人都卡住）。客户端对这些节点的订阅一起撤掉，别的订阅不受影响。"""
+        sp = self.hub.server.iserver.aspace
+        gone = {n for n in nids if n in sp}
+        for k in list(sp.keys()):
+            if k not in gone:
+                refs = sp[k].references
+                if any(r.NodeId in gone for r in refs):
+                    refs[:] = [r for r in refs if r.NodeId not in gone]
+        for n in gone:
+            for at in sp[n].attributes.values():
+                for h in list(at.datachange_callbacks):
+                    sp.delete_datachange_callback(h)
+            del sp[n]
 
     def _folder_item(self, parent_nid, key, name):
         it = ua.AddNodesItem()

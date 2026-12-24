@@ -1,5 +1,41 @@
 # Changelog
 
+## 7.0.5 (2026-12-24)
+
+Faster first load and assignment lists, resetting a factory no longer holds up everyone else, and labels and toolbars
+that fit the screen.
+
+- **Smaller first visit.** The server sends scripts and style sheets gzip-compressed, the page loads only the messages
+  of its own language, and the chart library comes with the first chart: about 0.65 MB instead of 3.6 MB. Vue and the
+  component library sit in their own file, which browsers keep across releases.
+- **Assignment list and course map** no longer hold up the rest of the server. They run in worker threads, read the
+  head of a course or scene instead of the whole lesson, and fetch a class's scores in one query: 0.1 s instead of
+  0.9 s with 23 tasks.
+- **Resetting a factory** no longer stops the whole server. Removing its OPC UA nodes took 40 to 50 s, and every other
+  request waited meanwhile. A reset now takes about 10 s, and other requests wait less than half a second.
+- **3D labels do not overlap.** All labels (equipment, route steps, zones, AGVs, stops, workers, the tracked part) avoid
+  each other by priority. Equipment without room becomes a status-colored dot with its name on hover; other labels wait
+  until there is room. The overview camera fits the equipment instead of the whole building.
+- **Workbench toolbar fits every width.** When the second row does not fit (English labels are longer), it shortens the
+  clock, then moves rarely used buttons into "More", then shows icons only. The property panel's tabs, labels and zone
+  names fit in English too.
+- **Side menu:** the "Current factory" fold (teachers since 7.0.2) is now there for engineers and administrators as
+  well, so the whole menu fits a 1366×768 screen. It remembers its state and is always open on a factory page.
+- **Teacher console opens on the lesson the class is at:** the first lesson of the newest course that fewer than half
+  of the students have handed in (before: the last lesson). A lesson picked by hand is kept for the day.
+- **AI assistant button** shrinks to its star after the first use or when the page scrolls, and pages end with room for
+  it.
+- **No bottleneck from too little data.** With less than one hour of production the report says so instead of naming a
+  bottleneck, and gives no advice based on it. Values at the end of a bar are no longer cut off.
+- **Audit log** keeps the reason when the server refuses a change (status 400 and above).
+- **Fixed:** moving a multimeter probe or changing the range while a reading is on its way no longer shows the old
+  reading at the new terminals.
+- **Fixed:** after opening the workbench, the student lesson page was shifted under the breadcrumb and the avatar
+  covered the user name until a reload (style rules of one page applied to another).
+- Tests: `tests/teach_list_check.py` (list shortcuts give the same answers as the full computation),
+  `tests/opcua_teardown_check.py` (a removed factory leaves no nodes, references or subscriptions) and
+  `tests/css_clash_check.py` (finds style rules that leak from one page to another), all in CI.
+
 ## 7.0.4 (2026-12-23)
 
 A visitor trial for public servers: people can try SimFactory in the browser without signing up.

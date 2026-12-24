@@ -74,7 +74,7 @@ from ..procwatch import watch_parent
 from . import db, scenes
 from . import package as pk
 from .sandbox import Pool, pid_for, user_part
-from .tasks import LessonTask, task_of
+from .tasks import LessonTask, task_head, task_of
 
 _pool = None
 
@@ -186,38 +186,57 @@ def _unlock_min(lesson):
         return 60.0
 
 
-def lesson_state(a, username, best_cache=None):
-    """课程作业对某个学生的状态：locked / open / done（≥ 解锁分）。按 seq 找同一班同一课程的上一课。"""
+class _Blank(dict):
+    """best_cache：没有的作业当作没人交过。"""
+    def __contains__(self, k):
+        return True
+
+    def __missing__(self, k):
+        return {}
+
+
+def class_pubs(class_id):
+    """一个班发布了的课程作业：{open: {课程: 是否全部开放}, by: {课程: [{id, lesson, seq}（按 seq）]}}。给 lesson_state 用：课程地图一次要算几百课，不逐课查库。"""
+    by = {}
+    for r in db.q("select id, course, lesson, seq from assignments where class_id=? and course is not null and status='published' order by seq", (class_id,)):
+        by.setdefault(r['course'], []).append(r)
+    return {'open': {r['course']: bool(r['open_all']) for r in db.q('select course, open_all from course_pubs where class_id=?', (class_id,))}, 'by': by}
+
+
+def lesson_state(a, username, best_cache=None, pubs=None):
+    """课程作业对某个学生的状态：locked / open / done（≥ 解锁分）。按 seq 找同一班同一课程的上一课。pubs = class_pubs(班级)：一次算很多课时给。"""
     bc = best_cache if best_cache is not None else {}
 
     def best(aid):
         if aid not in bc:
             bc[aid] = best_scores(aid)
         return (bc[aid].get(username) or {}).get('score')
-    _, les = courses.get_lesson(a['course'], a['lesson'])
+    _, les = courses.peek_lesson(a['course'], a['lesson'])
     mine = best(a['id'])
     st = {'best': mine, 'locked': False, 'state': 'done' if mine is not None and mine >= _unlock_min(les) else 'open'}
-    if course_open_all(a['class_id'], a['course']):
+    if pubs['open'].get(a['course']) if pubs else course_open_all(a['class_id'], a['course']):
         return st
     un = (les or {}).get('unlock')
     if isinstance(un, dict) and un.get('free'):                 # 4.6：这一课不锁
         return st
     if isinstance(un, dict) and un.get('after'):                # 4.6：指定先修课，全部达到各自的及格分才解锁
         for pre in un['after']:
-            pa = db.q("select id, lesson from assignments where class_id=? and course=? and lesson=? and status='published'",
-                      (a['class_id'], a['course'], pre), one=True)
+            pa = next((r for r in pubs['by'].get(a['course'], []) if r['lesson'] == pre), None) if pubs else \
+                db.q("select id, lesson from assignments where class_id=? and course=? and lesson=? and status='published'",
+                     (a['class_id'], a['course'], pre), one=True)
             if not pa:
                 continue
-            _, pl = courses.get_lesson(a['course'], pre)
+            _, pl = courses.peek_lesson(a['course'], pre)
             pb = best(pa['id'])
             if pb is None or pb < _unlock_min(pl):
                 st.update(locked=True, state='locked', waiting=pre)
                 break
         return st
-    prev = db.q("select id, lesson from assignments where class_id=? and course=? and seq<? and status='published' order by seq desc limit 1",
-                (a['class_id'], a['course'], a.get('seq') or 0), one=True)
+    prev = next((r for r in reversed(pubs['by'].get(a['course'], [])) if r['seq'] is not None and r['seq'] < (a.get('seq') or 0)), None) if pubs else \
+        db.q("select id, lesson from assignments where class_id=? and course=? and seq<? and status='published' order by seq desc limit 1",
+             (a['class_id'], a['course'], a.get('seq') or 0), one=True)
     if prev:
-        _, pl = courses.get_lesson(a['course'], prev['lesson'])
+        _, pl = courses.peek_lesson(a['course'], prev['lesson'])
         pb = best(prev['id'])
         if pb is None or pb < _unlock_min(pl):
             st.update(locked=True, state='locked')
@@ -389,9 +408,24 @@ def blind_view(v):
     return v
 
 
+def my_scores(class_id, username):
+    """一个学生在这个班每个作业的最高分和提交次数，一次查完 → ({作业号: {学号: {score, id, at, reviewed}}}（和 best_scores 同样的格式）, {作业号: 次数})。"""
+    best, n = {}, {}
+    for r in db.q('select s.id, s.assignment_id, s.username, s.created, s.status, s.auto_score, s.override_score from submissions s '
+                  'join assignments a on a.id=s.assignment_id where a.class_id=? and s.username=?', (class_id, username)):
+        aid = r['assignment_id']
+        n[aid] = n.get(aid, 0) + 1
+        v = final(r) if r['status'] in ('scored', 'reviewed') else None
+        b = best.setdefault(aid, {})
+        if v is not None and (username not in b or v > b[username]['score']):
+            b[username] = {'score': v, 'id': r['id'], 'at': r['created'], 'reviewed': r['status'] == 'reviewed'}
+    return best, n
+
+
 def best_scores(aid):
     out = {}
-    for r in db.q('select * from submissions where assignment_id=? and status in (?,?)', (aid, 'scored', 'reviewed')):
+    for r in db.q('select id, username, created, status, auto_score, override_score from submissions where assignment_id=? and status in (?,?)',
+                  (aid, 'scored', 'reviewed')):            # 不取 details、program（几十 KB 一条）
         s = final(r)
         if s is None:
             continue
@@ -529,7 +563,7 @@ def register(app, mgr):
 
     # ---------------- 班级 ----------------
     @app.get('/api/teach/classes')
-    async def class_list(request: Request):
+    def class_list(request: Request):
         u = need_teacher(request)
         rows = db.q('select * from classes where org=? order by id', (org_of(u),)) if u['role'] in ('admin', 'orgadmin') \
             else db.q('select * from classes where teacher=? order by id', (u['username'],))
@@ -746,8 +780,9 @@ def register(app, mgr):
         return v
 
     @app.get('/api/teach/assignments')
-    async def assignment_list(request: Request, class_id: int = 0, all: int = 0):  # noqa: A002
-        """老师的任务列表。7.0 X：考试（组）和考试里的实操题默认不列（在考试页里管）；all=1 连组一起列（实操题仍不列）。"""
+    def assignment_list(request: Request, class_id: int = 0, all: int = 0):  # noqa: A002
+        """老师的任务列表。7.0 X：考试（组）和考试里的实操题默认不列（在考试页里管）；all=1 连组一起列（实操题仍不列）。
+        普通函数（不是 async）：FastAPI 放到工作线程里跑，列几十个作业时不挡别人的请求。"""
         u = need_teacher(request)
         if class_id:
             need_class(u, class_id)
@@ -758,22 +793,23 @@ def register(app, mgr):
         else:
             rows = db.q("select a.id from assignments a join classes c on c.id=a.class_id where c.teacher=? and coalesce(c.descr,'')!='__preview__' "
                         "order by a.id desc", (u['username'],))
-        out = []
+        out, cls = [], {}                       # 班级 → (名称, 人数)
         for r in rows:
             a = db.assignment(r['id'])
-            if db.is_child(a) or (db.is_container(a) and not all):
+            if not a or db.is_child(a) or (db.is_container(a) and not all):
                 continue
             try:
-                a['scene_name'] = task_of(a).name
+                a['scene_name'] = task_head(a)[0]
             except HTTPException:
                 a['scene_name'] = a['scene'] or a.get('lesson')
             if a.get('course'):
-                c = courses.get_course(a['course'])
+                c = courses.peek_course(a['course'])
                 a['course_name'] = c['name'] if c else a['course']
-            n = len(db.members(a['class_id']))
+            if a['class_id'] not in cls:
+                cls[a['class_id']] = ((db.q('select name from classes where id=?', (a['class_id'],), one=True) or {}).get('name'), len(db.members(a['class_id'])))
             best = best_scores(a['id'])
-            a['class_name'] = (db.q('select name from classes where id=?', (a['class_id'],), one=True) or {}).get('name')
-            a['students'], a['submitted'] = n, len(best)
+            a['class_name'], a['students'] = cls[a['class_id']]
+            a['submitted'] = len(best)
             a['avg'] = round(sum(b['score'] for b in best.values()) / len(best), 1) if best else None
             out.append(a)
         return out
@@ -907,16 +943,18 @@ def register(app, mgr):
 
     # ---------------- 学生 ----------------
     @app.get('/api/teach/my')
-    async def my(request: Request):
+    def my(request: Request):                               # 普通函数：在工作线程里跑（见 assignment_list）
         u = me(request)
         cids = db.classes_of_student(u['username'])
         out = []
         for cid in cids:
             cname = (db.q('select name from classes where id=?', (cid,), one=True) or {}).get('name')
-            bc = {}
-            for r in db.q("select id from assignments where class_id=? and status='published' and (start_at is null or start_at<=?) "
+            best, cnt = my_scores(cid, u['username'])
+            pubs = class_pubs(cid)
+            bc = _Blank(best)                           # 没交过的作业 → {}，不再逐个查库
+            for r in db.q("select * from assignments where class_id=? and status='published' and (start_at is null or start_at<=?) "
                           "order by coalesce(course,''), coalesce(seq,0), id desc", (cid, store.now()[:16])):
-                a = db.assignment(r['id'])
+                a = db.parsed(r)
                 if db.is_child(a):
                     continue                            # 7.0 X：考试里的实操题只在考场里出现
                 if db.is_container(a):                  # 7.0 X：考试（实训版）：扩展包给一张卡片（点了去考场）
@@ -929,25 +967,24 @@ def register(app, mgr):
                                     'hints': False, 'requires': None, **card})
                     continue
                 try:
-                    t = task_of(a)
-                    tname = t.name
+                    tname, treq = task_head(a)
                 except HTTPException:
                     continue
-                b = best_scores(a['id']).get(u['username'])
-                n = db.q('select count(*) n from submissions where assignment_id=? and username=?', (a['id'], u['username']), one=True)['n']
-                ls = lesson_state(a, u['username'], bc) if a.get('course') else {'locked': False, 'state': 'done' if b and b['score'] >= 60 else 'open'}
+                b = bc[a['id']].get(u['username'])
+                n = cnt.get(a['id'], 0)
+                ls = lesson_state(a, u['username'], bc, pubs) if a.get('course') else {'locked': False, 'state': 'done' if b and b['score'] >= 60 else 'open'}
                 out.append({'id': a['id'], 'title': a['title'], 'class_name': cname, 'class_id': cid, 'scene': a['scene'], 'scene_name': tname,
                             'course': a.get('course'), 'lesson': a.get('lesson'), 'kind': a.get('kind') or 'cell', 'seq': a.get('seq'),
                             'locked': ls['locked'], 'state': ls['state'],
                             'due': a['due'], 'overdue': bool(a['due'] and a['due'] < store.now()[:16]), 'best': b and b['score'],
                             'submissions': n, 'sandbox': pool.status(pid_for(u['username'], a['id'])), 'tutor': a['tutor'], 'hints': a['hints'],
-                            'requires': getattr(t, 'requires', None)})
+                            'requires': treq})
         return out
 
     @app.get('/api/teach/my/courses')
-    async def my_courses(request: Request):
+    def my_courses(request: Request):
         """课程地图：我的班级里发布了的课程 → 章 → 课（锁定/可做/完成 + 最高分），课程外的单独任务另列。"""
-        items = await my(request)
+        items = my(request)
         by = {}
         loose = []
         for it in items:
@@ -957,7 +994,7 @@ def register(app, mgr):
             by.setdefault((it['class_id'], it['course']), {})[it['lesson']] = it
         out = []
         for (cid, course), got in by.items():
-            c = courses.get_course(course)
+            c = courses.peek_course(course)
             if not c:
                 continue
             chs = []

@@ -3707,6 +3707,7 @@
 "让步接收（{v}）": "Concession ({v})",
 "让设备连续运行一段时间，看{label}": "Run the equipment continuously for a while and monitor {label}",
 "记录不存在": "Record not found",
+"设备一共只工作了 {m} 分钟，时间太短，还判断不出瓶颈。目前占用时间最多的是{join}，仅供参考；让工厂至少运行 {h} 小时再看。": "Machines have worked for only {m} min in total, which is too short to identify the bottleneck. So far {join} has been occupied the longest, for reference only. Let the factory run for at least {h} h, then check again.",
 "设备": "Equipment",
 "设备 / 工位组": "Equipment / Workstation Group",
 "设备 OEE": "Machine OEE",

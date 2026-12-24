@@ -110,17 +110,20 @@ def main():
     from datetime import datetime
     from types import SimpleNamespace
 
-    def fake(logs, kinds):
+    def fake(logs, kinds, span=10000):
         fp = SimpleNamespace(class_log=sorted((t, sid, c) for sid, L in logs.items() for t, c in L), cfg={}, buffers={}, hourly=[], t0=datetime(2026, 11, 2, 7))
         objs = [{'id': k, 'name': k + '机', 'kind': kinds.get(k, 'processor'), 'group': k, 'passive': False, 'share': {'run': 0.9, 'idle': 0.1}} for k in logs]
-        return analysis.bottleneck(fp, 0, 1000, objs)
-    near = fake({'A': [(0, 'run'), (500, 'idle'), (510, 'run')], 'B': [(0, 'run'), (495, 'idle'), (505, 'run')], 'C': [(0, 'run'), (100, 'idle')],
+        return analysis.bottleneck(fp, 0, span, objs)
+    near = fake({'A': [(0, 'run'), (5000, 'idle'), (5100, 'run')], 'B': [(0, 'run'), (4950, 'idle'), (5050, 'run')], 'C': [(0, 'run'), (1000, 'idle')],
                  'F': [(0, 'run')]}, {'F': 'furnace'})
     ok('瓶颈：前两名差距 < 5 个百分点写"并列瓶颈"', near['tie'] and set(near['top']) == {'A', 'B'} and '并列瓶颈' in near['verdict'] and near['confidence'] == 'low',
        near['verdict'])
     ok('瓶颈：连续运行设备（中频炉）排除并写明原因', any(e_['id'] == 'F' and '保温' in e_['reason'] for e_ in near['excluded']) and 'F' not in near['top'], near['excluded'][:1])
-    clear = fake({'A': [(0, 'run')], 'B': [(0, 'run'), (100, 'idle'), (200, 'run'), (300, 'idle')]}, {})
+    clear = fake({'A': [(0, 'run')], 'B': [(0, 'run'), (1000, 'idle'), (2000, 'run'), (3000, 'idle')]}, {})
     ok('瓶颈：差距明显时只有一个瓶颈、把握高', clear['top'] == ['A'] and not clear['tie'] and clear['confidence'] == 'high', clear['verdict'])
+    short = fake({'A': [(0, 'run')], 'B': [(0, 'run'), (100, 'idle')]}, {}, span=480)
+    ok('瓶颈：设备只工作了 8 分钟时不下结论（把握低，说明再运行多久），报告不给改善建议', short['confidence'] == 'low' and not short['enough'] and '8 分钟' in short['verdict']
+       and not any('提高整线产量' in x or '次瓶颈' in x for x in history.findings({**sm, 'bottleneck_analysis': short})), short['verdict'])
 
     from vfactory import report_export as RX  # noqa: E402
     real_exps = RX.experiments_of

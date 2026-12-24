@@ -4,7 +4,7 @@
 自己起一个客户端本地服务（python -m vfactory desktop，临时数据目录，单机模式），不碰别的实例：
     python tests/mes_edu_check.py [运行秒数，默认 90]
 MES 就在本仓库（vfmes\\；页面在 web/src/mes/，不用另外构建）。环境变量：VF_ENTRY（启动脚本，B 机测试副本用 run_me.py）、
-          VF_TEST_CLIENT_PORT（默认 8880）、VF_TEST_OPCUA / VF_TEST_MQTT / VF_TEST_MODBUS（默认 4920 / 1964 / 6700）、VF_MES_PORT（MES 端口，默认自动）、
+          VF_TEST_CLIENT_PORT（默认 8880）、VF_TEST_OPCUA / VF_TEST_MQTT / VF_TEST_MODBUS（默认 4920 / 3064 / 6800）、VF_MES_PORT（MES 端口，默认自动）、
           VF_TEST_KEEP=1 保留临时目录。
 覆盖：MES 进程用的是本仓库的 vfmes（不是 HoneyMES）；没有 AI（问数、日报、异常解释、知识库、助手、智能体/审批、AI 报告、配料优化、缺陷回溯/协同排产 → 404；菜单实体里没有；刀具只有寿命计数）；
 只给本机工厂（不存在的工厂 404）；协议只给这个工厂打开；一次性登录票（本地服务内部用）；转发 /api/mes/*（要虚拟工厂的登录、
@@ -75,7 +75,7 @@ def main():
     entry = os.environ.get('VF_ENTRY')
     cmd = [sys.executable] + ([entry] if entry else ['-m', 'vfactory']) + [
         'desktop', '--port', str(PORT), '--home', HOME, '--opcua', os.environ.get('VF_TEST_OPCUA', '4920'),
-        '--mqtt', os.environ.get('VF_TEST_MQTT', '1964'), '--modbus', os.environ.get('VF_TEST_MODBUS', '6700')]
+        '--mqtt', os.environ.get('VF_TEST_MQTT', '3064'), '--modbus', os.environ.get('VF_TEST_MODBUS', '6800')]
     os.makedirs(HOME, exist_ok=True)
     log = open(os.path.join(WORK, 'desktop.log'), 'w', encoding='utf-8')  # noqa: SIM115
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
