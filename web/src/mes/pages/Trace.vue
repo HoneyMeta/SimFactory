@@ -54,6 +54,7 @@
         </el-timeline>
       </div>
     </template>
+    <div v-if="!d && !hd" class="card"><EmptyState kind="search" class="dock-empty" :title="$t('trace.enterCode')" /></div>
     <div v-if="hd" class="card">
       <h3>{{ $t('trace.heat0ForwardTrace', [hd.heat?.code || heat]) }} <small>{{ $t('trace.n0Pcs', [hd.count]) }}</small></h3>
       <div style="margin-bottom:8px"><span v-for="(n, k) in hd.status" :key="k" class="tag-st" :class="'st-' + k" style="margin-right:6px">{{ PS[k] || k }} {{ n }}</span></div>
@@ -70,6 +71,7 @@ import { $t } from '../../i18n';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { get, openFile } from '../api';
+import EmptyState from '../../components/EmptyState.vue';
 
 const route = useRoute(), router = useRouter();
 const sn = ref((route.query.sn as string) || ''), heat = ref((route.query.heat as string) || ''), d = ref<any>(null), hd = ref<any>(null);

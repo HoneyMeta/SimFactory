@@ -202,12 +202,22 @@ export function openCircuit(force = false) {
   shown.add(ed.pid);
   import('./CircuitPanel.vue').then((m) => {
     // beside the left panel, so the task / work-order panel stays usable while measuring on the drawing
-    const left = document.querySelector('.ed-left')?.getBoundingClientRect().right || 0;
-    const x = Math.max(40, Math.min(Math.round(left) + 8, innerWidth - 700));
-    const size = [Math.max(640, Math.min(1240, innerWidth - x - 20)), Math.min(780, innerHeight - 120)];
-    openFloat({ id: 'circuit-float', title: $t('circuit.title'), icon: 'Lightning', component: markRaw(m.default), size }, { wide: true });
-    const w = (ed.floats || []).find((x: any) => x.id === 'circuit-float');
-    if (w) { w.x = x; w.y = 80; }
+    const place = () => {
+      const left = document.querySelector('.ed-left')?.getBoundingClientRect().right || 0;
+      const x = Math.max(40, Math.min(Math.round(left) + 8, innerWidth - 700));
+      return { x, w: Math.max(640, Math.min(1240, innerWidth - x - 20)) };
+    };
+    let at = place();
+    openFloat({ id: 'circuit-float', title: $t('circuit.title'), icon: 'Lightning', component: markRaw(m.default), size: [at.w, Math.min(780, innerHeight - 120)] }, { wide: true });
+    const win = () => (ed.floats || []).find((x: any) => x.id === 'circuit-float');
+    const w = win();
+    if (w) { w.x = at.x; w.y = 80; }
+    // the left panel may still be getting its width (the task panel is wider than the object tree): follow it until it settles, unless the window was moved
+    for (const ms of [200, 600, 1500, 3000, 6000]) setTimeout(() => {
+      const q = win(), n = place();
+      if (!q || q.x !== at.x || q.w !== at.w || n.x === at.x) return;
+      q.x = n.x; q.w = n.w; at = n;
+    }, ms);
   });
 }
 watch(() => [ed.pid, ownCircuitCells.value.length, session.user?.role], () => {

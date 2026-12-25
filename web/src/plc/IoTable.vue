@@ -125,7 +125,7 @@ async function unforceAll() { await sess.act({ action: 'unforce_all' }); }
 .fb.t.on { background: var(--ld-force); color: #fff; border-color: var(--ld-force); } .fb.f.on { background: var(--ld-mu); color: #fff; border-color: var(--ld-mu); }
 .fb:disabled { opacity: .35; cursor: default; }
 .num { width: 64px; height: 20px; border: 1px solid var(--ld-ln); border-radius: 3px; background: var(--ld-bg); color: var(--ld-tx); padding: 0 4px; font-size: 11.5px; }
-.mono { font-family: Consolas, monospace; } .muted { color: var(--ld-mu); } .c { text-align: center; } .pad { padding: 14px !important; white-space: normal; }
+.mono { font-family: var(--hm-font-mono); } .muted { color: var(--ld-mu); } .c { text-align: center; } .pad { padding: 14px !important; white-space: normal; }
 .grow { flex: 1; }
 .src, .qa { font-size: 10.5px; padding: 0 5px; border-radius: 3px; white-space: nowrap; background: var(--ld-bar); color: var(--ld-mu); }
 .src.real { background: var(--ld-info-bg); color: var(--ld-in); } .src.forced { background: var(--ld-force); color: #fff; }

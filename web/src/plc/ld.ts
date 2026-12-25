@@ -2,7 +2,7 @@
 // Tree: rung elements = series list; element {id, t, var…}; parallel {par: [branch list, …]}.
 import { $t } from '../i18n';
 import { reactive } from 'vue';
-import { FB_TYPES } from './plcApi';
+import { FB_TYPES, fbDef } from './plcApi';
 
 export const CONTACTS = ['NO', 'NC', 'P', 'N'];
 /** 7.0 program control in the coil position: jump to a labelled rung, jump if not, return from the block. */
@@ -218,7 +218,7 @@ export type Prim =
 type L = { w: number; h: number; wy: number; draw: (x: number, y: number, pin: boolean | null, out: Prim[]) => boolean | null };
 
 export function boxPins(el: any): { ins: string[]; outs: string[] } {
-  if (el.t === 'FB') { const d = FB_TYPES[el.fb] || FB_TYPES.TON; return { ins: d.in, outs: d.out }; }
+  if (el.t === 'FB') { const d = fbDef(el.fb) || FB_TYPES.TON; return { ins: d.in, outs: d.out }; }
   if (el.t === 'CMP') return { ins: ['EN', 'IN1', 'IN2'], outs: ['OUT'] };
   if (el.t === 'MATH') return { ins: ['EN', 'IN1', 'IN2'], outs: ['ENO', 'OUT'] };
   if (el.t === 'CALL') {

@@ -1,6 +1,6 @@
 """7.0 规范检查（离线，不需要服务）：python tests/lint_check.py [-v]
 
-覆盖：14 条规则每条至少一个正例（该报的报）和反例（不该报的不报）；规则设置（开关、级别、格式检查）；
+覆盖：15 条规则每条至少一个正例（该报的报）和反例（不该报的不报）；规则设置（开关、级别、格式检查）；
 编译不过时只做 I/O 表检查；发布门槛：所有随软件发的参考程序（15 个场景的参考答案、课程/模板/工厂里的程序、练习 PLC 示例）
 没有高于"提示"的结果。
 """
@@ -102,7 +102,7 @@ def blk(name, kind, src, number=None, lang='SCL', vars_=None):
 
 # ============================================================ 目录、设置
 cat = LT.catalogue()
-ok('目录：14 条规则，编号不重复', len(cat) == 14 and len({c['id'] for c in cat}) == 14, [c['id'] for c in cat])
+ok('目录：15 条规则，编号不重复', len(cat) == 15 and len({c['id'] for c in cat}) == 15, [c['id'] for c in cat])
 ok('目录：每条有名称、说明、默认级别', all(c['title'] and c['desc'] and c['severity'] in LT.SEVERITIES for c in cat))
 ok('目录：停止按钮那条只看 I/O 表、默认只提示', next(c for c in cat if c['id'] == 'stop_button_no')['severity'] == 'hint'
    and next(c for c in cat if c['id'] == 'stop_button_no')['scope'] == 'io')
@@ -118,7 +118,7 @@ for bad in ({'no_such_rule': True}, {'double_coil': {'severity': 'fatal'}}, ['do
     except ValueError as e:
         ok(f'设置：不合法的 {json.dumps(bad, ensure_ascii=False)} 报错', bool(str(e)))
 eff = LT.effective({'double_coil': {'enabled': False}})
-ok('设置：effective 每条都有 enabled / severity', len(eff) == 14 and eff['double_coil'] == {'enabled': False, 'severity': 'warning'}
+ok('设置：effective 每条都有 enabled / severity', len(eff) == 15 and eff['double_coil'] == {'enabled': False, 'severity': 'warning'}
    and eff['stop_button_no'] == {'enabled': True, 'severity': 'hint'})
 
 # ============================================================ 1 双线圈
@@ -321,6 +321,39 @@ aq = has(r, 'analog_no_limit')
 ok('analog_no_limit 正例：按硬件组态认出模拟量输出模块的地址（QW96），组态外的 QW100 不算', r['ok'] and [f['var'] for f in aq] == ['%QW96'],
    (r['ok'], r['errors'][:1], r['findings']))
 
+# ============================================================ 15 PID 停在手动（7.1）
+PV = [{'name': 'PID1', 'type': 'PID_Compact'}, {'name': 'Pv', 'type': 'REAL'}, {'name': 'Y', 'type': 'REAL'}]
+case('pid_manual', 'SCL 调用了 PID_Compact，没有写 Mode', st('PID1(Setpoint := 50.0, Input := Pv, Output => Y);\nPv := Y;', PV), True,
+     check=lambda f: f['var'] == 'PID1' and f['line'] == 1 and f['severity'] == 'warning' and 'PID1.Mode := 3;' in f['fix_hint'])
+case('pid_manual', 'SCL 先写 PID1.Mode := 3', st('PID1.Mode := 3;\nPID1(Setpoint := 50.0, Input := Pv, Output => Y);\nPv := Y;', PV), False)
+case('pid_manual', 'SCL 调用时接了 Mode', st('PID1(Setpoint := 50.0, Input := Pv, Mode := 3, Output => Y);\nPv := Y;', PV), False)
+case('pid_manual', '只接 ModeActivate 不够（切换到的还是 Mode 的值）', st('PID1(Setpoint := 50.0, Input := Pv, ModeActivate := Start, Output => Y);\nPv := Y;', PV), True)
+case('pid_manual', '声明了没调用不报', st('Pv := PID1.Output;', PV), False)
+case('pid_manual', 'LD：PID 盒子没接 Mode',
+     ld([[{'t': 'FB', 'fb': 'PID_Compact', 'inst': 'PID1', 'in': {'Setpoint': '50.0', 'Input': 'Pv'}, 'out': {'Output': 'Y'}}]], PV), True,
+     check=lambda f: f['rung'] == 0 and f['elems'] == ['r0e0'])
+case('pid_manual', 'LD：PID 盒子接了 Mode',
+     ld([[{'t': 'FB', 'fb': 'PID_Compact', 'inst': 'PID1', 'in': {'Setpoint': '50.0', 'Input': 'Pv', 'Mode': '3'}, 'out': {'Output': 'Y'}}]], PV), False)
+case('pid_manual', 'LD：传送盒子写 PID1.Mode',
+     ld([[{'t': 'MOVE', 'in': '3', 'out': 'PID1.Mode'}],
+         [{'t': 'FB', 'fb': 'PID_Compact', 'inst': 'PID1', 'in': {'Setpoint': '50.0', 'Input': 'Pv'}, 'out': {'Output': 'Y'}}]], PV), False)
+_PIDTAGS = [{'name': 'Y', 'type': 'Real', 'addr': '%MD20'}]
+_pjp = proj([blk('Main', 'OB', '"PID_P"(Setpoint := 4.0, Input := 3.0);\n"Y" := "PID_P".Output;', 1)], tags=_PIDTAGS, dialect='siemens')
+_pjp['dbs'] = [{'name': 'PID_P', 'number': 1, 'kind': 'instance', 'of': 'PID_Compact'}]
+r = LT.lint(_pjp, [], {})
+_pm = has(r, 'pid_manual')
+ok('pid_manual 正例：项目里的背景数据块，改法是在 OB100 里写 "PID_P".Mode := 3;',
+   r['ok'] and len(_pm) == 1 and _pm[0]['var'] == 'PID_P' and _pm[0]['block'] == 'Main' and '"PID_P".Mode := 3;' in _pm[0]['fix_hint']
+   and 'OB100' in _pm[0]['fix_hint'], (r['ok'], r['errors'][:1], r['findings']))
+_pjp['blocks'].append(blk('Startup', 'OB', '"PID_P".Mode := 3;', 100))
+r = LT.lint(_pjp, [], {})
+ok('pid_manual 反例：OB100 里写了 "PID_P".Mode := 3', r['ok'] and not has(r, 'pid_manual'), (r['ok'], r['errors'][:1], r['findings']))
+FB_P = blk('Loop', 'FB', 'FUNCTION_BLOCK "Loop"\nVAR pid : PID_Compact; END_VAR\nVAR_OUTPUT y : REAL; END_VAR\n'
+           '#pid(Setpoint := 50.0, Input := 20.0, Output => #y);\nEND_FUNCTION_BLOCK')
+case('pid_manual', '功能块里的多重背景（改法写 #pid.Mode）',
+     proj([blk('Main', 'OB', 'L1();\n"Y" := L1.y;', 1, vars_=[{'name': 'L1', 'type': '"Loop"'}]), FB_P], tags=_PIDTAGS), True,
+     check=lambda f: f['block'] == 'Loop' and f['var'] == 'pid' and '#pid.Mode := 3;' in f['fix_hint'])
+
 # ============================================================ 编译不过
 r = LT.lint(st('Lamp := ;'), io_no, COMPS)
 ok('编译不过：ok=false，带编译错误，只做 I/O 表检查', not r['ok'] and r['errors'] and [f['rule'] for f in r['findings']] == ['stop_button_no'], r)
@@ -329,7 +362,7 @@ ok('编译不过：ok=false，带编译错误，只做 I/O 表检查', not r['ok
 r = run(DC_BAD)
 f = r['findings'][0]
 ok('结果字段：rule severity block rung elems var msg fix_hint', all(k in f for k in ('rule', 'severity', 'block', 'rung', 'elems', 'var', 'msg', 'fix_hint')), f)
-ok('结果：counts 按级别计数，rules 是生效的设置', r['counts'] == {'error': 0, 'warning': 1, 'hint': 0} and len(r['rules']) == 14, r['counts'])
+ok('结果：counts 按级别计数，rules 是生效的设置', r['counts'] == {'error': 0, 'warning': 1, 'hint': 0} and len(r['rules']) == 15, r['counts'])
 
 
 # ============================================================ 发布门槛：参考程序没有高于"提示"的结果

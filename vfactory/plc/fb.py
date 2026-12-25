@@ -157,10 +157,19 @@ def _tonr(f, now):
 
 
 def _pid_compact(f, now):
-    """PID_Compact 子集（西门子 S7-1200）：Mode 3 自动 / 4 手动，ManualEnable 强制手动，Reset 停用。
-    Gain、Ti、Td 单位秒（Ti=0 不积分）；输出限幅 OutputLowerLimit..OutputUpperLimit（默认 0..100），积分抗饱和；
-    微分作用在测量值上（西门子默认微分权重 c=0）；Input_PER 按 0..27648 → InputScaleLow..High 换算（InputPerOn=TRUE 时用）。
-    不做自整定（Mode 1/2 当自动处理）。采样时间取两次调用的间隔（放在 OB30 里调用最准）。"""
+    """PID_Compact（西门子 V2.x）：Mode 3 自动 / 4 手动，ManualEnable 强制手动，Reset 停用。不做自整定（Mode 1/2 当自动）。
+    算法细节（PID_Compact V2.4 的行为）：
+    - 算法采样时间是背景里的 Retain.CtrlParams.Cycle（默认 1.0 s）：每 n 次调用算一次（n = Cycle ÷ 调用间隔，向下取整，
+      至少 1），中间输出保持；算的时候用的测量值是上次计算以来每次调用测量值的平均（含本次）。
+    - Output = Gain ×（(b·SP − PV) + IntegralSum + D）；IntegralSum += (SP − PV) × h / Ti（h = 距上次计算的时间，
+      停用 / 手动后第一次算取 n 个调用间隔）；D 作用在 c·SP − PV 上，一阶滤波时间 TdFiltRatio × Td（至少半个采样时间），
+      按双线性（Tustin）离散。b = PWeighting、c = DWeighting，背景默认都是 1.0，TdFiltRatio 默认 0.2。
+    - 输出限幅 OutputLowerLimit..OutputUpperLimit（默认 0..100）；按加这一步之前的积分算出的输出已经顶到限幅、
+      偏差还往外推时，积分不动。
+    - Input_PER 按 0..27648 → InputScaleLow..High 换算（InputPerOn = TRUE 时用；真 PLC 背景默认 TRUE，本软件默认 FALSE）。
+    - Mode 的起始值是 4（手动，和西门子背景一样）：新背景不写 Mode 时输出停在 ManualValue（0）；程序在 OB100 里写 Mode := 3
+      才是自动。真 PLC 只在 CPU 启动、Reset 的下降沿、ModeActivate 的上升沿切换到 Mode；本软件每次调用都按 Mode 运行
+      （ModeActivate 收下不用）。"""
     dt = (now - f['_T']) / 1e6 if f['_T'] >= 0 else 0.0
     f['_T'] = now
     if f['INPUTPERON']:
@@ -172,34 +181,48 @@ def _pid_compact(f, now):
     f['ERROR'] = err
     f['ERRORBITS'] = 1 if err else 0
     lo, hi = float(f['OUTPUTLOWERLIMIT']), float(f['OUTPUTUPPERLIMIT'])
+    k, ti, td = float(f['GAIN']), float(f['TI']), float(f['TD'])
+    b, c, a = float(f['PWEIGHTING']), float(f['DWEIGHTING']), max(0.0, float(f['TDFILTRATIO']))
+    cyc = max(0.0, float(f['CYCLE']))
+    w = float(f['SETPOINT'])
     if f['RESET'] or f['MODE'] == 0:
-        f['STATE'], f['OUTPUT'], f['_I'], f['_PV'] = 0, 0.0, 0.0, None
+        f['STATE'], f['OUTPUT'], f['INTEGRALSUM'] = 0, 0.0, 0.0
+        f['_AUTO'], f['_ACC'], f['_N'], f['_EL'], f['_D'], f['_Y'] = False, 0.0, 0, 0.0, 0.0, None
     elif f['MANUALENABLE'] or f['MODE'] == 4:
         f['STATE'] = 4
         out = min(max(float(f['MANUALVALUE']), lo), hi)
         f['OUTPUT'] = out
-        f['_I'] = out - f['GAIN'] * (f['SETPOINT'] - pv)        # 切回自动时无扰动
-        f['_PV'] = pv
+        f['INTEGRALSUM'] = (out / k if k else 0.0) - (b * w - pv)         # 切回自动时无扰动
+        f['_AUTO'], f['_ACC'], f['_N'], f['_EL'], f['_D'], f['_Y'] = False, 0.0, 0, 0.0, 0.0, None
     else:
         f['STATE'] = 3
-        e = float(f['SETPOINT']) - pv
-        k, ti, td = float(f['GAIN']), float(f['TI']), float(f['TD'])
-        p = k * e
-        d = 0.0
-        if td > 0 and dt > 0 and f['_PV'] is not None:
-            d = -k * td * (pv - f['_PV']) / dt
-        i = f['_I']
-        if ti > 0 and dt > 0:
-            ni = i + k * e * dt / ti
-            raw = p + ni + d
-            if not ((raw > hi and e > 0) or (raw < lo and e < 0)):   # 抗积分饱和：输出顶到限幅时不再往外积
-                i = ni
-        elif ti <= 0:
-            i = 0.0
-        out = p + i + d
-        f['OUTPUT'] = min(max(out, lo), hi)
-        f['_I'] = i
-        f['_PV'] = pv
+        f['_ACC'] += pv
+        f['_N'] += 1
+        f['_EL'] += dt
+        first = not f['_AUTO']
+        n = max(1, int(cyc / dt + 1e-6)) if cyc > 0 and dt > 0 else 1       # 每 n 次调用算一次：Cycle ÷ 调用间隔，向下取整
+        if first or f['_N'] >= n:
+            x = f['_ACC'] / f['_N']
+            h = (n * dt if dt > 0 else cyc) if first else f['_EL']
+            f['_AUTO'], f['_ACC'], f['_N'], f['_EL'] = True, 0.0, 0, 0.0
+            e = w - x
+            y = c * w - x
+            d = 0.0
+            if td > 0 and h > 0:
+                yp = y if f['_Y'] is None else f['_Y']
+                t1 = max(a * td, h / 2)                 # 微分滤波时间 TdFiltRatio × Td，至少半个采样时间（TdFiltRatio = 0 时就是后向差分）
+                d = ((2 * t1 - h) * f['_D'] + 2 * td * (y - yp)) / (2 * t1 + h)
+            f['_D'], f['_Y'] = d, y
+            i = float(f['INTEGRALSUM'])
+            if ti > 0 and h > 0:
+                ni = i + e * h / ti
+                raw = k * ((b * w - x) + i + d)          # 用加这一步之前的积分判断是否顶在限幅上
+                if not ((raw > hi and e > 0) or (raw < lo and e < 0)):   # 抗积分饱和：输出顶到限幅时不再往外积
+                    i = ni
+            elif ti <= 0:
+                i = 0.0
+            f['INTEGRALSUM'] = i
+            f['OUTPUT'] = min(max(k * ((b * w - x) + i + d), lo), hi)
     f['OUTPUT_PER'] = min(max(int(round(f['OUTPUT'] / 100.0 * 27648)), INT_MIN), INT_MAX)     # 100 % = 27648（西门子模拟量满量程）
 
 
@@ -224,18 +247,33 @@ FB_DEFS = {
     'TONR': {'in': {'IN': 'BOOL', 'R': 'BOOL', 'PT': 'TIME'}, 'out': {'Q': 'BOOL', 'ET': 'TIME'}, 'state': {'_R': False, '_S': 0, '_A': 0},
              'run': _tonr, 'pin': 'IN', 'pout': 'Q', 'cn': '时间累加器'},
     'PID_COMPACT': {
-        'in': {'SETPOINT': 'REAL', 'INPUT': 'REAL', 'INPUT_PER': 'INT', 'MANUALENABLE': 'BOOL', 'MANUALVALUE': 'REAL', 'RESET': 'BOOL', 'MODE': 'INT'},
+        'in': {'SETPOINT': 'REAL', 'INPUT': 'REAL', 'INPUT_PER': 'INT', 'MANUALENABLE': 'BOOL', 'MANUALVALUE': 'REAL', 'RESET': 'BOOL', 'MODE': 'INT',
+               'MODEACTIVATE': 'BOOL'},
         'out': {'SCALEDINPUT': 'REAL', 'OUTPUT': 'REAL', 'OUTPUT_PER': 'INT', 'STATE': 'INT', 'ERROR': 'BOOL', 'ERRORBITS': 'DWORD'},
         'stat': {'GAIN': 'REAL', 'TI': 'REAL', 'TD': 'REAL', 'INPUTPERON': 'BOOL', 'INPUTSCALELOW': 'REAL', 'INPUTSCALEHIGH': 'REAL',
-                 'INPUTLOWERLIMIT': 'REAL', 'INPUTUPPERLIMIT': 'REAL', 'OUTPUTLOWERLIMIT': 'REAL', 'OUTPUTUPPERLIMIT': 'REAL'},
-        'init': {'MODE': 3, 'GAIN': 1.0, 'TI': 20.0, 'TD': 0.0, 'INPUTSCALEHIGH': 100.0, 'INPUTUPPERLIMIT': 120.0, 'OUTPUTUPPERLIMIT': 100.0},
-        'state': {'_T': -1, '_I': 0.0, '_PV': None}, 'run': _pid_compact, 'pin': 'MANUALENABLE', 'pout': 'ERROR', 'cn': 'PID 控制器（PID_Compact）',
+                 'INPUTLOWERLIMIT': 'REAL', 'INPUTUPPERLIMIT': 'REAL', 'OUTPUTLOWERLIMIT': 'REAL', 'OUTPUTUPPERLIMIT': 'REAL',
+                 'TDFILTRATIO': 'REAL', 'PWEIGHTING': 'REAL', 'DWEIGHTING': 'REAL', 'CYCLE': 'REAL', 'INTEGRALSUM': 'REAL'},
+        'init': {'MODE': 4, 'GAIN': 1.0, 'TI': 20.0, 'TD': 0.0, 'INPUTSCALEHIGH': 100.0, 'INPUTUPPERLIMIT': 120.0, 'OUTPUTUPPERLIMIT': 100.0,
+                 'TDFILTRATIO': 0.2, 'PWEIGHTING': 1.0, 'DWEIGHTING': 1.0, 'CYCLE': 1.0},
+        'state': {'_T': -1, '_AUTO': False, '_ACC': 0.0, '_N': 0, '_EL': 0.0, '_D': 0.0, '_Y': None},
+        'run': _pid_compact, 'pin': 'EN', 'pout': 'ENO',      # 梯形图盒子：能流接 EN（不调用就不算），ENO = EN
+        'cn': 'PID 控制器（PID_Compact）',
         'names': {'SETPOINT': 'Setpoint', 'INPUT': 'Input', 'INPUT_PER': 'Input_PER', 'MANUALENABLE': 'ManualEnable', 'MANUALVALUE': 'ManualValue',
-                  'RESET': 'Reset', 'MODE': 'Mode', 'SCALEDINPUT': 'ScaledInput', 'OUTPUT': 'Output', 'OUTPUT_PER': 'Output_PER', 'STATE': 'State',
+                  'RESET': 'Reset', 'MODE': 'Mode', 'MODEACTIVATE': 'ModeActivate', 'SCALEDINPUT': 'ScaledInput', 'OUTPUT': 'Output', 'OUTPUT_PER': 'Output_PER', 'STATE': 'State',
                   'ERROR': 'Error', 'ERRORBITS': 'ErrorBits', 'GAIN': 'Gain', 'TI': 'Ti', 'TD': 'Td', 'INPUTPERON': 'InputPerOn',
                   'INPUTSCALELOW': 'InputScaleLow', 'INPUTSCALEHIGH': 'InputScaleHigh', 'INPUTLOWERLIMIT': 'InputLowerLimit',
-                  'INPUTUPPERLIMIT': 'InputUpperLimit', 'OUTPUTLOWERLIMIT': 'OutputLowerLimit', 'OUTPUTUPPERLIMIT': 'OutputUpperLimit'}},
+                  'INPUTUPPERLIMIT': 'InputUpperLimit', 'OUTPUTLOWERLIMIT': 'OutputLowerLimit', 'OUTPUTUPPERLIMIT': 'OutputUpperLimit',
+                  'TDFILTRATIO': 'TdFiltRatio', 'PWEIGHTING': 'PWeighting', 'DWEIGHTING': 'DWeighting', 'CYCLE': 'Cycle',
+                  'INTEGRALSUM': 'IntegralSum'}},
 }
+# 西门子 PID_Compact 背景数据块里参数的实际位置（V2.x）：本软件把它们放在实例的顶层，两种写法都认
+FB_DEFS['PID_COMPACT']['paths'] = {
+    'Retain.CtrlParams.Gain': 'GAIN', 'Retain.CtrlParams.Ti': 'TI', 'Retain.CtrlParams.Td': 'TD',
+    'Retain.CtrlParams.TdFiltRatio': 'TDFILTRATIO', 'Retain.CtrlParams.PWeighting': 'PWEIGHTING',
+    'Retain.CtrlParams.DWeighting': 'DWEIGHTING', 'Retain.CtrlParams.Cycle': 'CYCLE', 'PIDCtrl.IntegralSum': 'INTEGRALSUM',
+    'Config.InputPerOn': 'INPUTPERON', 'Config.InputUpperLimit': 'INPUTUPPERLIMIT', 'Config.InputLowerLimit': 'INPUTLOWERLIMIT',
+    'Config.OutputUpperLimit': 'OUTPUTUPPERLIMIT', 'Config.OutputLowerLimit': 'OUTPUTLOWERLIMIT',
+    'Config.InputScaling.UpperPointOut': 'INPUTSCALEHIGH', 'Config.InputScaling.LowerPointOut': 'INPUTSCALELOW'}
 FB_DEFS_S7 = dict(FB_DEFS)
 FB_DEFS_S7['SR'] = {'in': {'S': 'BOOL', 'R1': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'run': _sr_s7, 'pin': 'S', 'pout': 'Q', 'cn': '复位优先触发器（SR）'}
 FB_DEFS_S7['RS'] = {'in': {'R': 'BOOL', 'S1': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'run': _rs_s7, 'pin': 'R', 'pout': 'Q', 'cn': '置位优先触发器（RS）'}

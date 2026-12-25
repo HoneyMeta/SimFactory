@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { canEdit } from '../api';
-import { FB_TYPES, fmtVal, TYPES } from './plcApi';
+import { fbDef, fmtVal, TYPES } from './plcApi';
 import type { Sess } from './session';
 
 const props = defineProps<{ sess: Sess }>();
@@ -64,9 +64,9 @@ const ro = computed(() => !canEdit());
 const match = (x: any) => !q.value || `${x.name} ${x.comment || ''}`.toLowerCase().includes(q.value.toLowerCase());
 const shownVars = computed(() => (S.program?.vars || []).filter(match));
 const shownIo = computed(() => (S.io || []).filter(match));
-const auto = computed(() => (S.compile?.symbols || []).filter((s: any) => s.section === 'VAR' && !s.line && FB_TYPES[s.type] &&
+const auto = computed(() => (S.compile?.symbols || []).filter((s: any) => s.section === 'VAR' && !s.line && fbDef(s.type) &&
   !(S.program?.vars || []).some((v: any) => v.name?.toUpperCase() === s.name.toUpperCase())));
-const isFb = (t: string) => !!FB_TYPES[(t || '').toUpperCase()];
+const isFb = (t: string) => !!fbDef(t);
 const onl = () => (S.online && S.monitor ? S.online : null);
 function key(name: string) { const vars = onl()?.vars || {}; return Object.keys(vars).find((k) => k.toUpperCase() === String(name).toUpperCase()); }
 function live(name: string) { const k = key(name); if (!k) return ''; return fmtVal(onl().vars[k], onl().types?.[k]); }
@@ -90,11 +90,11 @@ function setV(v: any, k: string, val: any) {
   sess.change((p) => {
     const x = p.vars[i];
     if (val === '' || val === null) delete x[k]; else x[k] = val;
-    if (k === 'type' && x.addr && FB_TYPES[val]) delete x.addr;
+    if (k === 'type' && x.addr && fbDef(val)) delete x.addr;
   });
 }
 function remove(v: any) { const i = S.program.vars.indexOf(v); sess.change((p) => p.vars.splice(i, 1)); }
-function adopt(s: any) { sess.change((p) => p.vars.push({ name: s.name, type: s.type, comment: FB_TYPES[s.type]?.cn || '' })); }
+function adopt(s: any) { sess.change((p) => p.vars.push({ name: s.name, type: s.type, comment: fbDef(s.type)?.cn || '' })); }
 </script>
 
 <style scoped>
@@ -109,7 +109,7 @@ function adopt(s: any) { sess.change((p) => p.vars.push({ name: s.name, type: s.
 .tbl tr.ro td { color: var(--ld-tx); }
 .pj-ci { width: 100%; height: 23px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ld-tx); padding: 0 5px; font-size: 12.5px; outline: none; }
 .pj-ci:hover { border-color: var(--ld-ln); } .pj-ci:focus { border-color: var(--ld-sel); background: var(--ld-bg); }
-.mono { font-family: Consolas, monospace; }
+.mono { font-family: var(--hm-font-mono); }
 .muted { color: var(--ld-mu); } .c { text-align: center; } .pad { padding: 14px !important; } .idx { font-size: 11px; text-align: right; }
 .live { white-space: nowrap; } .live.on { color: var(--ld-pow); font-weight: 600; } .live.off { color: var(--ld-mu); }
 .fbv { font-size: 11px; color: var(--ld-live); }

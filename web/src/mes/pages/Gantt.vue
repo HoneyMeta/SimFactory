@@ -16,7 +16,7 @@
             <div class="fill" :style="{ width: Math.min(100, (op.qty_good || 0) / (op.qty_plan || 1) * 100) + '%' }" /></div>
             <span v-if="op.plan_start" class="blab" :style="{ left: (x(op.plan_end) + 0.4) + '%' }">{{ op.qty_good || 0 }}/{{ op.qty_plan }}</span></div></div>
       </template>
-      <p v-if="!d.orders.length" class="muted">{{ $t('gantt.noReleasedWorkOrdersCreate') }}</p>
+      <EmptyState v-if="!d.orders.length" kind="data" class="dock-empty" :title="$t('gantt.noReleasedWorkOrdersCreate')" />
     </div>
   </div>
 </template>
@@ -27,6 +27,7 @@ import { ElMessage } from 'element-plus';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { get, post } from '../api';
+import EmptyState from '../../components/EmptyState.vue';
 
 const router = useRouter();
 const d = ref<any>(null), busy = ref(false), late = ref<string[]>([]);

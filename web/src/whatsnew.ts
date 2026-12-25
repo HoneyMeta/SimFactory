@@ -7,6 +7,31 @@ export type WhatsNewEntry = { version: string; date: string; title: string; item
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '7.1', date: '2026-12', title: $t('whatsnew.v71Title'),
+    items: [
+      { tag: $t('whatsnew.appearance'), text: $t('whatsnew.v71Desk') },
+      { tag: $t('whatsnew.workbench'), text: $t('whatsnew.v71Scene'), help: 'cockpit' },
+      { tag: $t('common.factory'), text: $t('whatsnew.v71Plants'), help: 'welcome' },
+      { tag: $t('common.teaching'), text: $t('whatsnew.v71Teach'), help: 'teach' },
+      { tag: $t('common.help'), text: $t('whatsnew.v71Help') },
+    ],
+  },
+  {
+    version: '7.0', date: '2026-12', title: $t('whatsnew.v70Title'),
+    items: [
+      { tag: 'PLC', text: $t('whatsnew.v70Drive'), help: 'cell' },
+      { tag: 'HMI', text: $t('whatsnew.v70Hmi'), help: 'cell' },
+      { tag: $t('common.courses'), text: $t('whatsnew.v70Circuit'), help: 'course' },
+    ],
+  },
+  {
+    version: '6.0', date: '2026-12', title: $t('whatsnew.v60Title'),
+    items: [
+      { tag: $t('whatsnew.modeling'), text: $t('whatsnew.v60Access') },
+      { tag: $t('common.help'), text: $t('whatsnew.v60Safety') },
+    ],
+  },
+  {
     version: '4.5', date: '2026-11', title: $t('whatsnew.anImprovedStartPageCommand'),
     items: [
       { tag: $t('common.startPage'), text: $t('whatsnew.afterSigningInYouLl'), help: 'welcome' },

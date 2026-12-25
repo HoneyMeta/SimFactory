@@ -205,8 +205,10 @@ const login = async (u, p) => (await api('', 'POST', '/api/login', { username: u
       }, [tok, theme]);
       if (deskStub) {
         await ctx.route('**/api/health', async (r) => {
-          const res = await r.fetch(); const j = await res.json().catch(() => ({}));
-          await r.fulfill({ json: { ...j, desktop: true, mode: 'server', server: B, online: true } });
+          try {
+            const res = await r.fetch(); const j = await res.json().catch(() => ({}));
+            await r.fulfill({ json: { ...j, desktop: true, mode: 'server', server: B, online: true } });
+          } catch { /* the page closed while the request was on its way */ }
         });
       }
       const p = await ctx.newPage();

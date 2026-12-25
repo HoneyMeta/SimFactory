@@ -75,5 +75,5 @@ defineExpose({ load });
 
 <style scoped>
 .ss-form { max-width: 460px; }
-.ok-card { border-left: 3px solid var(--ok, var(--el-color-success)); }
+.ok-card { border-color: #bfe6cd; background: linear-gradient(180deg, #f3fbf6, #fff 70%); }
 </style>

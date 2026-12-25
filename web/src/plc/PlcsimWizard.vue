@@ -32,6 +32,10 @@
             <button class="plc-btn" data-act="pw-scl" @click="scl"><el-icon><Download /></el-icon>{{ $t('plcsimWizard.sampleProgram') }}</button>
             <span class="muted small">{{ $t('plcsimWizard.sampleProgramNote') }}</span>
           </div>
+          <div class="pw-row">
+            <button class="plc-btn" data-act="pw-lad" @click="lad"><el-icon><Download /></el-icon>{{ $t('plcsimWizard.sampleProgramLad') }}</button>
+            <span class="muted small">{{ $t('plcsimWizard.sampleProgramLadNote') }}</span>
+          </div>
           <table class="tbl">
             <thead><tr><th>I/O</th><th>{{ $t('common.direction') }}</th><th>{{ $t('common.type') }}</th><th>{{ $t('plcsimWizard.plcAddress') }}</th></tr></thead>
             <tbody>
@@ -95,6 +99,10 @@ async function tags() {
 }
 async function scl() {
   await downloadFile(plcApi.projectExportUrl(props.pid, props.bid), `${props.pid}-${props.bid}-scl.zip`);
+}
+/** 7.1: the same package with ladder blocks as SimaticML block files (.xml). */
+async function lad() {
+  await downloadFile(plcApi.projectExportUrl(props.pid, props.bid, true), `${props.pid}-${props.bid}-lad.zip`);
 }
 </script>
 

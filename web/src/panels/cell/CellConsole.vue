@@ -88,7 +88,7 @@ onBeforeUnmount(() => removeEventListener('vf:console-tab', onTab));
 .st i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .warn { color: var(--el-color-warning); }
 .cco-hint { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.5; color: var(--el-color-primary-dark-2, #ae7b12); background: var(--el-color-primary-light-9); border-radius: 4px; padding: 4px 8px; }
-.grow { flex: 1; } .muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; } .mono { font-family: Consolas, monospace; } .pad { padding: 10px; }
+.grow { flex: 1; } .muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; } .mono { font-family: var(--hm-font-mono); } .pad { padding: 10px; }
 .cco-f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nc { background: var(--el-color-warning-light-9); color: var(--el-color-warning-dark-2); border-radius: 3px; padding: 0 5px; }
 .lnk { cursor: pointer; color: var(--el-color-primary); }

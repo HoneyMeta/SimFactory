@@ -184,7 +184,7 @@
       </Splitpanes>
     </div>
 
-    <footer class="ed-status mono">
+    <footer class="ed-status">
       <span>{{ $t('workbench.n0Workspace', [WORKSPACES[ed.workspace]?.label]) }}</span>
       <span>{{ $t('workbench.n0Blocks1Connections', [(ed.model.blocks || []).length, (ed.model.links || []).length]) }}</span>
       <span v-if="ed.sel.length">{{ $t('workbench.selected0', [ed.sel.length]) }}</span><span v-if="ed.selLink">{{ $t('details.connection0', [ed.selLink]) }}</span>
@@ -334,12 +334,13 @@ const ownCount = computed(() => { const n = actPanels.value.filter(isCommon).len
 const inspectorPanels = computed(() => panelsFor(ed.workspace).filter((p) => p.place === 'inspector'));
 const leftP = computed(() => { const p = ed.leftOpen ? panelById(ed.leftPanel) : null; return p && p.place === 'left' ? p : null; });
 const FLOAT_PROPS: Record<string, any> = { analysis: { height: 360 }, 'drive-float': { wide: true } };
+const floatProps = (p: any) => ({ ...(p.props || {}), ...(FLOAT_PROPS[p.id] || {}) });      // props a panel declares itself (circuit window: schematic and side column next to each other)
 function isOn(p: Panel) { return p.place === 'float' ? ed.floats.some((w: any) => w.id === p.id) : ed.leftOpen && ed.leftPanel === p.id; }
 function activate(p: Panel) {
-  if (p.place === 'float') { if (ed.floats.some((w: any) => w.id === p.id)) closeFloat(p.id); else openFloat(p, FLOAT_PROPS[p.id] || {}); return; }
+  if (p.place === 'float') { if (ed.floats.some((w: any) => w.id === p.id)) closeFloat(p.id); else openFloat(p, floatProps(p)); return; }
   if (ed.leftOpen && ed.leftPanel === p.id) ed.leftOpen = false; else { ed.leftPanel = p.id; ed.leftOpen = true; }
 }
-function openPanel(id: string) { const p = panelById(id); if (p) { if (p.place === 'float') openFloat(p, FLOAT_PROPS[id] || {}); else { ed.leftPanel = id; ed.leftOpen = true; } } }
+function openPanel(id: string) { const p = panelById(id); if (p) { if (p.place === 'float') openFloat(p, floatProps(p)); else { ed.leftPanel = id; ed.leftOpen = true; } } }
 function openModel(tab: string) { ed.modelTab = tab; openPanel('model'); }
 function setWorkspace(k: string, apply = true, asked = false) {
   if (apply) {

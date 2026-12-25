@@ -28,10 +28,11 @@
 > Formerly **HoneyFactory**: renamed to SimFactory; see [CHANGELOG.md](CHANGELOG.md) for what was kept for compatibility.
 
 > [!TIP]
-> **New in 7.0:** frequency drives with a keypad panel, multi-screen HMIs with alarms, sensors chosen by part number,
-> robot and servo scenes, ten textbook motor circuits with wiring tasks, and work orders graded the way an electrician
-> has to work (lock out, test for dead, I/O checkout). On Windows you can also run the
-> [portable zip](#windows-portable-no-installation) without installing anything. See the [changelog](CHANGELOG.md).
+> **New in 7.1:** a new look for every page, ladder programs as block files for the Siemens programming software, and a
+> soft PLC that computes REAL values in single precision like the real CPU. Since 7.0: frequency drives with a keypad,
+> multi-screen HMIs, robot and servo scenes, ten motor circuits with wiring tasks, and a visitor trial for public servers.
+> On Windows you can also run the [portable zip](#windows-portable-no-installation) without installing anything. See the
+> [changelog](CHANGELOG.md).
 
 SimFactory is an open-source virtual factory. It simulates a plant from process models (melting, moulding, machining,
 inspection, conveyors, robots, AGVs, people) and publishes every signal over real OPC UA, Modbus TCP and MQTT servers,
@@ -191,8 +192,8 @@ Demo plant: a fictional ductile-iron foundry with machining.
   system and clock memory); a project view with project tree, block interfaces, watch and force tables, diagnostic
   buffer and download preview. Instruction behaviour is checked in CI against recordings made on PLCSIM Advanced.
   Details in [docs/plc-projects.md](docs/plc-projects.md).
-- Rule check (14 rules, such as missing interlocks or a stop button wired as NO), sequential function charts converted
-  to ladder, SCL export and import for the Siemens programming software, and a connector for PLCSIM Advanced
+- Rule check (15 rules, such as missing interlocks or a stop button wired as NO), sequential function charts converted
+  to ladder, SCL and ladder export and SCL import for the Siemens programming software, and a connector for PLCSIM Advanced
   ([docs/plcsim-advanced.md](docs/plcsim-advanced.md)).
 
 ### Electrical circuits
@@ -355,9 +356,6 @@ configuration use the server's AI proxy (`/api/ai/proxy`), so the key stays on t
 
 Possible next steps, not commitments; discussion and contributions are welcome in the issues:
 
-- 7.0, in progress: variable-frequency drives with Siemens- and Mitsubishi-style parameter sets, HMI screens and alarm
-  tables, more scenes (constant-pressure water supply with PID, a sensor bench, a servo axis, a robot handshake), ten
-  motor-control circuits and PLC wiring diagrams generated from the I/O table;
 - more process models and plant templates (injection moulding, assembly, process industry);
 - more UI and content languages;
 - running the browser walk-throughs (Playwright) in CI;

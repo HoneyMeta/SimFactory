@@ -334,7 +334,7 @@ onUnmounted(() => { removeEventListener('scroll', onScroll, { capture: true }); 
 .aid-img { max-width: 140px; max-height: 90px; border-radius: var(--hm-r-sm); display: block; margin-top: 4px; } .aid-img.sm { max-width: 60px; max-height: 44px; cursor: pointer; }
 .aid-card { margin-top: 8px; border-radius: var(--hm-r-md); padding: 8px 10px; border: 1px solid var(--hm-border); background: var(--hm-surface); }
 .aid-card.proposal { border-color: var(--hm-primary-soft-2); background: var(--hm-ai-soft); }
-.aid-card.wrote { border: 0; border-left: 3px solid var(--hm-run); background: var(--hm-run-soft); border-radius: var(--hm-r-xs); }
+.aid-card.wrote { border: 0; background: var(--hm-run-soft); border-radius: var(--hm-r-md); }
 .aid-card.went { border: 0; padding: 0; background: none; }
 .aid-ch { display: flex; align-items: center; gap: 6px; } .aid-ch b { font-size: 13px; }
 .aid-lines { margin: 6px 0; padding-left: 18px; font-size: 12px; line-height: 1.6; } .aid-line { font-size: 12px; padding-left: 16px; }

@@ -884,7 +884,8 @@
   "writeSetpoint": "写设定值",
   "yes": "是",
   "youAreHere": "当前位置",
-  "ok": "确定"
+  "ok": "确定",
+  "noData": "暂无数据"
  },
  "compact": {
   "autoCompactWhenWindowIs": "自动（窗口小于 1366×800 时紧凑）"
@@ -2453,7 +2454,8 @@
   "whatSNew0": "新功能{0}",
   "tryLeft": "体验还剩 {0}",
   "tryEnd": "结束体验",
-  "tryEndConfirm": "结束后，体验账号和练习记录马上删除。"
+  "tryEndConfirm": "结束后，体验账号和练习记录马上删除。",
+  "menuExperiments": "实验与优化"
  },
  "layoutProps": {
   "addDoorOpening": "加门洞",
@@ -3470,7 +3472,8 @@
   "resetDominant": "复位优先",
   "setDominant": "置位优先",
   "upDownCounter": "加减计数",
-  "retentiveOnDelay": "保持型接通延时"
+  "retentiveOnDelay": "保持型接通延时",
+  "pidCompact": "PID 控制器（PID_Compact）"
  },
  "plcHaltBar": {
   "endOfScanCycle": "扫描周期结束",
@@ -4647,7 +4650,7 @@
   "jsonListEGName": "JSON 列表，如 [{\"name\":\"cycle\",\"label\":\"节拍\",\"default\":\"60\",\"targets\":[\"M1.time\",\"M2.time\"]}]",
   "n01Blocks": "{0}（{1} 块）",
   "n0Rows1Columns": "{0} 行 × {1} 列",
-  "noDataTablesYetImport": "还没有数据表。可以导入 CSV / Excel（第一行是列名），或新建后直接填。",
+  "noDataTablesYetImport": "可以导入 CSV / Excel（第一行是列名），或新建后直接填。",
   "onceSavedYouCanAdjust": "写入后在工作台的平面图里可调整位置和透明度，应用草稿后生效。",
   "orderScheduleDrivenIncomingParts": "订单/排程驱动来料",
   "packageASectionOfA": "把一段产线封装成一个块，在工作台里放\"子模型\"块并填定义编号即可复用；内部可以再套子模型",
@@ -4666,7 +4669,9 @@
   "tblTablenameKeyColumnnameLooks": "：tbl('表名', 键, '列名') 按第一列找键，如加工时间写 tbl('工时', item.get('type'), '时间')。",
   "theDraftContainsErrorsCheck": "，草稿有错误，请到工作台检查",
   "underlaySavedToDraftView": "底图已写入草稿，到工作台平面图查看并应用",
-  "usedBy": "被使用"
+  "usedBy": "被使用",
+  "pickTable": "在左边选一张数据表",
+  "noTables": "还没有数据表"
  },
  "taskMetrics": {
   "inputOutput": "输入 / 输出",
@@ -5276,7 +5281,8 @@
   "sandMoistureCompactability": "型砂水分 / 紧实率",
   "sandMoldCavity": "砂型 / 型腔",
   "toolChange012": "换刀 {0} {1}（{2}）",
-  "workOrder": "工单"
+  "workOrder": "工单",
+  "enterCode": "输入零件码或炉次号，这里显示整条经过"
  },
  "tutorials": {
   "buildOnTheFirstLesson": "在第一课的基础上加互锁和急停，学会看时序图和交叉引用。",
@@ -5490,7 +5496,8 @@
   "usersRoles": "用户与角色 ›",
   "whenDrawingWallsInThe": "平面图画墙时直接键入 12.5 回车 = 沿当前方向 12.5 米；12.5<30 = 长度和角度。",
   "whenPausedInTheWorkbench": "工作台里暂停后改参数或挪设备立即生效；增删设备、改连线要点\"运行\"时保存并从头运行。",
-  "yourNextLessonWillAppear": "老师发布课程后，这里会显示接下来要做的那一课。"
+  "yourNextLessonWillAppear": "老师发布课程后，这里会显示接下来要做的那一课。",
+  "accounts": "账号"
  },
  "whatsNew": {
   "currentVersion0": "当前版本 {0}",
@@ -5519,7 +5526,21 @@
   "theDesktopClientNowRuns": "客户端换成了独立窗口：启动画面、托盘图标，有新版本时提示更新。",
   "thePropertiesPanelDefaultsTo": "属性面板默认\"简单模式\"只列常用参数，打开\"专业\"显示全部；参数旁的\"?\"有解释。",
   "theTeachingAndMyFactories": "\"教学\"和\"我的工厂\"页面也能切换深色，和工作台用同一个设置。",
-  "youMustChangeYourInitial": "用初始密码第一次登录时必须改密码，规则逐条打勾，改好才能继续。"
+  "youMustChangeYourInitial": "用初始密码第一次登录时必须改密码，规则逐条打勾，改好才能继续。",
+  "v71Title": "全新的界面",
+  "v71Desk": "菜单和顶栏平铺在底面上，页面和工作台的每个面板都是抬起的卡片；换了新的图标、字体和插图。",
+  "v71Scene": "三维画面重新上色和打光：白色机身、带划线的地坪、柔和阴影，设备标签更清楚。",
+  "v71Plants": "工厂和模板的卡片显示立体布局图；接入地址可以一键复制。",
+  "v71Teach": "教学控制台分成\"布置\"和\"进度\"两行，学生卡片用头像和状态点，一眼看出谁在线、谁卡住。",
+  "v71Help": "帮助改成分段和列表排版，快捷键画成按键，更好读。",
+  "v70Title": "更接近现场的电工实训",
+  "v70Drive": "变频器带操作面板：三种参数风格、故障代码和六个实训任务。",
+  "v70Hmi": "触摸屏可以做多个画面，有报警表、报警确认和历史。",
+  "v70Circuit": "十个常用电动机控制电路的接线和排故，工单按电工的操作顺序评分：停电、验电、送电。",
+  "v60Title": "连接真实设备",
+  "v60Access": "\"设备接入\"可以读写真实 PLC、仪表和控制器的点位，真实工位和虚拟工位可以混在一条线上。",
+  "v60Safety": "仿真平台不是安全系统：急停和安全联锁必须独立硬接线。",
+  "workbench": "工作台"
  },
  "wiring": {
   "addAPlcTo0": "给 {0} 加 PLC",
@@ -5895,7 +5916,6 @@
   "noConfigFields": "这个驱动没有参数",
   "noConnAssigned": "没分到连接（看块参数或实训台工位表）",
   "noConnectionsHere": "这台工厂没用到连接",
-  "noConnectionsYet": "还没有连接。新建一条，或者先起一台虚拟实训台：python -m vfactory bench",
   "noFaultRules": "设备连接上没有故障规则",
   "noLog": "还没有日志",
   "noPermit": "没有写许可（写入只记录不下发）",
@@ -6015,7 +6035,9 @@
   "why": "说明",
   "whyNotWritten": "没写下去的原因",
   "wiredToPlc": "接了 PLC",
-  "workDir": "工作目录"
+  "workDir": "工作目录",
+  "noConns0": "还没有连接",
+  "noConns1": "新建一条，或者先起一台虚拟实训台：python -m vfactory bench"
  },
  "benches": {
   "device": "实体设备",
@@ -6388,6 +6410,7 @@
   "grpConversion": "转换",
   "grpShift": "移位和循环",
   "grpProgramControl": "程序控制",
+  "grpTechnology": "工艺",
   "grpBlocks": "块调用",
   "dataType": "数据类型",
   "address": "地址",
@@ -6665,6 +6688,8 @@
   "tagTableNote": "xlsx，编程软件里 PLC 变量 → 导入",
   "sampleProgram": "导出本单元的程序（SCL）",
   "sampleProgramNote": "zip，解压后把 Sources 下的文件加为外部源文件、从源生成块；说明见 README.txt",
+  "sampleProgramLad": "导出梯形图版（块文件）",
+  "sampleProgramLadNote": "zip；梯形图块是 .xml 块文件，用“版本控制接口”导入，其余和 SCL 版一样；说明见 README.txt",
   "plcAddress": "PLC 地址",
   "s4a": "编译 CPU（硬件和软件），下载到仿真器：在下载对话框里选和实例同一网段的网卡，搜到实例的 IP 后下载。第一次连接会问是否信任 PLC 的证书，选信任。",
   "s4b": "下载完让 CPU 运行（RUN）。",

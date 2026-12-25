@@ -53,12 +53,12 @@ const lum = (c) => {            // 'rgb(a)(r, g, b[, a])' → 相对亮度（透
   const um = await p.evaluate(() => [...document.querySelectorAll('.el-dropdown-menu')].filter((m) => m.offsetParent).map((m) => m.textContent).join(' | '));
   ok('用户菜单里没有深色 / 浅色', um && !/深色|浅色|主题/.test(um), um);
   await p.keyboard.press('Escape');
-  // 外壳：和智能 MOM 同一套样子
+  // 外壳：面包屑在顶栏，选中的菜单是白底胶囊
   const sh = await p.evaluate(() => {
     const act = document.querySelector('.side .el-menu-item.is-active');
-    return { crumbs: !!document.querySelector('.main .crumbs'), cmd: !!document.querySelector('.top .cmd'), act: act ? getComputedStyle(act).backgroundColor : '', actColor: act ? getComputedStyle(act).color : '' };
+    return { crumbs: !!document.querySelector('.top .crumbs'), cmd: !!document.querySelector('.top .cmd'), act: act ? getComputedStyle(act).backgroundColor : '', actColor: act ? getComputedStyle(act).color : '' };
   });
-  ok('外壳：顶栏命令条、主区面包屑、选中菜单是钴蓝浅底', sh.crumbs && sh.cmd && /rgb\(232, 240, 253\)/.test(sh.act), JSON.stringify(sh));
+  ok('外壳：顶栏命令条、顶栏面包屑、选中菜单是白底胶囊', sh.crumbs && sh.cmd && sh.act === 'rgb(255, 255, 255)', JSON.stringify(sh));
   // 命令面板：搜"深色"没有切换主题的命令
   await p.keyboard.press('Control+k'); await p.waitForTimeout(500); await p.keyboard.type('深色'); await p.waitForTimeout(600);
   const cmds = await p.evaluate(() => [...document.querySelectorAll('.cmdp-i')].map((e) => e.textContent.trim()).filter((t) => /深色|浅色/.test(t)));

@@ -1,257 +1,329 @@
 {
  "name": "SimFactory brand assets",
- "generated": "2026-11-03",
- "generator": "OpenAI gpt-image-2.5-sunburst / flare + PIL post-processing; prompts in docs/brand/prompts.md",
+ "generated": "2026-12-24",
+ "generator": "OpenAI gpt-image-2.6 (illustrations), gpt-image-2.5 (logo) + PIL post-processing; prompts in docs/brand/prompts.md",
  "notes": [
   "Paths under /brand/ are served from web/public/brand (Vite public dir).",
-  "Use the -dark variant when html.dark is set; light backgrounds are #f9f7f4, dark #15181c (html.dark body).",
-  "@2x files are for high-DPI: <img srcset='x.png 1x, x@2x.webp 2x'> (hero/whatsnew @2x are WebP, empty-state @2x are PNG). welcome-hero@2x is upscaled from a 2304 px source.",
-  "Course covers have their own light background and work on either theme.",
+  "Light theme only. Illustrations: matte white machines with amber accents and a cobalt to mint hologram twin on a very light cool background (#ebf3fe).",
+  "@2x files are for high-DPI: <img srcset='x.webp 1x, x@2x.webp 2x'>. Banners keep their left side empty for text.",
+  "Course data may still name a cover .png (courses made before 7.1); brand.ts maps it to the .webp file.",
   "Entries whose path does not start with /brand/ are repo-relative (desktop/build, docs/brand, web/public/logo.png).",
   "Mark sizes: <=32 px use the hand-pixelled simplified mark (logo-mark-32, favicon 16/32, tray, ico 16/24/32); >=48 px use the full mark. Mark fill #d99528 (small sizes #ce841e)."
  ],
  "assets": [
   {
-   "path": "/brand/course-foundry.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 133020,
-   "purpose": "Course cover: Foundry Operations (Comprehensive) (course id foundry)",
+   "path": "/brand/career-hero.webp",
+   "width": 1152,
+   "height": 384,
+   "bytes": 22746,
+   "purpose": "Interview pages banner (Training Edition); the left half is empty for text",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/course-machining.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 134359,
-   "purpose": "Course cover: Production Line Simulation and Optimization (Machining) (course id machining)",
+   "path": "/brand/career-hero@2x.webp",
+   "width": 2304,
+   "height": 768,
+   "bytes": 52748,
+   "purpose": "Interview pages banner (Training Edition); the left half is empty for text",
+   "theme": "any",
+   "scale": "2x"
+  },
+  {
+   "path": "/brand/course-custom-line.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 37388,
+   "purpose": "Course cover: Teacher-made courses with line tasks",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/course-plc-handling.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 134813,
-   "purpose": "PLC lesson group cover: c3 Material Handling and Storage (s09-s13)",
+   "path": "/brand/course-custom-mes.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 37006,
+   "purpose": "Course cover: Teacher-made MES courses",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/course-plc-line.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 135379,
-   "purpose": "PLC lesson group cover: c4 Interlocks and Full-Line Control (s14,s15)",
+   "path": "/brand/course-custom-mixed.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 31358,
+   "purpose": "Course cover: Teacher-made mixed courses",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/course-plc-logic.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 125094,
-   "purpose": "PLC lesson group cover: c1 Basic Logic (s01,s02,s03,s08)",
+   "path": "/brand/course-custom-quiz.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 41192,
+   "purpose": "Course cover: Teacher-made quiz courses",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/course-plc-sorting.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 126647,
-   "purpose": "PLC lesson group cover: c2 Sorting and Counting (s04-s07)",
+   "path": "/brand/course-electrician.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 44146,
+   "purpose": "Course cover: Electrician certification courses (Training Edition)",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/course-plc.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 131438,
-   "purpose": "Course cover: PLC Control Fundamentals (course id plc_basics)",
+   "path": "/brand/course-foundry.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 51130,
+   "purpose": "Course cover: Foundry Operations (course id foundry)",
    "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/empty-factories-dark.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 19931,
-   "purpose": "Empty state: no factories yet (transparent)",
-   "theme": "dark",
+   "path": "/brand/course-intro_factory.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 60850,
+   "purpose": "Course cover: Basic course intro_factory",
+   "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/empty-factories-dark@2x.png",
+   "path": "/brand/course-intro_io.webp",
    "width": 960,
-   "height": 640,
-   "bytes": 53982,
-   "purpose": "Empty state: no factories yet (transparent)",
-   "theme": "dark",
+   "height": 540,
+   "bytes": 32072,
+   "purpose": "Course cover: Basic course intro_io",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-intro_ops.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 39144,
+   "purpose": "Course cover: Basic course intro_ops",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-machining.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 43434,
+   "purpose": "Course cover: Production Line Simulation (course id machining)",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-plc-bank.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 38762,
+   "purpose": "Course cover: PLC exercise bank course (Training Edition)",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-plc-handling.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 42410,
+   "purpose": "Course cover: PLC lesson group c3 material handling",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-plc-line.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 50342,
+   "purpose": "Course cover: PLC lesson group c4 full line",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-plc-logic.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 35518,
+   "purpose": "Course cover: PLC lesson group c1 basic logic",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-plc-sorting.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 38772,
+   "purpose": "Course cover: PLC lesson group c2 sorting and counting",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-plc.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 33876,
+   "purpose": "Course cover: PLC course (course id plc_basics) and PLC-only courses",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/course-trial.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 40966,
+   "purpose": "Course cover: Trial course (Training Edition, pro_trial) and beginner courses",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/courses-hero.webp",
+   "width": 1152,
+   "height": 384,
+   "bytes": 19110,
+   "purpose": "Course pages banner: learning path from push button to factory cell; the left 40% is empty for text",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/courses-hero@2x.webp",
+   "width": 2304,
+   "height": 768,
+   "bytes": 48084,
+   "purpose": "Course pages banner: learning path from push button to factory cell; the left 40% is empty for text",
+   "theme": "any",
    "scale": "2x"
   },
   {
-   "path": "/brand/empty-factories.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 14413,
-   "purpose": "Empty state: no factories yet (transparent)",
-   "theme": "light",
+   "path": "/brand/empty-courses.webp",
+   "width": 499,
+   "height": 480,
+   "bytes": 50412,
+   "purpose": "Empty state: no courses",
+   "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/empty-factories@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 38036,
-   "purpose": "Empty state: no factories yet (transparent)",
-   "theme": "light",
+   "path": "/brand/empty-exam.webp",
+   "width": 485,
+   "height": 480,
+   "bytes": 60786,
+   "purpose": "Empty state: no exams",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/empty-factories.webp",
+   "width": 560,
+   "height": 475,
+   "bytes": 69492,
+   "purpose": "Empty state: no factories",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/empty-homework.webp",
+   "width": 472,
+   "height": 480,
+   "bytes": 54564,
+   "purpose": "Empty state: no assignments",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/empty-offline.webp",
+   "width": 560,
+   "height": 314,
+   "bytes": 34062,
+   "purpose": "Empty state: server not reachable",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/empty-search.webp",
+   "width": 560,
+   "height": 433,
+   "bytes": 66500,
+   "purpose": "Empty state: nothing found",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/empty-submissions.webp",
+   "width": 508,
+   "height": 480,
+   "bytes": 57960,
+   "purpose": "Empty state: nothing to review",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/exam-hero.webp",
+   "width": 1152,
+   "height": 384,
+   "bytes": 32630,
+   "purpose": "Exam pages banner (Training Edition): electrician bench; the left half is empty for text",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/exam-hero@2x.webp",
+   "width": 2304,
+   "height": 768,
+   "bytes": 82522,
+   "purpose": "Exam pages banner (Training Edition): electrician bench; the left half is empty for text",
+   "theme": "any",
    "scale": "2x"
   },
   {
-   "path": "/brand/empty-homework-dark.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 19253,
-   "purpose": "Empty state: no homework / assignments (transparent)",
-   "theme": "dark",
+   "path": "/brand/login-bg.webp",
+   "width": 900,
+   "height": 1350,
+   "bytes": 83730,
+   "purpose": "Sign-in page artwork (portrait; the top third is empty)",
+   "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/empty-homework-dark@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 51978,
-   "purpose": "Empty state: no homework / assignments (transparent)",
-   "theme": "dark",
+   "path": "/brand/welcome-hero.webp",
+   "width": 1152,
+   "height": 384,
+   "bytes": 32530,
+   "purpose": "Start page banner: a production line and its hologram twin; the left 37% is empty for text",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
+   "path": "/brand/welcome-hero@2x.webp",
+   "width": 2304,
+   "height": 768,
+   "bytes": 80532,
+   "purpose": "Start page banner: a production line and its hologram twin; the left 37% is empty for text",
+   "theme": "any",
    "scale": "2x"
   },
   {
-   "path": "/brand/empty-homework.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 17489,
-   "purpose": "Empty state: no homework / assignments (transparent)",
-   "theme": "light",
+   "path": "/brand/whatsnew.webp",
+   "width": 768,
+   "height": 384,
+   "bytes": 24466,
+   "purpose": "What's New dialog banner",
+   "theme": "any",
    "scale": "1x"
   },
   {
-   "path": "/brand/empty-homework@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 47455,
-   "purpose": "Empty state: no homework / assignments (transparent)",
-   "theme": "light",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-offline-dark.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 15415,
-   "purpose": "Empty state: offline / cannot reach server (transparent)",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-offline-dark@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 41226,
-   "purpose": "Empty state: offline / cannot reach server (transparent)",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-offline.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 11743,
-   "purpose": "Empty state: offline / cannot reach server (transparent)",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-offline@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 31336,
-   "purpose": "Empty state: offline / cannot reach server (transparent)",
-   "theme": "light",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-search-dark.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 15929,
-   "purpose": "Empty state: no search results (transparent)",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-search-dark@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 42437,
-   "purpose": "Empty state: no search results (transparent)",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-search.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 12908,
-   "purpose": "Empty state: no search results (transparent)",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-search@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 32304,
-   "purpose": "Empty state: no search results (transparent)",
-   "theme": "light",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-submissions-dark.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 13481,
-   "purpose": "Empty state: no submissions yet (transparent)",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-submissions-dark@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 35224,
-   "purpose": "Empty state: no submissions yet (transparent)",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-submissions.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 11111,
-   "purpose": "Empty state: no submissions yet (transparent)",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-submissions@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 29325,
-   "purpose": "Empty state: no submissions yet (transparent)",
-   "theme": "light",
+   "path": "/brand/whatsnew@2x.webp",
+   "width": 1536,
+   "height": 768,
+   "bytes": 63656,
+   "purpose": "What's New dialog banner",
+   "theme": "any",
    "scale": "2x"
   },
   {
@@ -270,24 +342,6 @@
    "bytes": 1096,
    "purpose": "Browser favicon (ico: 16/32 hand-pixelled + 48; png: 32 hand-pixelled)",
    "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/login-bg-dark.png",
-   "width": 900,
-   "height": 1100,
-   "bytes": 192130,
-   "purpose": "Login page left-side illustration; top ~45% empty for logo/title/bullets, scene in lower half. Background flat #15181c.",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/login-bg.png",
-   "width": 900,
-   "height": 1100,
-   "bytes": 190972,
-   "purpose": "Login page left-side illustration; top ~45% empty for logo/title/bullets, scene in lower half. Background flat #f9f7f4.",
-   "theme": "light",
    "scale": "1x"
   },
   {
@@ -343,78 +397,6 @@
    "purpose": "Brand mark (hexagon + factory + half gear), transparent",
    "theme": "any",
    "scale": "1x"
-  },
-  {
-   "path": "/brand/welcome-hero-dark.png",
-   "width": 1600,
-   "height": 360,
-   "bytes": 103527,
-   "purpose": "Welcome/start page banner; isometric line + mint digital-twin layer on the right, left ~40% empty for headline text. Background is flat #15181c.",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/welcome-hero-dark@2x.webp",
-   "width": 3200,
-   "height": 720,
-   "bytes": 96274,
-   "purpose": "Welcome/start page banner; isometric line + mint digital-twin layer on the right, left ~40% empty for headline text. Background is flat #15181c.",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/welcome-hero.png",
-   "width": 1600,
-   "height": 360,
-   "bytes": 104744,
-   "purpose": "Welcome/start page banner; isometric line + mint digital-twin layer on the right, left ~40% empty for headline text. Background is flat #f9f7f4.",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/welcome-hero@2x.webp",
-   "width": 3200,
-   "height": 720,
-   "bytes": 97568,
-   "purpose": "Welcome/start page banner; isometric line + mint digital-twin layer on the right, left ~40% empty for headline text. Background is flat #f9f7f4.",
-   "theme": "light",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/whatsnew-dark.png",
-   "width": 960,
-   "height": 240,
-   "bytes": 23056,
-   "purpose": "'What's new' dialog header; content right of centre, left ~40% empty for title. Background flat #15181c.",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/whatsnew-dark@2x.webp",
-   "width": 1920,
-   "height": 480,
-   "bytes": 20910,
-   "purpose": "'What's new' dialog header; content right of centre, left ~40% empty for title. Background flat #15181c.",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/whatsnew.png",
-   "width": 960,
-   "height": 240,
-   "bytes": 21293,
-   "purpose": "'What's new' dialog header; content right of centre, left ~40% empty for title. Background flat #f9f7f4.",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/whatsnew@2x.webp",
-   "width": 1920,
-   "height": 480,
-   "bytes": 20312,
-   "purpose": "'What's new' dialog header; content right of centre, left ~40% empty for title. Background flat #f9f7f4.",
-   "theme": "light",
-   "scale": "2x"
   },
   {
    "path": "desktop/build/icon.ico",
@@ -532,141 +514,6 @@
    "purpose": "1024 PNG master of the mark",
    "theme": "any",
    "scale": "1x"
-  },
-  {
-   "path": "/brand/courses-hero-dark.png",
-   "width": 960,
-   "height": 240,
-   "bytes": 22804,
-   "purpose": "Courses page header banner; hexagon learning path leading to a small factory cell (CNC, PLC cabinet, conveyor) with a mint digital-twin layer, content on the right, left ~45% empty for title. Background flat #15181c.",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/courses-hero-dark@2x.webp",
-   "width": 1920,
-   "height": 480,
-   "bytes": 23362,
-   "purpose": "Courses page header banner; hexagon learning path leading to a small factory cell (CNC, PLC cabinet, conveyor) with a mint digital-twin layer, content on the right, left ~45% empty for title. Background flat #15181c.",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/courses-hero.png",
-   "width": 960,
-   "height": 240,
-   "bytes": 21697,
-   "purpose": "Courses page header banner; hexagon learning path leading to a small factory cell (CNC, PLC cabinet, conveyor) with a mint digital-twin layer, content on the right, left ~45% empty for title. Background flat #f9f7f4.",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/courses-hero@2x.webp",
-   "width": 1920,
-   "height": 480,
-   "bytes": 21978,
-   "purpose": "Courses page header banner; hexagon learning path leading to a small factory cell (CNC, PLC cabinet, conveyor) with a mint digital-twin layer, content on the right, left ~45% empty for title. Background flat #f9f7f4.",
-   "theme": "light",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/course-custom-quiz.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 123713,
-   "purpose": "Course cover for teacher-made courses: knowledge check / quiz (open textbook, floating tick-box hexagon cards, PLC module, gear)",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/course-custom-line.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 130587,
-   "purpose": "Course cover for teacher-made courses: production-line task (two machines, buffer rack, mint gauge/target)",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/course-custom-mes.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 125543,
-   "purpose": "Course cover for teacher-made courses: MES operations (shop-floor terminal, work-order board, AGV, tablet)",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/course-custom-mixed.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 118954,
-   "purpose": "Course cover for teacher-made courses: generic / mixed (hexagon blocks stacked into a factory, pencil, ruler)",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/course-intro_factory.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 121420,
-   "purpose": "Course cover: Introduction to Factories and Equipment (course id intro_factory); a small machining line from raw blanks to finished-goods shelf, with a mint dotted path tracing one part",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/course-intro_io.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 132273,
-   "purpose": "Course cover: Sensors and Actuators (PLC Prerequisite) (course id intro_io); push-button station, belt conveyor with motor, photoelectric and proximity sensors, pneumatic pusher, PLC module, floating square-wave signals",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/course-intro_ops.png",
-   "width": 640,
-   "height": 360,
-   "bytes": 126937,
-   "purpose": "Course cover: Production Operations Fundamentals (course id intro_ops); three-station line with buffers, stopwatch, floating bar chart with a takt line and a gauge",
-   "theme": "any",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-courses-dark.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 13851,
-   "purpose": "Empty state: empty course library (transparent)",
-   "theme": "dark",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-courses-dark@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 38867,
-   "purpose": "Empty state: empty course library (transparent)",
-   "theme": "dark",
-   "scale": "2x"
-  },
-  {
-   "path": "/brand/empty-courses.png",
-   "width": 480,
-   "height": 320,
-   "bytes": 11047,
-   "purpose": "Empty state: empty course library (transparent)",
-   "theme": "light",
-   "scale": "1x"
-  },
-  {
-   "path": "/brand/empty-courses@2x.png",
-   "width": 960,
-   "height": 640,
-   "bytes": 29272,
-   "purpose": "Empty state: empty course library (transparent)",
-   "theme": "light",
-   "scale": "2x"
   }
  ]
 }

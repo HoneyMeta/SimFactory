@@ -26,6 +26,7 @@ addEventListener('pointermove', (e) => {
   rdown.max = Math.max(rdown.max, Math.hypot(e.clientX - rdown.x, e.clientY - rdown.y));
   if (rdown.max > DRAG_PX && ctx.show) ctx.show = false;          // Systems that open menus on press: dismiss as soon as dragging starts
 }, true);
+addEventListener('pointerup', (e) => { if (e.button === 2 && ctx.show) rdown = null; }, true);
 /** Whether this right-click was a drag (orbit / pan). */
 export function wasRightDrag(e?: MouseEvent) {
   if (!rdown) return false;
@@ -36,7 +37,7 @@ export function wasRightDrag(e?: MouseEvent) {
 export function openCtx(e: MouseEvent, groups: MenuGroup[]) {
   e.preventDefault(); e.stopPropagation();
   if (wasRightDrag(e)) { rdown = null; return; }
-  rdown = null;
+  if (!(e.buttons & 2)) rdown = null;                             // macOS / Linux open menus on press: keep watching, a drag that follows closes the menu
   const tgt = e.target as Element | null;
   const mv = Object.keys(ctxTools.measure).find((v) => ctxTools.measure[v] && tgt?.closest?.(VIEW_ROOT[v]));
   const cancel = mv ? ctxTools.measure[mv] : null;

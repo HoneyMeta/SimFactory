@@ -1,0 +1,12 @@
+/* HM Sans / HM Mono: Latin subsets of IBM Plex Sans / Mono 6.x, renamed (OFL reserved font name), licence in fonts/OFL.txt. Rebuild: see fonts/README.md.
+   unicode-range leaves quotes, dashes, ellipsis and the middle dot to the Chinese system font; HM Sans Punct adds them back for the English UI. */
+@font-face { font-family: 'HM Sans'; font-weight: 400; font-display: swap; src: url('./fonts/hm-sans-400.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+2009, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'HM Sans Punct'; font-weight: 400; font-display: swap; src: url('./fonts/hm-sans-400.woff2') format('woff2'); unicode-range: U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026; }
+@font-face { font-family: 'HM Sans'; font-weight: 500; font-display: swap; src: url('./fonts/hm-sans-500.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+2009, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'HM Sans Punct'; font-weight: 500; font-display: swap; src: url('./fonts/hm-sans-500.woff2') format('woff2'); unicode-range: U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026; }
+@font-face { font-family: 'HM Sans'; font-weight: 600; font-display: swap; src: url('./fonts/hm-sans-600.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+2009, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'HM Sans Punct'; font-weight: 600; font-display: swap; src: url('./fonts/hm-sans-600.woff2') format('woff2'); unicode-range: U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026; }
+@font-face { font-family: 'HM Sans'; font-weight: 700; font-display: swap; src: url('./fonts/hm-sans-700.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+2009, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'HM Sans Punct'; font-weight: 700; font-display: swap; src: url('./fonts/hm-sans-700.woff2') format('woff2'); unicode-range: U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026; }
+@font-face { font-family: 'HM Mono'; font-weight: 400; font-display: swap; src: url('./fonts/hm-mono-400.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+2009, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'HM Mono'; font-weight: 600; font-display: swap; src: url('./fonts/hm-mono-600.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+2009, U+20AC, U+2122, U+2191, U+2193, U+2212; }

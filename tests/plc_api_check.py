@@ -383,7 +383,7 @@ lay = call('POST', '/api/plc/hw/layout', {'device': {'cpu': 'c15', 'modules': [{
 ok('硬件目录和自动地址接口', len(cat['cpus']) == 4 and any(x['start'] == '%QW64' for x in lay['rows']) and any(x['start'] == '%IW96' for x in lay['rows']), lay)
 # ---------------------------------------------------------------- 7.0 规范检查
 rl = call('GET', '/api/plc/lint/rules')
-ok('GET /api/plc/lint/rules：14 条规则 + 级别', len(rl['rules']) == 14 and rl['severities'] == ['error', 'warning', 'hint'], [x['id'] for x in rl['rules']])
+ok('GET /api/plc/lint/rules：15 条规则 + 级别', len(rl['rules']) == 15 and rl['severities'] == ['error', 'warning', 'hint'], [x['id'] for x in rl['rules']])
 DCL = {'lang': 'LD', 'vars': [], 'source': {'rungs': [{'elements': [{'t': 'NO', 'var': 'Start'}, {'t': 'COIL', 'var': 'Lamp_Run'}]},
                                                      {'elements': [{'t': 'NO', 'var': 'Sensor1'}, {'t': 'COIL', 'var': 'Lamp_Run'}]}]}}
 lt = call('POST', S + '/project/lint', {'project': DCL})
@@ -423,11 +423,24 @@ ok('GET /project/export.zip：zip 里有 Sources、变量表、I/O 对照表、R
 h0 = call('GET', S + '/project')['project_hash']
 im = call('POST', S + '/project/import', zb, ctype='application/zip')
 ok('POST /project/import（zip）：原样还原，project_hash 不变，不保存', im['ok'] and im['exact'] and im['project_hash'] == h0 and not im['saved']
-   and im['verified_tia'] is False, im.get('errors'))
+   and im['verified_s7'] is False, im.get('errors'))
 zb2 = call('POST', S + '/project/export.zip', {'project': DCL}, raw=True)
 im = call('POST', S + '/project/import?save=1', zb2, ctype='application/zip')
 g = call('GET', S + '/project')
 ok('POST /project/export.zip 带项目 → import?save=1：保存', im['ok'] and im['saved'] and g['project_hash'] == im['project_hash'] != h0, im.get('errors'))
+LADP = {'format': 'vf-plc-project', 'version': 1, 'dialect': 'siemens', 'udts': [], 'dbs': [],
+        'tags': [{'name': 'Xa', 'type': 'Bool', 'addr': '%M10.0'}, {'name': 'Xb', 'type': 'Bool', 'addr': '%M10.1'}],
+        'blocks': [{'name': 'Main', 'kind': 'OB', 'number': 1, 'lang': 'LAD', 'vars': [],
+                    'source': {'rungs': [{'elements': [{'t': 'NO', 'var': '"Xa"'}, {'t': 'COIL', 'var': '"Xb"'}]}]}}]}
+zl = call('POST', S + '/project/export.zip', {'project': LADP, 'lad': True}, raw=True)
+zf = zipfile.ZipFile(_io.BytesIO(zl))
+rd = zf.read('README.txt').decode('utf-8-sig')
+im = call('POST', S + '/project/import', zl, ctype='application/zip')
+ok('7.1 POST /project/export.zip lad=true：梯形图 OB 写成 Sources/4_OB/Main.xml，README 开头是梯形图版说明，导回来原样还原',
+   'Sources/4_OB/Main.xml' in zf.namelist() and 'Sources/4_OB/Main.scl' not in zf.namelist() and rd.startswith('梯形图版') and im['ok'] and im['exact'],
+   (zf.namelist(), rd[:200], im.get('errors'), im.get('warnings')))
+zg = call('GET', S + '/project/export.zip?lad=1', raw=True)
+ok('7.1 GET /project/export.zip?lad=1：梯形图版 zip（有清单和 README）', {'vfproject.json', 'README.txt'} <= set(zipfile.ZipFile(_io.BytesIO(zg)).namelist()))
 im = call('POST', S + '/project/import', {'files': {'add.scl': 'FUNCTION "Add1" : Int\nVAR_INPUT a : Int; END_VAR\nBEGIN\n#Add1 := #a + 1;\nEND_FUNCTION\n'}})
 ok('POST /project/import（JSON 源文件）：并进保存的项目（FC1）', im['ok'] and im['mode'] == 'merge' and im['files'][0]['how'] == 'parsed'
    and any(b['name'] == 'Add1' and b['number'] == 1 for b in im['project']['blocks']), im.get('errors'))

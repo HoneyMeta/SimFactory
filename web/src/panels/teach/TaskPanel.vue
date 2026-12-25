@@ -1,8 +1,8 @@
 <template>
   <div class="vp task-panel" ref="root" :class="{ narrow, 'pj-split': splitOn }">
     <ClassCtlBar v-if="cur && !review" :ctl="live.ctl" :aid="cur.assignment.id" :cur-pid="pid || ''" />
-    <div class="vp-head">
-      <span class="ttl">{{ cur && !splitOn ? cur.assignment.title : $t('common.myCourses') }}</span>
+    <div class="vp-head tp-top">
+      <span class="ttl" :title="cur && !splitOn ? cur.assignment.title : ''">{{ cur && !splitOn ? cur.assignment.title : $t('common.myCourses') }}</span>
       <el-button v-if="cur && !watching && !splitOn && !noMap" size="small" text @click="back"><el-icon><Back /></el-icon>{{ $t('taskPanel.courseMap') }}</el-button>
       <el-button size="small" text :loading="loading" @click="refresh" :title="$t('common.refresh')"><el-icon><Refresh /></el-icon></el-button>
     </div>
@@ -896,13 +896,15 @@ onBeforeUnmount(() => { stopLive?.(); cancelPick(); clearInterval(timer); ro?.di
 .pj-split .tp-map { flex: 0 0 clamp(360px, 30%, 480px); border-right: 1px solid var(--el-border-color-lighter); background: var(--el-fill-color-lighter); }
 .pj-split .tp-detail .vp-body { padding: 12px 18px; }
 .pj-split .book-md { max-width: 1200px; }
+.tp-top { flex-wrap: nowrap; gap: 2px; } .tp-top .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-top .el-button { flex: none; margin-left: 0; padding: 0 7px; }
 .dtl-head { gap: 10px; }
 .dtl-head .ttl { font-size: 15px; margin-right: 0; }
 .tp-pick { align-items: center; justify-content: center; }
 .tp-tabs { flex: 1; min-height: 0; }
 .local-row { margin: 0 0 10px; gap: 8px; }
-.review-card { border-left: 3px solid var(--warn, var(--el-color-warning)); }
-.school-res { border-left: 3px solid var(--el-color-primary); margin-bottom: 8px; }
+.review-card { border-color: #efd9a8; background: linear-gradient(180deg, #fffaf0, #fff 70%); }
+.school-res { border-color: #c5dafa; background: linear-gradient(180deg, #f5f9ff, #fff 70%); margin-bottom: 8px; }
 .tp-tabs :deep(.el-tabs__content) { flex: 1; min-height: 0; overflow: auto; }
 .tp-tabs :deep(.el-tab-pane) { height: 100%; }
 /* Task brief I/O and grading tables in narrow sidebars: scroll the whole table horizontally; avoid one-character-per-line wrapping (S11) */
@@ -918,10 +920,10 @@ onBeforeUnmount(() => { stopLive?.(); cancelPick(); clearInterval(timer); ro?.di
 .next-step { margin: 6px 10px 0; padding: 7px 10px; display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; border-color: var(--el-color-primary-light-5); background: var(--el-color-primary-light-9); font-size: 12.5px; line-height: 1.6; }
 .next-step .vp-grow { min-width: 200px; }
 .next-step .ns-i { color: var(--el-color-primary); flex: none; }
-.fac-card { margin: 8px 10px 0; border-left: 3px solid var(--el-color-primary); }
+.fac-card { margin: 8px 10px 0; border-color: #c5dafa; background: linear-gradient(180deg, #f5f9ff, #fff 70%); }
 .fac-sel { width: 260px; }
 .sub { margin-bottom: 8px; }
-.school-sub { border-left: 3px solid var(--el-color-success-light-5); }
+.school-sub { border-color: #bfe6cd; }
 .teacher-cmt { color: var(--el-color-primary); background: var(--el-color-primary-light-9); border-radius: 4px; padding: 3px 6px; }
 .vp-score.wait { font-size: 15px; color: var(--el-color-warning); }
 .det { border-top: 1px solid var(--el-border-color-extra-light); padding: 5px 0; }
@@ -971,7 +973,7 @@ onBeforeUnmount(() => { stopLive?.(); cancelPick(); clearInterval(timer); ro?.di
 .io-card { border: 1px solid var(--el-border-color-lighter); border-radius: 5px; padding: 5px 8px; }
 .book { max-height: 70vh; overflow: auto; font-size: 14px; }
 .tour p { line-height: 1.7; margin: 6px 0 0; color: var(--el-text-color-regular); }
-.tour-card { margin: 6px 10px; border-left: 3px solid var(--el-color-primary); }
+.tour-card { margin: 6px 10px; border-color: #c5dafa; background: linear-gradient(180deg, #f5f9ff, #fff 70%); }
 .tour-card .tour { margin: 4px 0; font-size: 13px; }
 .hint-box { border-color: var(--el-color-warning-light-5); background: var(--el-color-warning-light-9); }
 .hint-box .ns-i { color: var(--el-color-warning); }

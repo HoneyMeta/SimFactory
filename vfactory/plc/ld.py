@@ -534,7 +534,8 @@ class _LdCompiler:
             self.err(_tr('{typ} 功能块缺少实例名（例如 T1）', typ=typ), el)
         d = defs[typ]
         pin_name, pout_name = d['pin'], d['pout']
-        ins = [(pin_name, ((lambda m: m.p), 'BOOL'))]
+        en = pin_name == 'EN'               # EN / ENO 盒子（PID_Compact）：有能流才调用，ENO = EN
+        ins = [] if en else [(pin_name, ((lambda m: m.p), 'BOOL'))]
         for k, v in (el.get('in') or {}).items():
             k = str(k).upper()
             if k == pin_name or v is None or str(v).strip() == '':
@@ -554,7 +555,12 @@ class _LdCompiler:
             if s.where == 'G':
                 key = s.key
 
-                def f(m, pin, call=call, key=key, po_=pout_name, eid=eid):
+                def f(m, pin, call=call, key=key, po_=pout_name, eid=eid, en=en):
+                    if en:
+                        if pin:
+                            call(m)
+                        m.ld[eid] = (pin, pin, pin)
+                        return pin
                     m.p = pin
                     call(m)
                     po = bool(m.v[key].f[po_])
@@ -569,7 +575,12 @@ class _LdCompiler:
                 self.err(_tr('{inst} 的类型是 {tname}，不是 {typ}', inst=inst, tname=tname(it), typ=typ), el)
             call = compile_fb_call(None, ins, outs, ctx, None, inst_node=node)
 
-        def f2(m, pin, call=call, ig=ig, po_=pout_name, eid=eid):
+        def f2(m, pin, call=call, ig=ig, po_=pout_name, eid=eid, en=en):
+            if en:
+                if pin:
+                    call(m)
+                m.ld[eid] = (pin, pin, pin)
+                return pin
             m.p = pin
             call(m)
             po = bool(ig(m).f[po_])

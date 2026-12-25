@@ -1033,6 +1033,10 @@ class Parser:
                     f = self.adv()
                     e = Member(e, f.v, line=t.line, col=t.col)
                     continue
+                if self.t.k == 'KW':             # 点后面的关键字是成员名：PID_Compact 背景里的 .Retain.CtrlParams.Gain
+                    f = self.adv()
+                    e = Member(e, str(f.v).upper(), line=t.line, col=t.col)
+                    continue
                 f = self.ident(_tr('成员名（例如 T1.Q、C1.CV）'))
                 e = Member(e, f.v.upper(), line=t.line, col=t.col)
             elif self.isop('['):

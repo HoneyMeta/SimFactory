@@ -90,6 +90,6 @@ get(`/api/teach/wo/runs/${props.rid}/replay`).then((r: any) => { rp.value = r; }
 .answer { padding: 6px 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .res .chip { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--el-border-color); }
 .res .chip.good { border-color: var(--el-color-success); color: var(--el-color-success); } .res .chip.bad { border-color: var(--el-color-danger); color: var(--el-color-danger); }
-.mono { font-family: Consolas, monospace; }
+.mono { font-family: var(--hm-font-mono); }
 .lbl { margin-top: 6px; }
 </style>

@@ -71,7 +71,8 @@
     </div>
     <EmptyCells v-if="noCells && bid === '_sandbox'" banner :running="running" />
     <div v-if="tipOn && SS.online && !isExt" class="plc-banner tip">
-      <span>{{ $t('plcWorkbench.debuggingTips') }}<b>{{ $t('workbench.rightClick') }}</b>{{ $t('plcWorkbench.n0CanBeForcedTo', [sess?.lang === 'LD' ? $t('plcWorkbench.element') : '', sess?.lang === 'LD' ? $t('plcWorkbench.clickTheDotToThe') : $t('plcWorkbench.clickToTheLeftOf'), sess?.lang === 'LD' ? $t('ladderEditor.rung') : $t('plcWorkbench.statement')]) }}</span>
+      <el-icon class="ti"><Opportunity /></el-icon>
+      <span class="tx">{{ $t('plcWorkbench.debuggingTips') }}<b>{{ $t('workbench.rightClick') }}</b>{{ $t('plcWorkbench.n0CanBeForcedTo', [sess?.lang === 'LD' ? $t('plcWorkbench.element') : '', sess?.lang === 'LD' ? $t('plcWorkbench.clickTheDotToThe') : $t('plcWorkbench.clickToTheLeftOf'), sess?.lang === 'LD' ? $t('ladderEditor.rung') : $t('plcWorkbench.statement')]) }}</span>
       <button class="x" :title="$t('plcWorkbench.donTShowAgain')" @click="hideTip">×</button>
     </div>
     <div v-if="SS.online?.error" class="pw-err" @click="gotoErr(SS.online.error)">

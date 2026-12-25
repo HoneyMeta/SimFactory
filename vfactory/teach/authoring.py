@@ -53,7 +53,8 @@ TEMPLATES = [
      'desc': '在 MES 里完成一项操作（下达工单、报工…），提交时按 MES 的状态检查。需要教学 MES 模块。'},
 ]
 COVERS = ['course-custom-mixed.png', 'course-custom-quiz.png', 'course-custom-line.png', 'course-custom-mes.png', 'course-plc.png', 'course-machining.png',
-          'course-foundry.png', 'course-plc-logic.png', 'course-plc-sorting.png', 'course-plc-handling.png', 'course-plc-line.png']
+          'course-foundry.png', 'course-plc-logic.png', 'course-plc-sorting.png', 'course-plc-handling.png', 'course-plc-line.png',
+          'course-plc-bank.webp', 'course-electrician.webp', 'course-trial.webp']
 
 
 def _ready():

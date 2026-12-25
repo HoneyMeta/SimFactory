@@ -1,5 +1,95 @@
 # Changelog
 
+## 7.1.0 (2026-12-25)
+
+A new look for every page, ladder programs as block files for the Siemens programming software, and a soft PLC that
+computes REAL values in single precision like the real CPU.
+
+### New look
+
+- **One design for every page.** The side menu and top bar lie flat on a tinted desk; pages and panels are white rounded
+  sheets on it. Switchers, tabs, buttons, tables, dialogs, tips and steps share one set of styles, and status is always a
+  dot or a tinted card. Breadcrumbs moved into the top bar.
+- **Fonts and icons ship with the program**, so it looks the same on Windows, macOS and Linux and without internet:
+  HM Sans and HM Mono (built from IBM Plex) for Latin text and digits, and two-tone Phosphor icons.
+- **New pictures** for the start page, sign-in page, course covers and empty pages: the real machine with its glass twin
+  above.
+- **Workbench:** the view fills the middle, and the tool strip, side panels and timeline float around it as separate
+  sheets. The 3D view has softer light, cleaner floors and small labels with a status dot.
+- **Factory cards show the factory.** `GET /api/plants?sketch=1` adds a small layout sketch to each plant, used on the
+  factory cards and in the "New factory" dialog.
+- **Ladder editor, teacher console, cell editor and circuit drawings** use the same style; the view-only cell editor uses
+  the full width.
+- **Empty lists and charts say so** with a picture and the next step instead of bare axes, a grey ring or a blank page.
+- **Desktop client:** new start-up picture (sharp on high-resolution screens), installer pictures and error page. Builds
+  under another brand get the same pictures with their own logo and name.
+
+### Ladder export
+
+- **Ladder blocks as block files.** The PLCSIM wizard has a second download, "Sample program (ladder)": ladder blocks
+  are written as block files (SimaticML, V21 format, `.xml`) that the Siemens programming software imports as ladder
+  networks, and every other block stays an SCL source. Contacts, coils, set/reset, edges, timers, counters, compare,
+  MOVE, math, convert (`T_CONV` for time values), FB and FC calls are covered. A block that cannot be written as a
+  block file stays SCL, and the package README says which one and why.
+- **README in the ladder package.** It lists the block files, the import steps and the blocks kept as SCL. Cyclic
+  interrupt OBs written as block files carry their number and cycle time; only the ones still in SCL are created by hand
+  first.
+- **Importing the package back.** A block file that is unchanged since the export (checked against the package
+  manifest) is restored as the original ladder block. An edited block file is skipped with a message: make the same
+  change in SimFactory.
+- **API:** the cell's `project/export.zip` takes `?lad=1` (GET) or `"lad": true` (POST body).
+
+### PID_Compact
+
+- **Changed: PID_Compact starts in manual mode (Mode 4)**, like a new instance in the Siemens software: the output stays
+  at ManualValue (0) until the program switches it to automatic. Write `"MyPid".Mode := 3;` in OB100 (the answer and the
+  hint of the constant-pressure scene do). Programs that relied on the old start in automatic need this line.
+- **Closer to the real instruction (V2.4).** The algorithm runs once every `Cycle` (`Retain.CtrlParams.Cycle`, default
+  1.0 s) and holds the output in between, using the mean of the inputs since the last computation. Setpoint weighting for
+  P and D, a first-order filter on the D part (`TdFiltRatio`), and anti-windup decided before the integral step. New
+  instance members: `TdFiltRatio`, `PWeighting`, `DWeighting`, `Cycle`, `IntegralSum`.
+- **Real instance paths** are accepted: `.Retain.CtrlParams.Gain`, `.Config.InputPerOn` and the other `Config.*` members.
+- **Ladder box.** PID_Compact is an EN / ENO box in the ladder editor (instruction tree: Technology); it runs only with
+  power flow. Empty optional inputs show as "...", and online values show on the pins. In the ladder export a block with
+  PID_Compact stays SCL.
+- **PLCopen XML** writes EN / ENO for the box, and pin names are matched in any case (`Setpoint` was dropped before).
+- **Rule check: PID left in manual.** A 15th rule warns when a PID_Compact instance is called but the program never
+  writes its `Mode`. The fix hint gives the line to put in OB100.
+
+### Soft PLC
+
+- **REAL in single precision.** REAL is 32-bit at every step: in temporaries, inside one expression and in FCs. A
+  result beyond the REAL range is ±infinity, and a REAL literal next to a REAL is a REAL (0.1 is 0.100000001...).
+  LREAL and arithmetic on literals only stay 64-bit. Subnormal values read from memory count as 0, a subnormal divisor
+  is a division by zero, and subnormal REAL results become 0.
+- **Retentive data blocks.** A standard-access global data block in an SCL source is retentive unless it says
+  `NON_RETAIN`. Import reads it that way, and the export writes `NON_RETAIN` for a non-retentive one (before, the block
+  became retentive in the Siemens software while the soft PLC reset it).
+
+### Fixed
+
+- **SPC page (teaching MES):** the control limits were rounded to two decimals and fell outside the chart. UCL, CL and
+  LCL are now drawn at their real values. The specification limits are no longer drawn over subgroup means.
+- **3D view:** alarm labels no longer cover each other. Each keeps the machine's name and moves up on a longer line when
+  the place is taken; the alarm text shows where there is room.
+- **Floor plan:** names no longer lie on icons, on each other or under the figures.
+- **Signals page:** open groups in the tag tree stay open while the values refresh, and a search stays applied. Before, the
+  tree closed again every three seconds.
+- **Circuit window:** it no longer opens on top of the work order, and it shows the schematic and the meter side by side
+  also when opened from the icon bar. Button names on the operating panel no longer run into each other.
+- **Tips no longer block the button under them.**
+- **Right-dragging in a view on macOS and Linux** no longer leaves the context menu open.
+- Middle axis titles and end-of-axis units no longer overlap the legend or get cut off, and empty charts show their text.
+- **Windows:** Chinese text in the status bar no longer overlaps. Long menus scroll inside a small window, and the
+  timeline handle is whole on small laptops.
+- The low 3D quality setting is as bright as the standard one.
+
+### Tests
+
+- `tests/ladxml_check.py` (structure of the block files), in CI.
+- `tests/icons_check.py`; new checks in `tests/lint_check.py`, `tests/siemens_instr_check.py`, `tests/scl_io_check.py`,
+  `tests/plc_api_check.py`, `tests/layer_ui.js` and `tests/workbench_ui.js`.
+
 ## 7.0.5 (2026-12-24)
 
 Faster first load and assignment lists, resetting a factory no longer holds up everyone else, and labels and toolbars

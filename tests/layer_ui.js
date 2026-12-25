@@ -111,6 +111,22 @@ const api = async (tok, method, url, body) => (await fetch(B + url, { method, he
   // 三维 / 平面不报错
   await p.click('.ed-views >> text=平面'); await wait(1500); await shot('l06_plan');
   await p.click('.ed-views >> text=三维'); await wait(2500); await shot('l07_3d');
+
+  // 7.1：好几台设备同时报警，名字都看得到、互不压住（报警文字没地方时只留名字）
+  const al = await p.evaluate(async () => {
+    const S = window.__vfScene, set = S.setState.bind(S), ids = window.__vfEd.model.blocks.map((b) => b.id);
+    const near = [...S.items.values()].filter((it) => it.label && ids.includes(it.s.id)).slice(0, 40).map((it) => it.s.id);
+    const alarm = (s) => { let n = 0; for (const t of s.stations) if (near.includes(t.id) && n < 10) { t.alarm = '下游缓存满（堵料）'; n++; } return s; };
+    S.setState = (s) => set(alarm(s)); if (S.state) alarm(S.state);
+    await new Promise((r) => setTimeout(r, 1500));
+    const L = [...document.querySelectorAll('.lbl.alarm')].filter((e) => e.offsetWidth).map((e) => ({ r: e.getBoundingClientRect(), t: e.querySelector('b').textContent, mini: e.classList.contains('mini') }));
+    const hit = [];
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i].r, b = L[j].r;
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hit.push(`${L[i].t} × ${L[j].t}`); }
+    S.setState = set; return { n: L.length, mini: L.filter((x) => x.mini).length, hit };
+  });
+  await shot('l07b_alarms');
+  ok('多台同时报警：标签都带名字、互不压住', al.n >= 5 && !al.mini && !al.hit.length, `${al.n} 个报警标签 ${al.hit.slice(0, 4).join('；')}`);
   await p.click('.ed-views >> text=架构'); await wait(1500); await shot('l08_arch');
 
   ok('没有前端报错', errs.length === 0, errs.join(' | '));

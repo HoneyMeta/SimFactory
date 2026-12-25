@@ -157,7 +157,7 @@
             <g :transform="`scale(${symScale / v.k})`">
               <rect x="-22" y="-19" width="44" height="38" rx="5" class="sym-hit" />
               <LayerSymbol :type="b.type" :color="layerColor(b.id)" :state="plcState(b.id)" />
-              <text v-if="show.labels" y="29" class="sym-name">{{ fitText(b.name || b.id, 120, 11) }}</text>
+              <text v-if="show.labels && symNames[b.id]" :y="symNames[b.id].y" class="sym-name">{{ symNames[b.id].text }}</text>
               <text v-if="show.labels && v.k >= 9 && b.type === 'plc' && plcState(b.id)" y="42" :class="['sym-st', plcState(b.id)]">{{ PLC_EN[plcState(b.id)] }}</text>
             </g>
           </g>
@@ -165,7 +165,7 @@
           <g v-if="show.labels" class="lbls">
             <g v-for="lb in blkLabels" :key="lb.id" :class="[relCls([], lb.id), { sel: isSel(lb.id) }]">
               <component :is="lb.icon" :x="lb.ix" :y="lb.iy" :width="lb.is" :height="lb.is" class="bico" />
-              <text v-if="lb.text" :x="lb.tx" :y="lb.ty" :font-size="lb.fs" :text-anchor="lb.anchor">{{ lb.text }}</text>
+              <text v-if="lb.text" :x="lb.tx" :y="lb.ty" :font-size="lb.fs" :style="{ textAnchor: lb.anchor }">{{ lb.text }}</text>
               <!-- Zoomed in: one key metric (buffer count/capacity with a progress bar; OEE or status for other equipment), like graph cards. -->
               <template v-if="lb.kf">
                 <text :x="lb.tx" :y="lb.ky" :font-size="lb.kfs" text-anchor="middle" class="kfig">{{ lb.kf }}</text>
@@ -245,7 +245,7 @@
         <span v-if="typed || hud.input" class="pv-typed">{{ $t('planView.enter0', [typed]) }}<i>▌</i></span>
       </div>
     </div>
-    <div class="pv-foot mono" data-tour="pv-foot" :title="$t('planView.selectToolHoverOverEquipment')">
+    <div class="pv-foot" data-tour="pv-foot" :title="$t('planView.selectToolHoverOverEquipment')">
       {{ $t('planView.x0MY1', [cursor[0].toFixed(2), cursor[1].toFixed(2), v.k.toFixed(1)]) }}
       <template v-if="drag.dx || drag.dy"> {{ $t('planView.moveX0Y1', [drag.dx.toFixed(2), drag.dy.toFixed(2)]) }}</template>
       <template v-if="tool === 'calib'"> {{ $t('planView.clickTwoPointsOnThe') }}</template>
@@ -477,7 +477,7 @@ function keyFig(b: any): { text: string; fill?: number } | null {
 }
 /** Status dot: at least 4 screen px, but no larger than 1/4 of the equipment's shorter side. */
 const dotR = (b: any) => Math.min(Math.min(b.size[0], b.size[1]) / 4, Math.max(0.45, 6 / v.k));
-const blkLabels = computed(() => {
+const planLabels = computed(() => {
   const k = v.k, out: any[] = [], placed: number[][] = [];
   // Place names for selected and large equipment first; use only icons if names overlap existing labels (hover for full name)
   const order = [...procBlocks.value].sort((a: any, b: any) => (+isSel(b.id) - +isSel(a.id)) || b.size[0] * b.size[1] - a.size[0] * a.size[1]);
@@ -509,6 +509,22 @@ const blkLabels = computed(() => {
       else placed.push(r);
     }
     out.push(lb);
+  }
+  return { out, placed };
+});
+const blkLabels = computed(() => planLabels.value.out);
+/** Names of PLC, network and information system symbols: below the symbol, above it if that place is taken, otherwise only on hover. The selected one always shows. */
+const symNames = computed(() => {
+  const k = v.k, s = symScale.value, placed = [...planLabels.value.placed], out: Record<string, { text: string; y: number }> = {};
+  const at = (b: any) => [(b.pos[0] + (isSel(b.id) ? drag.dx : 0)) * k, (b.pos[1] + (isSel(b.id) ? drag.dy : 0)) * k];
+  const boxes = symBlocks.value.map((b: any) => { const [x, y] = at(b); return { id: b.id, r: [x - 20 * s, y - 17 * s, x + 20 * s, y + 17 * s] }; });
+  for (const b of [...symBlocks.value].sort((a: any, c: any) => +isSel(c.id) - +isSel(a.id))) {
+    const text = fitText(b.name || b.id, 120, 11), w = textW(text, 11) * s / 2, [x, y] = at(b);
+    for (const ty of [29, -23]) {
+      const r = [x - w, y + (ty - 10) * s, x + w, y + (ty + 3) * s], hit = (q: number[]) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
+      if (!isSel(b.id) && (placed.some(hit) || boxes.some((o) => o.id !== b.id && hit(o.r)))) continue;
+      out[b.id] = { text, y: ty }; placed.push(r); break;
+    }
   }
   return out;
 });

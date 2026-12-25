@@ -15,7 +15,7 @@
         <span class="muted">{{ $t('classProgress.onlineTheClientHasReported', [Math.round(data.online_s / 60), data.stuck_min]) }}</span>
       </div>
       <div class="card">
-        <el-table :data="shown" size="small" data-k="progress-table" max-height="calc(100vh - 260px)" :row-class-name="rowClass" :default-sort="{ prop: 'order', order: 'ascending' }">
+        <el-table :data="shown" size="small" data-k="progress-table" max-height="calc(100vh - 240px)" :row-class-name="rowClass" :default-sort="{ prop: 'order', order: 'ascending' }">
           <el-table-column :label="$t('common.student')" fixed width="170" prop="order" sortable :sort-method="byOrder">
             <template #default="{ row }">
               <div class="who"><span class="dot" :class="{ on: row.online }" :data-k="'pc-online-' + row.username" :title="row.online ? $t('classProgress.clientOpen') : $t('common.offline')" />

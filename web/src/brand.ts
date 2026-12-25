@@ -21,14 +21,14 @@ export function loadBrand() {
     .finally(() => { brand.loaded = true; applyFavicon(); });
   return loading;
 }
-/** Asset URL if delivered, otherwise ''. name excludes directories, e.g. 'welcome-hero.png'. */
-export const brandUrl = (name: string) => (brand.files.has(name.toLowerCase()) ? '/brand/' + name : '');
+/** Asset URL if delivered, otherwise ''. name excludes directories, e.g. 'welcome-hero.webp'. Course data made before 7.1 names covers .png: use the .webp file of the same name. */
+export const brandUrl = (name: string) => [name, name.replace(/\.png$/i, '.webp')].filter((n) => brand.files.has(n.toLowerCase())).map((n) => '/brand/' + n)[0] || '';
 /** First available asset: e.g. fall back to empty-generic.png if empty-plants.png is missing. */
 export const firstBrand = (...names: string[]) => names.map(brandUrl).find(Boolean) || '';
 
 /** Illustration (light variant): base has no extension (e.g. 'empty-search'); provide srcset if @2x (.webp or .png) exists. */
 export function themed(base: string): { src: string; srcset: string } {
-  const src = firstBrand(base + '.png', base + '.webp', base + '.jpg');
+  const src = firstBrand(base + '.webp', base + '.png', base + '.jpg');
   if (!src) return { src: '', srcset: '' };
   const x2 = firstBrand(base + '@2x.webp', base + '@2x.png');
   return { src, srcset: x2 ? `${src} 1x, ${x2} 2x` : '' };

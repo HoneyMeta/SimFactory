@@ -14,14 +14,14 @@
  "verify": {"seconds": 60, "good": "water.PU1.ok_s", "good_label": "压力合格的秒数", "min_ok": 40, "zero": ["drives.VF1.trips"]},
  "variants": [
   {"id": "pid_gain", "title": "PID 比例增益被改小",
-   "inject": [{"cat": "program", "target": "PLC", "kind": "prog_param", "find": "\"PID_Pressure\".Gain := 10.0;", "replace": "\"PID_Pressure\".Gain := 0.5;", "cold": true}],
+   "inject": [{"cat": "program", "target": "PLC", "kind": "prog_param", "find": "\"PID_Pressure\".Retain.CtrlParams.Gain := 10.0;", "replace": "\"PID_Pressure\".Retain.CtrlParams.Gain := 0.5;", "cold": true}],
    "answer": {"target": "PLC", "cause": "prog_param"},
    "record": {"cause": ["增益", "Gain", "PID", "参数"], "action": ["改回", "修改", "程序", "下载"]},
    "path": [
     {"do": "observe", "target": "PU1", "what": "trend", "note": "趋势：用水量一变压力就往下掉，好半天才慢慢回到 4 bar，变频器频率跟得很慢"},
     {"do": "observe", "target": "PLC", "what": "program", "note": "看 OB100：PID_Pressure 的 Gain 是 0.5，比例作用太弱"},
     {"do": "diagnose", "target": "PLC", "cause": "prog_param"},
-    {"do": "edit_project", "find": "\"PID_Pressure\".Gain := 0.5;", "replace": "\"PID_Pressure\".Gain := 10.0;", "cold": true, "note": "改的是启动 OB100：冷启动下载（STOP → RUN），OB100 重新执行才生效"},
+    {"do": "edit_project", "find": "\"PID_Pressure\".Retain.CtrlParams.Gain := 0.5;", "replace": "\"PID_Pressure\".Retain.CtrlParams.Gain := 10.0;", "cold": true, "note": "改的是启动 OB100：冷启动下载（STOP → RUN），OB100 重新执行才生效"},
     {"do": "press", "comp": "START"},
     {"do": "test", "seconds": 60},
     {"do": "record", "phenomenon": "用水高峰时管网压力明显偏低，要很久才回到设定值，住户水压时大时小", "cause": "PID 比例增益 Gain 被改成 0.5，调节太慢，跟不上用水量变化", "action": "把 OB100 里 PID_Pressure 的 Gain 改回 10.0 并冷启动下载，试车压力稳定在 4 bar", "prevention": "PID 参数整定后记录在案，程序改动走审批并备份"},

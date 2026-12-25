@@ -74,17 +74,18 @@ onUnmounted(() => { removeEventListener('keydown', onGlobalKey, true); close(); 
 </script>
 
 <style scoped>
-.cmdp-mask { position: fixed; inset: 0; z-index: 3000; background: rgba(15, 27, 45, .28); display: flex; justify-content: center; align-items: flex-start; padding-top: min(14vh, 140px); }
+.cmdp-mask { position: fixed; inset: 0; z-index: 3000; background: rgba(24, 44, 78, .30); backdrop-filter: blur(3px); animation: cmdp-m .16s ease both; display: flex; justify-content: center; align-items: flex-start; padding-top: min(14vh, 140px); }
 .cmdp { width: min(680px, 94vw); max-height: min(70vh, 640px); display: flex; flex-direction: column; background: var(--hm-surface); color: var(--hm-text);
-  border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); box-shadow: var(--hm-e3); overflow: hidden; }
-.cmdp-in { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--hm-border); }
+  border: 1px solid var(--hm-border); border-radius: 16px; box-shadow: var(--hm-e3); overflow: hidden; animation: cmdp-p .22s var(--hm-ease) both; }
+@keyframes cmdp-m { from { opacity: 0; } } @keyframes cmdp-p { from { opacity: 0; transform: translateY(-10px) scale(.985); } } @media (prefers-reduced-motion: reduce) { .cmdp-mask, .cmdp { animation: none; } }
+.cmdp-in { display: flex; align-items: center; gap: 10px; padding: 15px 18px; border-bottom: 1px solid var(--hm-border); }
 .cmdp-si { font-size: 18px; color: var(--el-text-color-secondary); }
 .cmdp-q { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15.5px; color: inherit; font-family: inherit; }
-.cmdp-q::placeholder { color: var(--hm-text-3); }
+.cmdp-q:focus, .cmdp-q:focus-visible { outline: 0; box-shadow: none; } .cmdp-q::placeholder { color: var(--hm-text-3); }
 .cmdp-list { overflow: auto; padding: 6px; flex: 1; min-height: 0; }
 .cmdp-g { font-size: 11.5px; color: var(--el-text-color-secondary); padding: 8px 10px 4px; letter-spacing: .5px; }
 .cmdp-i { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; min-height: 34px; }
-.cmdp-i.on { background: var(--hm-primary-soft); box-shadow: inset 3px 0 0 var(--hm-primary); }
+.cmdp-i.on { background: var(--hm-primary-soft); }
 .cmdp-ic { color: var(--el-text-color-secondary); font-size: 16px; flex: none; } .cmdp-i.on .cmdp-ic { color: var(--el-color-primary); }
 .cmdp-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmdp-h { color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

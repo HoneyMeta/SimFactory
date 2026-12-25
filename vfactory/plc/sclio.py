@@ -602,8 +602,10 @@ def decl_sections(rows, cx, kind):
     return [''] + out if out else []
 
 
-def db_text(name, rows, cx, optimized=True, of=None, comment=''):
+def db_text(name, rows, cx, optimized=True, of=None, comment='', retain=False):
     out = [f'DATA_BLOCK "{name}"', "{ S7_Optimized_Access := '" + ('TRUE' if optimized else 'FALSE') + "' }", 'VERSION : 0.1']
+    if not optimized and not of and not retain and not any(r.get('retain') for r in rows):
+        out.append('NON_RETAIN')        # 标准访问的数据块整块保持；不写 NON_RETAIN，西门子编程软件生成出来是保持型
     out += ['//' + (' ' + x if x else '') for x in str(comment or '').splitlines()]
     if of:
         up = st.TYPE_ALIAS.get(_tname(of).upper(), _tname(of).upper())
@@ -801,6 +803,18 @@ class _Ld:
             typ = st.TYPE_ALIAS.get(typ, typ)
             d = self.cx.defs.get(typ) or {'pin': 'IN', 'pout': 'Q'}
             inst = self.P(el.get('inst'), 'inst')
+            if d['pin'] == 'EN':                # EN / ENO 盒子（PID_Compact）：有能流才调用，往后送的还是这条能流
+                if more:
+                    pin = self.mat(pin)
+                parts = []
+                for k, v in (el.get('in') or {}).items():
+                    if v is not None and str(v).strip() != '':
+                        parts.append(f'{d.get("names", {}).get(str(k).upper(), k)} := {self.E(self.P(v))}')
+                for k, v in (el.get('out') or {}).items():
+                    if v is not None and str(v).strip() != '':
+                        parts.append(f'{d.get("names", {}).get(str(k).upper(), k)} => {self.E(self.P(v))}')
+                self.guarded(pin, [f'{self.E(inst)}({", ".join(parts)});'])
+                return pin
             parts = [f'{d["pin"]} := {self.cond(pin)}']
             for k, v in (el.get('in') or {}).items():
                 if str(k).upper() != d['pin'] and v is not None and str(v).strip() != '':
@@ -1032,7 +1046,8 @@ def export_files(project, io=None, name=None):
         if isinstance(d, dict) and d.get('name'):
             path = f'Sources/3_DB/{_tname(d["name"])}.db'
             txt = db_text(_tname(d['name']), [v for v in d.get('vars') or [] if isinstance(v, dict) and v.get('name')], cx,
-                          d.get('optimized') is not False, d.get('of') if str(d.get('kind') or '').lower() == 'instance' else None, d.get('comment'))
+                          d.get('optimized') is not False, d.get('of') if str(d.get('kind') or '').lower() == 'instance' else None, d.get('comment'),
+                          bool(d.get('retain')))
             files[path] = txt
             entries.append({'path': path, 'kind': 'db', 'name': _tname(d['name']), 'sha': text_sha(txt), 'object': d})
     extra_tags = []
@@ -1192,6 +1207,8 @@ def _obj_of(u, sp, known_types):
             d['vars'] = rows
             if u.optimized is False:
                 d['optimized'] = False
+                if u.retain is not False:
+                    d['retain'] = True          # 标准访问的数据块：没有 NON_RETAIN 就是保持型（和西门子编程软件一样）
         cm = _header_comment(sp['header'])
         if cm:
             d['comment'] = cm
@@ -1232,6 +1249,7 @@ def import_files(files, io=None, base=None):
     from .program import compile_program
     io = [r for r in io or [] if isinstance(r, dict) and r.get('name')]
     texts, xlsx, man, report, errors, warnings = {}, None, None, [], [], []
+    xmls = {}
     for path, data in (files or {}).items():
         p = str(path).replace('\\', '/')
         low = p.lower()
@@ -1252,6 +1270,8 @@ def import_files(files, io=None, base=None):
             continue
         if low.endswith(('.scl', '.db', '.udt', '.st')):
             texts[p] = _decode(data)
+        elif low.endswith('.xml'):
+            xmls[p] = _decode(data)
         elif not low.endswith(('.txt', '.csv', '.md')):
             report.append({'file': p, 'how': 'skipped', 'units': []})
     entries = (man or {}).get('files') or []
@@ -1263,6 +1283,15 @@ def import_files(files, io=None, base=None):
             if ep == p or p.endswith('/' + ep) or posixpath.basename(ep).lower() == b:
                 return e
         return None
+    for p, txt in xmls.items():     # 梯形图版导出包里的块文件（7.1）：没改过的按清单原样还原；不解析 SimaticML
+        e = find_entry(p)
+        if e is not None and e.get('sha') == text_sha(txt):
+            texts[p] = txt
+            continue
+        report.append({'file': p, 'how': 'skipped', 'units': []})
+        if e is not None or 'SW.Blocks.' in txt:
+            warnings.append({'file': p, 'msg': _tr('{f} 是梯形图块文件（XML），只有和导出时完全一样（连同它的数据块）才能导回来；'
+                                                       '在西门子编程软件里改过的梯形图块，请在本软件里照着改一遍（那边不能把梯形图块生成 SCL 源文件）', f=p)})
     exact = {}
     for p, txt in texts.items():
         e = find_entry(p)
@@ -1278,6 +1307,11 @@ def import_files(files, io=None, base=None):
             del exact[p]
         elif e.get('kind') == 'ob_data' and e.get('ob') is None and not all(x.get('kind') != 'block' or x['name'] in ob_ok for x in entries):
             del exact[p]
+    for p in [p for p in texts if p in xmls and p not in exact]:     # 块文件本身没改、它的数据块改过
+        del texts[p]
+        report.append({'file': p, 'how': 'skipped', 'units': []})
+        warnings.append({'file': p, 'msg': _tr('{f} 是梯形图块文件（XML），只有和导出时完全一样（连同它的数据块）才能导回来；'
+                                                       '在西门子编程软件里改过的梯形图块，请在本软件里照着改一遍（那边不能把梯形图块生成 SCL 源文件）', f=p)})
     objs = {'block': [], 'db': [], 'udt': []}
     known = {}
     parsed = []

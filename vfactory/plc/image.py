@@ -87,6 +87,7 @@ _U = {1: struct.Struct('>B'), 2: struct.Struct('>H'), 4: struct.Struct('>I'), 8:
 _S = {1: struct.Struct('>b'), 2: struct.Struct('>h'), 4: struct.Struct('>i'), 8: struct.Struct('>q')}
 _F = {4: struct.Struct('>f'), 8: struct.Struct('>d')}
 _FLT_MAX = 3.4028234663852886e38
+_TINY = {4: 1.1754943508222875e-38, 8: 2.2250738585072014e-308}     # smallest normal REAL / LREAL
 
 
 def _f4(v):
@@ -145,7 +146,11 @@ def getter(area, db, byte, bit, size, typ):
     buf = _buf_getter(area, db)
     if typ in ('REAL', 'LREAL'):
         f = _F[w].unpack_from
-        return lambda m, n=byte, f=f, buf=buf: f(buf(m), n)[0]
+
+        def gr(m, n=byte, f=f, buf=buf, lo=_TINY[w]):
+            x = f(buf(m), n)[0]
+            return 0.0 if x and -lo < x < lo else x      # subnormal reads as 0 (S7-1500)
+        return gr
     st = (_S if typ in SIGNED else _U)[w]
     f = st.unpack_from
     if typ in TYPE_BYTES and TYPE_BYTES[typ] < w:          # e.g. INT at %MD: read the whole width, then wrap to the type
@@ -213,8 +218,12 @@ def dyn_getter(buf, typ):
     w = TYPE_BYTES[typ]
     if typ in ('REAL', 'LREAL'):
         f = _F[w].unpack_from
-    else:
-        f = (_S if typ in SIGNED else _U)[w].unpack_from
+
+        def gr(m, n, b, f=f, lo=_TINY[w]):
+            x = f(buf(m), n)[0]
+            return 0.0 if x and -lo < x < lo else x      # subnormal reads as 0
+        return gr
+    f = (_S if typ in SIGNED else _U)[w].unpack_from
     return lambda m, n, b: f(buf(m), n)[0]
 
 

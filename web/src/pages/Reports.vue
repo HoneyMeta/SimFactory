@@ -21,7 +21,7 @@
         <div class="kpi"><small>{{ $t('experiments.averageProductionCycleTime') }}</small><b>{{ r.lead.mean_h ?? '—' }}</b><i>h · P90 {{ r.lead.p90_h ?? '—' }}</i></div>
         <div class="kpi"><small>{{ $t('experiments.averageWip') }}</small><b>{{ r.wip_avg }}</b><i>{{ $t('reports.pcsPeak0SampledEvery', [r.wip_max ?? '—']) }}</i></div>
       </div>
-      <div class="card concl" style="margin-top:14px"><h3>{{ $t('reports.conclusion') }}</h3><div v-for="f in r.findings" :key="f">· {{ f }}</div></div>
+      <div class="card concl" style="margin-top:14px"><h3>{{ $t('reports.conclusion') }}</h3><ul><li v-for="f in r.findings" :key="f">{{ f }}</li></ul></div>
       <div class="grid g2" style="margin-top:14px">
         <div class="card"><h3>{{ $t('reports.hourlyThroughput') }} <small>{{ $t('common.pcs') }}</small></h3><Chart :option="hourOpt" :height="270" /></div>
         <div class="card"><h3>{{ $t('common.bottleneck') }} <small>{{ $t('reports.activePeriodMethodOpenThe') }}</small></h3><BottleneckPanel :data="r.bottleneck_analysis" compact :top="6" :height="210" /></div>
@@ -114,7 +114,7 @@ const enOpt = computed(() => ({ tooltip: {}, series: [{ type: 'pie', radius: ['3
 </script>
 
 <style scoped>
-.concl { background: var(--hm-surface-2); line-height: 1.9; color: var(--hm-text-2); } .rtabs { margin-bottom: 2px; } .pj-tiles .kpi b { font-size: 19px; }
+.concl { background: linear-gradient(100deg, #f3f8ff, #effaf8); border-color: #dbe7f5; box-shadow: none; } .concl ul { margin: 0; padding: 0; list-style: none; } .concl li { position: relative; padding: 3px 0 3px 16px; line-height: 1.75; font-size: var(--hm-fs-sm); color: var(--hm-text-2); } .concl li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--hm-twin); } .rtabs { margin-bottom: 2px; } .pj-tiles .kpi b { font-size: 19px; }
 .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .g6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

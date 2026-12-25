@@ -13,7 +13,7 @@
         <el-radio-button v-for="x in dialects" :key="x.id" :value="x.id">{{ x.label }}</el-radio-button>
       </el-radio-group>
     </div>
-    <div v-if="!cells.length" class="pad muted">{{ $t('drive.noDrive') }}</div>
+    <EmptyState v-if="!cells.length" kind="data" class="dock-empty" :title="$t('drive.noDrive')" />
     <div v-else-if="err && !d" class="pad muted">{{ err }}</div>
     <div v-else-if="d" class="body">
       <div class="col left">
@@ -103,6 +103,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { canEdit, download, get, P, post } from '../../api';
 import { ed } from '../../editor/store';
 import { cellBlocks, cs } from '../cell/state';
+import EmptyState from '../../components/EmptyState.vue';
 import Keypad from './Keypad.vue';
 
 const props = defineProps<{ pid: string; wide?: boolean }>();

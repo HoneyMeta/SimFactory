@@ -79,7 +79,7 @@ From `web/package.json`; bundled into `web/dist` by the build.
 | Vue | UI framework | MIT |
 | Vue Router | routing | MIT |
 | Vue I18n | translations | MIT |
-| Element Plus, @element-plus/icons-vue | UI components, icons | MIT |
+| Element Plus, @element-plus/icons-vue | UI components; icon names (the drawings come from Phosphor Icons, see below) | MIT |
 | Apache ECharts | charts | Apache-2.0 |
 | three.js | 3D views | MIT |
 | Vue Flow (`@vue-flow/core`, `background`, `controls`, `minimap`) | flow-chart view | MIT |
@@ -117,6 +117,8 @@ distribute an adapter with it.
 | `vfactory/static/apidocs/redoc.standalone.js` | Redoc (offline API documentation at `/redoc`) | MIT, `LICENSE-redoc.txt` |
 | `web/public/models/factory/*.glb` | Kenney **Factory Kit** 3.0 (conveyors, robot arm, boxes, hopper, screens, pipes) | CC0 1.0, `LICENSE-Kenney-Factory-Kit.txt` |
 | `web/public/models/people/*.glb` | Kenney **Mini Characters** 1.0 (workers) | CC0 1.0, `LICENSE-Kenney-Mini-Characters.txt` |
+| `web/src/design/fonts/hm-*.woff2` | HM Sans and HM Mono: Latin subsets of IBM Plex Sans and IBM Plex Mono with changed names (Chinese text uses the system font) | SIL OFL 1.1, `web/src/design/fonts/OFL.txt` |
+| `web/src/icons/index.ts` | interface icons, generated from Phosphor Icons 2.1.1 (`tools/gen_icons.py`); a few equipment icons are our own | MIT, `web/src/icons/LICENSE-phosphor.txt` |
 
 The Kenney assets (https://www.kenney.nl) are in the public domain under CC0; we credit Kenney with thanks, as the
 author asks (not required). Foundry equipment, CNC machines and AGVs are generated procedurally in code. Logos,

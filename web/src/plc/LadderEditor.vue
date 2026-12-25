@@ -111,7 +111,7 @@
                     <template v-if="k > 0">
                       <line class="stub" :x1="bx(p) - 10" :y1="pinY(p, k)" :x2="bx(p)" :y2="pinY(p, k)" />
                       <text class="opnd sm" :class="{ ph: !inVal(p.el, pin) }" :x="bx(p) - 13" :y="pinY(p, k) + 4" text-anchor="end"
-                        @dblclick.stop="startEdit(p, 'in:' + pin, ri)" @mousedown.stop="selectEl(p.el.id, $event)">{{ clip(inVal(p.el, pin) || '<??>', 9) }}</text>
+                        @dblclick.stop="startEdit(p, 'in:' + pin, ri)" @mousedown.stop="selectEl(p.el.id, $event)">{{ clip(inVal(p.el, pin) || (p.el.t === 'FB' && fbDef(p.el.fb)?.opt?.includes(pin) ? '...' : '<??>'), 9) }}</text>
                       <text v-if="isOnline && liveIn(p.el, pin) !== null" class="live" :x="bx(p) - 13" :y="pinY(p, k) + 15" text-anchor="end">{{ liveIn(p.el, pin) }}</text>
                     </template>
                   </template>
@@ -183,7 +183,7 @@ import { BOXES, boxPins, COILS, CONTACTS, flatten, G, insert, isEl, layoutRung, 
   BOXES7, JUMPS, FUNC_DEFS, CONV_TYPES, blockIfaces, pinGet, pinSet, boxTitle7, aboveOf } from './ld';
 import { canEdit, get } from '../api';
 import { C } from './plcApi';
-import { FB_FIELD_TYPE, FB_TYPES, fmtVal } from './plcApi';
+import { FB_FIELD_TYPE, FB_TYPES, fbDef, fmtVal } from './plcApi';
 import type { Sess } from './session';
 
 const props = defineProps<{ sess: Sess; readonly?: boolean }>();
@@ -290,11 +290,18 @@ function liveVar(name: string) {
   if (!k) return null;
   return fmtVal(vars[k], S.online.types?.[k]);
 }
+/** Online value of an FB instance pin; instance and pin names in any case, a global instance may be quoted. */
+function fbPinVal(el: any, pin: string) {
+  const vars = S.online?.vars || {};
+  const inst = String(el.inst || '').replace(/"/g, '').toUpperCase();
+  const iv = vars[Object.keys(vars).find((k) => k.replace(/"/g, '').toUpperCase() === inst) || ''];
+  return iv && typeof iv === 'object' ? iv[pin.toUpperCase()] : undefined;
+}
 function liveIn(el: any, pin: string) {
   if (el.t === 'FB') {
     if (!/^[A-Za-z_%]/.test(inVal(el, pin) || '') || /^T(IME)?#/i.test(inVal(el, pin) || '')) return null;     // Don't display constants twice
-    const v = S.online?.vars?.[el.inst]?.[pin];
-    return v === undefined ? null : fmtVal(v, FB_FIELD_TYPE[pin]);
+    const v = fbPinVal(el, pin);
+    return v === undefined ? null : fmtVal(v, FB_FIELD_TYPE[pin.toUpperCase()]);
   }
   const x = inVal(el, pin);
   return /^[A-Za-z_%]/.test(x || '') ? liveVar(x) : null;
@@ -306,9 +313,9 @@ function liveOut(el: any, pin: string) {
     if (mk !== undefined) return fmtVal(iv[mk]);
   }
   if (el.t === 'FB') {
-    const v = S.online?.vars?.[el.inst]?.[pin];
-    if (v === undefined || (FB_FIELD_TYPE[pin] === 'BOOL' && pin === FB_TYPES[el.fb]?.pout)) return null;
-    return fmtVal(v, FB_FIELD_TYPE[pin]);
+    const v = fbPinVal(el, pin);
+    if (v === undefined || (FB_FIELD_TYPE[pin.toUpperCase()] === 'BOOL' && pin === fbDef(el.fb)?.pout)) return null;
+    return fmtVal(v, FB_FIELD_TYPE[pin.toUpperCase()]);
   }
   if (pin === 'OUT' && el.t !== 'CMP') return liveVar(el.out);
   return null;
@@ -408,7 +415,7 @@ function focus() { nextTick(() => { if (!ed.value && editComment.value < 0) scro
 // ---------------------------------------------------------------- Editing
 function change(fn: (rs: any[]) => void) { sess.change((p) => fn(p.source.rungs)); }
 function uniqueInst(fb: string) {
-  const pre = FB_TYPES[fb]?.prefix || 'FB';
+  const pre = fbDef(fb)?.prefix || 'FB';
   const used = new Set(sess.symbols().map((x) => x.name.toUpperCase()));
   for (const r of rungs.value) for (const e of flatten(r.elements)) if (e.inst) used.add(String(e.inst).toUpperCase());
   let i = 1;
@@ -424,8 +431,9 @@ function makeFromTool(k: string) {
   if (k.startsWith('FUNC:')) return makeEl('FUNC', { fn: k.slice(5) });
   if (k.startsWith('FB:')) {
     const fb = k.slice(3);
-    const inst = uniqueInst(fb);
-    const d = FB_TYPES[fb];
+    const d = fbDef(fb);
+    // PID_Compact in a project: its instance is a global instance DB (as in the Siemens software), not a block variable
+    const inst = d.pin === 'EN' && (sess as any).newInstance ? (sess as any).newInstance(fb) || uniqueInst(fb) : uniqueInst(fb);
     const ins: any = {};
     if (d.in.includes('PT')) ins.PT = 'T#2s';
     if (d.in.includes('PV')) ins.PV = '10';
@@ -435,8 +443,9 @@ function makeFromTool(k: string) {
 }
 function declareInst(el: any) {
   if (el.t !== 'FB' || !el.inst) return;
+  if (fbDef(el.fb)?.pin === 'EN' && (sess as any).newInstance) return;     // global instance DB made in makeFromTool
   const vars = S.program.vars;
-  if (!vars.some((v: any) => v.name?.toUpperCase() === el.inst.toUpperCase())) vars.push({ name: el.inst, type: el.fb, comment: FB_TYPES[el.fb]?.cn || '' });
+  if (!vars.some((v: any) => v.name?.toUpperCase() === el.inst.toUpperCase())) vars.push({ name: el.inst, type: el.fb, comment: fbDef(el.fb)?.cn || '' });
 }
 function tool(k: string) {
   if (ro.value) return;
@@ -740,7 +749,7 @@ function commitEdit() {
         el.fb = v;
         const vv = S.program.vars.find((x: any) => x.name?.toUpperCase() === String(el.inst || '').toUpperCase());
         if (vv) vv.type = v;
-        const d = FB_TYPES[v];
+        const d = fbDef(v);
         for (const k of Object.keys(el.in || {})) if (!d.in.includes(k)) delete el.in[k];
         for (const k of Object.keys(el.out || {})) if (!d.out.includes(k)) delete el.out[k];
         if (d.in.includes('PT') && !el.in.PT) el.in.PT = 'T#2s';
@@ -815,7 +824,8 @@ function menuEl(e: MouseEvent, p: any, ri: number) {
       { label: $t('ladderEditor.unforce0', [v]), dis: !isForced(v), run: () => force(v, null) },
       { label: $t('ladderEditor.writeTo0', [v]), run: () => writeVal(v) });
   }
-  if (p.el.t === 'FB' && isOnline.value && !ro.value) items.push('-', { label: $t('ladderEditor.writeTo01', [p.el.inst, FB_TYPES[p.el.fb]?.in.includes('PT') ? 'PT' : 'PV']), run: () => writeVal(`${p.el.inst}.${FB_TYPES[p.el.fb]?.in.includes('PT') ? 'PT' : 'PV'}`) });
+  const pv = p.el.t === 'FB' ? ['PT', 'PV'].find((x) => fbDef(p.el.fb)?.in.includes(x)) : undefined;      // timers and counters only
+  if (pv && isOnline.value && !ro.value) items.push('-', { label: $t('ladderEditor.writeTo01', [p.el.inst, pv]), run: () => writeVal(`${p.el.inst}.${pv}`) });
   openMenu(e, items);
 }
 function changeType(id: string, t: string) {
@@ -875,22 +885,22 @@ void newId;
 
 <style scoped>
 .lde { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--ld-bg); color: var(--ld-tx); user-select: none; }
-.lde-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--ld-ln); background: var(--ld-bar); }
+.lde-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 1px; padding: 5px 8px; border-bottom: 1px solid var(--ld-ln); background: var(--ld-bar); }
 .tg { display: flex; gap: 2px; }
-.tsep { width: 1px; height: 30px; background: var(--ld-ln); margin: 0 4px; }
-.tb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 44px; height: 40px; padding: 2px 4px; border: 1px solid transparent;
-  border-radius: 5px; background: none; color: var(--ld-tx); cursor: pointer; font-size: 10.5px; font-family: inherit; }
-.tb:hover:not(:disabled) { background: var(--ld-hov); border-color: var(--ld-ln); }
+.tsep { width: 1px; height: 30px; background: var(--ld-ln); margin: 0 3px; }
+.tb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 42px; height: 42px; padding: 2px 2px; border: 1px solid transparent;
+  border-radius: 8px; transition: background .12s, border-color .12s, box-shadow .12s; background: none; color: var(--ld-tx); cursor: pointer; font-size: 10.5px; font-family: inherit; }
+.tb:hover:not(:disabled) { background: var(--ld-card); border-color: var(--ld-ln2); box-shadow: var(--hm-shadow-1); }
 .tb:disabled { opacity: .35; cursor: default; }
-.tb.ic { min-width: 30px; font-size: 16px; }
+.tb.ic { min-width: 28px; height: 32px; font-size: 16px; color: var(--ld-mu); }
 .tb svg :deep(line), .tb svg :deep(path), .tb svg :deep(rect) { stroke: currentColor; stroke-width: 1.6; fill: none; }
-.tb svg :deep(text) { fill: currentColor; font-size: 10px; font-weight: 700; font-family: Consolas, monospace; stroke: none; }
+.tb svg :deep(text) { fill: currentColor; font-size: 10px; font-weight: 700; font-family: var(--hm-font-mono); stroke: none; }
 .tb svg :deep(.fill), .tb svg :deep(.fillc) { stroke: none; fill: none; }
 .lde-body { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 6px 10px 20px 6px; }
-.rung { margin: 0 0 6px; border: 1px solid var(--ld-ln); border-left: 3px solid var(--ld-ln); border-radius: 4px; background: var(--ld-card); }
-.rung.selr { border-color: var(--ld-sel); border-left-color: var(--ld-sel); }
-.rung.err { border-left-color: var(--ld-bad); }
-.rung.halt { border-left-color: var(--ld-halt); box-shadow: 0 0 0 1px var(--ld-halt); }
+.rung { margin: 0 0 8px; border: 1px solid var(--ld-ln); border-radius: 8px; background: var(--ld-card); transition: border-color .12s, box-shadow .12s; }
+.rung.selr { border-color: var(--ld-sel); box-shadow: 0 0 0 1px var(--ld-sel); }
+.rung.err { border-color: var(--ld-bad); }
+.rung.halt { border-color: var(--ld-halt); box-shadow: 0 0 0 1px var(--ld-halt); }
 .rh { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 4px; border-bottom: 1px dashed var(--ld-ln); font-size: 12px; overflow: hidden; }
 .bpdot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ld-mu); flex: none; cursor: pointer; opacity: .55; }
 .bpdot:hover { opacity: 1; border-color: var(--ld-bad); }
@@ -928,40 +938,40 @@ void newId;
 .rexp { flex: none; border: 1px solid var(--ld-ln2); background: var(--ld-card); color: var(--ld-mu); border-radius: 3px; font-size: 11px; height: 18px; padding: 0 6px;
   cursor: pointer; margin-left: auto; order: 9; }
 .rexp:hover, .rexp.on { color: var(--ld-sel); border-color: var(--ld-sel); }
-.rexpl { margin: 0 8px 4px 22px; padding: 6px 10px; border: 1px solid var(--ld-ln); border-left: 3px solid var(--ld-sel); border-radius: 4px; background: var(--ld-info-bg);
+.rexpl { margin: 0 8px 4px 22px; padding: 6px 10px; border-radius: 8px; background: var(--ld-info-bg);
   font-size: 12px; line-height: 1.65; color: var(--ld-tx); white-space: pre-wrap; }
 .rexpl-s { margin-top: 3px; font-weight: 600; }
 .rexpl-f { margin-top: 3px; font-size: 11px; } .rexpl-f a { cursor: pointer; color: var(--ld-sel); }
 .sym :deep(line), .sym :deep(path) { stroke: var(--ld-sym); stroke-width: 2; fill: none; }
-.sym :deep(text) { fill: var(--ld-sym); font: 700 12px Consolas, monospace; }
+.sym :deep(text) { fill: var(--ld-sym); font: 700 12px var(--hm-font-mono); }
 .sym :deep(.fill), .sym :deep(.fillc) { fill: transparent; stroke: none; }
 .sym.closed :deep(.fill) { fill: var(--ld-pow-bg); }
 .sym.closed :deep(line), .sym.closed :deep(path) { stroke: var(--ld-pow); }
 .el.coil .sym.closed :deep(.fillc) { fill: var(--ld-pow-bg); }
-.opnd { fill: var(--ld-op); font: 600 12.5px Consolas, "Microsoft YaHei", monospace; cursor: text; }
+.opnd { fill: var(--ld-op); font: 600 12.5px var(--hm-font-mono); cursor: text; }
 .opnd.sm { font-size: 11.5px; font-weight: 500; }
 .opnd.ph { fill: var(--ld-bad); }
 .opnd.forced { fill: var(--ld-force); }
-.addr { fill: var(--ld-mu); font: 10.5px Consolas, monospace; }
-.inst { fill: var(--ld-op); font: 700 12px Consolas, monospace; cursor: text; }
+.addr { fill: var(--ld-mu); font: 10.5px var(--hm-font-mono); }
+.inst { fill: var(--ld-op); font: 700 12px var(--hm-font-mono); cursor: text; }
 .inst.ph { fill: var(--ld-bad); }
 .box { fill: var(--ld-box); stroke: var(--ld-sym); stroke-width: 1.4; }
 .boxh { fill: var(--ld-boxh); stroke: none; }
-.btitle { fill: var(--ld-tx); font: 700 12px Consolas, monospace; cursor: pointer; }
-.pinl { fill: var(--ld-mu); font: 10.5px Consolas, monospace; }
-.live { fill: var(--ld-live); font: 600 10.5px Consolas, monospace; }
+.btitle { fill: var(--ld-tx); font: 700 12px var(--hm-font-mono); cursor: pointer; }
+.pinl { fill: var(--ld-mu); font: 10.5px var(--hm-font-mono); }
+.live { fill: var(--ld-live); font: 600 10.5px var(--hm-font-mono); }
 .fbadge { fill: var(--ld-force); }
-.fbt { fill: #fff; font: 700 10px Consolas, monospace; }
+.fbt { fill: #fff; font: 700 10px var(--hm-font-mono); }
 .drop { fill: var(--ld-selbg); stroke: var(--ld-sel); stroke-width: 1; stroke-dasharray: 3 2; }
 .drop.hov { fill: var(--ld-in-bg); }
 .dropp { fill: var(--ld-pow-bg); stroke: var(--ld-pow); stroke-width: 1; stroke-dasharray: 3 2; }
 .dropp.hov { fill: var(--ld-pow-bg); }
 .empty-r { position: absolute; left: 160px; top: 8px; right: 30px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 5px;
   background: var(--ld-card); color: var(--ld-mu); font-size: 12px; border: 1px dashed var(--ld-ln2); }
-.empty-r kbd { font: 11px Consolas, monospace; padding: 0 4px; border: 1px solid var(--ld-ln2); border-radius: 3px; background: var(--ld-bar); color: var(--ld-tx); }
+.empty-r kbd { font: 11px var(--hm-font-mono); padding: 0 4px; border: 1px solid var(--ld-ln2); border-radius: 3px; background: var(--ld-bar); color: var(--ld-tx); }
 .empty-r .plc-btn { height: 24px; flex: none; }
-.rung-add { margin: 2px 0 8px; padding: 6px; text-align: center; border: 1px dashed var(--ld-ln); border-radius: 4px; color: var(--ld-mu); cursor: pointer; }
-.rung-add:hover { border-color: var(--ld-sel); color: var(--ld-tx); }
+.rung-add { margin: 2px 0 8px; padding: 6px; text-align: center; border: 1px dashed var(--ld-ln2); border-radius: 8px; color: var(--ld-mu); cursor: pointer; transition: border-color .12s, color .12s, background .12s; }
+.rung-add:hover { border-color: var(--ld-sel); color: var(--ld-sel); background: var(--ld-info-bg); }
 .hint { font-size: 11px; padding: 0 4px; line-height: 1.6; }
 .muted { color: var(--ld-mu); }
 .opedit { position: absolute; z-index: 5; }
@@ -980,6 +990,6 @@ void newId;
 .ctx .it:hover { background: var(--ld-selbg); } .ctx .it.dis { opacity: .4; cursor: default; }
 .ctx .it small { color: var(--ld-mu); }
 .ctx .sep { height: 1px; margin: 4px 0; background: var(--ld-ln); }
-.mono { font-family: Consolas, monospace; }
+.mono { font-family: var(--hm-font-mono); }
 .grow { flex: 1; }
 </style>

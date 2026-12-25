@@ -58,8 +58,8 @@ const opt = computed(() => ({
 </script>
 
 <style scoped>
-.bnp-verdict { background: var(--hm-fault-soft); border-left: 3px solid var(--hm-fault); border-radius: var(--hm-r-sm); padding: 8px 10px; margin-bottom: 8px; line-height: 1.7; font-size: var(--hm-fs-sm); color: var(--hm-text); }
-.bnp-verdict.tie { background: var(--hm-idle-soft); border-left-color: var(--hm-idle); }
+.bnp-verdict { background: var(--hm-fault-soft); border-radius: var(--hm-r-md); padding: 10px 14px; margin-bottom: 8px; line-height: 1.7; font-size: var(--hm-fs-sm); color: var(--hm-text); }
+.bnp-verdict.tie, .bnp-verdict:has(.c-low) { background: var(--hm-idle-soft); }
 .bnp-conf { display: inline-block; font-size: var(--hm-fs-2xs); border-radius: var(--hm-r-xs); padding: 0 6px; margin-right: 6px; background: var(--hm-setup-soft); color: var(--hm-setup-ink); }
 .bnp-conf.c-high { background: var(--hm-run-soft); color: var(--hm-run-ink); } .bnp-conf.c-low { background: var(--hm-idle-soft); color: var(--hm-idle-ink); }
 .bnp-tag { margin-left: 4px; font-size: var(--hm-fs-2xs); color: var(--hm-idle-ink); background: var(--hm-idle-soft); border-radius: var(--hm-r-xs); padding: 0 4px; }

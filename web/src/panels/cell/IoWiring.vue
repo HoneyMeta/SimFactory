@@ -112,9 +112,9 @@ function devName(e: any) {
 .dotp { fill: var(--el-text-color-primary); }
 .ct { font-size: 9.5px; text-anchor: middle; fill: var(--el-text-color-secondary); } .ct.nc { fill: var(--el-color-warning-dark-2); font-weight: 700; }
 .dev { font-size: 10.5px; fill: var(--el-text-color-secondary); }
-.nm { font-size: 11px; text-anchor: end; font-family: Consolas, monospace; fill: var(--el-text-color-primary); font-weight: 600; } .nm.l { text-anchor: start; }
+.nm { font-size: 11px; text-anchor: end; font-family: var(--hm-font-mono); fill: var(--el-text-color-primary); font-weight: 600; } .nm.l { text-anchor: start; }
 .val { font-weight: 400; fill: var(--el-text-color-secondary); }
-.addr { font-size: 10.5px; font-family: Consolas, monospace; fill: var(--el-text-color-regular); } .addr.r { text-anchor: end; }
+.addr { font-size: 10.5px; font-family: var(--hm-font-mono); fill: var(--el-text-color-regular); } .addr.r { text-anchor: end; }
 .addr.nw { fill: var(--el-color-warning-dark-2); font-family: inherit; }
 .term-dot { fill: var(--el-bg-color); stroke: var(--el-text-color-regular); stroke-width: 1.4; }
 .ana { fill: var(--el-fill-color); stroke: var(--el-text-color-secondary); } .anat { font-size: 9.5px; text-anchor: middle; fill: var(--el-text-color-secondary); }

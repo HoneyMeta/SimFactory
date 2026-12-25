@@ -125,8 +125,29 @@ def same_type(a, b):
     return False
 
 
+_F32 = struct.Struct('<f')
+FLT_MIN = 1.1754943508222875e-38
+
+
+def f32(v, pk=_F32.pack, up=_F32.unpack):
+    """REAL 的取值：单精度（32 位）舍入；超出范围变成 ±无穷大，非规格化数变成 0。
+    S7-1500 每一步运算都按 REAL 算（临时变量、同一个表达式里、FC 里都一样，7.1）。"""
+    try:
+        r = up(pk(v))[0]
+    except OverflowError:
+        return math.copysign(math.inf, v)
+    if -FLT_MIN < r < FLT_MIN and r:
+        return math.copysign(0.0, r)
+    return r
+
+
+def num_wrapper(t):
+    """数值运算结果的规整：只有常量参加的实数运算（类型还是 ANY_REAL）先按双精度算，等遇到 REAL / LREAL 再定。"""
+    return float if t == 'ANY_REAL' else wrapper(concrete(t))
+
+
 def wrapper(t):
-    """把一个值规整成类型 t 的取值（整数按位宽回绕，和真实 PLC 一样溢出）。"""
+    """把一个值规整成类型 t 的取值（整数按位宽回绕，和真实 PLC 一样溢出；REAL 按单精度舍入）。"""
     if t == 'BOOL':
         return bool
     if t in INT_RANGE:
@@ -139,7 +160,9 @@ def wrapper(t):
                 return v
             return (v - lo) % span + lo
         return w
-    if t in REALS:
+    if t == 'REAL':
+        return f32
+    if t == 'LREAL':
         return float
     if t == 'TIME':
         def wt(v):
@@ -799,6 +822,29 @@ def _resolve_name(e, ctx):
     return ctx.lookup(e.name, e)
 
 
+def _fb_path(e, ctx):
+    """标准功能块实例的多级成员 → 本软件存放的成员：西门子 PID_Compact 背景里的 "PID".Retain.CtrlParams.Gain、
+    "PID".Config.InputPerOn 等（定义里的 paths 表）。不是这种写法原样返回。"""
+    fields = []
+    x = e
+    while isinstance(x, st.Member):
+        fields.append(x.field)
+        x = x.base
+    if len(fields) < 2 or not isinstance(x, (st.Name, st.LName, st.GName)):
+        return e
+    s = ctx.find(x.name, 'local' if isinstance(x, st.LName) else 'global' if isinstance(x, st.GName) else 'any')
+    if s is None or not isinstance(s.type, str) or s.type not in ctx.reg.defs:
+        return e
+    paths = ctx.reg.defs[s.type].get('paths')
+    if not paths:
+        return e
+    path = '.'.join(reversed(fields))
+    fld = next((v for k, v in paths.items() if k.upper() == path.upper()), None)
+    if fld is None:
+        ctx.error(_tr('{name} 没有成员 .{path}（本软件支持：{join}）', name=x.name, path=path, join=_tr('、').join('.' + k for k in paths)), e)
+    return st.Member(x, fld, line=e.line, col=e.col)
+
+
 # ---------------------------------------------------------------- 表达式
 def compile_expr(e, ctx: Ctx):
     """→ (fn(m) -> 值, 类型)"""
@@ -837,7 +883,7 @@ def compile_expr(e, ctx: Ctx):
             return sym_getter(s), s.type
         return img_acc(e.addr, s.type, ctx, e)[0], s.type
     if isinstance(e, st.Member):
-        return _member(e, ctx)
+        return _member(_fb_path(e, ctx), ctx)
     if isinstance(e, st.Index):
         return _index(e, ctx)
     if isinstance(e, st.Unary):
@@ -851,7 +897,7 @@ def compile_expr(e, ctx: Ctx):
             ctx.error(_tr('NOT 只能用于布尔量或整数，这里是 {tname}', tname=tname(t)), e)
         if not (is_num(t) or t == 'TIME'):
             ctx.error(_tr('负号只能用于数值，这里是 {tname}', tname=tname(t)), e)
-        w = wrapper(concrete(t))
+        w = num_wrapper(t)
         return (lambda m, f=f, w=w: w(-f(m))), t
     if isinstance(e, st.Bin):
         return _binop(e, ctx)
@@ -1105,10 +1151,23 @@ _CMP = {'=': lambda a, b: a == b, '<>': lambda a, b: a != b, '<': lambda a, b: a
         '<=': lambda a, b: a <= b, '>=': lambda a, b: a >= b}
 
 
+def _real_lit(f, tf, to):
+    """实数常量和 REAL 一起运算 / 比较时按 REAL（单精度）取值（0.1 是 0.100000001…），和真实 PLC 一样。"""
+    if tf != 'ANY_REAL' or to != 'REAL':
+        return f
+    try:
+        c = f32(f(None))
+    except Exception:  # noqa: BLE001 - 不是纯常量：运行时再舍入
+        return lambda m, f=f: f32(f(m))
+    return lambda m, c=c: c
+
+
 def _binop(e, ctx):
     op = e.op
     fa, ta = compile_expr(e.a, ctx)
     fb_, tb = compile_expr(e.b, ctx)
+    if 'ANY_REAL' in (ta, tb) and 'REAL' in (ta, tb):
+        fa, fb_ = _real_lit(fa, ta, tb), _real_lit(fb_, tb, ta)
     if op in ('AND', 'OR', 'XOR'):
         if ta == 'BOOL' and tb == 'BOOL':
             if op == 'AND':
@@ -1173,7 +1232,7 @@ def _binop(e, ctx):
         ctx.error(_tr('“{op}”两边应该是数值，这里是 {tname} 和 {tname2}', op=op, tname=tname(ta), tname2=tname(tb)), e)
     t = unify(ta, tb, ctx, e)
     real = is_real(t)
-    w = wrapper(concrete(t))
+    w = num_wrapper(t)
     if op == '+':
         return (lambda m, a=fa, b=fb_, w=w: w(a(m) + b(m))), t
     if op == '-':
@@ -1182,8 +1241,12 @@ def _binop(e, ctx):
         return (lambda m, a=fa, b=fb_, w=w: w(a(m) * b(m))), t
     if op == '/':
         if real:
-            def rdiv(m, a=fa, b=fb_, soft=soft, z=math.nan if s7 else 0.0):
+            daz = FLT_MIN if s7 and concrete(t) == 'REAL' else 0.0
+
+            def rdiv(m, a=fa, b=fb_, soft=soft, z=math.nan if s7 else 0.0, w=w, daz=daz):
                 y = b(m)
+                if -daz < y < daz:
+                    y = 0.0                       # S7：非规格化的除数当 0
                 if y == 0 or y != y:
                     if y != y:
                         return math.nan
@@ -1191,7 +1254,7 @@ def _binop(e, ctx):
                         soft(m)
                         return z
                     raise PlcError(_tr('除数为零'))
-                return a(m) / y
+                return w(a(m) / y)
             return rdiv, t
 
         def idiv(m, a=fa, b=fb_, w=w, soft=soft):
@@ -1218,7 +1281,9 @@ def _binop(e, ctx):
         return imod, t
     if op == '**':
         if s7:
-            return (lambda m, a=fa, b=fb_: ieee_pow(float(a(m)), float(b(m)))), 'REAL'
+            if 'LREAL' in (ta, tb):
+                return (lambda m, a=fa, b=fb_: ieee_pow(float(a(m)), float(b(m)))), 'REAL'
+            return (lambda m, a=fa, b=fb_: f32(ieee_pow(float(a(m)), float(b(m))))), 'REAL'
 
         def pw(m, a=fa, b=fb_):
             try:
@@ -1253,7 +1318,7 @@ def _conv(src_t, dst_t, ctx, node):
             return lambda v, w=w, lo=lo, hi=hi, nb=nb: w(s7_to_int(v, round, lo, hi, nb))   # 正中间取偶数；溢出 → 位模式（PLCSIM 实测）
         return lambda v, w=w: w(_round_half_away(v))
     if dst_t in REALS:
-        return lambda v: float(v)
+        return lambda v, w=w: w(float(v))
     return lambda v, w=w: w(int(v))
 
 
@@ -1316,7 +1381,7 @@ def _call(e, ctx):
         f, t = args[0]
         if not is_num(t):
             ctx.error(_tr('ABS 的参数应该是数值'), e)
-        w = wrapper(concrete(t))
+        w = num_wrapper(t)
         return (lambda m, f=f, w=w: w(abs(f(m)))), t
     if name in ('MIN', 'MAX'):
         need(0, 2)
@@ -1371,8 +1436,10 @@ def _call(e, ctx):
         if not is_num(t):
             ctx.error(_tr('{name} 的参数应该是数值', name=name), e)
         g = MATH1[name]
-        if ctx.dialect == 'siemens':
-            return (lambda m, f=f, g=g, nm=name: ieee1(nm, g, float(f(m)))), 'REAL'      # 西门子：SQRT(-1) = NaN，不停机
+        if ctx.dialect == 'siemens':                                                      # 西门子：SQRT(-1) = NaN，不停机
+            if t == 'LREAL':
+                return (lambda m, f=f, g=g, nm=name: ieee1(nm, g, float(f(m)))), 'REAL'
+            return (lambda m, f=f, g=g, nm=name: f32(ieee1(nm, g, float(f(m))))), 'REAL'
 
         def mf(m, f=f, g=g, nm=name):
             try:
@@ -1384,7 +1451,9 @@ def _call(e, ctx):
         need(2)
         (fa, ta), (fb_, tb) = args
         if ctx.dialect == 'siemens':
-            return (lambda m, a=fa, b=fb_: ieee_pow(float(a(m)), float(b(m)))), 'REAL'
+            if 'LREAL' in (ta, tb):
+                return (lambda m, a=fa, b=fb_: ieee_pow(float(a(m)), float(b(m)))), 'REAL'
+            return (lambda m, a=fa, b=fb_: f32(ieee_pow(float(a(m)), float(b(m))))), 'REAL'
 
         def ex(m, a=fa, b=fb_):
             try:
@@ -1463,10 +1532,10 @@ def _norm_scale(e, ctx, which):
         def nx(m, a=fmn, v=fv, b=fmx, s7=s7):
             lo, hi = a(m), b(m)
             if s7 and lo >= hi:
-                return float(v(m))            # 西门子：MIN >= MAX 时输出 VALUE（PLCSIM 实测）
+                return f32(float(v(m)))       # 西门子：MIN >= MAX 时输出 VALUE（PLCSIM 实测）
             if hi == lo:
                 return 0.0
-            return (float(v(m)) - lo) / float(hi - lo)
+            return f32((float(v(m)) - lo) / float(hi - lo))
         return nx, 'REAL'
     t = unify(tmn, tmx, ctx, e, 'SCALE_X') if tmn != tmx else tmn
     if t in ('ANY_INT', 'ANY_REAL'):
@@ -1536,6 +1605,8 @@ def const_value(e, ctx, typ):
 # ---------------------------------------------------------------- 赋值目标
 def compile_target(e, ctx, allow_fb_input=True):
     """→ (setter(m, v), 类型)。v 在 setter 里按目标类型规整。"""
+    if isinstance(e, st.Member):
+        e = _fb_path(e, ctx)
     if isinstance(e, (st.Name, st.LName, st.GName)):
         s = _resolve_name(e, ctx)
         if s is None:

@@ -64,8 +64,8 @@ async function closeA(a: any) {
 </script>
 
 <style scoped>
-.an { border: 1px solid var(--hm-border); border-left: 4px solid var(--hm-fault); border-radius: var(--hm-r-md); padding: 8px 10px; margin-bottom: 8px; background: var(--hm-surface); }
-.an.t-quality { border-left-color: var(--hm-ai-1, #6d5ae6); } .an.t-material { border-left-color: var(--hm-primary); } .an.t-safety { border-left-color: var(--hm-idle); }
+.an { --c: var(--hm-fault); border: 1px solid color-mix(in srgb, var(--c) 32%, #fff); border-radius: var(--hm-r-md); padding: 8px 10px; margin-bottom: 8px; background: color-mix(in srgb, var(--c) 6%, #fff); }
+.an.t-quality { --c: var(--hm-ai-1, #6d5ae6); } .an.t-material { --c: var(--hm-primary); } .an.t-safety { --c: var(--hm-idle); }
 .ah { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .desc { font-size: var(--hm-fs-sm); margin: 4px 0; color: var(--hm-text); } .btns { display: flex; gap: 6px; margin-top: 4px; }
 .cl { padding: 4px 0; border-bottom: 1px dashed var(--hm-border); }
 </style>

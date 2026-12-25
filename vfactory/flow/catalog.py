@@ -41,7 +41,7 @@ def T(label, cat, icon, color, ports_in, ports_out, params, size=(4, 3), kind=No
 
 BLOCK_TYPES = {
     # ---------------- 通用块 ----------------
-    'source': T('来料', '出入口', 'Download', '#2e9d5b', [], ['out'], {
+    'source': T('来料', '出入口', 'Incoming', '#2e9d5b', [], ['out'], {
         'interval': {'label': '到达间隔', 't': 'expr', 'unit': 's', 'default': 'expo(120)', 'group': '节拍', 'help': '每批之间的时间（秒），可用分布函数，如 expo(120)、normal(100,10)'},
         'batch': {'label': '每批件数', 't': 'int', 'default': 1, 'group': '节拍'},
         'products': {'label': '产品比例', 't': 'json', 'default': [], 'group': '行为', 'help': '[{"code":"A","weight":3},{"code":"B","weight":1}]；空表示按生产计划'},
@@ -50,7 +50,7 @@ BLOCK_TYPES = {
                   'help': '填数据表名（"数据表"页面维护），表里有 时间（小时数或日期时间）、产品、数量、订单 列时按表放料，忽略到达间隔'},
         'repeat_h': {'label': '排程循环周期', 't': 'num', 'unit': 'h', 'default': 0, 'group': '数据驱动', 'help': '>0 时数据表排程每隔这么久重复一次（如 24 = 每天同样的到货计划）'},
         **QUALITY}, size=(4, 4), needs_in=False, help='按间隔产生零件（外购件、上道工序来料）'),
-    'processor': T('加工', '加工', 'SetUp', '#d99a16', ['in'], ['out'], {
+    'processor': T('加工', '加工', 'Machine', '#d99a16', ['in'], ['out'], {
         'capacity': {'label': '并行工位数', 't': 'int', 'default': 1, 'group': '行为', 'help': '同时能加工几件'},
         'time': {'label': '加工时间', 't': 'expr', 'unit': 's', 'default': 'normal(60,3)', 'group': '节拍', 'help': '每件用时（秒），可用分布函数'},
         'product_factor': {'label': '乘产品节拍系数', 't': 'bool', 'default': True, 'group': '节拍', 'help': '按生产计划里当前产品的节拍系数放大/缩小'},
@@ -64,20 +64,20 @@ BLOCK_TYPES = {
         'load_s': {'label': '上下料时间', 't': 'num', 'unit': 's', 'default': 20, 'group': '人员'},
         'scrap_on_failure': {'label': '故障时当件报废', 't': 'bool', 'default': False, 'group': '故障'},
         **SHIFT, **ROUTE, **FAIL, **POWER, **QUALITY, **ACTIONS}, size=(4, 3.4)),
-    'batch': T('批处理', '加工', 'Files', '#c47a1a', ['in'], ['out'], {
+    'batch': T('批处理', '加工', 'Batch', '#c47a1a', ['in'], ['out'], {
         'batch': {'label': '每批件数', 't': 'int', 'default': 10, 'group': '行为'},
         'time': {'label': '每批用时', 't': 'expr', 'unit': 's', 'default': '600', 'group': '节拍'},
         'max_wait_min': {'label': '凑批最长等待', 't': 'num', 'unit': 'min', 'default': 30, 'group': '节拍', 'help': '超时不满批也开始'},
         **SHIFT, **ROUTE, **FAIL, **POWER, **QUALITY}, size=(5, 5), help='热处理、清洗、抛丸等成批处理'),
-    'buffer': T('缓存', '物流', 'Box', '#6b7680', ['in'], ['out'], {
+    'buffer': T('缓存', '物流', 'Stack', '#6b7680', ['in'], ['out'], {
         'capacity': {'label': '容量', 't': 'int', 'unit': '件', 'default': 50, 'group': '行为'}}, size=(3, 3), needs_in=False, needs_out=False,
         help='线边库、中间库。两个缓存之间要用"搬运"车队连接'),
-    'conveyor': T('输送线', '物流', 'Right', '#3b82c4', ['in'], ['out'], {
+    'conveyor': T('输送线', '物流', 'Conveyor', '#3b82c4', ['in'], ['out'], {
         'length_m': {'label': '长度', 't': 'num', 'unit': 'm', 'default': 10, 'group': '行为'},
         'speed_mps': {'label': '速度', 't': 'num', 'unit': 'm/s', 'default': 0.2, 'group': '行为'},
         'pitch_m': {'label': '件间距', 't': 'num', 'unit': 'm', 'default': 1, 'group': '行为', 'help': '决定线上最多几件'},
         **ROUTE, **POWER}, size=(10, 1.2)),
-    'inspect': T('检测', '质量', 'View', '#7a5af5', ['in'], ['out', 'ng'], {
+    'inspect': T('检测', '质量', 'Inspect', '#7a5af5', ['in'], ['out', 'ng'], {
         'time': {'label': '检测时间', 't': 'expr', 'unit': 's', 'default': '30', 'group': '节拍'},
         'pod_pct': {'label': '检出率', 't': 'num', 'unit': '%', 'default': 95, 'group': '质量', 'help': '有缺陷的件被判 NG 的概率'},
         'false_pct': {'label': '误判率', 't': 'num', 'unit': '%', 'default': 1, 'group': '质量', 'help': '好件被判 NG 的概率'},
@@ -88,33 +88,33 @@ BLOCK_TYPES = {
         'max_rework': {'label': '最多返修次数', 't': 'int', 'default': 1, 'group': '质量', 'help': '超过直接报废'},
         'fixes': {'label': '可修复的缺陷', 't': 'json', 'default': None, 'group': '质量', 'help': '缺陷名列表；空表示都能修'},
         **SHIFT, **POWER}, size=(4, 4)),
-    'assembly': T('装配', '加工', 'Connection', '#14a3a3', ['in'], ['out'], {
+    'assembly': T('装配', '加工', 'Assemble', '#14a3a3', ['in'], ['out'], {
         'parts': {'label': '几件合一', 't': 'int', 'default': 2, 'group': '行为'},
         'bom': {'label': 'BOM', 't': 'json', 'default': {}, 'group': '行为', 'help': '按子件类型取料：{"壳体":1,"轴":2}；空表示任意 parts 件合一。可由 BOM 表导入'},
         'out_product': {'label': '产出产品', 't': 'text', 'default': '', 'group': '行为', 'help': '装配后的产品代码；空表示沿用主件'},
         'time': {'label': '装配时间', 't': 'expr', 'unit': 's', 'default': '60', 'group': '节拍'}, **SHIFT, **FAIL, **POWER, **QUALITY}, size=(4, 4)),
-    'split': T('拆分', '加工', 'Scissor', '#14a3a3', ['in'], ['out'], {
+    'split': T('拆分', '加工', 'Split', '#14a3a3', ['in'], ['out'], {
         'pieces': {'label': '拆成几件', 't': 'int', 'default': 2, 'group': '行为'}, **SHIFT}, size=(3, 3)),
-    'sink': T('出口', '出入口', 'Upload', '#2f6fa8', ['in'], [], {
+    'sink': T('出口', '出入口', 'Outgoing', '#2f6fa8', ['in'], [], {
         'ship_every_h': {'label': '发运间隔', 't': 'num', 'unit': 'h', 'default': 0, 'group': '行为', 'help': '0 表示只入库不发运'},
         'scrap': {'label': '报废出口', 't': 'bool', 'default': False, 'group': '行为'},
         'scrap_cause': {'label': '报废原因', 't': 'text', 'default': '判废', 'group': '行为'}}, size=(4, 4), needs_out=False),
-    'storage': T('仓库', '出入口', 'House', '#2f6fa8', ['in'], [], {
+    'storage': T('仓库', '出入口', 'Warehouse', '#2f6fa8', ['in'], [], {
         'ship_every_h': {'label': '发运间隔', 't': 'num', 'unit': 'h', 'default': 4, 'group': '行为'}}, size=(10, 12), needs_out=False),
-    'operators': T('人员池', '人员', 'User', '#e07a20', [], [], {
+    'operators': T('人员池', '人员', 'Crew', '#e07a20', [], [], {
         'count': {'label': '人数', 't': 'int', 'default': 2, 'group': '行为'},
         'workers': {'label': '操作工与技能', 't': 'json', 'default': [], 'group': '行为',
                     'help': '[{"name":"张三","skills":["M1","M2"],"eff":1.1},{"name":"李四","skills":[],"eff":0.85}]：填了就按名单派人（人数=名单人数），'
                             'skills 为空表示都会；eff 效率 >1 更快（全程要人时用时 ÷ 效率）'}}, size=(2, 2), needs_in=False, needs_out=False,
         help='加工块的"人员池"参数指向这里；休息和非生产时间不可用'),
-    'transporter': T('搬运车队', '物流', 'Van', '#f28c28', [], [], {
+    'transporter': T('搬运车队', '物流', 'Agv', '#f28c28', [], [], {
         'count': {'label': '车辆数', 't': 'int', 'default': 2, 'group': '行为'},
         'speed_mps': {'label': '速度', 't': 'num', 'unit': 'm/s', 'default': 1.2, 'group': '行为'},
         'capacity': {'label': '每车件数', 't': 'int', 'default': 4, 'group': '行为'},
         'load_s': {'label': '装卸时间', 't': 'num', 'unit': 's', 'default': 30, 'group': '行为'},
         'network': {'label': '按路网行驶', 't': 'bool', 'default': True, 'group': '行为', 'help': '平面图里画了 AGV 路网时，车辆沿路网最短路行驶（单向边只能顺着走），路网走不通时车停下报警；没画路网就走直线'}}, size=(2, 2), needs_in=False, needs_out=False,
         help='连线属性里"搬运"选这个车队，零件就由车辆在两端之间运送'),
-    'submodel': T('子模型', '子模型', 'Grid', '#5b6bd6', ['in'], ['out'], {
+    'submodel': T('子模型', '子模型', 'Cube', '#5b6bd6', ['in'], ['out'], {
         'def': {'label': '子模型定义', 't': 'text', 'default': '', 'group': '行为',
                 'help': '模型 submodels 段里的定义编号/名称，或编辑器保存的模板编号（T 开头）。内部可以再套子模型'},
         'values': {'label': '参数值', 't': 'json', 'default': {}, 'group': '行为', 'help': '覆盖子模型暴露的参数，如 {"cycle":"normal(50,2)","mtbf":80}'}},
@@ -148,7 +148,7 @@ BLOCK_TYPES = {
         size=(3, 2), needs_in=False, needs_out=False,
         help='一台实体设备或实训台：点表来自设备模板，经"设备接入"里的连接读写；软 PLC 用信号线控制它。连接不在线时自动换成虚拟替身。'
              '写实体设备要老师发写许可，所有写入经安全闸（限幅、联锁、急停、看门狗）'),
-    'shadow': T('实体镜像', '控制单元', 'View', '#b45309', ['in'], ['out'], {
+    'shadow': T('实体镜像', '控制单元', 'Mirror', '#b45309', ['in'], ['out'], {
         'template': {'label': '设备模板', 't': 'text', 'pick': 'devtpl', 'default': '', 'group': '设备', 'help': '可以不填：直接用"连接"里的点名'},
         'slot': {'label': '工位', 't': 'text', 'default': '', 'group': '设备'},
         'conns': {'label': '连接', 't': 'json', 'default': {}, 'group': '设备', 'help': '{通道: 连接编号}'},
@@ -190,55 +190,55 @@ BLOCK_TYPES = {
         size=(2, 2), needs_in=False, needs_out=False,
         help='虚拟和实体之间的交接点：虚拟件交给实体侧，或实体侧到位信号在这里生成虚拟件'),
     # ---------------- 高级模型（铸造 + 机加示范线） ----------------
-    'induction_furnace': T('中频炉', '高级·铸造', 'HotWater', '#c0392b', [], ['melt'], {
+    'induction_furnace': T('中频炉', '高级·铸造', 'Furnace', '#c0392b', [], ['melt'], {
         'capacity_kg': {'label': '容量', 't': 'num', 'unit': 'kg', 'default': 3000, 'group': '行为'},
         'power_kw': {'label': '额定功率', 't': 'num', 'unit': 'kW', 'default': 2000, 'group': '能耗'},
         'heel_kg': {'label': '起熔铁水', 't': 'num', 'unit': 'kg', 'default': 0, 'group': '行为'},
         'modbus_unit': {'label': 'Modbus 从站', 't': 'int', 'default': 3, 'group': '协议'}, **FAIL}, size=(4, 4), legacy=True,
         help='能量平衡模型：加料、熔化、取样光谱、保温出铁；冷却水、炉衬侵蚀'),
-    'treatment': T('球化孕育站', '高级·铸造', 'Coffee', '#c0392b', ['melt'], ['ladle'], {
+    'treatment': T('球化孕育站', '高级·铸造', 'Ladle', '#c0392b', ['melt'], ['ladle'], {
         'ladles': {'label': '浇包数', 't': 'int', 'default': 2, 'group': '行为'}, 'ladle_kg': {'label': '浇包容量', 't': 'num', 'unit': 'kg', 'default': 520, 'group': '行为'},
         'pour_point': {'label': '浇注点', 't': 'json', 'default': [0, 0], 'group': '几何'}, **FAIL}, size=(4, 3), legacy=True,
         help='出铁、球化、浇包调度；镁衰退、温降'),
-    'sand_system': T('砂处理系统', '高级·铸造', 'MostlyCloudy', '#a0522d', [], ['sand'], {
+    'sand_system': T('砂处理系统', '高级·铸造', 'Sand', '#a0522d', [], ['sand'], {
         'modbus_unit': {'label': 'Modbus 从站', 't': 'int', 'default': 1, 'group': '协议'}, **FAIL}, size=(10, 6), legacy=True, help='水分 PI 控制、紧实率、湿压强度'),
-    'molding_line': T('造型线', '高级·铸造', 'Grid', '#a0522d', ['ladle', 'sand'], ['mold'], {
+    'molding_line': T('造型线', '高级·铸造', 'Mold', '#a0522d', ['ladle', 'sand'], ['mold'], {
         'cycle_s': {'label': '造型节拍', 't': 'num', 'unit': 's', 'default': 40, 'group': '节拍'},
         'castings_per_mold': {'label': '每型件数', 't': 'int', 'default': 2, 'group': '行为'},
         'pour_kg': {'label': '每型浇注量', 't': 'num', 'unit': 'kg', 'default': 45, 'group': '行为'},
         'casting_kg': {'label': '铸件重', 't': 'num', 'unit': 'kg', 'default': 18.5, 'group': '行为'},
         'pour_buffer': {'label': '待浇型数上限', 't': 'int', 'default': 8, 'group': '行为'}, **FAIL, **ACT_FAULTS}, size=(26, 4), legacy=True,
         help='造型浇注；按浇注温度、水分、紧实率、残镁、碳当量抽样气孔/缩松/冷隔/球化不良'),
-    'cooling_line': T('冷却线', '高级·铸造', 'Sunny', '#a0522d', ['mold'], ['out'], {
+    'cooling_line': T('冷却线', '高级·铸造', 'Snowflake', '#a0522d', ['mold'], ['out'], {
         'cool_min': {'label': '冷却时间', 't': 'num', 'unit': 'min', 'default': 45, 'group': '节拍'},
         'capacity_molds': {'label': '容量（型）', 't': 'int', 'default': 80, 'group': '行为'}}, size=(32, 3), legacy=True),
-    'shot_blast': T('抛丸机', '高级·铸造', 'Aim', '#8e5b3a', ['in'], ['out'], {
+    'shot_blast': T('抛丸机', '高级·铸造', 'Fan', '#8e5b3a', ['in'], ['out'], {
         'batch': {'label': '每批件数', 't': 'int', 'default': 24, 'group': '行为'},
         'modbus_unit': {'label': 'Modbus 从站', 't': 'int', 'default': 2, 'group': '协议'}, **FAIL}, size=(6, 6), legacy=True, help='吊钩批处理；目视检出冷隔、试块判球化'),
-    'receiving': T('毛坯来料（高级）', '高级·机加', 'Download', '#2e9d5b', [], ['out'], {
+    'receiving': T('毛坯来料（高级）', '高级·机加', 'Incoming', '#2e9d5b', [], ['out'], {
         'pcs_per_hour': {'label': '到货节拍', 't': 'num', 'unit': '件/h', 'default': 34, 'group': '节拍'},
         'porosity_pct': {'label': '来料气孔率', 't': 'num', 'unit': '%', 'default': 3, 'group': '质量'},
         'supplier': {'label': '供应商', 't': 'text', 'default': '外购毛坯', 'group': '行为'}}, size=(6, 6), legacy=True),
-    'cnc': T('加工中心（高级）', '高级·机加', 'Cpu', '#2f6fa8', ['in'], ['out'], {
+    'cnc': T('加工中心（高级）', '高级·机加', 'Machine', '#2f6fa8', ['in'], ['out'], {
         'group': {'label': '工位组', 't': 'text', 'default': 'CNC', 'group': '行为'}, **FAIL, **ACT_FAULTS}, size=(4, 3.4), legacy=True,
         help='Kienzle 切削力、Taylor 刀具寿命、后刀面磨损、断刀、热伸长与尺寸补偿；umati 风格点位；需要操作工上下料'),
-    'deburr_cell': T('机器人去毛刺', '高级·机加', 'MagicStick', '#2f6fa8', ['in'], ['out'], {**FAIL, **ACT_FAULTS}, size=(5, 5), legacy=True),
-    'inspection': T('内窥检测（高级）', '高级·机加', 'View', '#7a5af5', ['in'], ['out', 'rework'], {**FAIL}, size=(4, 4), legacy=True,
+    'deburr_cell': T('机器人去毛刺', '高级·机加', 'Robot', '#2f6fa8', ['in'], ['out'], {**FAIL, **ACT_FAULTS}, size=(5, 5), legacy=True),
+    'inspection': T('内窥检测（高级）', '高级·机加', 'Inspect', '#7a5af5', ['in'], ['out', 'rework'], {**FAIL}, size=(4, 4), legacy=True,
                     help='检出概率 POD、尺寸估计误差、光源与灵敏度影响漏检误判；毛刺返修一次'),
-    'warehouse': T('立体仓库', '高级·机加', 'House', '#2f6fa8', ['in'], [], {
+    'warehouse': T('立体仓库', '高级·机加', 'Rack', '#2f6fa8', ['in'], [], {
         'slots': {'label': '库位数', 't': 'int', 'default': 600, 'group': '行为'},
         'ship_every_h': {'label': '发运间隔', 't': 'num', 'unit': 'h', 'default': 4, 'group': '行为'}}, size=(12, 18), legacy=True, needs_out=False),
-    'agv_fleet': T('AGV 车队（高级）', '高级·机加', 'Van', '#f28c28', [], [], {
+    'agv_fleet': T('AGV 车队（高级）', '高级·机加', 'Agv', '#f28c28', [], [], {
         'count': {'label': 'AGV 台数', 't': 'int', 'default': 3, 'group': '行为'}, 'speed': {'label': '速度', 't': 'num', 'unit': 'm/s', 'default': 1.2, 'group': '行为'},
         'corridor_y': {'label': '通道 Y', 't': 'num', 'unit': 'm', 'default': 0, 'group': '几何'},
         'nodes': {'label': '站点', 't': 'json', 'default': {}, 'group': '几何', 'help': '{"raw":[x,y],"cnc_in":[x,y],...}'}}, size=(1, 1), legacy=True,
         needs_in=False, needs_out=False, help='VDA 5050 风格；电量与充电'),
-    'worker_crew': T('生产班组（高级）', '高级·人员', 'Avatar', '#e07a20', [], [], {
+    'worker_crew': T('生产班组（高级）', '高级·人员', 'Crew', '#e07a20', [], [], {
         'roles': {'label': '岗位', 't': 'json', 'default': [], 'group': '人员', 'help': '[{"name":"CNC 操作工","count":3,"stations":["CNC1","CNC2"]}]'}},
         size=(1, 1), legacy=True, needs_in=False, needs_out=False, help='工人在厂区内走动到需要人的设备旁作业；位置按 UWB 风格发布'),
 
     # ---------------- 控制层 / 通讯层 / 信息系统（4.3：独立设备，用信号线、网络线连接） ----------------
-    'plc': T('PLC', '控制与网络', 'Cpu', '#e07a20', [], [], {
+    'plc': T('PLC', '控制与网络', 'PlcRack', '#e07a20', [], [], {
         'model': {'label': '型号', 't': 'enum', 'default': 'generic', 'group': '基本',
                   'options': {'generic': '通用小型 PLC（类 S7-1200）', 'medium': '中型 PLC（类 S7-1500）', 'micro': '微型 PLC（类 FX/Smart）'}},
         'di': {'label': '数字量输入点数', 't': 'int', 'default': 16, 'group': 'I/O'}, 'do': {'label': '数字量输出点数', 't': 'int', 'default': 16, 'group': 'I/O'},
@@ -254,12 +254,12 @@ BLOCK_TYPES = {
     'hmi': T('HMI 触摸屏', '控制与网络', 'Monitor', '#e07a20', [], [], {
         'screen': {'label': '画面', 't': 'text', 'default': '', 'group': '基本'}, 'ip': {'label': 'IP 地址', 't': 'text', 'default': '', 'group': '网络'}},
         size=(0.6, 0.4), needs_in=False, needs_out=False, help='操作员触摸屏：显示和操作 PLC 的变量（启动、停止、设定值、报警）'),
-    'gateway': T('工业网关', '控制与网络', 'Connection', '#7a5af5', [], [], {
+    'gateway': T('工业网关', '控制与网络', 'Gateway', '#7a5af5', [], [], {
         'south': {'label': '接入协议', 't': 'enum', 'default': 'auto', 'group': '基本', 'options': {'auto': '自动（按接入设备）', 's7': '西门子 S7', 'modbus': 'Modbus TCP', 'opcua': 'OPC UA'}},
         'north': {'label': '上报', 't': 'json', 'default': ['opcua', 'mqtt'], 'group': '基本', 'help': '对外提供的协议：opcua / mqtt / modbus'},
         'ip': {'label': 'IP 地址', 't': 'text', 'default': '', 'group': '网络'}},
         size=(0.8, 0.5), needs_in=False, needs_out=False, help='把现场各种协议的数据采上来，统一转成 OPC UA / MQTT 给 MES、SCADA 用'),
-    'switch': T('交换机', '控制与网络', 'Share', '#7a5af5', [], [], {
+    'switch': T('交换机', '控制与网络', 'Network', '#7a5af5', [], [], {
         'ports': {'label': '端口数', 't': 'int', 'default': 16, 'group': '基本'}},
         size=(0.8, 0.3), needs_in=False, needs_out=False, help='工业以太网交换机：PLC、网关、HMI、服务器都接在它上面'),
     'scada': T('SCADA 监控站', '控制与网络', 'DataBoard', '#2e9d5b', [], [], {

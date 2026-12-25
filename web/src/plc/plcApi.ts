@@ -42,8 +42,8 @@ export const plcApi = {
   testExternal: (pid: string, bid: string, body: any) => call('POST', C(pid, bid) + '/plc/external/test', body, true),
   /** 7.0 B1: the cell's I/O as a PLC tag table (xlsx, table VF_IO) for the Siemens programming software. */
   extTagsUrl: (pid: string, bid: string, protocol = '') => C(pid, bid) + '/plc/external/tags.xlsx' + (protocol ? '?protocol=' + protocol : ''),
-  /** 7.0 K4: saved project as an SCL source package (zip). */
-  projectExportUrl: (pid: string, bid: string) => C(pid, bid) + '/project/export.zip',
+  /** 7.0 K4: saved project as an SCL source package (zip); 7.1 lad: ladder blocks as SimaticML block files. */
+  projectExportUrl: (pid: string, bid: string, lad = false) => C(pid, bid) + '/project/export.zip' + (lad ? '?lad=1' : ''),
   /** 6.0 mode E: S7 server of the soft PLC {config, internal, status, layout} (config/status null when off). */
   s7server: (pid: string, bid: string) => get(C(pid, bid) + '/plc/s7server', true),
   s7CsvUrl: (pid: string, bid: string) => C(pid, bid) + '/plc/s7server/layout.csv',
@@ -97,7 +97,7 @@ export const TYPES = ['BOOL', 'INT', 'DINT', 'REAL', 'TIME', 'WORD', 'BYTE', 'DW
 /** 7.0 Siemens-style data types (block interface, DB, tags); the kernel accepts either spelling. */
 export const TYPES7 = ['Bool', 'Byte', 'Word', 'DWord', 'SInt', 'Int', 'DInt', 'USInt', 'UInt', 'UDInt', 'Real', 'LReal', 'Time', 'String', 'Char',
   'TON', 'TOF', 'TP', 'TONR', 'CTU', 'CTD', 'CTUD', 'R_TRIG', 'F_TRIG', 'PID_Compact'];
-export const FB_TYPES: Record<string, { cn: string; in: string[]; out: string[]; pin: string; pout: string; prefix: string }> = {
+export const FB_TYPES: Record<string, { cn: string; in: string[]; out: string[]; pin: string; pout: string; prefix: string; opt?: string[] }> = {
   TON: { cn: $t('plcApi.onDelay'), in: ['IN', 'PT'], out: ['Q', 'ET'], pin: 'IN', pout: 'Q', prefix: 'T' },
   TOF: { cn: $t('plcApi.offDelay'), in: ['IN', 'PT'], out: ['Q', 'ET'], pin: 'IN', pout: 'Q', prefix: 'T' },
   TP: { cn: $t('plcApi.pulse'), in: ['IN', 'PT'], out: ['Q', 'ET'], pin: 'IN', pout: 'Q', prefix: 'T' },
@@ -109,6 +109,17 @@ export const FB_TYPES: Record<string, { cn: string; in: string[]; out: string[];
   F_TRIG: { cn: $t('ladderEditor.fallingEdge'), in: ['CLK'], out: ['Q'], pin: 'CLK', pout: 'Q', prefix: 'FT' },
   SR: { cn: $t('plcApi.setDominant'), in: ['S1', 'R'], out: ['Q1'], pin: 'S1', pout: 'Q1', prefix: 'SR' },
   RS: { cn: $t('plcApi.resetDominant'), in: ['S', 'R1'], out: ['Q1'], pin: 'S', pout: 'Q1', prefix: 'RS' },
+  // 7.1: EN / ENO box (runs only with power flow); the instance is a global instance DB in a project
+  PID_Compact: { cn: $t('plcApi.pidCompact'), in: ['EN', 'Setpoint', 'Input', 'Input_PER', 'ManualEnable', 'ManualValue', 'Reset'],
+    out: ['ENO', 'ScaledInput', 'Output', 'Output_PER', 'State', 'Error'], pin: 'EN', pout: 'ENO', prefix: 'PID',
+    opt: ['Input_PER', 'ManualEnable', 'ManualValue', 'Reset'] },     // optional inputs: drawn as '...' when empty, as in the Siemens software
 };
+/** FB_TYPES entry for a type name in any spelling (TON, ton, PID_COMPACT, PID_Compact). */
+export function fbDef(name: any) {
+  const n = String(name || '');
+  return FB_TYPES[n] || FB_TYPES[Object.keys(FB_TYPES).find((k) => k.toUpperCase() === n.toUpperCase()) || ''];
+}
 export const FB_FIELD_TYPE: Record<string, string> = { IN: 'BOOL', PT: 'TIME', Q: 'BOOL', ET: 'TIME', CU: 'BOOL', CD: 'BOOL', R: 'BOOL', LD: 'BOOL', PV: 'INT', CV: 'INT',
-  QU: 'BOOL', QD: 'BOOL', CLK: 'BOOL', S1: 'BOOL', S: 'BOOL', R1: 'BOOL', Q1: 'BOOL' };
+  QU: 'BOOL', QD: 'BOOL', CLK: 'BOOL', S1: 'BOOL', S: 'BOOL', R1: 'BOOL', Q1: 'BOOL',
+  SETPOINT: 'REAL', INPUT: 'REAL', INPUT_PER: 'INT', MANUALENABLE: 'BOOL', MANUALVALUE: 'REAL', RESET: 'BOOL', SCALEDINPUT: 'REAL',
+  OUTPUT: 'REAL', OUTPUT_PER: 'INT', STATE: 'INT', ERROR: 'BOOL' };

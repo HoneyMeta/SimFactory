@@ -60,7 +60,7 @@
         <Chart v-if="trend && trend.v.length" :option="trendOpt" :height="260" style="margin-top:10px" />
         <p v-else-if="tag.dtype === 'str'" class="muted small">{{ $t('signals.textTagsHaveNoTrend') }}</p>
       </div>
-      <div class="card" v-else><p class="muted">{{ $t('signals.selectATagOnThe') }}</p></div>
+      <div class="card sig-none" v-else><HmEmpty :title="$t('signals.selectATagOnThe')" /></div>
       <div class="side">
         <div class="card"><h3>{{ $t('signals.connectedClients') }}</h3>
           <div v-for="(c, i) in s?.clients || []" :key="i" class="small row"><span class="tag-st">{{ c.protocol }}</span> <span class="mono">{{ c.peer }}</span> <span class="muted">{{ c.detail }}</span></div>
@@ -127,6 +127,7 @@
 </template>
 
 <script setup lang="ts">
+import HmEmpty from '../design/components/HmEmpty.vue';
 import { $t } from '../i18n';
 import { ElMessage } from 'element-plus';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
@@ -152,11 +153,23 @@ const others = (p: string) => (s.value?.endpoints?.all?.[p] || []).slice(1);
 const hostOf = (a: string) => a.replace(/^opc\.tcp:\/\//, '').replace(/\/vfactory\/$/, '');
 function copy(t: string) { navigator.clipboard?.writeText(t).then(() => ElMessage.success($t('signals.copied') + t), () => ElMessage.info(t)); }
 const openDocs = () => window.open('/docs');
-const treeData = computed(() => tree.value.map((st: any) => {
-  const groups: Record<string, any[]> = {};
-  for (const t of st.tags) { const g = t.name.includes('/') ? t.name.split('/')[0] : $t('common.other'); (groups[g] ||= []).push({ ...t, label: t.name.split('/').slice(1).join('/') || t.name, leaf: true }); }
-  return { key: st.id, label: `${st.id} ${st.name}`, children: Object.entries(groups).map(([g, ts]) => ({ key: st.id + '/' + g, label: g, children: ts })) };
-}));
+/** The tree keeps its nodes while the values refresh, so open groups stay open and a search stays applied; it is rebuilt only when the tag list changes. */
+const treeData = ref<any[]>([]);
+const leaves = new Map<string, any>();
+let treeSig = '';
+function syncTree() {
+  const sig = tree.value.map((st: any) => st.id + ' ' + st.name + ':' + st.tags.map((x: any) => x.key).join()).join('|');
+  if (sig === treeSig) { for (const st of tree.value) for (const x of st.tags) { const l = leaves.get(x.key); if (l) Object.assign(l, x, { label: l.label }); } return; }
+  treeSig = sig;
+  treeData.value = tree.value.map((st: any) => {
+    const groups: Record<string, any[]> = {};
+    for (const x of st.tags) { const g = x.name.includes('/') ? x.name.split('/')[0] : $t('common.other'); (groups[g] ||= []).push({ ...x, label: x.name.split('/').slice(1).join('/') || x.name, leaf: true }); }
+    return { key: st.id, label: `${st.id} ${st.name}`, children: Object.entries(groups).map(([g, ts]) => ({ key: st.id + '/' + g, label: g, children: ts })) };
+  });
+  leaves.clear();
+  for (const st of treeData.value) for (const g of st.children) for (const l of g.children) leaves.set(l.key, l);
+  if (q.value) nextTick(() => treeRef.value?.filter(q.value));
+}
 const tagsOf = (sid: string) => { const st = tree.value.find((x: any) => x.id === sid); return st ? st.tags.map((t: any) => t.name) : []; };
 const liveVal = computed(() => { if (!tag.value) return null; const st = tree.value.find((x: any) => tag.value.key.startsWith(x.id + '/')); return st?.tags.find((t: any) => t.key === tag.value.key)?.value; });
 const trendOpt = computed(() => ({ tooltip: { trigger: 'axis' }, grid: { left: 55, right: 12, top: 14, bottom: 26 }, xAxis: { type: 'category', data: trend.value.t },
@@ -208,7 +221,7 @@ function exp(c: string) {
   if (c === 'json') return download(`${api}/points/v2`);
   download(c === 'xlsx' ? `${api}/points.xlsx` : c === 'csv' ? `${api}/points.csv` : `${api}/nodeset.xml`);
 }
-async function loadTree() { tree.value = await get(api + '/signals/tree', true); }
+async function loadTree() { tree.value = await get(api + '/signals/tree', true); syncTree(); }
 async function loadStatus() {
   s.value = await get(api + '/signals/status', true);
   if (!settingsLoaded && s.value?.settings) { applySettings(s.value.settings); settingsLoaded = true; } else if (s.value?.settings) settings.time = s.value.settings.time;
@@ -222,18 +235,19 @@ onUnmounted(() => clearInterval(t));
 </script>
 
 <style scoped>
+.sig-none { display: grid; place-items: center; min-height: 340px; }
 .main { grid-template-columns: 300px 1fr 380px; align-items: start; } .side { display: grid; gap: 14px; }
 @media (max-width: 1300px) { .main { grid-template-columns: 300px 1fr; } .side { grid-column: 1 / -1; grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 800px) { .main, .side { grid-template-columns: 1fr; } }
 .ep { display: grid; gap: 4px; align-content: start; } .ep small { color: var(--mu); } .ep b { font-size: 20px; }
 .addr { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .sig code { background: var(--hm-surface-2); color: var(--hm-text); border: 1px solid var(--hm-border); font-family: var(--hm-font-mono); padding: 2px 6px; border-radius: 4px; font-size: 12px;
-  font-family: Consolas, 'Cascadia Mono', monospace; word-break: break-all; }
-.more a { margin-right: 8px; cursor: pointer; font-family: Consolas, monospace; }
+  font-family: var(--hm-font-mono); word-break: break-all; }
+.more a { margin-right: 8px; cursor: pointer; font-family: var(--hm-font-mono); }
 .timebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; border-radius: 8px;
   border: 1px solid var(--el-color-primary-light-5); background: var(--el-color-primary-light-9); color: var(--tx, inherit); }
 .timebar.wall { border-color: var(--hm-primary); }
-.sig-tree { max-height: calc(100vh - 360px); min-height: 300px; overflow: auto; background: transparent; --el-tree-node-hover-bg-color: var(--hm-surface-3); color: var(--hm-text); font-size: 12.5px; }
+.sig-tree { max-height: calc(100vh - 340px); min-height: 300px; overflow: auto; background: transparent; --el-tree-node-hover-bg-color: var(--hm-surface-3); color: var(--hm-text); font-size: 12.5px; }
 .tn { display: flex; justify-content: space-between; width: 100%; padding-right: 6px; gap: 8px; font-size: 12.5px; font-weight: 400; } .tn .grp { color: var(--mu); }
 .wr { display: flex; gap: 8px; align-items: center; margin-top: 10px; } .row { display: flex; gap: 6px; align-items: center; padding: 3px 0; }
 .frm { display: grid; grid-template-columns: 64px 1fr; gap: 6px 8px; align-items: center; } .frm > label { font-size: 12px; color: var(--mu); }

@@ -884,7 +884,8 @@
   "writeSetpoint": "Write Setpoint",
   "yes": "Yes",
   "youAreHere": "You are here",
-  "ok": "OK"
+  "ok": "OK",
+  "noData": "No data yet"
  },
  "compact": {
   "autoCompactWhenWindowIs": "Auto (compact when window is smaller than 1366×800)"
@@ -2453,7 +2454,8 @@
   "whatSNew0": "What's New{0}",
   "tryLeft": "Trial: {0} left",
   "tryEnd": "End trial",
-  "tryEndConfirm": "Ending the trial deletes the trial account and its work right away."
+  "tryEndConfirm": "Ending the trial deletes the trial account and its work right away.",
+  "menuExperiments": "Experiments"
  },
  "layoutProps": {
   "addDoorOpening": "Add Door Opening",
@@ -3470,7 +3472,8 @@
   "resetDominant": "Reset-Dominant",
   "setDominant": "Set-Dominant",
   "upDownCounter": "Up/Down Counter",
-  "retentiveOnDelay": "Retentive on-delay"
+  "retentiveOnDelay": "Retentive on-delay",
+  "pidCompact": "PID controller (PID_Compact)"
  },
  "plcHaltBar": {
   "endOfScanCycle": "End of scan cycle",
@@ -3530,7 +3533,7 @@
   "compileAndCheckWithoutDownloading": "Compile and check (without downloading).",
   "compilerMessages": "Compiler Messages",
   "crossReference": "Cross Reference",
-  "debuggingTips": "Debugging tips:",
+  "debuggingTips": "Debugging tips: ",
   "diagnostics": "Diagnostics:",
   "discardTheCurrentProgramIncluding": "Discard the current program (including the downloaded version), restore the original program, and perform a cold start. Continue?",
   "donTShowAgain": "Don't Show Again",
@@ -3547,7 +3550,7 @@
   "loadReferenceSolutionReadOnly": "Load Reference Solution (Read-Only Comparison)",
   "loadingPlcProgram": "Loading PLC program…",
   "moreBreakpointsForcingResetImport": "More: Breakpoints, forcing, reset, import/export, reference solution",
-  "n0CanBeForcedTo": "{0} can be forced to TRUE/FALSE; {1} to set a breakpoint; \"Step\" advances one {2} or one cycle at a time; use the \"I/O Monitor\" tab to force inputs and outputs.",
+  "n0CanBeForcedTo": " {0} to force it TRUE or FALSE. {1} to set a breakpoint. \"Step\" advances one {2} or one cycle at a time. Use the \"I/O Monitor\" tab to force inputs and outputs.",
   "n0NotesSeeCompilerMessages": "({0} notes, see compiler messages)",
   "newLadderProgramReplaceCurrent": "New Ladder Program (Replace Current)",
   "newProgram": "New Program",
@@ -4647,7 +4650,7 @@
   "jsonListEGName": "JSON list, e.g. [{\"name\":\"cycle\",\"label\":\"Cycle Time\",\"default\":\"60\",\"targets\":[\"M1.time\",\"M2.time\"]}]",
   "n01Blocks": "{0} ({1} blocks)",
   "n0Rows1Columns": "{0} rows × {1} columns",
-  "noDataTablesYetImport": "No data tables yet. Import CSV / Excel (first row contains column names), or create a table and enter data directly.",
+  "noDataTablesYetImport": "Import a CSV or Excel file (first row = column names), or create a table and type the data in.",
   "onceSavedYouCanAdjust": "Once saved, you can adjust the position and opacity in the Workbench floor plan. Changes take effect when you apply the draft.",
   "orderScheduleDrivenIncomingParts": "Order/Schedule-Driven Incoming Parts",
   "packageASectionOfA": "Package a section of a line as a reusable block. Add a \"Submodel\" block in the Workbench and enter the definition ID. Submodels can contain other submodels.",
@@ -4666,7 +4669,9 @@
   "tblTablenameKeyColumnnameLooks": ": tbl('TableName', key, 'ColumnName') looks up the key in the first column. For example, set processing time to tbl('LaborHours', item.get('type'), 'Time').",
   "theDraftContainsErrorsCheck": ", the draft contains errors; check it in the Workbench",
   "underlaySavedToDraftView": "Underlay saved to draft. View and apply it in the Workbench floor plan.",
-  "usedBy": "Used By"
+  "usedBy": "Used By",
+  "pickTable": "Pick a data table on the left",
+  "noTables": "No data tables yet"
  },
  "taskMetrics": {
   "inputOutput": "Input / Output",
@@ -5276,7 +5281,8 @@
   "sandMoistureCompactability": "Sand moisture / compactability",
   "sandMoldCavity": "Sand mold / cavity",
   "toolChange012": "Tool change {0} {1} ({2})",
-  "workOrder": "Work Order"
+  "workOrder": "Work Order",
+  "enterCode": "Enter a part code or heat number to see its full history here"
  },
  "tutorials": {
   "buildOnTheFirstLesson": "Build on the first lesson by adding interlocks and an E-Stop, and learn to read timing charts and cross references.",
@@ -5490,7 +5496,8 @@
   "usersRoles": "Users & Roles ›",
   "whenDrawingWallsInThe": "When drawing walls in the floor plan, type 12.5 and press Enter to extend 12.5 meters in the current direction; use 12.5<30 to specify length and angle.",
   "whenPausedInTheWorkbench": "When paused in the Workbench, parameter changes and equipment moves take effect immediately. Adding or removing equipment or changing connections requires saving and restarting from the beginning when you click \"Run\".",
-  "yourNextLessonWillAppear": "Your next lesson will appear here once your teacher publishes a course."
+  "yourNextLessonWillAppear": "Your next lesson will appear here once your teacher publishes a course.",
+  "accounts": "Accounts"
  },
  "whatsNew": {
   "currentVersion0": "Current version {0}",
@@ -5519,7 +5526,21 @@
   "theDesktopClientNowRuns": "The desktop client now runs in its own window, with a splash screen, a system tray icon, and update notifications when a new version is available.",
   "thePropertiesPanelDefaultsTo": "The Properties panel defaults to \"Simple Mode\", showing only common parameters. Switch to \"Advanced\" to see all parameters. Click the \"?\" beside a parameter for an explanation.",
   "theTeachingAndMyFactories": "The \"Teaching\" and \"My Factories\" pages now support dark mode, using the same setting as the Workbench.",
-  "youMustChangeYourInitial": "You must change your initial password at first login. Each password requirement is checked off as you meet it, and you can continue once the password is changed."
+  "youMustChangeYourInitial": "You must change your initial password at first login. Each password requirement is checked off as you meet it, and you can continue once the password is changed.",
+  "v71Title": "A new look",
+  "v71Desk": "The menu and the top bar lie flat on the desk; pages and every workbench panel are raised sheets. New icons, fonts and illustrations.",
+  "v71Scene": "The 3D view has new paint and light: white machine bodies, a marked floor, soft shadows and clearer equipment labels.",
+  "v71Plants": "Factory and template cards show the layout as a small 3D model, and connection addresses copy with one click.",
+  "v71Teach": "The teacher console separates assigning from progress, and student cards show an avatar with a state dot, so you see at once who is online or stuck.",
+  "v71Help": "Help is set in paragraphs and lists, with shortcuts drawn as keys.",
+  "v70Title": "Training closer to the shop floor",
+  "v70Drive": "Frequency drives with a keypad: three parameter styles, fault codes and six tasks.",
+  "v70Hmi": "HMIs can have several screens, with an alarm table, acknowledgement and history.",
+  "v70Circuit": "Wiring and fault finding in ten common motor circuits; work orders grade the way an electrician works: isolate, test for dead, restore power.",
+  "v60Title": "Connect real equipment",
+  "v60Access": "\"Device access\" reads and writes points of real PLCs, instruments and controllers; real and virtual stations can share one line.",
+  "v60Safety": "The simulator is not a safety system: emergency stops and safety interlocks must be hard-wired independently.",
+  "workbench": "Workbench"
  },
  "wiring": {
   "addAPlcTo0": "Add a PLC to {0}",
@@ -5895,7 +5916,6 @@
   "noConfigFields": "This driver has no settings",
   "noConnAssigned": "No connection assigned (check the block parameters or the bench table)",
   "noConnectionsHere": "This factory uses no connection",
-  "noConnectionsYet": "No connections yet. Create one, or run a virtual training bench: python -m vfactory bench",
   "noFaultRules": "No fault rules on device connections",
   "noLog": "No log yet",
   "noPermit": "No permit (writes are shadowed)",
@@ -6015,7 +6035,9 @@
   "why": "Why",
   "whyNotWritten": "Why not written",
   "wiredToPlc": "wired to PLC",
-  "workDir": "Working folder"
+  "workDir": "Working folder",
+  "noConns0": "No connections yet",
+  "noConns1": "Create one, or run a virtual training bench: python -m vfactory bench"
  },
  "benches": {
   "device": "Real device",
@@ -6388,6 +6410,7 @@
   "grpConversion": "Conversion",
   "grpShift": "Shift and rotate",
   "grpProgramControl": "Program control",
+  "grpTechnology": "Technology",
   "grpBlocks": "Block calls",
   "dataType": "Data type",
   "address": "Address",
@@ -6665,6 +6688,8 @@
   "tagTableNote": "xlsx; in the programming software: PLC tags → Import",
   "sampleProgram": "Export this cell's program (SCL)",
   "sampleProgramNote": "zip; add the files under Sources as external sources and generate blocks from them; see README.txt",
+  "sampleProgramLad": "Export the LAD version (block files)",
+  "sampleProgramLadNote": "zip; LAD blocks are .xml block files, imported through the version control interface; the rest as in the SCL version; see README.txt",
   "plcAddress": "PLC address",
   "s4a": "Compile the CPU (hardware and software) and download it to the simulator: in the download dialog choose the network card in the instance's subnet, find the instance's IP and download. On the first connection, accept the PLC's certificate.",
   "s4b": "After the download, switch the CPU to RUN.",

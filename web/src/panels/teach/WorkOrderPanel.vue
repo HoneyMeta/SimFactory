@@ -427,7 +427,7 @@ defineExpose({ load });
 <style scoped>
 .wo { display: flex; flex-direction: column; gap: 8px; }
 .wo-meta { margin-top: 4px; }
-.wo-text { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--el-color-warning); background: color-mix(in srgb, var(--el-color-warning) 8%, transparent); border-radius: 4px; line-height: 1.6; }
+.wo-text { margin: 8px 0; padding: 10px 14px; background: color-mix(in srgb, var(--el-color-warning) 8%, transparent); border-radius: 4px; line-height: 1.6; }
 .wo-flow { display: flex; flex-wrap: wrap; gap: 4px; }
 .wo-flow .st { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--el-border-color); color: var(--el-text-color-secondary); }
 .wo-flow .st.done { border-color: var(--el-color-success); color: var(--el-color-success); }
@@ -443,7 +443,7 @@ defineExpose({ load });
 .loto .li.dead, .loto .li.ok { border-color: var(--el-color-success-light-5); background: color-mix(in srgb, var(--el-color-success) 6%, transparent); }
 .rec-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; } .rec-l { width: 64px; flex: none; padding-top: 4px; }
 .submit-row { gap: 10px; }
-.wo-log .pj-ev { padding: 2px 0; font-size: 12px; border-bottom: 1px dashed var(--hm-border); } .mono { font-family: Consolas, monospace; }
+.wo-log .pj-ev { padding: 2px 0; font-size: 12px; border-bottom: 1px dashed var(--hm-border); } .mono { font-family: var(--hm-font-mono); }
 .wo-res .det { padding: 6px 0; border-top: 1px solid var(--el-border-color-lighter); } .wo-res .det.bad > .vp-row span:first-child { color: var(--el-color-danger); }
 .wo-res .answer { margin-top: 8px; padding: 6px 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .rubric { line-height: 1.6; }

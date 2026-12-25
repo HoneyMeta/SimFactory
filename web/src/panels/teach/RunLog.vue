@@ -65,7 +65,7 @@ function goto(e: any) {
 .rl-k { flex: none; width: 30px; font-size: 10.5px; color: var(--el-text-color-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rl-m { flex: 1; min-width: 0; word-break: break-all; }
 .k-act .rl-k { color: var(--el-color-primary); }
-.k-in .rl-m, .k-out .rl-m { font-family: Consolas, monospace; font-size: 11.5px; }
+.k-in .rl-m, .k-out .rl-m { font-family: var(--hm-font-mono); font-size: 11.5px; }
 .k-out .rl-k { color: var(--hm-run-ink); }
 .k-plc .rl-k { color: var(--el-color-primary); font-weight: 600; }
 .k-diag { background: var(--el-color-danger-light-9); }
@@ -75,6 +75,6 @@ function goto(e: any) {
 .k-check.bad .rl-m { color: var(--el-color-danger); }
 .k-trial .rl-m { color: var(--el-color-primary); }
 .rl-go { margin-left: 6px; cursor: pointer; color: var(--el-color-primary); white-space: nowrap; }
-.grow { flex: 1; } .mono { font-family: Consolas, monospace; }
+.grow { flex: 1; } .mono { font-family: var(--hm-font-mono); }
 .compact .rl-e { padding: 1px 5px; }
 </style>

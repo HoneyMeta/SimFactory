@@ -367,6 +367,38 @@ twice = TIA_MAIN.replace('"C7".CTD(CD', '"T9".TON(IN := "Stop", PT := T#1S);\r\n
 r = sclio.import_files({'tia/T9.db': TIA_T9.encode('utf-8-sig'), 'tia/C7.db': TIA_C7.encode('utf-8-sig'), 'tia/Main.scl': twice.encode('utf-8-sig')}, IO)
 ok('同一个 IEC_TIMER 数据块被当成 TP 和 TON 调用：提示一次，按其中一种导入', any('T9' in w.get('msg', '') for w in r['warnings']), r['warnings'])
 
+# ============================================================ 标准访问 DB 的保持性（没写 NON_RETAIN 的标准 DB 是保持型）
+SDB = ('DATA_BLOCK "{n}"\r\n{{ S7_Optimized_Access := \'FALSE\' }}\r\nVERSION : 0.1\r\n{kw}   VAR \r\n      x : Int;\r\n   END_VAR\r\n\r\n'
+       'BEGIN\r\n\r\nEND_DATA_BLOCK\r\n')
+SMAIN = ('ORGANIZATION_BLOCK "Main"\r\n{ S7_Optimized_Access := \'TRUE\' }\r\nVERSION : 0.1\r\n\r\nBEGIN\r\n'
+         '\t"Motor" := "Keep".x > 0 OR "Drop".x > 0;\r\nEND_ORGANIZATION_BLOCK\r\n')
+r = sclio.import_files({'tia/Keep.db': SDB.format(n='Keep', kw='').encode('utf-8-sig'),
+                        'tia/Drop.db': SDB.format(n='Drop', kw='NON_RETAIN\r\n').encode('utf-8-sig'), 'tia/Main.scl': SMAIN.encode('utf-8-sig')}, IO)
+rets = {d['name']: bool(d.get('retain')) for d in r['project'].get('dbs') or []} if r['ok'] else {}
+ok('导入：标准访问的 DB 没写 NON_RETAIN → 保持型，写了 NON_RETAIN → 非保持（和西门子编程软件一样）',
+   r['ok'] and rets == {'Keep': True, 'Drop': False}, (r.get('errors'), rets))
+kept = None
+if r['ok']:
+    rt = PlcRuntime(target(r['project']), io=IO)
+    rt.scan({'Start': False, 'Stop': True}, 0.02)
+    e1, e2 = rt.write('Keep.x', 5), rt.write('Drop.x', 6)
+    rt.stop()
+    rt.run()
+    rt.scan({'Start': False, 'Stop': True}, 0.02)
+    kept = (e1, e2, rt.value('Keep.x'), rt.value('Drop.x'))
+ok('导入后 STOP → RUN：Keep.x 保留，Drop.x 回到 0', kept == ('', '', 5, 0), kept)
+PJR = proj([ob1('"Motor" := "Keep".x > 0 OR "Drop".x > 0 OR "Opt".x > 0;')], dialect='siemens', device=DEV,
+           dbs=[{'name': 'Keep', 'number': 1, 'kind': 'global', 'optimized': False, 'retain': True, 'vars': [{'name': 'x', 'type': 'Int'}]},
+                {'name': 'Drop', 'number': 2, 'kind': 'global', 'optimized': False, 'vars': [{'name': 'x', 'type': 'Int'}]},
+                {'name': 'Opt', 'number': 3, 'kind': 'global', 'vars': [{'name': 'x', 'type': 'Int'}]}])
+fs = sclio.export_files(PJR, IO)
+ok('导出：非保持的标准访问 DB 写 NON_RETAIN；保持型的、优化的不写',
+   'NON_RETAIN' in text(fs, 'Drop.db') and 'NON_RETAIN' not in text(fs, 'Keep.db') and 'NON_RETAIN' not in text(fs, 'Opt.db'),
+   [text(fs, n)[:120] for n in ('Drop.db', 'Keep.db')])
+r = sclio.import_files(strip(fs), IO)
+rets = {d['name']: bool(d.get('retain')) for d in r['project'].get('dbs') or []} if r['ok'] else {}
+ok('导出再导入（不用清单，按源文件解析）：保持性不变', r['ok'] and rets == {'Keep': True, 'Drop': False, 'Opt': False}, (r.get('errors'), rets))
+
 # END_IF 等后面补分号（西门子编程软件重新打开项目再编译时，没有分号的报“缺少分号”；它自己导出的都带分号）
 SEMI = ('IF "Start" THEN\n    #x := 1;\nEND_IF\n'
         'CASE #x OF\n    1: #y := 2;\nEND_CASE // 注释留着\n'

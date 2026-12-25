@@ -1,4 +1,4 @@
-"""规范检查（7.0 K.3）：14 条编程规范，每条给出位置、原因和改法。说明见 docs/plc-projects.md。
+"""规范检查（7.0 K.3；7.1 加了第 15 条 PID 停在手动）：15 条编程规范，每条给出位置、原因和改法。说明见 docs/plc-projects.md。
 
     lint(target, io=None, comps=None, rules=None, compiled=None) -> {ok, errors, findings, counts, rules}
 
@@ -17,10 +17,11 @@ from .ld import iter_elements, norm_t
 
 SEVERITIES = ('error', 'warning', 'hint')
 _ORDER = ('double_coil', 'stop_button_no', 'estop_no', 'fwd_rev_interlock', 'star_delta', 'instance_reuse', 'write_only', 'input_write',
-          'unused_var', 'fb_global_io', 'addr_overlap', 'edge_bit_reuse', 'temp_read_before_write', 'analog_no_limit')
+          'unused_var', 'fb_global_io', 'addr_overlap', 'edge_bit_reuse', 'temp_read_before_write', 'analog_no_limit', 'pid_manual')
 DEFAULTS = {'double_coil': 'warning', 'stop_button_no': 'hint', 'estop_no': 'warning', 'fwd_rev_interlock': 'warning', 'star_delta': 'warning',
             'instance_reuse': 'warning', 'write_only': 'hint', 'input_write': 'warning', 'unused_var': 'hint', 'fb_global_io': 'warning',
-            'addr_overlap': 'warning', 'edge_bit_reuse': 'warning', 'temp_read_before_write': 'warning', 'analog_no_limit': 'warning'}
+            'addr_overlap': 'warning', 'edge_bit_reuse': 'warning', 'temp_read_before_write': 'warning', 'analog_no_limit': 'warning',
+            'pid_manual': 'warning'}
 TIMERS = {'TON', 'TOF', 'TP', 'TONR'}
 
 
@@ -41,6 +42,8 @@ def catalogue():
         'edge_bit_reuse': (_tr('边沿存储位重复使用'), _tr('两个边沿触点共用一个边沿存储位，或者边沿存储位在别处也被读写。')),
         'temp_read_before_write': (_tr('Temp 先读后写'), _tr('临时变量在赋值之前就被读取，读到的是不确定的值。')),
         'analog_no_limit': (_tr('模拟量输出没有限幅'), _tr('模拟量输出直接送计算结果，没有用 LIMIT / MIN / MAX 限制在量程内。')),
+        'pid_manual': (_tr('PID 控制器停在手动'),
+                       _tr('PID_Compact 背景里 Mode 的起始值是 4（手动）：程序里没有写 Mode，控制器不会自己切到自动，输出一直等于 ManualValue。')),
     }
     io_rules = ('stop_button_no', 'estop_no')
     return [{'id': k, 'title': t[k][0], 'severity': DEFAULTS[k], 'scope': 'io' if k in io_rules else 'program', 'desc': t[k][1]} for k in _ORDER]
@@ -1099,12 +1102,55 @@ class _Lint:
                              _tr('先用 LIMIT(MN := 下限, IN := 值, MX := 上限) 限制在量程内（例如 0～27648）再输出'))
                     break
 
+    # ------------------------------------------------------------ 15 PID 停在手动（7.1）
+    def pid_manual(self):
+        """PID_Compact 背景里 Mode 的起始值是 4（手动，输出等于 ManualValue）：调用了它，程序里却没有给 Mode 赋值、
+        调用时也没接 Mode，控制器就一直停在手动。只接 ModeActivate 不算：它切换到的还是 Mode 的值。"""
+        pids = {}
+        for key, refs in self.all_refs().items():
+            s = self._sym_of(key)
+            if s is None or s.type != 'PID_COMPACT':
+                continue
+            calls = [(b, r) for b, r in refs if r.get('k') == 'C']
+            if calls and not any(r.get('f') == 'MODE' and r.get('k') in ('W', 'S', 'RS') for _b, r in refs):
+                pids[key] = (s, calls)
+        if not pids:
+            return
+        for b in self.blocks:                              # 调用时接了 Mode（SCL 的参数、梯形图盒子的输入）
+            if b.lang == 'ST':
+                for x in _walk_exprs(scl_body(b)):
+                    if isinstance(x, st.FbCall) and any(str(a[0]).upper() == 'MODE' for a in x.inputs or []):
+                        k = key_of(x.inst)
+                        if k:
+                            pids.pop(self.sym(b, k)[0], None)
+                continue
+            src = (b.src or {}).get('source')
+            rungs = src.get('rungs') if isinstance(src, dict) else None
+            for r in rungs if isinstance(rungs, list) else []:
+                if not isinstance(r, dict):
+                    continue
+                for el in iter_elements(r.get('elements', [])):
+                    if norm_t(el.get('t')) == 'FB' and isinstance(el.get('in'), dict) and any(str(n).upper() == 'MODE' for n in el['in']):
+                        p = parse_text(el['inst']) if el.get('inst') else None
+                        k = key_of(p) if p is not None else None
+                        if k:
+                            pids.pop(self.sym(b, k)[0], None)
+        for key, (s, calls) in pids.items():
+            b, r = calls[0]
+            var = self.disp(key)
+            code = ('#' + s.name if key[0] == 'L' else s.name if self.legacy else '"' + s.name + '"') + '.Mode := 3;'
+            fix = (_tr('程序里写 {code}（3 = 自动），或者调用时接上 Mode', code=code) if self.legacy else
+                   _tr('在启动组织块 OB100 里写 {code}（3 = 自动），或者调用时接上 Mode', code=code))
+            self.add('pid_manual', b.name, self.where(b, r), var,
+                     _tr('PID 控制器 {var} 一直停在手动：背景里 Mode 的起始值是 4（手动），程序里没有写 Mode，输出一直等于 ManualValue（默认 0）',
+                         var=var), fix)
+
     def run(self, program_ok):
         self.wiring()
         if not program_ok:
             return
         for f in (self.double_coil, self.interlock, self.star_delta, self.instance_reuse, self.usage, self.input_write, self.fb_global_io,
-                  self.addr_overlap, self.edge_bits, self.temp_rbw, self.analog):
+                  self.addr_overlap, self.edge_bits, self.temp_rbw, self.analog, self.pid_manual):
             f()
 
 

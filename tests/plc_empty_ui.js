@@ -1,5 +1,5 @@
 // PLC 面板的空白页与示例数据（B 机；先启动 serve，PLC 开发页 vite --config web/vite.plc.config.ts，以及构建好的 web/dist）：
-//   node tests/plc_empty_ui.js [没有控制单元的工厂，默认 foundry-housing]
+//   node tests/plc_empty_ui.js [没有控制单元的工厂；不填就新建一座空白工厂 plc-empty，测完删掉]
 // 没有控制单元时：侧栏/编程窗/HMI/外接 PLC 都给出“新建控制单元”“从实训场景载入…”按钮；练习 PLC 有示范程序和示范画面；
 // 在真正的工作台里点“新建控制单元”会在模型里加一个控制单元块并打开控制单元编辑器。浅色截图（5.0.1 只有浅色）。
 // Pinned to zh-CN (browser locale + localStorage vf_lang + X-Lang on API calls): the assertions use the Chinese UI texts; tests/i18n_ui.js covers English.
@@ -8,7 +8,7 @@ const pw = require(path.join(process.env.APPDATA, 'npm', 'node_modules', 'playwr
 const API = process.env.VF_URL || 'http://127.0.0.1:8820';
 const DEV = process.env.PLC_DEV || 'http://127.0.0.1:5182';
 const OUT = process.env.SHOT_DIR || require('path').join(require('os').tmpdir(), 'vf-shots', 'shots');
-const PID = process.argv[2] || 'foundry-housing';
+const PID = process.argv[2] || 'plc-empty';           // 默认自己建一座空白工厂（示范工厂从 6.0 起带控制单元）
 const res = [];
 const ok = (name, cond, detail = '') => { res.push([name, !!cond]); console.log((cond ? 'PASS ' : 'FAIL ') + name, String(detail).slice(0, 300)); };
 
@@ -18,6 +18,7 @@ const ok = (name, cond, detail = '') => { res.push([name, !!cond]); console.log(
   const b = await pw.chromium.launch({ channel: 'chrome', args }).catch(() => pw.chromium.launch({ args }));
   const tok = (await (await fetch(API + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lang': 'zh-CN' }, body: JSON.stringify({ username: 'admin', password: 'honey123' }) })).json()).token;
   const api = async (m, u, body) => (await fetch(API + u, { method: m, headers: { 'Content-Type': 'application/json', 'X-Lang': 'zh-CN', Authorization: 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined })).json();
+  if (!process.argv[2]) { await api('DELETE', `/api/plants/${PID}`); await api('POST', '/api/plants', { name: 'PLC 空白页测试', template: 'blank', id: PID }); await api('POST', `/api/p/${PID}/ctl`, { action: 'play' }); }
   const cells = (await api('GET', `/api/p/${PID}/plc/cells`)).cells;
   ok(`工厂 ${PID} 没有控制单元（这个测试的前提）`, !cells.length, cells.map((c) => c.id));
   await api('POST', `/api/p/${PID}/cells/_sandbox/plc`, { action: 'reset_program' });
@@ -87,6 +88,7 @@ const ok = (name, cond, detail = '') => { res.push([name, !!cond]); console.log(
   await api('DELETE', `/api/p/${PID}/model/draft`);
   ok('页面没有脚本错误', !errs.length, errs.join(' | '));
   await b.close();
+  if (!process.argv[2]) await api('DELETE', `/api/plants/${PID}`);
   const k = res.filter((r) => r[1]).length;
   console.log(`\n${k}/${res.length} 通过`);
   process.exit(k === res.length ? 0 : 1);

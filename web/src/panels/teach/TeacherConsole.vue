@@ -32,16 +32,18 @@
         </el-dropdown-menu></template>
       </el-dropdown>
       <el-tag v-if="prog?.assignment?.requires" size="small" type="warning" effect="plain" data-k="tc-requires" :title="reqText(prog.assignment.requires)">{{ $t('benches.needsDevice') }}</el-tag>
-      <el-button v-if="prog" size="small" :loading="!!aiJob?.running" data-k="ai-all" :title="$t('teacherConsole.aiReviewsEachStudentS')" @click="aiAll">
-        <el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.generateAiSuggestionsForClass') }}</el-button>
-      <span class="vp-grow" />
+      <div class="tc-sub">
       <template v-if="prog">
         <span v-for="(n, k) in stuCounts" :key="k" class="cnt"><span class="vp-dot" :style="{ background: STU_STATE_COLOR[k] }" /> {{ stuStateLabel(k) }} {{ n }}</span>
         <span v-if="saas" class="vp-small vp-muted" data-k="tc-saas-note">{{ $t('teacherConsole.averageScore0StudentsWork', [prog.avg ?? '—']) }}</span>
         <span v-else class="vp-small vp-muted">{{ $t('teacherConsole.averageScore0Sandboxes1', [prog.avg ?? '—', prog.pool.running, prog.pool.sleeping]) }}</span>
       </template>
+      <span class="vp-grow" />
+      <el-button v-if="prog" size="small" :loading="!!aiJob?.running" data-k="ai-all" :title="$t('teacherConsole.aiReviewsEachStudentS')" @click="aiAll">
+        <el-icon><MagicStick /></el-icon>{{ $t('teacherConsole.generateAiSuggestionsForClass') }}</el-button>
       <el-button size="small" text :loading="loading" @click="refresh"><el-icon><Refresh /></el-icon></el-button>
       <GuideButton area="teach" size="sm" />
+      </div>
     </div>
 
     <!-- 4.6 Batch AI suggestion progress -->
@@ -102,12 +104,12 @@
             <ClassControl v-if="!saas && !isFactory" :class-id="curAssign?.class_id ?? null" :aid="aid" :title="prog.assignment.title" :faults="!isWo" @faults="fdOpen = true" />
           </div>
           <div class="grid" data-tour="tc-grid">
-            <div v-for="r in rows" :key="r.username" class="stu" :class="{ on: sel === r.username }" :style="{ borderLeftColor: STU_STATE_COLOR[stuState(r)] }"
+            <div v-for="r in rows" :key="r.username" class="stu" :class="{ on: sel === r.username }"
                  @click="pick(r.username)" :data-user="r.username">
-              <div class="vp-row sp"><b>{{ r.name }}</b><span class="sc" :class="r.best >= 60 ? 'vp-pass' : r.best !== null ? 'vp-fail' : 'vp-muted'">{{ r.best ?? '—' }}</span></div>
-              <div class="vp-small vp-muted">{{ r.username }}</div>
-              <div class="vp-row vp-small" style="margin-top: 3px">
-                <span :style="{ color: STU_STATE_COLOR[stuState(r)] }">{{ stuStateLabel(stuState(r)) }}</span>
+              <div class="stu-h"><i class="stu-av" :style="{ '--s': STU_STATE_COLOR[stuState(r)] }" aria-hidden="true">{{ String(r.name || r.username).slice(0, 1) }}</i><div class="nm"><b>{{ r.name }}</b><small>{{ r.username }}</small></div>
+                <span class="sc" :class="r.best >= 60 ? 'vp-pass' : r.best !== null ? 'vp-fail' : 'none'">{{ r.best ?? '—' }}</span></div>
+              <div class="vp-row vp-small" style="margin-top: 8px">
+                <span class="st" :style="{ color: STU_STATE_COLOR[stuState(r)] }">{{ stuStateLabel(stuState(r)) }}</span>
                 <span v-if="r.plc" class="vp-muted">PLC {{ PLC_CN[r.plc] || r.plc }}</span>
                 <span v-if="r.submissions" class="vp-muted">{{ $t('teacherConsole.submissions0', [r.submissions]) }}</span>
                 <span v-if="r.seen && !r.active" class="vp-muted">{{ $t('teacherConsole.lastVisited0', [r.seen]) }}</span>
@@ -696,13 +698,19 @@ onBeforeUnmount(() => { stopProg?.(); stopWatch?.(); stopNotice?.(); stopJob?.()
 .empty-start { max-width: 560px; margin: 40px auto; }
 .empty-start .es-t { font-size: 16px; font-weight: 600; color: var(--el-text-color-primary); margin-bottom: 6px; }
 .empty-start .es-d { font-size: 13px; line-height: 1.7; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
-.stu { border: 1px solid var(--el-border-color-lighter); border-left: 4px solid var(--el-border-color); border-radius: 6px; padding: 7px 9px; cursor: pointer; background: var(--el-fill-color-blank); min-width: 0; }
-.stu:hover { border-color: var(--el-color-primary-light-5); }
-.stu.on { box-shadow: 0 0 0 2px var(--el-color-primary) inset; }
-.stu .sc { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tc-sub { flex: 1 0 100%; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--hm-hairline); } .tc-sub .el-button + .el-button { margin-left: 0; }
+.vp-head { padding: 10px 14px 8px; gap: 8px; } .vp-head > .el-button + .el-button, .vp-head > .el-button + .el-dropdown { margin-left: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 10px; }
+.stu { border: 1px solid var(--hm-border); border-radius: 10px; padding: 11px 12px; cursor: pointer; background: var(--hm-surface); min-width: 0; box-shadow: var(--hm-e1); transition: border-color var(--hm-dur-1), box-shadow var(--hm-dur-2); }
+.stu:hover { border-color: #b9cfee; box-shadow: var(--hm-e2); }
+.stu.on { border-color: var(--hm-primary); box-shadow: 0 0 0 1px var(--hm-primary), var(--hm-ring); }
+.stu-h { display: flex; align-items: center; gap: 9px; } .stu-h .nm { flex: 1; min-width: 0; line-height: 1.35; } .nm b, .nm small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nm b { font-weight: 600; } .nm small { color: var(--hm-text-3); font-size: 11.5px; }
+.stu-av { position: relative; flex: none; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(140deg, #e6effd, #e2f6f3); color: #28507f; font: 600 15px/34px var(--hm-font); text-align: center; }
+.stu-av::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--hm-surface); background: var(--s); }
+.stu .st { font-weight: 500; }
+.stu .sc { font-size: 20px; font-weight: 700; font-family: var(--hm-font-num); font-variant-numeric: tabular-nums; } .stu .sc.none { color: #b6c2d2; font-weight: 400; }
 .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cnt { font-size: 12px; margin-right: 6px; white-space: nowrap; }
+.cnt { font-size: 12.5px; white-space: nowrap; color: var(--hm-text-2); }
 .detail { width: 340px !important; border-left: 1px solid var(--el-border-color-lighter); padding-left: 12px; }
 .det { border-top: 1px solid var(--el-border-color-extra-light); padding: 5px 0; }
 .det.bad > .vp-row span:first-child { color: var(--bad, var(--el-color-danger)); }
@@ -727,6 +735,6 @@ onBeforeUnmount(() => { stopProg?.(); stopWatch?.(); stopNotice?.(); stopJob?.()
 .ai-cm { color: var(--el-text-color-regular); line-height: 1.5; }
 .ai-tot { border-top: 1px solid var(--el-border-color-lighter); padding-top: 5px; margin-top: 2px; }
 .fs-row:hover td { background: var(--el-fill-color-light); }
-.tsa-audit { margin: 3px 0 2px; padding: 2px 8px; border-left: 2px solid var(--el-color-warning); background: var(--el-color-warning-light-9); line-height: 1.6; }
+.tsa-audit { margin: 3px 0 2px; padding: 4px 9px; border-radius: 6px; background: var(--el-color-warning-light-9); line-height: 1.6; }
 .tsa-reason :deep(.el-input__wrapper) { box-shadow: 0 0 0 1px var(--el-color-warning) inset; }
 </style>

@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-head"><h2>{{ $t('common.auditLog') }}</h2><span class="sub">{{ $t('audit.allActionsThatModifyData') }}</span><span class="grow" />
       <el-input v-model="q" :placeholder="$t('audit.searchUsersOrPaths')" clearable style="width:220px" @change="load" /></div>
-    <div class="card"><el-table :data="rows" size="small" height="calc(100vh - 170px)">
+    <div class="card"><el-table :data="rows" size="small" height="calc(100vh - 154px)">
       <el-table-column prop="t" :label="$t('common.time')" width="160" /><el-table-column prop="username" :label="$t('audit.users')" width="180" />
       <el-table-column :label="$t('common.actions')" min-width="160"><template #default="{ row }">{{ desc(row) }}</template></el-table-column>
       <el-table-column prop="method" :label="$t('audit.method')" width="80" /><el-table-column prop="path" :label="$t('audit.path')" min-width="240" show-overflow-tooltip />

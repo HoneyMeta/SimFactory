@@ -70,7 +70,7 @@
           <line x1="0" y1="0" x2="0" y2="0.17" class="plate-l" :stroke-width="px * 3" /></template>
         <!-- Panel -->
         <circle v-else-if="PANEL.has(c.type)" r="0.045" class="pn" :class="[c.type, panelColor(c), { on: live?.comps?.[c.id]?.on || live?.comps?.[c.id]?.s }]" :stroke-width="px" />
-        <rect v-else x="-0.1" y="-0.1" width="0.2" height="0.2" class="act" />
+        <rect v-else x="-0.1" y="-0.1" width="0.2" height="0.2" rx="0.02" class="act" :stroke-width="px * 1.2" />
         <!-- Selection outline + number -->
         <rect v-if="c.id === cs.comp" :x="-hit(c)[0] / 2 - 0.04" :y="-hit(c)[1] / 2 - 0.04" :width="hit(c)[0] + 0.08" :height="hit(c)[1] + 0.08" class="selbox" :stroke-width="px * 1.5" />
         <rect :x="-hit(c)[0] / 2" :y="-hit(c)[1] / 2" :width="hit(c)[0]" :height="hit(c)[1]" class="hitbox" />
@@ -86,7 +86,7 @@
             :class="['pt', 'c-' + p.c]" :stroke-width="px" />
         </template>
       </g>
-      <g class="tags"><text v-for="c in comps.filter((k: any) => !PANEL.has(k.type) || k.id === cs.comp)" :key="c.id" :x="posOf(c)[0]" :y="posOf(c)[1] + tagDy(c)" :font-size="px * 11" text-anchor="middle" class="tag" :class="{ sel: c.id === cs.comp }">{{ c.id }}</text></g>
+      <g class="tags"><text v-for="c in comps.filter((k: any) => !PANEL.has(k.type) || k.id === cs.comp)" :key="c.id" :x="posOf(c)[0]" :y="posOf(c)[1] + tagDy(c)" :font-size="px * 11" :stroke-width="px * 3" text-anchor="middle" class="tag" :class="{ sel: c.id === cs.comp }">{{ c.id }}</text></g>
       <rect v-if="ghost" :x="ghost[0] - 0.12" :y="ghost[1] - 0.12" width="0.24" height="0.24" class="ghost" :stroke-width="px * 1.5" />
     </svg>
     <div v-if="!comps.length" class="ctv-empty">{{ $t('topView.floorPlanCellBoundaryYellow') }}<br />{{ $t('topView.selectAComponentInThe') }}</div>
@@ -232,7 +232,7 @@ function onKey(e: KeyboardEvent) {
 .ctv {
   --pv-bg: var(--hm-canvas, #f3f6fa); --pv-floor: var(--hm-surface, #fff); --pv-ln: var(--ln, var(--el-border-color-lighter));
   --pv-ln2: var(--ln2, var(--el-border-color)); --pv-tx: var(--tx, var(--el-text-color-primary)); --pv-mu: var(--mu, var(--el-text-color-secondary));
-  --pv-sel: var(--sel, var(--el-color-primary)); --pv-eq: color-mix(in srgb, var(--pv-tx) 58%, var(--pv-bg)); --pv-eq2: color-mix(in srgb, var(--pv-tx) 35%, var(--pv-bg));
+  --pv-sel: var(--sel, var(--el-color-primary)); --pv-eq: #e3e9f1; --pv-edge: #8fa0b6; --pv-belt: #5d6b80; --pv-eq2: #8390a3;
   --pv-yellow: #c99a12; --pv-orange: #e07a14; --pv-blue: #1f5fb8; --pv-green: #15a34a; --pv-red: #dc2b2b; --pv-hot: #e07000; --pv-cam: #0a85a8;
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 180px; outline: none; background: var(--pv-bg);
   border: 1px solid var(--pv-ln); border-radius: var(--hm-r-md, 8px); overflow: hidden;
@@ -240,9 +240,9 @@ function onKey(e: KeyboardEvent) {
 svg { flex: 1; width: 100%; min-height: 0; cursor: default; user-select: none; touch-action: none; }
 .floor { fill: var(--pv-floor); stroke: var(--pv-yellow); stroke-dasharray: 0.12 0.08; }
 .g1 { stroke: var(--pv-ln); opacity: .5; } .g2 { stroke: var(--pv-ln2); opacity: .8; }
-.arr { fill: var(--pv-yellow); }
-.belt { fill: var(--pv-eq); stroke: var(--pv-mu); } .rl { stroke: var(--pv-eq2); } .flow { stroke: var(--pv-yellow); fill: none; }
-.chain { fill: var(--pv-eq); stroke: var(--pv-mu); stroke-dasharray: 0.04 0.03; }
+.arr { fill: #ffc44d; }
+.belt { fill: var(--pv-belt); stroke: #465268; } .rl { stroke: var(--pv-eq2); } .flow { stroke: #ffc44d; fill: none; } .chain + .flow, .tt + .flow { stroke: var(--pv-orange); }
+.chain { fill: var(--pv-eq); stroke: var(--pv-edge); stroke-dasharray: 0.04 0.03; }
 .emit { fill: var(--pv-green); stroke: color-mix(in srgb, var(--pv-green) 50%, white); }
 .bin { fill: color-mix(in srgb, var(--pv-mu) 22%, transparent); stroke: var(--pv-mu); stroke-dasharray: 0.05 0.03; }
 .bin.c-blue { fill: color-mix(in srgb, #2f74c0 35%, transparent); stroke: #2f74c0; } .bin.c-green { fill: color-mix(in srgb, #3aa64a 35%, transparent); stroke: #3aa64a; }
@@ -252,9 +252,9 @@ svg { flex: 1; width: 100%; min-height: 0; cursor: default; user-select: none; t
 .beam { stroke: color-mix(in srgb, #ff3c28 60%, transparent); stroke-dasharray: 0.03 0.02; } .cp.hot .beam { stroke: var(--pv-hot); stroke-dasharray: none; }
 .sens { fill: var(--pv-yellow); stroke: var(--pv-tx); } .cp.hot .sens { fill: var(--pv-hot); }
 .cam { fill: color-mix(in srgb, var(--pv-cam) 18%, transparent); stroke: var(--pv-cam); stroke-dasharray: 0.02 0.02; } .cp.hot .cam { fill: color-mix(in srgb, var(--pv-cam) 40%, transparent); }
-.act { fill: var(--pv-eq); stroke: var(--pv-mu); } .plate { fill: var(--pv-orange); } .plate-l { stroke: var(--pv-orange); stroke-linecap: round; }
+.act { fill: var(--pv-eq); stroke: var(--pv-edge); } .plate { fill: var(--pv-orange); } .plate-l { stroke: var(--pv-orange); stroke-linecap: round; }
 .stop { fill: color-mix(in srgb, var(--pv-yellow) 45%, transparent); } .stop.up { fill: var(--pv-yellow); }
-.tt { fill: var(--pv-eq); stroke: var(--pv-mu); } .lift { fill: color-mix(in srgb, var(--pv-blue) 25%, transparent); stroke: var(--pv-blue); } .lift-x { stroke: var(--pv-blue); }
+.tt { fill: var(--pv-eq); stroke: var(--pv-edge); } .lift { fill: color-mix(in srgb, var(--pv-blue) 25%, transparent); stroke: var(--pv-blue); } .lift-x { stroke: var(--pv-blue); }
 .gantry { stroke: var(--pv-mu); stroke-linecap: round; opacity: .8; } .tool { fill: var(--pv-orange); } .tool.on { fill: var(--pv-green); }
 .crane { fill: #f2b01e; } .fork { fill: var(--pv-tx); }
 .grip { fill: color-mix(in srgb, var(--pv-orange) 25%, transparent); stroke: var(--pv-orange); } .motor { fill: #3d6b94; stroke: var(--pv-mu); }
@@ -263,7 +263,7 @@ svg { flex: 1; width: 100%; min-height: 0; cursor: default; user-select: none; t
 .pn.c-white { fill: #f8fafc; } .pn.estop { fill: #d42a24; stroke: var(--pv-yellow); } .pn.display { fill: #0c0f12; stroke: #ff3b30; } .pn.lamp { opacity: .55; } .pn.lamp.on { opacity: 1; }
 .hitbox { fill: transparent; cursor: move; }
 .selbox { fill: none; stroke: var(--pv-sel); stroke-dasharray: 0.04 0.03; }
-.tag { fill: var(--pv-tx); opacity: .8; pointer-events: none; font-family: Consolas, monospace; } .tag.sel { fill: var(--pv-sel); opacity: 1; font-weight: 700; }
+.tag { fill: var(--pv-tx); stroke: rgba(255, 255, 255, .92); stroke-linejoin: round; paint-order: stroke; font-weight: 600; pointer-events: none; font-family: var(--hm-font-mono); } .tag.sel { fill: var(--pv-sel); opacity: 1; font-weight: 700; }
 .pt { stroke: color-mix(in srgb, var(--pv-tx) 60%, transparent); } .pt.c-blue { fill: #2f74c0; } .pt.c-green { fill: #3aa64a; } .pt.c-grey { fill: #9aa3ab; } .pt.c-red { fill: #d0453a; }
 .pt.c-yellow { fill: #f0c419; } .pt.c-orange { fill: #ec8a24; } .pt.c-white { fill: #eef0f2; }
 .tank { fill: color-mix(in srgb, #c3c9d0 55%, transparent); stroke: var(--pv-mu); } .nozzle { fill: var(--pv-blue); } .nozzle.on { fill: #f59e0b; }
@@ -278,7 +278,7 @@ svg { flex: 1; width: 100%; min-height: 0; cursor: default; user-select: none; t
 .cp.hl .hitbox { fill: color-mix(in srgb, #ef4444 18%, transparent); stroke: #ef4444; stroke-width: 0.02; }
 .ghost { fill: color-mix(in srgb, var(--pv-sel) 20%, transparent); stroke: var(--pv-sel); stroke-dasharray: 0.03 0.02; pointer-events: none; }
 .ctv-bar { display: flex; align-items: center; gap: 10px; padding: 3px 8px; font-size: 11px; color: var(--pv-mu); background: var(--pv-floor); border-top: 1px solid var(--pv-ln); }
-.ctv-bar .grow { flex: 1; } .tool-tip { color: var(--pv-sel); } .mono { font-family: Consolas, monospace; }
-.zb { background: none; border: 1px solid var(--pv-ln2); color: inherit; border-radius: 3px; cursor: pointer; padding: 0 6px; }
+.ctv-bar .grow { flex: 1; } .tool-tip { color: var(--pv-sel); } .mono { font-family: var(--hm-font-mono); }
+.zb { background: none; border: 1px solid var(--pv-ln2); color: inherit; border-radius: 6px; cursor: pointer; padding: 0 6px; }
 .ctv-empty { position: absolute; inset: 0 0 24px 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--pv-mu); font-size: 12px; pointer-events: none; padding: 0 20px; }
 </style>

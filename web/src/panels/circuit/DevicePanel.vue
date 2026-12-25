@@ -52,7 +52,7 @@
           <div class="pj-vfd"><span class="pj-vfd-lcd mono">{{ dv(it).display || '' }}</span>
             <span class="pj-chg" :class="{ on: dv(it).charge }" data-k="vfd-charge" :title="$t('circuit.chargeLamp')">CHARGE</span></div>
         </template>
-        <span class="cap"><b>{{ code(it.c) }}</b> {{ it.label }}</span>
+        <span class="cap" :style="capStyle(it)"><b>{{ code(it.c) }}</b> {{ it.label }}</span>
       </div>
     </div>
     <div v-if="machine.length" class="dp-strip" data-k="circuit-machine">
@@ -96,6 +96,14 @@ const size = computed(() => {
 });
 const boxStyle = computed(() => ({ width: size.value[0] * U.value + 'px', height: size.value[1] * U.value + 'px' }));
 const place = (at: number[], sz?: number[]) => { const u = U.value; return { left: at[0] * u + 'px', top: at[1] * u + 'px', ...(sz ? { width: sz[0] * u + 'px', height: sz[1] * u + 'px' } : {}) }; };
+/** Captions stay inside the space up to the next device of the row, so long (English) names do not run into each other; a narrow caption may take a third line. */
+function capStyle(it: any) {
+  const near = items.value.filter((x: any) => x !== it && Math.abs(x.at[1] - it.at[1]) < 3).map((x: any) => Math.abs(x.at[0] - it.at[0]));
+  const w = Math.floor(Math.min(...near, 99) * U.value) - 4;
+  if (isWide(it) || w >= 70) return {};
+  const below = items.value.some((x: any) => x.at[1] > it.at[1] && x.at[1] - it.at[1] < 5 && Math.abs(x.at[0] - it.at[0]) < 3);
+  return { maxWidth: Math.max(36, w) + 'px', ...(below ? {} : { WebkitLineClamp: 3 }) };
+}
 const dv = (it: any) => ck.st?.devs?.[it.dev] || {};
 const code = (c: any) => (props.std ? c.std || c.id : c.id);
 const machine = computed(() => ck.st?.machine || []);
@@ -183,6 +191,6 @@ function springBack(it: any, p: string) {
 .pj-chg.on { color: #fca5a5; } .pj-chg.on::before { background: #ef4444; box-shadow: 0 0 6px 2px rgba(239, 68, 68, 0.6); }
 .dp-strip { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; padding: 4px 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .ms b { font-size: 13px; }
-.small { font-size: 11px; } .muted { color: var(--el-text-color-secondary); } .mono { font-family: Consolas, monospace; } .ok { color: #15803d; } .bad { color: #dc2626; }
+.small { font-size: 11px; } .muted { color: var(--el-text-color-secondary); } .mono { font-family: var(--hm-font-mono); } .ok { color: #15803d; } .bad { color: #dc2626; }
 .lnk { cursor: pointer; color: var(--el-color-primary); }
 </style>

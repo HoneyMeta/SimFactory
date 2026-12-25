@@ -14,7 +14,7 @@
       </div>
       <template v-else-if="cur">
         <div class="hd-ttl"><h3>{{ cur.title }}</h3><span v-if="isCtx" class="hd-ctx">{{ $t('common.youAreHere') }}</span></div>
-        <div class="hd-body md">{{ cur.text }}</div>
+        <HelpText class="hd-body" :text="cur.text" />
         <div v-if="guides.length" class="hd-rel hd-guides" data-k="help-guides">
           <div class="muted small">{{ $t('helpDrawer.guidedToursStepByStep') }}</div>
           <div class="hd-chips"><span v-for="g in guides" :key="g.key" class="hd-chip gd" :data-guide="g.key" @click="runGuide(g.key)">{{ g.task ? '▶ ' : '' }}{{ g.title }}</span></div>
@@ -32,6 +32,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import EmptyState from '../components/EmptyState.vue';
+import HelpText from './HelpText.vue';
 import { ui } from '../start/ui';
 import { contextHelpId } from './context';
 import { sectionById, sectionsFor } from './sections';

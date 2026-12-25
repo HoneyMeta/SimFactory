@@ -23,7 +23,7 @@
 .ce .grow, .ci .grow { flex: 1; min-width: 0; }
 .ce .muted, .ci .muted { color: var(--el-text-color-secondary); }
 .ce .small, .ci .small { font-size: 11.5px; }
-.ce .mono, .ci .mono { font-family: Consolas, 'Courier New', monospace; }
+.ce .mono, .ci .mono { font-family: var(--hm-font-mono); }
 .ce .pad, .ci .pad { padding: 12px; }
 .ce-main { display: flex; flex-direction: column; min-height: 0; }
 .ce-pal { border-bottom: 1px solid var(--el-border-color-lighter); }
@@ -73,7 +73,7 @@
 .lamp i { width: 12px; height: 12px; border-radius: 50%; background: var(--el-fill-color-darker); box-shadow: inset 0 0 0 1px var(--el-border-color-darker); }
 .lamp.on.c-green i { background: #22c55e; box-shadow: 0 0 8px #22c55e; } .lamp.on.c-red i { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 .lamp.on.c-yellow i { background: #f5c518; box-shadow: 0 0 8px #f5c518; } .lamp.on.c-blue i { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
-.disp b { background: #0c0f12; color: #ff3b30; padding: 1px 6px; border-radius: 3px; font-family: Consolas, monospace; letter-spacing: 1px; }
+.disp b { background: #0c0f12; color: #ff3b30; padding: 1px 6px; border-radius: 3px; font-family: var(--hm-font-mono); letter-spacing: 1px; }
 .pot { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
 .ce-kv, .ci .kv { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 10px; font-size: 12px; }
 .ce-kv > span, .ci .kv > span { color: var(--el-text-color-secondary); }
@@ -88,6 +88,7 @@
 .ce.wide .ce-head { grid-column: 1 / 4; }
 .ce.wide .ce-status { grid-column: 1 / 4; }
 .ce.wide .ce-main { grid-column: 1 / 3; display: grid; grid-template-columns: 210px 1fr; min-height: 0; }
+.ce.wide .ce-views:first-child { grid-column: 1 / -1; }   /* View-only accounts have no component library */
 .ce.wide .ce-pal { border-bottom: none; border-right: 1px solid var(--el-border-color-lighter); overflow: auto; }
 .ce.wide .pal-h { display: none; }
 .ce.wide .ce-views { display: grid; grid-template-rows: 1fr 1fr; min-height: 0; }

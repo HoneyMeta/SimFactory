@@ -171,8 +171,9 @@ class _LdWriter:
             d = FB_DEFS.get(typ, {'in': {}, 'out': {}, 'pin': 'IN', 'pout': 'Q'})
             blk = _sub(self.ld, 'block', localId=lid, typeName=typ, instanceName=e.get('inst') or None, height=80, width=80)
             pin, pout = d['pin'], d['pout']
-            inputs = [(pin, None)] + [(k, (e.get('in') or {}).get(k)) for k in d['in'] if k != pin]
-            outputs = list(d['out'])
+            inmap = {str(k).upper(): v for k, v in (e.get('in') or {}).items()}      # 引脚名大小写都认（Setpoint / SETPOINT）
+            inputs = [(pin, None)] + [(k, inmap.get(k)) for k in d['in'] if k != pin]
+            outputs = (['ENO'] if pin == 'EN' else []) + list(d['out'])
             outmap = {str(k).upper(): v for k, v in (e.get('out') or {}).items()}
         elif t == 'CMP':
             op = CMP_OPS.get(str(e.get('op', '')).upper(), '=')

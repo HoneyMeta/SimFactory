@@ -8,6 +8,15 @@
 > - End of `tokens.css`: Legacy variables `--ln --mu --ok --warn --bad --acc --honey` also map to the new tokens; `--hm-scale` is fixed at 1 in `html.compact` (compact layout, `compact.ts`).
 > - Charts: `components/Chart.vue` uses the `hm` theme from `chart.ts`; illustrations for `HmEmpty` are in `web/public/art/`.
 > - The Workbench (`.ed` variables in `editor/editor.css`) and the 3D / floor plan / flow canvases also map to these tokens.
+> **Look of 7.1 ("the real machine and its twin")**, where it differs from the text below:
+> - Shell: the sidebar and the top bar lie flat on a tinted desk (`--hm-canvas`); the page is one raised rounded sheet. The active menu item is a white pill; breadcrumbs are in the top bar.
+> - Fonts: `fonts/hm-sans-*.woff2` and `hm-mono-*.woff2` for Latin letters and digits, the system font for Chinese. Never write a font name in a component: use `--hm-font`, `--hm-font-num`, `--hm-font-mono`.
+> - `controls.css`: Element Plus controls (buttons, segmented switches, tabs, tables, dialogs, steps, empty states). Change a control there, not in the page.
+> - Icons: names of `@element-plus/icons-vue`, drawings from `src/icons/index.ts` (`tools/gen_icons.py`, checked by `tests/icons_check.py`). Objects are duotone, arrows are plain lines.
+> - State: a dot or a tinted card. No thick colored bar on the left edge of a card.
+> - Progress and data that belongs to the twin run from cobalt to teal.
+> - Pictures: a matte white machine with amber accents and its glass hologram; prompts in `docs/brand/prompts.md`. Banners use `.hm-hero` + `.hm-hero-art`; their background is white and multiplied onto the page. Factory cards and templates draw the real layout with `src/start/sketch.ts`.
+> - 3D views take their paint, light and floor from `src/scene_ext/look.ts`.
 > Below is the original SmartMOM documentation. MES-specific features—AI panel, Home widgets, and guided tour engine—are not included in SimFactory; use SimFactory's own implementations instead.
 
 ## Original Documentation

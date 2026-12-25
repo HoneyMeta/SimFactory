@@ -520,7 +520,7 @@ watch(() => props.modelValue, async (open) => {
 .woe-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .woe-w { width: 100%; }
 .woe-sub { font-size: 12px; font-weight: 600; color: var(--el-text-color-regular); margin: 4px 0 2px; }
-.woe-mono :deep(textarea) { font-family: var(--el-font-family-mono, Consolas, monospace); font-size: 12px; }
+.woe-mono :deep(textarea) { font-family: var(--hm-font-mono); font-size: 12px; }
 .woe-prog { max-height: 200px; overflow: auto; width: 100%; margin: 0; padding: 6px 8px; font-size: 11px; background: var(--el-fill-color-light);
   border-radius: 4px; white-space: pre; }
 .woe-ans { line-height: 1.6; }

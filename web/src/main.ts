@@ -1,6 +1,8 @@
 import 'element-plus/dist/index.css';
+import './design/fonts.css';
 import './design/tokens.css';
 import './design/base.css';
+import './design/controls.css';
 import './style.css';
 import { loadCatalogue } from './i18n/catalogue';
 

@@ -362,6 +362,6 @@ onMounted(async () => {
 .confirm { font-size: 13px; gap: 8px 16px; }
 .chk { margin-bottom: 10px; }
 .chk-sub { margin: 6px 0 0 24px; }
-.wo-q { margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--el-color-warning); background: var(--el-color-warning-light-9); border-radius: 4px; }
+.wo-q { margin: 10px 0; padding: 10px 14px; background: var(--el-color-warning-light-9); border-radius: 8px; }
 .wo-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } .wo-mode :deep(.el-radio) { height: auto; align-items: flex-start; }
 </style>

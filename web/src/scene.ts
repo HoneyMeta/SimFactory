@@ -8,12 +8,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { wallPieces } from './editor/plan/geom';
+import { addGround, addLight, addSky, boxGeo, contactShadow, fitShadow, floorTexture, FX_LAYER, lowQuality, PAINT as C } from './scene_ext/look';
 
-const STATE_COLOR: Record<string, number> = { Executing: 0x2e9d5b, Idle: 0xe0a630, Setup: 0x3b82c4, Stopped: 0xd23c3c, Starved: 0xd9b23a, Blocked: 0x9b59b6, Planned: 0x7d7aa8 };
+const STATE_COLOR: Record<string, number> = { Executing: 0x15a34a, Idle: 0xe0a01c, Setup: 0x1463d6, Stopped: 0xdc2b2b, Starved: 0xd0a92c, Blocked: 0x8e5bd1, Planned: 0x7d7aa8 };
 const STATE_CN: Record<string, string> = { Executing: $t('common.running'), Idle: $t('common.idle'), Setup: $t('scene.changeoverToolChange'), Stopped: $t('common.down'), Starved: $t('common.materialShortage'), Blocked: $t('common.blocked'), Planned: $t('common.plannedDowntime') };
-const M = (c: number, o: any = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: 0.15, ...o });
+const M = (c: number, o: any = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.52, metalness: 0.08, ...o });
 const box = (w: number, h: number, d: number, mat: THREE.Material, shadow = true) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(boxGeo(w, h, d), mat);
   m.castShadow = shadow; m.receiveShadow = true; return m;
 };
 const cyl = (r: number, h: number, mat: THREE.Material, seg = 24) => {
@@ -25,6 +26,11 @@ const FACTORY = ['robot-arm-a', 'conveyor-long-stripe-sides', 'box-small', 'box-
   'screen-panel-wide', 'scanner-high', 'pipe-large-long', 'hopper-high-round'];
 const PEOPLE = ['character-male-a', 'character-female-a', 'character-male-b', 'character-female-b', 'character-male-c', 'character-female-c',
   'character-male-d', 'character-female-d'];
+
+/** Horizontal angle of the overview camera in degrees. */
+const OVERVIEW_AZ = 10;
+/** Kinds without a solid footprint: no contact shadow. */
+const NO_CONTACT = new Set(['agv', 'crew', 'buffer', 'source', 'sink', 'transporter', 'operators', 'cell', 'deburr']);
 
 /** Model library: load once, clone on demand; callers fall back to procedural models on load failure. */
 class Assets {
@@ -60,32 +66,22 @@ class Assets {
   }
 }
 
+/** Route ribbon: white chevrons on a cobalt to teal band with soft edges. */
 function chevronTexture() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = 'rgba(0,140,255,0.55)'; g.fillRect(0, 10, 128, 44);
-  g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9; g.lineCap = 'round';
-  for (const x0 of [20, 84]) { g.beginPath(); g.moveTo(x0, 18); g.lineTo(x0 + 22, 32); g.lineTo(x0, 46); g.stroke(); }
+  const g = c.getContext('2d')!, q = g.createLinearGradient(0, 6, 0, 58);
+  q.addColorStop(0, 'rgba(31,99,204,0)'); q.addColorStop(0.18, 'rgba(31,99,204,.62)'); q.addColorStop(0.82, 'rgba(23,160,143,.62)'); q.addColorStop(1, 'rgba(23,160,143,0)');
+  g.fillStyle = q; g.fillRect(0, 0, 128, 64);
+  g.strokeStyle = 'rgba(255,255,255,0.96)'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round';
+  for (const x0 of [22, 86]) { g.beginPath(); g.moveTo(x0, 20); g.lineTo(x0 + 13, 32); g.lineTo(x0, 44); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-
-function concreteTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d')!;
-  // 5.0.1 light theme: light gray concrete floor + cobalt-gray grid (6 m cells, thin lines every 1 m), matching the 2D canvas grid.
-  g.fillStyle = '#d3d9e0'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 9000; i++) { const v = 188 + Math.random() * 46; g.fillStyle = `rgba(${v},${v + 4},${v + 9},0.22)`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
-  g.strokeStyle = 'rgba(60,90,135,0.10)'; g.lineWidth = 1.5;
-  for (let k = 1; k < 6; k++) { const p = Math.round(k * 512 / 6) + 0.5; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 512); g.moveTo(0, p); g.lineTo(512, p); g.stroke(); }
-  g.strokeStyle = 'rgba(55,85,130,0.30)'; g.lineWidth = 2; g.strokeRect(1, 1, 510, 510);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 function panelTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#d8dde2'; g.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 16) { g.fillStyle = 'rgba(120,130,140,0.35)'; g.fillRect(x, 0, 3, 256); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x + 4, 0, 2, 256); }
+  g.fillStyle = '#e9edf3'; g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 16) { g.fillStyle = 'rgba(120,138,162,0.24)'; g.fillRect(x, 0, 3, 256); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x + 4, 0, 2, 256); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -104,6 +100,7 @@ export class FactoryScene {
   onMoved: (id: string, pos: [number, number], rot: number) => void = () => {};
   onNodeMoved: (node: string, pos: [number, number]) => void = () => {};
   onEditPick: (id: string) => void = () => {};
+  sun: THREE.DirectionalLight;
   crane: any = null; furnaceArea: [number, number] | null = null;
   /** Extension hooks (scene_ext/*): called before/after each frame renders (hover outlines overlay via afterRender); cleaned up on dispose. */
   beforeRender: ((dt: number, t: number) => void)[] = []; afterRender: ((dt: number, t: number) => void)[] = []; disposers: (() => void)[] = [];
@@ -112,7 +109,7 @@ export class FactoryScene {
 
   constructor(private el: HTMLElement) {
     // 3D quality (selected in client settings, stored in localStorage vf_quality): low = no antialiasing, 1x pixel ratio, no shadows, for integrated GPUs and older computers.
-    const low = (() => { try { return localStorage.getItem('vf_quality') === 'low'; } catch { return false; } })();
+    const low = lowQuality();
     this.renderer = new THREE.WebGLRenderer({ antialias: !low, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !low;
@@ -121,24 +118,15 @@ export class FactoryScene {
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     el.appendChild(this.labels.domElement);
-    // Light sky (close to --hm-canvas, slightly darker to distinguish the horizon).
-    this.scene.background = new THREE.Color(0xe9eef5);
-    this.scene.fog = new THREE.Fog(0xe9eef5, 180, 360);
+    addSky(this.scene);
+    this.scene.fog = new THREE.Fog(0xe8eef6, 220, 620);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 900);
     this.controls = new OrbitControls(this.camera, this.labels.domElement);
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.minDistance = 4; this.controls.maxDistance = 280;
     this.controls.addEventListener('start', () => { this.autoView = false; });
-    // Cool skylight, gray ground reflection, and slightly weaker sunlight keep light gray equipment from washing out and shadows soft.
-    this.scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x8a929c, 1.3));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.55);
-    sun.position.set(-40, 90, 50);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
-    sun.shadow.bias = -0.0004;
-    Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 70, bottom: -70, near: 1, far: 260 });
-    this.scene.add(sun);
+    this.sun = addLight(this.renderer, this.scene, low);
     this.tc = new TransformControls(this.camera, this.labels.domElement);
     this.tc.setMode('translate'); this.tc.showY = false; this.tc.setTranslationSnap(0.5); this.tc.setSize(0.9);
     this.tcHelper = this.tc.getHelper(); this.scene.add(this.tcHelper);
@@ -170,7 +158,8 @@ export class FactoryScene {
   shellG = new THREE.Group();
   /** Label collision avoidance: place all 3D labels by priority (tracked part > selected > alarm > breakpoint/watch > current step > zone > equipment by size >
    *  route steps > AGVs > stops > workers). Equipment that does not fit becomes a status-colored dot (its name shows on hover), other labels disappear
-   *  until there is room (7.0.5; before, only equipment labels avoided each other and AGV, step and worker labels lay on top). */
+   *  until there is room (7.0.5; before, only equipment labels avoided each other and AGV, step and worker labels lay on top).
+   *  Alarms are never reduced to a dot: without room they drop the alarm text (the name stays, with ⚠) and move up on a longer line. */
   declutter() {
     const W = this.el.clientWidth, H = this.el.clientHeight, v = new THREE.Vector3(), placed: number[][] = [];
     type L = { lab: CSS2DObject; pri: number; it?: any; w: number; h: number; x: number; y: number };
@@ -181,7 +170,11 @@ export class FactoryScene {
       lab.getWorldPosition(v); v.project(this.camera);
       if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return;
       let w = el.offsetWidth, h = el.offsetHeight;
-      if (it) { if (!el.classList.contains('mini')) { it.lw = w || it.lw; it.lh = h || it.lh; } w = it.lw || 80; h = it.lh || 20; }
+      if (it) {
+        const c = el.classList;
+        if (!c.contains('mini')) { if (!c.contains('brief')) it.lw = w || it.lw; it.lh = h || it.lh; it.bw = ((el.querySelector('b') as HTMLElement)?.offsetWidth || 40) + (c.contains('brief') ? 33 : 48); }
+        w = it.lw || 80; h = it.lh || 20;
+      }
       all.push({ lab, pri, it, w, h, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H });      // CSS2DRenderer centers the label on the projected point
     };
     if (this.marker.visible) add(this.markerLabel, 0);
@@ -195,11 +188,29 @@ export class FactoryScene {
     for (const n of Object.values(this.nodes) as any[]) add(n.lab, 7);
     for (const o of this.workers.values()) if (o.g.visible) add(o.lab, 8);
     all.sort((a, b) => a.pri - b.pri);
+    const box = (l: L, w: number, up: number) => [l.x - w / 2 - 1, l.y - up - l.h / 2, l.x + w / 2 + 1, l.y - up + l.h / 2];
+    const free = (r: number[], own?: number[]) => !placed.some((p) => p !== own && r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]);
+    // Alarms: every one first gets a place for its short form, lowest on the screen first, so the ones behind go up; then the text returns where there is room for it.
+    const spots = new Map<L, { r: number[]; up: number; full: boolean }>();
+    for (const l of all) if (l.pri < 1) placed.push(box(l, l.w, 0));
+    const alarms = all.filter((l) => l.pri === 1).sort((a, b) => b.y - a.y);
+    for (const l of alarms) {
+      const row = l.h + 3, bw = Math.min(l.w, l.it.bw || l.w), n = [0, 1, 2, 3, 4, 5, 6, 7].find((k) => free(box(l, bw, k * row))) || 0, r = box(l, bw, n * row);
+      placed.push(r); spots.set(l, { r, up: n * row, full: false });
+    }
+    for (const l of alarms) {
+      const o = spots.get(l)!, r = box(l, l.w, o.up);
+      if (free(r, o.r)) { placed[placed.indexOf(o.r)] = r; o.r = r; o.full = true; }
+    }
     for (const l of all) {                                            // sizes were read above; only class changes here
-      const r = [l.x - l.w / 2 - 1, l.y - l.h / 2, l.x + l.w / 2 + 1, l.y + l.h / 2];
-      const keep = l.pri < 2 || !placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]);
-      l.lab.element.classList.toggle(l.it ? 'mini' : 'pj-lab-off', !keep);
-      if (keep) placed.push(r);
+      const el = l.lab.element as HTMLElement, o = spots.get(l), up = o?.up || 0, r = box(l, l.w, 0);
+      const keep = l.pri <= 1 || free(r);
+      if (l.it) {
+        el.classList.toggle('brief', !!o && !o.full);
+        if ((l.it.up || 0) !== up) { l.it.up = up; el.style.marginTop = up ? `${-up}px` : ''; el.style.setProperty('--lead', `${7 + up}px`); }
+      }
+      el.classList.toggle(l.it ? 'mini' : 'pj-lab-off', !keep);
+      if (keep && l.pri > 1) placed.push(r);
     }
   }
   /** Still in automatic overview (the user has not dragged the camera). */
@@ -240,41 +251,45 @@ export class FactoryScene {
 
   // ---------- Building ----------
   buildFloor(meta: any, x0: number, x1: number, y0: number, y1: number) {
-    const W = x1 - x0 + 16, D = y1 - y0 + 16;
-    const tex = concreteTexture(); tex.repeat.set(W / 6, D / 6);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.copy(this.P((x0 + x1) / 2, (y0 + y1) / 2, 0)); floor.receiveShadow = true;
+    // Slab with a light epoxy floor, standing on the ground plane; the shadow box fits this building
+    const W = x1 - x0 + 12, D = y1 - y0 + 12, mid = this.P((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    addGround(this.scene, -0.42); fitShadow(this.sun, W, D);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.4, D), M(0xf6f8fb, { roughness: 0.9 })); slab.position.copy(mid).setY(-0.21); slab.castShadow = slab.receiveShadow = true; this.scene.add(slab);
+    const tex = floorTexture(); tex.repeat.set(W / 6, D / 6);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.3, D - 0.3), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.copy(mid); floor.receiveShadow = true;
     this.scene.add(floor);
-    const yellow = M(0xf2c230, { roughness: 0.8 }), green = M(0x3aa26a, { roughness: 0.9 }), white = M(0xf4f6f7, { roughness: 0.9 });
+    const yellow = M(0xf0b637, { roughness: 0.7 }), white = M(0xffffff, { roughness: 0.8 }), zd = y1 - y0 - 5, zy = (y0 + y1) / 2 - 2.5;
+    const lines = new Set<number>();
     for (const a of meta.areas) {
       const w = a.x[1] - a.x[0];
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, y1 - y0 - 5), M(new THREE.Color(a.color).getHex(), { roughness: 1, transparent: true, opacity: 0.55 }));
-      pl.rotation.x = -Math.PI / 2; pl.position.copy(this.P(a.x[0] + w / 2, (y0 + y1) / 2 - 2.5, 0.01)); pl.receiveShadow = true;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, zd), M(new THREE.Color(a.color).getHex(), { roughness: 0.7, transparent: true, opacity: 0.62 }));
+      pl.rotation.x = -Math.PI / 2; pl.position.copy(this.P(a.x[0] + w / 2, zy, 0.01)); pl.receiveShadow = true;
       this.scene.add(pl);
       const lab = this.label(`<div class="area">${a.name}</div>`); lab.position.copy(this.P(a.x[0] + w / 2, Math.min(y1 + 0.5, this.contentBox().y1 + 4), 0)); this.scene.add(lab); this.areaLabs.push(lab);
-      // Yellow zone markings
-      for (const ex of [a.x[0] + 0.3, a.x[1] - 0.3]) {
-        const ln = box(0.14, 0.02, y1 - y0 - 5, yellow, false); ln.position.copy(this.P(ex, (y0 + y1) / 2 - 2.5, 0.02)); this.scene.add(ln);
-      }
+      for (const ex of a.x) if (![...lines].some((q) => Math.abs(q - ex) < 0.6)) lines.add(ex);
     }
-    // Front pedestrian walkway (green + zebra crossings)
-    const wy = y1 - 2.2;
-    const walk = box(x1 - x0, 0.02, 2.2, green, false); walk.position.copy(this.P((x0 + x1) / 2, wy, 0.02)); this.scene.add(walk);
-    for (let x = x0 + 1; x < x1; x += 1.2) { const z = box(0.5, 0.025, 2.0, white, false); z.position.copy(this.P(x, wy, 0.025)); if (Math.floor((x - x0) / 1.2) % 10 < 3) this.scene.add(z); }
-    // AGV lane: yellow fill + white lines on both sides
+    // Yellow zone markings: one line per border (neighboring zones share it)
+    for (const ex of lines) { const ln = box(0.16, 0.02, zd, yellow, false); ln.position.copy(this.P(ex, zy, 0.02)); this.scene.add(ln); }
+    // Front pedestrian walkway (soft green between white lines + zebra crossings)
+    const wy = y1 - 2.2, cxm = (x0 + x1) / 2;
+    const walk = box(x1 - x0, 0.02, 2.2, M(0x8fd0b0, { roughness: 0.75 }), false); walk.position.copy(this.P(cxm, wy, 0.02)); this.scene.add(walk);
+    for (const dy of [-1.18, 1.18]) { const l = box(x1 - x0, 0.03, 0.12, white, false); l.position.copy(this.P(cxm, wy + dy, 0.025)); this.scene.add(l); }
+    for (let x = x0 + 1; x < x1; x += 1.2) { const z = box(0.5, 0.025, 1.8, white, false); z.position.copy(this.P(x, wy, 0.025)); if (Math.floor((x - x0) / 1.2) % 10 < 3) this.scene.add(z); }
+    // AGV lane: pale amber fill + white lines on both sides
     const agv = meta.stations.find((s: any) => s.kind === 'agv');
     if (agv) {
       const cy = agv.cfg.corridor_y ?? 0;
-      const lane = box(x1 - x0, 0.02, 2.6, M(0xe9d27a, { roughness: 1 }), false); lane.position.copy(this.P((x0 + x1) / 2, cy, 0.02)); this.scene.add(lane);
-      for (const dy of [-1.35, 1.35]) { const l = box(x1 - x0, 0.03, 0.12, white, false); l.position.copy(this.P((x0 + x1) / 2, cy + dy, 0.025)); this.scene.add(l); }
+      const lane = box(x1 - x0, 0.02, 2.6, M(0xf7dfa6, { roughness: 0.75 }), false); lane.position.copy(this.P(cxm, cy, 0.02)); this.scene.add(lane);
+      for (const dy of [-1.35, 1.35]) { const l = box(x1 - x0, 0.03, 0.12, white, false); l.position.copy(this.P(cxm, cy + dy, 0.025)); this.scene.add(l); }
     }
   }
 
   buildShell(x0: number, x1: number, y0: number, y1: number) {
-    const H = 11, steel = M(0x7d8a96, { metalness: 0.5, roughness: 0.5 }), concrete = M(0xa9adb1, { roughness: 0.95 });
+    const H = 11, steel = M(0xa3b0c0, { metalness: 0.35, roughness: 0.45 }), concrete = M(0xc9d2dd, { roughness: 0.9 });
     const ptex = panelTexture(); ptex.repeat.set((x1 - x0) / 4, 1);
-    const panel = new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.7, metalness: 0.2 });
-    const glass = M(0x9fc6e6, { emissive: 0xbfdcf2, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.1 });
+    const panel = new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.6, metalness: 0.05 });
+    const glass = M(0x9cc7ef, { emissive: 0xbfe0fb, emissiveIntensity: 0.3, roughness: 0.08, metalness: 0.2 });
     const by = y0 - 1.2, L = x1 - x0 + 6;
     // Rear wall: plinth + color-coated steel panels + high window band
     const base = box(L, 1.4, 0.4, concrete); base.position.copy(this.P((x0 + x1) / 2, by, 0.7)); this.scene.add(base);
@@ -292,7 +307,7 @@ export class FactoryScene {
     for (const sx of [x0 - 3, x1 + 3]) for (let y = by + 6; y < y1; y += 12) { const c = box(0.4, 4.6, 0.4, steel); c.position.copy(this.P(sx, y, 2.3)); this.scene.add(c); }
     const eave = box(x1 - x0 + 6, 0.45, 0.35, steel, false); eave.position.copy(this.P((x0 + x1) / 2, by + 0.45, H + 0.2)); this.scene.add(eave);
     // Crane runway beam (along the rear wall)
-    const rail = box(x1 - x0, 0.3, 0.3, M(0xf2c230), false); rail.position.copy(this.P((x0 + x1) / 2, by + 1.2, H - 1.8)); this.scene.add(rail);
+    const rail = box(x1 - x0, 0.3, 0.3, M(C.amber), false); rail.position.copy(this.P((x0 + x1) / 2, by + 1.2, H - 1.8)); this.scene.add(rail);
     // Rear-wall utility pipes (open-source models, instanced)
     const n = Math.ceil((x1 - x0) / 1.6);
     const pipe = this.assets.instanced('pipe-large-long', n, 0.8);
@@ -325,7 +340,7 @@ export class FactoryScene {
   buildCrane(meta: any, y0: number, y1: number) {
     const area = meta.areas.find((a: any) => (a.kind === 'melting' || matches(a.name, 'scene.meltingArea')));
     if (!area || !meta.stations.some((s: any) => s.kind === 'furnace')) return;
-    const H = 9.2, yel = M(0xf2c230, { metalness: 0.3, roughness: 0.5 }), dark = M(0x3d444b, { metalness: 0.5 });
+    const H = 9.2, yel = M(C.amber, { metalness: 0.3, roughness: 0.5 }), dark = M(0x3d444b, { metalness: 0.5 });
     const a0 = area.x[0] + 1, a1 = area.x[1] - 1, b0 = y0 + 1, b1 = y1 - 4;
     for (const y of [b0, b1]) { const r = box(a1 - a0, 0.4, 0.4, dark, false); r.position.copy(this.P((a0 + a1) / 2, y, H)); this.scene.add(r); }
     const bridge = new THREE.Group();
@@ -444,7 +459,8 @@ export class FactoryScene {
     g.position.copy(this.P(x, y, s.elev || 0)); g.rotation.y = -(s.rot || 0) * Math.PI / 180;
     const it: any = { s, group: g, parts: {} };
     const mk = (this as any)['mk_' + s.kind];
-    if (mk) mk.call(this, it, L, W); else g.add(box(L, 1, W, M(0x999999)));
+    if (mk) mk.call(this, it, L, W); else g.add(box(L, 1, W, M(C.grey)));
+    if (!NO_CONTACT.has(s.kind)) g.add(contactShadow(L, W));
     if (!['agv', 'crew'].includes(s.kind)) {
       it.label = this.label(`<span class="dot"></span><b>${s.kind === 'cnc' ? s.id : s.name}</b><small></small>`);
       it.label.position.set(0, it.h || 3.5, 0); g.add(it.label);
@@ -465,20 +481,24 @@ export class FactoryScene {
 
   mk_furnace(it: any) {
     const g = it.group;
-    const base = box(3.8, 1.0, 3.8, M(0x59616b)); base.position.y = 0.5; g.add(base);
-    const body = cyl(1.55, 1.9, M(0x6e5a4e)); body.position.y = 1.95; g.add(body);
-    for (let i = 0; i < 4; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.08, 8, 32), M(0xb87333, { metalness: 0.6 })); ring.rotation.x = Math.PI / 2; ring.position.y = 1.3 + i * 0.4; g.add(ring); }
+    const base = box(3.8, 1.0, 3.8, M(C.dark)); base.position.y = 0.5; g.add(base);
+    // Open crucible: white shell, dark lining, a rim on top; the bath level inside follows st.fill
+    const wall = (r: number, h: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true), m); o.castShadow = o.receiveShadow = true; return o; };
+    const body = wall(1.55, 1.9, M(0xe6ebf1)); body.position.y = 1.95; g.add(body);
+    const lining = wall(1.22, 1.9, M(0x4a3a32, { side: THREE.BackSide, roughness: 0.95 })); lining.position.y = 1.95; g.add(lining);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(1.22, 1.56, 40), M(C.steel, { metalness: 0.3 })); rim.rotation.x = -Math.PI / 2; rim.position.y = 2.9; rim.receiveShadow = true; g.add(rim);
+    for (let i = 0; i < 4; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.08, 10, 48), M(0xd08a4a, { metalness: 0.75, roughness: 0.28 })); ring.rotation.x = Math.PI / 2; ring.position.y = 1.3 + i * 0.4; g.add(ring); }
     const melt = cyl(1.2, 0.08, M(0x331100, { emissive: 0xff5500, emissiveIntensity: 0 })); melt.position.y = 2.92; g.add(melt);
     const light = new THREE.PointLight(0xff7a20, 0, 14); light.position.y = 3.6; g.add(light);
     // Furnace platforms, railings, control cabinets, cooling water pipes
-    const deck = box(2.2, 0.15, 4.4, M(0x7b8794)); deck.position.set(-3.0, 1.2, 0); g.add(deck);
-    const rail = M(0xf2c230);
+    const deck = box(2.2, 0.15, 4.4, M(C.steel)); deck.position.set(-3.0, 1.2, 0); g.add(deck);
+    const rail = M(C.amber);
     for (const z of [-2.1, 2.1]) { const r = box(2.2, 0.06, 0.06, rail); r.position.set(-3.0, 2.2, z); g.add(r); }
     const r2 = box(0.06, 0.06, 4.2, rail); r2.position.set(-4.05, 2.2, 0); g.add(r2);
     for (const [px, pz] of [[-4.05, -2.1], [-4.05, 2.1], [-1.95, -2.1], [-1.95, 2.1]]) { const p = box(0.06, 1.0, 0.06, rail); p.position.set(px, 1.7, pz); g.add(p); }
-    const cab = box(1.2, 2.0, 0.6, M(0xdfe3e7)); cab.position.set(1.0, 1.0, -2.6); g.add(cab);
-    const scr = box(0.5, 0.35, 0.02, M(0x113355, { emissive: 0x2288cc, emissiveIntensity: 0.8 })); scr.position.set(1.0, 1.55, -2.28); g.add(scr);
-    const pipeM = M(0x3b82c4, { metalness: 0.5 });
+    const cab = box(1.2, 2.0, 0.6, M(C.white)); cab.position.set(1.0, 1.0, -2.6); g.add(cab);
+    const scr = box(0.5, 0.35, 0.02, M(C.screen, { emissive: 0x2f8fe8, emissiveIntensity: 0.7, roughness: 0.15 })); scr.position.set(1.0, 1.55, -2.28); g.add(scr);
+    const pipeM = M(0x4a8fe0, { metalness: 0.4, roughness: 0.3 });
     for (const dx of [-0.3, 0.3]) { const p = cyl(0.08, 2.4, pipeM, 10); p.rotation.x = Math.PI / 2; p.position.set(dx + 1.0, 0.25, -1.4); g.add(p); }
     it.parts = { melt, light }; it.h = 4.6;
   }
@@ -491,9 +511,9 @@ export class FactoryScene {
 
   mk_treatment(it: any, L: number, W: number) {
     const g = it.group;
-    const pf = box(L, 0.6, W, M(0x7b8794)); pf.position.y = 0.3; g.add(pf);
-    const hood = box(1.4, 2.6, 1.4, M(0x9aa4ad)); hood.position.set(-L / 2 + 0.8, 1.9, 0); g.add(hood);
-    const duct = cyl(0.3, 3.5, M(0x9aa4ad), 12); duct.position.set(-L / 2 + 0.8, 4.9, 0); g.add(duct);
+    const pf = box(L, 0.6, W, M(C.steel)); pf.position.y = 0.3; g.add(pf);
+    const hood = box(1.4, 2.6, 1.4, M(C.shell)); hood.position.set(-L / 2 + 0.8, 1.9, 0); g.add(hood);
+    const duct = cyl(0.3, 3.5, M(C.grey, { metalness: 0.4, roughness: 0.35 }), 20); duct.position.set(-L / 2 + 0.8, 4.9, 0); g.add(duct);
     const hop = this.assets.get('hopper-high-round', 1.1); if (hop) { hop.position.set(L / 2 - 0.8, 0.6, -W / 2 + 0.7); g.add(hop); }
     it.ladles = [];
     for (let i = 0; i < 4; i++) {
@@ -521,10 +541,10 @@ export class FactoryScene {
 
   mk_sand(it: any, L: number, W: number) {
     const g = it.group;
-    for (let i = 0; i < 2; i++) { const s = cyl(1.4, 7, M(0xa9b2ba)); s.position.set(-L / 2 + 1.6 + i * 3.2, 3.5, -W / 2 + 1.6); g.add(s);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.2, 24), M(0xa9b2ba)); cone.position.set(s.position.x, 7.6, s.position.z); g.add(cone);
-      const leg = M(0x56616c); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l2 = box(0.15, 1.2, 0.15, leg); l2.position.set(s.position.x + dx, 0.6, s.position.z + dz); g.add(l2); } }
-    const mixer = box(3.2, 2.2, 2.4, M(0x7d6b57)); mixer.position.set(L / 2 - 2, 1.1, 0.5); g.add(mixer);
+    for (let i = 0; i < 2; i++) { const s = cyl(1.4, 7, M(C.shell, { metalness: 0.25, roughness: 0.38 }), 40); s.position.set(-L / 2 + 1.6 + i * 3.2, 3.5, -W / 2 + 1.6); g.add(s);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.2, 40), M(C.grey, { metalness: 0.25, roughness: 0.38 })); cone.castShadow = true; cone.position.set(s.position.x, 7.6, s.position.z); g.add(cone);
+      const leg = M(C.steel); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l2 = box(0.15, 1.2, 0.15, leg); l2.position.set(s.position.x + dx, 0.6, s.position.z + dz); g.add(l2); } }
+    const mixer = box(3.2, 2.2, 2.4, M(0xc9a878)); mixer.position.set(L / 2 - 2, 1.1, 0.5); g.add(mixer);
     const bar = box(0.3, 1, 0.3, M(0x2e9d5b)); bar.position.set(L / 2 - 0.3, 0.5, W / 2 - 0.4); g.add(bar);
     this.conveyor(g, L - 2, 0.9, 0.6, -0.5, W / 2 - 1);
     it.parts = { bar }; it.h = 9;
@@ -536,9 +556,9 @@ export class FactoryScene {
   mk_molding(it: any, L: number, W: number) {
     const g = it.group;
     it.top = this.conveyor(g, L, W * 0.55, 0.9);
-    const press = box(4, 4.2, W + 0.8, M(0x5f7d6b)); press.position.set(L / 2 - 3, 2.1, 0); g.add(press);
-    const plate = box(4.05, 0.3, W + 0.85, M(0xf2c230)); plate.position.set(L / 2 - 3, 4.0, 0); g.add(plate);
-    const pourer = box(2.2, 3.2, 2.2, M(0x8a5a3c)); pourer.position.set(-L / 2 + 1.5, 1.6, W / 2 + 1.4); g.add(pourer);
+    const press = box(4, 4.2, W + 0.8, M(C.white)); press.position.set(L / 2 - 3, 2.1, 0); g.add(press);
+    const plate = box(4.05, 0.3, W + 0.85, M(C.amber)); plate.position.set(L / 2 - 3, 4.0, 0); g.add(plate);
+    const pourer = box(2.2, 3.2, 2.2, M(C.dark)); pourer.position.set(-L / 2 + 1.5, 1.6, W / 2 + 1.4); g.add(pourer);
     const panel = this.assets.get('screen-panel-wide', 1.3); if (panel) { panel.position.set(L / 2 - 7, 0, W / 2 + 1.2); g.add(panel); }
     it.molds = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.8, 1.6), M(0x6d6152), 40); it.molds.castShadow = true; g.add(it.molds);
     it.h = 5;
@@ -554,8 +574,8 @@ export class FactoryScene {
   mk_cooling(it: any, L: number, W: number) {
     const g = it.group;
     it.top = this.conveyor(g, L, W * 0.7, 0.7);
-    const roof = box(L, 0.15, W + 1, M(0x8f99a3, { transparent: true, opacity: 0.35 }), false); roof.position.y = 3.2; g.add(roof);
-    const leg = M(0x56616c);
+    const roof = box(L, 0.15, W + 1, M(0xbcd6f4, { transparent: true, opacity: 0.34, roughness: 0.1 }), false); roof.position.y = 3.2; g.add(roof);
+    const leg = M(C.steel);
     for (let x = -L / 2; x <= L / 2; x += 4) for (const z of [-(W + 1) / 2, (W + 1) / 2]) { const p = box(0.12, 3.2, 0.12, leg); p.position.set(x, 1.6, z); g.add(p); }
     it.molds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.8, 1.4), M(0x5a4c3e), 160); it.molds.castShadow = true; g.add(it.molds);
     it.h = 4;
@@ -568,10 +588,12 @@ export class FactoryScene {
 
   mk_shotblast(it: any, L: number, W: number) {
     const g = it.group;
-    const b = box(L, 4.6, W, M(0x56718a)); b.position.y = 2.3; g.add(b);
+    const b = box(L, 4.6, W, M(C.white)); b.position.y = 2.3; g.add(b);
+    const foot = box(L + 0.1, 0.5, W + 0.1, M(C.dark)); foot.position.y = 0.25; g.add(foot);
+    const stripe = box(L + 0.04, 0.34, W + 0.04, M(C.cobalt)); stripe.position.y = 4.05; g.add(stripe);
     const door = box(2.4, 3.2, 0.1, M(0x333a40, { emissive: 0xff9a40, emissiveIntensity: 0 })); door.position.set(0, 1.8, W / 2 + 0.05); g.add(door);
-    const dust = cyl(0.6, 6, M(0x9aa4ad)); dust.position.set(L / 2 + 1, 3, -W / 2 + 1); g.add(dust);
-    const rail = box(L + 3, 0.2, 0.2, M(0xf2c230)); rail.position.set(-1.5, 5.0, 0); g.add(rail);
+    const dust = cyl(0.6, 6, M(C.shell, { metalness: 0.25, roughness: 0.38 }), 32); dust.position.set(L / 2 + 1, 3, -W / 2 + 1); g.add(dust);
+    const rail = box(L + 3, 0.2, 0.2, M(C.amber)); rail.position.set(-1.5, 5.0, 0); g.add(rail);
     it.parts = { door }; it.h = 6.4;
   }
   up_shotblast(it: any, st: any, t: number) {
@@ -580,8 +602,8 @@ export class FactoryScene {
 
   mk_receiving(it: any, L: number, W: number) {
     const g = it.group;
-    const dock = box(L, 1.1, W, M(0x9aa1a8)); dock.position.y = 0.55; g.add(dock);
-    const door = box(L * 0.7, 4, 0.2, M(0xc9ced3)); door.position.set(0, 2.0 + 1.1, -W / 2 + 0.1); g.add(door);
+    const dock = box(L, 1.1, W, M(C.grey)); dock.position.y = 0.55; g.add(dock);
+    const door = box(L * 0.7, 4, 0.2, M(C.shell)); door.position.set(0, 2.0 + 1.1, -W / 2 + 0.1); g.add(door);
     const im = this.assets.instanced('box-large', 12, 1.2);
     if (im) {
       const m4 = new THREE.Matrix4(); let k = 0;
@@ -593,16 +615,21 @@ export class FactoryScene {
 
   mk_cnc(it: any, L: number, W: number) {
     const g = it.group;
-    const body = box(L, 2.6, W, M(0xe6e8ea)); body.position.y = 1.3; g.add(body);
-    const win = box(L * 0.55, 1.1, 0.05, M(0x223344, { transparent: true, opacity: 0.55, metalness: 0.4 })); win.position.set(-0.2, 1.6, W / 2 + 0.03); g.add(win);
-    const band = box(L, 0.25, W + 0.02, M(0x2f6fa8)); band.position.y = 2.45; g.add(band);
+    // Enclosure on a dark plinth, dark sliding door with a window and a handle, cobalt band, cooling grille on the side
+    const foot = box(L - 0.12, 0.3, W - 0.12, M(C.dark)); foot.position.y = 0.15; g.add(foot);
+    const body = box(L, 2.3, W, M(C.white)); body.position.y = 1.45; g.add(body);
+    const door = box(L * 0.62, 1.7, 0.1, M(C.dark, { roughness: 0.35 })); door.position.set(-0.2, 1.42, W / 2 + 0.02); g.add(door);
+    const win = box(L * 0.5, 1.1, 0.05, M(C.glass, { transparent: true, opacity: 0.72, metalness: 0.3, roughness: 0.06 })); win.position.set(-0.2, 1.6, W / 2 + 0.07); g.add(win);
+    const grip = box(0.06, 0.8, 0.1, M(C.amber)); grip.position.set(-0.2 + L * 0.28, 1.4, W / 2 + 0.12); g.add(grip);
+    const band = box(L + 0.02, 0.2, W + 0.02, M(C.cobalt)); band.position.y = 2.42; g.add(band);
+    for (let i = 0; i < 4; i++) { const sl = box(0.03, 0.07, W * 0.4, M(C.steel), false); sl.position.set(-L / 2 - 0.01, 1.2 + i * 0.18, 0); g.add(sl); }
     const head = box(0.5, 0.6, 0.5, M(0x777f88)); head.position.set(0, 1.9, 0.4); g.add(head);
     const part = box(0.7, 0.4, 0.5, M(0x4a4440)); part.position.set(0, 1.0, 0.4); g.add(part);
-    const pend = box(0.5, 0.7, 0.12, M(0x3d444b)); pend.position.set(L / 2 + 0.1, 1.5, W / 2 - 0.3); pend.rotation.y = -0.5; g.add(pend);
-    const scr = box(0.38, 0.28, 0.02, M(0x113355, { emissive: 0x2288cc, emissiveIntensity: 0.9 })); scr.position.set(L / 2 + 0.14, 1.65, W / 2 - 0.23); scr.rotation.y = -0.5; g.add(scr);
-    const chip = box(0.8, 0.6, 0.8, M(0x5b6168)); chip.position.set(-L / 2 - 0.5, 0.3, -W / 2 + 0.5); g.add(chip);
+    const pend = box(0.5, 0.7, 0.12, M(C.black)); pend.position.set(L / 2 + 0.1, 1.5, W / 2 - 0.3); pend.rotation.y = -0.5; g.add(pend);
+    const scr = box(0.38, 0.28, 0.02, M(C.screen, { emissive: 0x2f8fe8, emissiveIntensity: 0.8, roughness: 0.15 })); scr.position.set(L / 2 + 0.14, 1.65, W / 2 - 0.23); scr.rotation.y = -0.5; g.add(scr);
+    const chip = box(0.8, 0.6, 0.8, M(C.steel)); chip.position.set(-L / 2 - 0.5, 0.3, -W / 2 + 0.5); g.add(chip);
     const light: THREE.Mesh[] = [];
-    [0xd23c3c, 0xe0a630, 0x2e9d5b].forEach((c, i) => { const m = cyl(0.12, 0.22, M(c, { emissive: c, emissiveIntensity: 0.1 }), 12); m.position.set(L / 2 - 0.3, 2.85 + i * 0.23, -W / 2 + 0.3); g.add(m); light.push(m); });
+    [0xdc2b2b, 0xe0a01c, 0x15a34a].forEach((c, i) => { const m = cyl(0.12, 0.22, M(c, { emissive: c, emissiveIntensity: 0.1 }), 12); m.position.set(L / 2 - 0.3, 2.85 + i * 0.23, -W / 2 + 0.3); g.add(m); light.push(m); });
     it.parts = { head, part, light }; it.h = 4;
   }
   up_cnc(it: any, st: any, t: number) {
@@ -620,7 +647,7 @@ export class FactoryScene {
     fence.position.y = 1.1; g.add(fence);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(L, 2.2), new THREE.MeshBasicMaterial({ color: 0xe0a630, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
     for (const [x, z, r] of [[0, W / 2, 0], [0, -W / 2, 0], [L / 2, 0, Math.PI / 2], [-L / 2, 0, Math.PI / 2]]) { const p = mesh.clone(); p.position.set(x, 1.1, z); p.rotation.y = r; g.add(p); }
-    const table = box(1.2, 0.8, 1.0, M(0x6b747d)); table.position.set(1.4, 0.4, 0); g.add(table);
+    const table = box(1.2, 0.8, 1.0, M(C.grey)); table.position.set(1.4, 0.4, 0); g.add(table);
     const arm = this.assets.get('robot-arm-a', 2.3);
     if (arm) {
       arm.position.y = 0.45; g.add(arm);
@@ -648,9 +675,10 @@ export class FactoryScene {
 
   mk_inspection(it: any, L: number, W: number) {
     const g = it.group;
-    const b = box(L, 2.0, W, M(0xd9dde3)); b.position.y = 1.0; g.add(b);
-    const gantry = box(L, 0.25, 0.3, M(0x52606d)); gantry.position.set(0, 3.0, 0); g.add(gantry);
-    const pl = box(0.15, 1.0, 0.15, M(0x52606d)); pl.position.set(-L / 2 + 0.1, 2.5, 0); g.add(pl);
+    const b = box(L, 2.0, W, M(C.white)); b.position.y = 1.0; g.add(b);
+    const foot = box(L + 0.06, 0.24, W + 0.06, M(C.dark)); foot.position.y = 0.12; g.add(foot);
+    const gantry = box(L, 0.25, 0.3, M(C.teal)); gantry.position.set(0, 3.0, 0); g.add(gantry);
+    const pl = box(0.15, 1.0, 0.15, M(C.steel)); pl.position.set(-L / 2 + 0.1, 2.5, 0); g.add(pl);
     const pr = pl.clone(); pr.position.x = L / 2 - 0.1; g.add(pr);
     const probe = cyl(0.05, 1.2, M(0x222222), 8); probe.position.set(0, 2.4, 0); g.add(probe);
     const lamp = box(0.9, 0.6, 0.05, M(0x111111, { emissive: 0x2e9d5b, emissiveIntensity: 0.2 })); lamp.position.set(0, 1.5, W / 2 + 0.03); g.add(lamp);
@@ -665,17 +693,18 @@ export class FactoryScene {
 
   mk_warehouse(it: any, L: number, W: number) {
     const g = it.group;
-    const rackM = M(0x2f6fa8, { metalness: 0.5 }), upM = M(0xe07a20, { metalness: 0.4 });
+    const rackM = M(0xdbe2eb, { metalness: 0.15 }), beamM = M(C.amber, { roughness: 0.45 }), upM = M(C.cobalt, { metalness: 0.25, roughness: 0.4 });
     for (let r = 0; r < 4; r++) {
       const z = -W / 2 + 2 + r * (W - 4) / 3;
-      for (let lv = 0; lv < 6; lv++) { const sh = box(L - 1, 0.08, 1.6, rackM, false); sh.position.set(0, 0.5 + lv * 1.3, z); g.add(sh); }
+      for (let lv = 0; lv < 6; lv++) { const sh = box(L - 1, 0.08, 1.6, rackM, false); sh.position.set(0, 0.5 + lv * 1.3, z); g.add(sh);
+        for (const dz of [-0.8, 0.8]) { const bm = box(L - 1, 0.14, 0.06, beamM, false); bm.position.set(0, 0.47 + lv * 1.3, z + dz); g.add(bm); } }
       for (let x = -L / 2 + 0.5; x <= L / 2 - 0.5; x += (L - 1) / 6) for (const dz of [-0.75, 0.75]) { const u = box(0.08, 7.6, 0.08, upM, false); u.position.set(x, 3.8, z + dz); g.add(u); }
     }
     const st = this.assets.instanced('box-small', 600, 1.3);
     it.stock = st;
     if (st) g.add(st.grp);
     else { it.stockIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.7, 1.0), M(0x8c7a5a), 600); g.add(it.stockIm); }
-    const crane = box(0.6, 8, 0.8, M(0xf2c94c)); crane.position.set(0, 4, -W / 2 + 2 + (W - 4) / 6); g.add(crane);
+    const crane = box(0.6, 8, 0.8, M(C.amber)); crane.position.set(0, 4, -W / 2 + 2 + (W - 4) / 6); g.add(crane);
     it.parts = { crane }; it.h = 9;
   }
   up_warehouse(it: any, st: any) {
@@ -694,7 +723,7 @@ export class FactoryScene {
     const names: Record<string, string> = { raw: $t('scene.rawCastingStaging'), cnc_in: $t('scene.machiningLineSideStorage'), fg: $t('scene.finishedGoodsAwaitingStorage'), asrs: $t('scene.automatedWarehouseEntrance'), store: $t('common.rawCastingStore'), charger: $t('scene.chargingStation') };
     for (const [k, p] of Object.entries(nodes) as any) {
       const ng = new THREE.Group(); ng.userData.node = k; ng.position.copy(this.P(p[0], p[1]));
-      const pad = box(3.2, 0.06, 3.2, M(k === 'charger' ? 0x3b82c4 : 0x9aa4ad), false); pad.position.y = 0.03; ng.add(pad);
+      const pad = box(3.2, 0.06, 3.2, M(k === 'charger' ? 0x7fb2f2 : 0xcfd8e3), false); pad.position.y = 0.03; ng.add(pad);
       const lab = this.label(`<div class="node n-${k}">${names[k] || k}</div>`); lab.position.y = 1.2; ng.add(lab);
       this.scene.add(ng);
       const im = this.assets.instanced('box-small', 120, 1.0);
@@ -708,8 +737,11 @@ export class FactoryScene {
       let gr = it.agvs.get(a.id);
       if (!gr) {
         gr = new THREE.Group(); gr.userData.id = it.s.id; gr.userData.agv = a.id; this.pickRev++;
-        const body = box(1.4, 0.45, 0.95, M(0xf28c28)); body.position.y = 0.3; gr.add(body);
-        const lidar = cyl(0.12, 0.15, M(0x222222), 12); lidar.position.set(0.55, 0.6, 0); gr.add(lidar);
+        const body = box(1.4, 0.36, 0.95, M(C.white)); body.position.y = 0.32; gr.add(body);
+        const skirt = box(1.46, 0.16, 1.0, M(C.dark)); skirt.position.y = 0.16; gr.add(skirt);
+        const deck = box(1.0, 0.06, 0.8, M(C.amber)); deck.position.set(-0.08, 0.52, 0); gr.add(deck);
+        const glow = box(0.03, 0.05, 0.7, M(0x0b3b63, { emissive: 0x2fb7ff, emissiveIntensity: 1.4 }), false); glow.position.set(0.71, 0.36, 0); gr.add(glow);
+        const lidar = cyl(0.12, 0.15, M(C.black), 16); lidar.position.set(0.55, 0.57, 0); gr.add(lidar); gr.add(contactShadow(1.5, 1, 0.4));
         const load = this.assets.get('box-wide', 1.2) || box(1.0, 0.5, 0.75, M(0x6d6152));
         load.position.y = 0.55; load.rotation.y = Math.PI / 2; gr.add(load); gr.userData.load = load;
         const bat = box(0.5, 0.08, 0.2, M(0x2e9d5b, { emissive: 0x2e9d5b, emissiveIntensity: 0.6 })); bat.position.set(0, 0.56, 0.48); gr.add(bat); gr.userData.bat = bat;
@@ -853,7 +885,7 @@ export class FactoryScene {
   }
   pile(it: any, L: number, W: number, n: number, h0 = 0) {
     const cols = Math.max(1, Math.floor(L / 0.8)), rows = Math.max(1, Math.floor(W / 0.8));
-    const mat = M(0xb07a3a); const out: THREE.Mesh[] = [];
+    const mat = M(0xd2a067, { roughness: 0.75 }); const out: THREE.Mesh[] = [];
     for (let i = 0; i < n; i++) {
       const c = i % cols, r = Math.floor(i / cols) % rows, l = Math.floor(i / (cols * rows));
       const b = box(0.62, 0.45, 0.62, mat); b.position.set(-L / 2 + 0.4 + c * 0.8, h0 + 0.23 + l * 0.48, -W / 2 + 0.4 + r * 0.8); b.visible = false;
@@ -864,22 +896,23 @@ export class FactoryScene {
   showPile(boxes: THREE.Mesh[], frac: number) { const n = Math.round(boxes.length * Math.max(0, Math.min(1, frac))); boxes.forEach((b, i) => { b.visible = i < n; }); }
   mk_processor(it: any, L: number, W: number) {
     const g = it.group;
-    const body = box(L * 0.92, 2.2, W * 0.8, M(0xe9ebee)); body.position.y = 1.1; g.add(body);
-    const band = box(L * 0.93, 0.28, W * 0.82, M(0xd99a16)); band.position.y = 2.05; g.add(band);
-    const glass = box(L * 0.5, 1.0, 0.05, M(0x1d2a35, { metalness: 0.6, roughness: 0.2 })); glass.position.set(-L * 0.12, 1.25, W * 0.4 + 0.03); g.add(glass);
-    const panel = box(0.5, 0.9, 0.3, M(0x3b4650)); panel.position.set(L * 0.36, 1.5, W * 0.4 + 0.15); g.add(panel);
+    const foot = box(L * 0.9, 0.26, W * 0.78, M(C.dark)); foot.position.y = 0.13; g.add(foot);
+    const body = box(L * 0.92, 2.0, W * 0.8, M(C.white)); body.position.y = 1.22; g.add(body);
+    const band = box(L * 0.925, 0.18, W * 0.805, M(C.amber)); band.position.y = 2.02; g.add(band);
+    const glass = box(L * 0.5, 1.0, 0.05, M(C.glass, { metalness: 0.3, roughness: 0.06 })); glass.position.set(-L * 0.12, 1.25, W * 0.4 + 0.03); g.add(glass);
+    const panel = box(0.5, 0.9, 0.3, M(C.dark)); panel.position.set(L * 0.36, 1.5, W * 0.4 + 0.15); g.add(panel);
     this.lampOn(it, L * 0.4, 2.55, -W * 0.3); it.h = 3.3;
   }
   mk_batch(it: any, L: number, W: number) {
     const g = it.group;
-    const body = box(L * 0.9, 2.8, W * 0.9, M(0x5b6670)); body.position.y = 1.4; g.add(body);
+    const body = box(L * 0.9, 2.8, W * 0.9, M(C.shell)); body.position.y = 1.4; g.add(body);
     const door = box(L * 0.55, 1.6, 0.08, M(0x2a2f35, { emissive: 0xff7a1a, emissiveIntensity: 0 })); door.position.set(0, 1.2, W * 0.45 + 0.05); g.add(door);
-    const stack = cyl(0.25, 1.4, M(0x7b858f)); stack.position.set(L * 0.3, 3.5, -W * 0.25); g.add(stack);
+    const stack = cyl(0.25, 1.4, M(C.steel, { metalness: 0.4 })); stack.position.set(L * 0.3, 3.5, -W * 0.25); g.add(stack);
     it.parts = { door }; this.lampOn(it, -L * 0.38, 3.0, W * 0.38); it.h = 4.4;
   }
   up_batch(it: any, st: any, t: number) { it.parts.door.material.emissiveIntensity = st.state === 'Executing' ? 0.5 + 0.15 * Math.sin(t * 3) : 0; }
   mk_buffer(it: any, L: number, W: number) {
-    const g = it.group, y = M(0xf2c94c);
+    const g = it.group, y = M(C.amber);
     for (const [x, z, l, w] of [[0, -W / 2, L, 0.12], [0, W / 2, L, 0.12], [-L / 2, 0, 0.12, W], [L / 2, 0, 0.12, W]]) { const b = box(l, 0.03, w, y, false); b.position.set(x, 0.02, z); g.add(b); }
     const n = Math.min(48, Math.max(4, Math.floor((L - 0.4) / 0.8) * Math.floor((W - 0.4) / 0.8) * 3));
     it.parts = { pile: this.pile(it, L - 0.4, W - 0.4, n) }; it.h = 2.2;
@@ -895,7 +928,7 @@ export class FactoryScene {
     for (let k = 0; k < n - 1; k++) {           // Turning sections at the ends
       const x = (k % 2 ? -1 : 1) * (L / 2 - sw / 2), t = box(sw, h, zs[k + 1] - zs[k] + sw, M(0x6f6e8c)); t.position.set(x, h / 2, (zs[k] + zs[k + 1]) / 2); it.group.add(t);
     }
-    const mat = M(0xb07a3a); it.parts = { h, items: [] as THREE.Mesh[], zs, run: L - (n > 1 ? sw : 0) };
+    const mat = M(0xd2a067, { roughness: 0.75 }); it.parts = { h, items: [] as THREE.Mesh[], zs, run: L - (n > 1 ? sw : 0) };
     const cap = Math.min(200, 40 * n);
     for (let i = 0; i < cap; i++) { const b = box(0.5, 0.35, 0.5, mat); b.visible = false; it.group.add(b); it.parts.items.push(b); }
     it.h = 2.2;
@@ -911,8 +944,8 @@ export class FactoryScene {
   mk_source(it: any, L: number, W: number) {
     const g = it.group;
     const pad = box(L, 0.06, W, M(0x2e9d5b, { transparent: true, opacity: 0.35 }), false); pad.position.y = 0.03; g.add(pad);
-    const pallet = box(Math.min(L - 0.4, 2.4), 0.15, Math.min(W - 0.4, 2.4), M(0x9a7b4f)); pallet.position.y = 0.1; g.add(pallet);
-    for (const [x, z, l] of [[-0.45, -0.45, 0], [0.45, -0.45, 0], [-0.45, 0.45, 0], [0.45, 0.45, 0], [0, 0, 1]]) { const b = box(0.8, 0.6, 0.8, M(0xb07a3a)); b.position.set(x, 0.48 + l * 0.6, z); g.add(b); }
+    const pallet = box(Math.min(L - 0.4, 2.4), 0.15, Math.min(W - 0.4, 2.4), M(0xb8935f, { roughness: 0.85 })); pallet.position.y = 0.1; g.add(pallet);
+    for (const [x, z, l] of [[-0.45, -0.45, 0], [0.45, -0.45, 0], [-0.45, 0.45, 0], [0.45, 0.45, 0], [0, 0, 1]]) { const b = box(0.8, 0.6, 0.8, M(0xd2a067, { roughness: 0.75 })); b.position.set(x, 0.48 + l * 0.6, z); g.add(b); }
     it.h = 2.4;
   }
   mk_sink(it: any, L: number, W: number) {
@@ -922,7 +955,7 @@ export class FactoryScene {
   }
   up_sink(it: any, st: any) { this.showPile(it.parts.pile, (st.stock || 0) / 120); }
   mk_storage(it: any, L: number, W: number) {
-    const g = it.group, frame = M(0x2f6fa8), shelf = M(0x8a96a3);
+    const g = it.group, frame = M(C.cobalt, { roughness: 0.4 }), shelf = M(C.amber);
     const rows = Math.max(1, Math.floor(W / 3));
     for (let r = 0; r < rows; r++) {
       const z = -W / 2 + 1.5 + r * 3;
@@ -934,8 +967,8 @@ export class FactoryScene {
   up_storage(it: any, st: any) { this.showPile(it.parts.pile, (st.stock || 0) / 300); }
   mk_inspect(it: any, L: number, W: number) {
     const g = it.group;
-    const b = box(L * 0.9, 0.9, W * 0.7, M(0xd9dde3)); b.position.y = 0.45; g.add(b);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(Math.min(L, W) * 0.32, 0.12, 8, 24, Math.PI), M(0x7a5af5)); arch.position.y = 0.9; g.add(arch);
+    const b = box(L * 0.9, 0.9, W * 0.7, M(C.white)); b.position.y = 0.45; g.add(b);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(Math.min(L, W) * 0.32, 0.12, 10, 40, Math.PI), M(C.teal, { roughness: 0.35 })); arch.castShadow = true; arch.position.y = 0.9; g.add(arch);
     const probe = cyl(0.06, 0.8, M(0x222222), 8); probe.position.set(0, 1.9, 0); g.add(probe);
     it.parts = { probe }; this.lampOn(it, L * 0.38, 1.4, W * 0.3); it.h = 2.8;
   }
@@ -943,20 +976,20 @@ export class FactoryScene {
   mk_rework(it: any, L: number, W: number) {
     const g = it.group;
     const top = box(L * 0.8, 0.08, W * 0.5, M(0x8a6b4a)); top.position.y = 0.9; g.add(top);
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const lg = box(0.08, 0.9, 0.08, M(0x3b4650)); lg.position.set(x * L * 0.37, 0.45, z * W * 0.22); g.add(lg); }
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const lg = box(0.08, 0.9, 0.08, M(C.dark)); lg.position.set(x * L * 0.37, 0.45, z * W * 0.22); g.add(lg); }
     const tool = box(0.6, 0.4, 0.4, M(0xa14fd6)); tool.position.set(-L * 0.2, 1.15, 0); g.add(tool);
     this.lampOn(it, L * 0.3, 1.3, 0); it.h = 2.4;
   }
   mk_assembly(it: any, L: number, W: number) {
     const g = it.group;
-    const table = box(L * 0.7, 0.85, W * 0.6, M(0x6b747d)); table.position.y = 0.42; g.add(table);
+    const table = box(L * 0.7, 0.85, W * 0.6, M(C.shell)); table.position.y = 0.42; g.add(table);
     const arm = this.assets.get('robot-arm-a', 1.8); if (arm) { arm.position.set(-L * 0.3, 0.85, 0); g.add(arm); }
     this.lampOn(it, L * 0.35, 1.2, W * 0.25); it.h = 3;
   }
   mk_split(it: any, L: number, W: number) { this.mk_assembly(it, L, W); }
   mk_operators(it: any) {
     const g = it.group;
-    const post = cyl(0.06, 2, M(0x3b4650), 8); post.position.y = 1; g.add(post);
+    const post = cyl(0.06, 2, M(C.dark), 8); post.position.y = 1; g.add(post);
     const sign = box(0.9, 0.6, 0.05, M(0xe07a20)); sign.position.y = 2.1; g.add(sign); it.h = 2.8;
   }
   mk_transporter(it: any, L: number, W: number) {
@@ -968,13 +1001,13 @@ export class FactoryScene {
   // ---------- 4.3 Control layer / communication layer / information systems: control cabinets, gateway boxes, racks, operator consoles ----------
   cabinet(it: any, w: number, h: number, d: number, col: number) {
     const g = it.group, c = box(w, h, d, M(col)); c.position.y = h / 2; g.add(c);
-    const door = box(w * 0.92, h * 0.9, 0.02, M(0xdfe3e7)); door.position.set(0, h / 2, d / 2 + 0.01); g.add(door);
+    const door = box(w * 0.92, h * 0.9, 0.02, M(C.white)); door.position.set(0, h / 2, d / 2 + 0.01); g.add(door);
     return c;
   }
   mk_plc(it: any) {
-    this.cabinet(it, 1.0, 2.0, 0.5, 0xc9ced4);
+    this.cabinet(it, 1.0, 2.0, 0.5, C.grey);
     const led = box(0.12, 0.12, 0.03, M(0x222222, { emissive: 0x22cc55, emissiveIntensity: 0 })); led.position.set(0.3, 1.75, 0.27); it.group.add(led);
-    const rail = box(0.7, 0.18, 0.03, M(0x3b4650)); rail.position.set(-0.05, 1.45, 0.27); it.group.add(rail);
+    const rail = box(0.7, 0.18, 0.03, M(C.dark)); rail.position.set(-0.05, 1.45, 0.27); it.group.add(rail);
     it.parts = { led }; it.h = 2.6;
   }
   up_plc(it: any, st: any, t: number) {
@@ -982,27 +1015,27 @@ export class FactoryScene {
     m.emissive.setHex(st.state === 'Halted' ? 0xffaa00 : 0x22cc55); m.emissiveIntensity = run ? 1 : 0.5 + 0.5 * Math.sin(t * 6);
   }
   mk_hmi(it: any) {
-    const g = it.group, post = cyl(0.05, 1.3, M(0x3b4650), 8); post.position.y = 0.65; g.add(post);
-    const scr = box(0.5, 0.36, 0.06, M(0x113355, { emissive: 0x2288cc, emissiveIntensity: 0.8 })); scr.position.y = 1.45; scr.rotation.x = -0.3; g.add(scr); it.h = 2.1;
+    const g = it.group, post = cyl(0.05, 1.3, M(C.dark), 8); post.position.y = 0.65; g.add(post);
+    const scr = box(0.5, 0.36, 0.06, M(C.screen, { emissive: 0x2f8fe8, emissiveIntensity: 0.7, roughness: 0.15 })); scr.position.y = 1.45; scr.rotation.x = -0.3; g.add(scr); it.h = 2.1;
   }
   mk_gateway(it: any) {
-    const g = it.group, post = cyl(0.05, 1.2, M(0x3b4650), 8); post.position.y = 0.6; g.add(post);
-    const bx = box(0.5, 0.32, 0.22, M(0x7a5af5)); bx.position.y = 1.36; g.add(bx);
+    const g = it.group, post = cyl(0.05, 1.2, M(C.dark), 8); post.position.y = 0.6; g.add(post);
+    const bx = box(0.5, 0.32, 0.22, M(C.teal)); bx.position.y = 1.36; g.add(bx);
     const ant = cyl(0.02, 0.35, M(0x222222), 6); ant.position.set(0.18, 1.7, 0); g.add(ant); it.h = 2.2;
   }
   mk_switch(it: any) {
-    const g = it.group, rack = box(0.6, 1.8, 0.6, M(0x2a2f36)); rack.position.y = 0.9; g.add(rack);
-    for (let i = 0; i < 3; i++) { const u = box(0.5, 0.08, 0.02, M(0x7a5af5, { emissive: 0x7a5af5, emissiveIntensity: 0.4 })); u.position.set(0, 1.2 + i * 0.15, 0.31); g.add(u); }
+    const g = it.group, rack = box(0.6, 1.8, 0.6, M(C.black)); rack.position.y = 0.9; g.add(rack);
+    for (let i = 0; i < 3; i++) { const u = box(0.5, 0.08, 0.02, M(C.teal, { emissive: C.teal, emissiveIntensity: 0.4 })); u.position.set(0, 1.2 + i * 0.15, 0.31); g.add(u); }
     it.h = 2.4;
   }
   mk_scada(it: any) {
-    const g = it.group, desk = box(1.2, 0.75, 0.7, M(0x8a96a3)); desk.position.y = 0.375; g.add(desk);
-    for (const x of [-0.3, 0.3]) { const sc = box(0.5, 0.32, 0.04, M(0x113355, { emissive: 0x2e9d5b, emissiveIntensity: 0.6 })); sc.position.set(x, 1.0, -0.15); g.add(sc); }
+    const g = it.group, desk = box(1.2, 0.75, 0.7, M(C.shell)); desk.position.y = 0.375; g.add(desk);
+    for (const x of [-0.3, 0.3]) { const sc = box(0.5, 0.32, 0.04, M(C.screen, { emissive: 0x1fb39c, emissiveIntensity: 0.6, roughness: 0.15 })); sc.position.set(x, 1.0, -0.15); g.add(sc); }
     it.h = 2;
   }
   mk_mes(it: any) {
     const g = it.group;
-    for (const x of [-0.32, 0.32]) { const r = box(0.6, 2.0, 0.8, M(0x2a2f36)); r.position.set(x, 1, 0); g.add(r); const l = box(0.5, 0.05, 0.02, M(0x2e9d5b, { emissive: 0x2e9d5b, emissiveIntensity: 0.6 })); l.position.set(x, 1.6, 0.41); g.add(l); }
+    for (const x of [-0.32, 0.32]) { const r = box(0.6, 2.0, 0.8, M(C.black)); r.position.set(x, 1, 0); g.add(r); const l = box(0.5, 0.05, 0.02, M(0x2e9d5b, { emissive: 0x2e9d5b, emissiveIntensity: 0.6 })); l.position.set(x, 1.6, 0.41); g.add(l); }
     it.h = 2.6;
   }
 
@@ -1013,7 +1046,7 @@ export class FactoryScene {
     for (const o of [...this.layoutG.children]) { this.layoutG.remove(o); o.traverse((x: any) => { if (x.isCSS2DObject) x.element.remove(); }); }
     if (!L) return;
     const fz = (id?: string) => (floors.find((f: any) => f.id === id)?.z || 0);
-    const wallM = M(0xc9ced3, { roughness: 0.9 });
+    const wallM = M(0xe6ebf2, { roughness: 0.75 });
     // Hide the generated building shell when the floor plan defines exterior walls (outer) to avoid duplicate walls
     this.shellG.visible = !(L.walls || []).some((w: any) => w.outer);
     for (const w of L.walls || []) {
@@ -1034,8 +1067,8 @@ export class FactoryScene {
       const c = z.pts.reduce((t: number[], q: number[]) => [t[0] + q[0] / z.pts.length, t[1] + q[1] / z.pts.length], [0, 0]);
       const lab = this.label(`<div class="area">${z.name || ''}</div>`, 'lbl flat'); lab.position.copy(this.P(c[0], c[1], 0.2 + fz(z.floor))); this.layoutG.add(lab);
     }
-    const aisleM = new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.22, depthWrite: false });
-    const lineM = new THREE.MeshBasicMaterial({ color: 0xf2c94c });
+    const aisleM = new THREE.MeshBasicMaterial({ color: C.amber, transparent: true, opacity: 0.22, depthWrite: false });
+    const lineM = new THREE.MeshBasicMaterial({ color: C.amber });
     for (const a of L.aisles || []) {
       const w = a.w ?? 3, z0 = fz(a.floor);
       for (let i = 0; i < a.pts.length - 1; i++) {
@@ -1082,7 +1115,7 @@ export class FactoryScene {
     if (head && hm) {
       const hb = new THREE.Box3().setFromObject(hm); const hr = (hb.max.x - hb.min.x) / 2 * 0.86;
       const ws = new THREE.Vector3(); head.getWorldScale(ws);
-      const hat = new THREE.Mesh(new THREE.SphereGeometry(hr / ws.x, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M((w.lead === true || variants('scene.shiftLead').some((t) => String(w.role).includes(t))) ? 0xd23c3c : 0xf2c230, { roughness: 0.4 }));
+      const hat = new THREE.Mesh(new THREE.SphereGeometry(hr / ws.x, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M((w.lead === true || variants('scene.shiftLead').some((t) => String(w.role).includes(t))) ? 0xd23c3c : C.amber, { roughness: 0.4 }));
       const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr / ws.x * 1.15, hr / ws.x * 1.15, 0.02 / ws.x, 18), hat.material); hat.add(brim);
       hat.castShadow = true;
       const c = new THREE.Vector3((hb.min.x + hb.max.x) / 2, hb.max.y - hr * 0.62, (hb.min.z + hb.max.z) / 2);
@@ -1163,7 +1196,7 @@ export class FactoryScene {
     }
     if (this.walk.on) this.walkStep(dt); else this.controls.update();
     for (const f of this.beforeRender) f(dt, t);
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     for (const f of this.afterRender) f(dt, t);
     this.labels.render(this.scene, this.camera);
   }
@@ -1219,7 +1252,7 @@ export class FactoryScene {
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   }
 
-  /** Camera for the overview (50° from above): moves until every station, AGV stop and zone name lies inside the viewport, with room for a label at the sides and for the toolbar on top. */
+  /** Camera for the overview (44° from above, turned a little to the right so rows of machines fan out and show two sides): moves until every station, AGV stop and zone name lies inside the viewport, with room for a label at the sides and for the toolbar on top. */
   fitPoints(tgt: THREE.Vector3, pos: THREE.Vector3): number {
     const pts: THREE.Vector3[] = [], c = this.contentBox();
     for (const s of this.meta?.stations || []) {
@@ -1231,7 +1264,8 @@ export class FactoryScene {
     for (const n of Object.values(agv?.cfg?.nodes || {}) as any[]) pts.push(this.P(n[0], n[1], 0));
     for (const a of this.meta?.areas || []) pts.push(this.P((a.x[0] + a.x[1]) / 2, c.y1 + 4, 0));
     if (!pts.length) pts.push(this.P(c.x0, c.y0), this.P(c.x1, c.y0), this.P(c.x0, c.y1), this.P(c.x1, c.y1));
-    const v = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2), hf = v * (this.camera.aspect || 1.6), el = THREE.MathUtils.degToRad(50), dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
+    const v = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2), hf = v * (this.camera.aspect || 1.6), el = THREE.MathUtils.degToRad(44), az = THREE.MathUtils.degToRad(OVERVIEW_AZ);
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), fwd = new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az));
     const W = this.el.clientWidth || 900, H = this.el.clientHeight || 600, mx = Math.min(0.35, 150 / W), top = Math.min(0.4, 130 / H), low = Math.min(0.25, 60 / H);   // margins in half-viewports
     const cam = this.camera.clone(), q = new THREE.Vector3();
     let dist = 120; tgt.copy(this.P((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2));
@@ -1240,7 +1274,7 @@ export class FactoryScene {
       let x0 = 9, x1 = -9, y0 = 9, y1 = -9, behind = false;
       for (const p of pts) { q.copy(p).project(cam); if (q.z > 1) { behind = true; break; } x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
       if (behind) { dist *= 1.6; continue; }
-      tgt.x += (x0 + x1) / 2 * hf * dist; tgt.z -= ((y0 + y1) / 2 - (low - top) / 2) * v * dist / Math.sin(el);
+      tgt.addScaledVector(right, (x0 + x1) / 2 * hf * dist).addScaledVector(fwd, ((y0 + y1) / 2 - (low - top) / 2) * v * dist / Math.sin(el));
       dist = Math.max(25, dist * Math.max((x1 - x0) / (2 - 2 * mx), (y1 - y0) / (2 - top - low)));
     }
     pos.copy(tgt).addScaledVector(dir, dist);
@@ -1297,8 +1331,10 @@ export class FactoryScene {
     }
     this.heat.visible = this.layers.heat;
   }
+  /** Render one picture. Contact shadows live on FX_LAYER, which only this pass sees: picking and hover outlines ignore them. */
+  draw() { this.camera.layers.enable(FX_LAYER); this.renderer.render(this.scene, this.camera); this.camera.layers.disable(FX_LAYER); }
   snapshot(): string {
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     return this.renderer.domElement.toDataURL('image/png');
   }
   dispose() {

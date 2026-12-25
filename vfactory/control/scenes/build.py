@@ -1434,10 +1434,13 @@ ELSE
     "VF1_AI" := 0;
 END_IF;
 """
-WATER_OB100 = """// 启动时：设定值和 PID 参数
+WATER_OB100 = """// 启动时：设定值和 PID 参数（写到 PID_Compact 背景里参数的实际位置）
 "SP" := 4.0;
-"PID_Pressure".Gain := 10.0;              // % 输出 / bar 偏差
-"PID_Pressure".Ti := 1.0;                // 积分时间 s
+"PID_Pressure".Mode := 3;                          // 自动模式（背景里 Mode 的起始值是 4 = 手动，输出停在 0）
+"PID_Pressure".Config.InputPerOn := FALSE;         // 反馈接 Input（换算好的 bar），不读 Input_PER
+"PID_Pressure".Retain.CtrlParams.Gain := 10.0;     // % 输出 / bar 偏差
+"PID_Pressure".Retain.CtrlParams.Ti := 1.0;        // 积分时间 s
+"PID_Pressure".Retain.CtrlParams.Cycle := 0.1;     // 算法采样时间 = OB30 周期 100 ms（背景默认 1.0 s）
 """
 
 
@@ -1452,7 +1455,7 @@ def water_project(ob1, ob30, ob100, with_dbs=True):
             'watch': [], 'force': []}
 
 
-# 梯形图参考答案：OB1、OB100 用梯形图；OB30 只调用 PID_Compact，梯形图编辑器没有 PID_Compact 盒子，保留 SCL
+# 梯形图参考答案：OB1、OB30、OB100 都用梯形图；PID_Compact 是带 EN / ENO 的盒子
 WATER_OB1_LD = [
     R('启停自锁：启动并联自锁触点，串常闭的停止、急停；变频器故障时停', PAR(NO('"START"'), NO('"RUN"')), NO('"STOP"'), NO('"ESTOP"'),
       NC('"VF1_FAULT"'), COIL('"RUN"')),
@@ -1473,14 +1476,25 @@ WATER_OB1_LD = [
 WATER_OB1_LD_VARS = [{'name': 'Norm_PV', 'type': 'Real', 'section': 'VAR_TEMP', 'comment': '压力读数归一化（0.0–1.0）'},
                      {'name': 'Norm_FREQ', 'type': 'Real', 'section': 'VAR_TEMP', 'comment': '频率读数归一化（0.0–1.0）'},
                      {'name': 'Alarm', 'type': 'Int', 'section': 'VAR_TEMP', 'comment': '报警字（按位相加）'}]
+WATER_OB30_LD = [
+    R('停机时复位 PID：输出回 0，积分清零', NC('"RUN"'), COIL('#PidReset')),
+    R('PID_Compact：设定值 SP、反馈 PV（bar），输出 % 送 OUT；EN 直接接左母线，每个 100 ms 周期都调用',
+      TMR('PID_Compact', '"PID_Pressure"', out={'Output': '"OUT"'}, Setpoint='"SP"', Input='"PV"', Reset='#PidReset')),
+    R('运行时：PID 外设输出 0–27648 → 变频器模拟量 0–10 V → 0–50 Hz', NO('"RUN"'), MOVE('"PID_Pressure".Output_PER', '"VF1_AI"')),
+    R('停机时：变频器设定值 0', NC('"RUN"'), MOVE(0, '"VF1_AI"'))]
+WATER_OB30_LD_VARS = [{'name': 'PidReset', 'type': 'Bool', 'section': 'VAR_TEMP', 'comment': 'PID 复位（停机时）'}]
 WATER_OB100_LD = [
     R('启动时：压力设定值 4.0 bar', MOVE('4.0', '"SP"')),
-    R('PID 参数：Gain 10（% 输出 / bar 偏差）、积分时间 Ti 1 s', MOVE('10.0', '"PID_Pressure".Gain'), MOVE('1.0', '"PID_Pressure".Ti'))]
+    R('PID 切到自动：背景里 Mode 的起始值是 4（手动，输出停在 0）', MOVE('3', '"PID_Pressure".Mode')),
+    R('反馈接 Input（换算好的 bar），不读 Input_PER', RST('"PID_Pressure".Config.InputPerOn')),     # 西门子 MOVE 不收 Bool：用复位线圈
+    R('PID 参数：Gain 10（% 输出 / bar 偏差）、积分时间 Ti 1 s', MOVE('10.0', '"PID_Pressure".Retain.CtrlParams.Gain'),
+      MOVE('1.0', '"PID_Pressure".Retain.CtrlParams.Ti')),
+    R('算法采样时间 0.1 s，和 OB30 周期一致（背景默认 1.0 s）', MOVE('0.1', '"PID_Pressure".Retain.CtrlParams.Cycle'))]
 
 
 def water_project_ld():
-    p = water_project({'rungs': WATER_OB1_LD}, WATER_OB30, {'rungs': WATER_OB100_LD})
-    for b, vs in ((p['blocks'][0], WATER_OB1_LD_VARS), (p['blocks'][2], [])):
+    p = water_project({'rungs': WATER_OB1_LD}, {'rungs': WATER_OB30_LD}, {'rungs': WATER_OB100_LD})
+    for b, vs in zip(p['blocks'], (WATER_OB1_LD_VARS, WATER_OB30_LD_VARS, [])):
         b['lang'] = 'LAD'
         b['vars'] = copy.deepcopy(vs)
     return p
@@ -1519,7 +1533,7 @@ scene(id='s17_water_supply', level=17, name='恒压供水（变频器 + PID）',
    按 **复位** 按钮时同时复位变频器（`VF1_DI6` = 故障复位端子）；
 6. 整个过程变频器不能跳故障（加减速时间 3 s 已经在变频器里设好）。
 """,
-      hints=['PID_Compact 放在 OB30 里调用：采样周期就是 OB30 的 100 ms。参数从 Gain 10、Ti 1 s 起步（在 OB100 里写 "PID_Pressure".Gain、.Ti；Gain 的意思是压力差 1 bar 时输出变化百分之几）。',
+      hints=['PID_Compact 放在 OB30 里调用（100 ms 调一次）。背景里 Mode 的起始值是 4（手动，输出停在 0），OB100 里写 "PID_Pressure".Mode := 3 切到自动。参数也在 OB100 里写到背景的实际位置："PID_Pressure".Retain.CtrlParams.Gain、.Ti，从 Gain 10、Ti 1 s 起步（Gain 的意思是压力差 1 bar 时输出变化百分之几）；算法采样时间 .Retain.CtrlParams.Cycle 背景默认 1.0 s，写成 0.1 和 OB30 一致；反馈接 Input 时把 .Config.InputPerOn 写成 FALSE（背景默认读 Input_PER）。',
              'NORM_X(MIN := 0, VALUE := "PT1_VALUE", MAX := 27648) 得到 0.0–1.0，再 SCALE_X(MIN := 0.0, VALUE := …, MAX := 10.0) 得到 bar。',
              'PID 的 Reset 接"没在运行"：停机时输出回 0，下次启动从 0 开始升，不会一启动就满速冲高压。',
              'Gain 太大或 Ti 太小，压力会围着 4 bar 来回振荡；Ti 太大，用水量变化以后压力很久才回来。'],

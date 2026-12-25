@@ -1142,6 +1142,9 @@ def build_app(mgr: Manager) -> FastAPI:
     @app.get('/api/plants')
     async def plants(request: Request):
         lst, only = mgr.list(), store.token_plants(getattr(request.state, 'user', None))
+        if request.query_params.get('sketch'):   # 7.1：工厂卡片上的布局缩略图（没有三维截图时用）
+            from .sketch import plan_sketch
+            lst = [{**x, 'sketch': plan_sketch(mgr.rts[x['id']].cfg)} for x in lst if not only or x['id'] in only]
         return {'plants': [x for x in lst if x['id'] in only] if only else lst, 'templates': TEMPLATE_NAMES, 'template_info': template_info(),
                 'max_plants': plant_limit() or None}
 

@@ -329,12 +329,12 @@ async function remove() { await del(`${api}/experiments/${cur.value.id}`); cur.v
 
 <style scoped>
 .main { grid-template-columns: 300px minmax(0, 1fr); }
-.list { max-height: calc(100vh - 190px); overflow: auto; } .it { padding: 8px; border-radius: 8px; border-bottom: 1px solid var(--hm-border); cursor: pointer; } .it:hover { background: var(--hm-surface-3); } .it.on { background: var(--hm-primary-soft); box-shadow: inset 3px 0 0 var(--hm-primary); }
+.list { max-height: calc(100vh - 170px); overflow: auto; padding: 8px; } .it { padding: 11px 12px; border-radius: 10px; cursor: pointer; line-height: 1.6; transition: background var(--hm-dur-1); } .it + .it { margin-top: 2px; } .it:hover { background: var(--hm-surface-3); } .it.on { background: var(--hm-primary-soft); box-shadow: inset 0 0 0 1px #c5dafa; }
 .it b { margin-right: 6px; }
 .kd { font-size: 11px; border-radius: 4px; padding: 0 5px; margin-right: 6px; background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kd.optimize { background: var(--hm-run-soft); color: var(--hm-run-ink); }
 .detail { overflow-x: auto; }
 .page-head .sub.one { flex: 1 1 0; min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.concl { background: var(--hm-surface-2); border: 1px solid var(--hm-border); color: var(--hm-text-2); border-radius: var(--hm-r-md); padding: 10px 12px; line-height: 1.8; }
+.concl { background: linear-gradient(100deg, #f3f8ff, #effaf8); border: 1px solid #dbe7f5; color: var(--hm-text-2); border-radius: var(--hm-r-md); padding: 10px 12px; line-height: 1.8; }
 .kbar { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; flex-wrap: wrap; }
 .wrap { white-space: normal; } .reps { padding: 4px 12px 8px 40px; }
 .pj-qa { margin: 8px 0 4px; } .empty { line-height: 1.7; }

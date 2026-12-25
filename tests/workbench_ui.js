@@ -161,6 +161,8 @@ const api = async (tok, method, url, body) => (await fetch(B + url, { method, he
     await p.locator('.el-dialog:has(.kb-table) .el-dialog__headerbtn').click().catch(() => null); await wait(400);
     // ---- 测距时右键第一项"取消测距" ----
     await setv({ view: '3d', sel: [] }); await wait(2000);
+    // 先暂停：60 倍速时工人可能刚好走到选好的那块地面上，右键就成了"生产班组"的菜单
+    await api(tok, 'POST', '/api/p/foundry-housing/ctl', { action: 'pause' }); await wait(1200);
     // 三维里找一块地面（不是设备）：右键是"空白处"菜单
     const g3 = await p.evaluate(() => {
       const s = window.__vfScene, r = document.querySelector('.scene-host canvas').getBoundingClientRect();
@@ -196,6 +198,7 @@ const api = async (tok, method, url, body) => (await fetch(B + url, { method, he
     await p.locator('.xm .xm-i').first().click().catch(() => null); await wait(400);
     await p.mouse.click(pv.x + pv.width * 0.3, pv.y + pv.height * 0.85, { button: 'right' }); await wait(400);
     ok('平面图取消测距后菜单恢复', !/取消测距/.test(await p.locator('.xm').innerText().catch(() => '')));
+    await api(tok, 'POST', '/api/p/foundry-housing/ctl', { action: 'play', speed: 60 });
     await p.keyboard.press('Escape'); await setv({ view: '3d' }); await wait(1500);
   }
 

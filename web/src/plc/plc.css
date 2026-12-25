@@ -38,4 +38,5 @@
 .plc-sep { width: 1px; height: 22px; background: var(--ld-ln); margin: 0 2px; }
 .plc-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; font-size: 12px; border-bottom: 1px solid var(--ld-ln); background: var(--ld-info-bg); color: var(--ld-tx); }
 .plc-banner.bad { background: var(--ld-bad-bg); color: var(--hm-fault-ink, #a11f1f); cursor: pointer; }
-.plc-banner .x { margin-left: auto; border: 0; background: none; color: var(--ld-mu); cursor: pointer; font-size: 14px; }
+.plc-banner .x { margin-left: auto; flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--ld-mu); cursor: pointer; font-size: 15px; line-height: 20px; } .plc-banner .x:hover { background: rgba(15, 32, 60, .08); color: var(--ld-tx); }
+.plc-banner.tip { flex-wrap: nowrap; align-items: flex-start; line-height: 1.6; } .plc-banner.tip .tx { flex: 1; min-width: 0; } .plc-banner.tip .ti { flex: none; margin-top: 3px; color: var(--el-color-primary); }

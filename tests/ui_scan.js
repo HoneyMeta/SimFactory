@@ -132,7 +132,7 @@ const SCAN = String.raw`
       if (p.classList?.contains('labels')) break;
       const cs = getComputedStyle(p);
       const gi = cs.backgroundImage && cs.backgroundImage !== 'none' ? rgb(cs.backgroundImage) : null;     // 渐变底：取第一个颜色
-      if (gi) { layers.push({ ...gi, a: 1 }); break; }
+      if (gi) { layers.push(gi); if (gi.a >= 0.99) break; }                      // 半透明的渐变（按钮高光、桌面底色）：下面还有自己的底色
       const c = rgb(cs.backgroundColor);
       if (c && c.a > 0) { layers.push(c); if (c.a >= 0.99) break; }
     }

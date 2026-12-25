@@ -95,5 +95,5 @@ async function plc(action: 'run' | 'stop') {
 .pj-co-mark button + button { border-left: 1px solid var(--el-border-color); }
 .pj-co-mark button.on { background: var(--el-color-success-light-8); color: var(--el-color-success); font-weight: 600; }
 .pj-co-mark button.on.bad { background: var(--el-color-danger-light-8); color: var(--el-color-danger); }
-.mono { font-family: Consolas, monospace; }
+.mono { font-family: var(--hm-font-mono); }
 </style>

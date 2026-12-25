@@ -204,7 +204,7 @@ async function startAll() {
 function createSplash() {
   splash = new BrowserWindow({
     width: 640, height: 400, frame: false, resizable: false, maximizable: false, fullscreenable: false, show: false, center: true,
-    title: PRODUCT, icon: windowIcon(), backgroundColor: '#f9f7f4',
+    title: PRODUCT, icon: windowIcon(), backgroundColor: '#f0f5fc',
     webPreferences: { preload: path.join(__dirname, 'ui', 'ui-preload.js'), contextIsolation: true, sandbox: true },
   });
   const img = asset('splash.png');
@@ -265,7 +265,7 @@ function openMain(token, open) {
     if (b.moved) log('上次的窗口位置不在任何显示器上，放回主屏中间');
     main = new BrowserWindow({
       x: b.x, y: b.y, width: b.width, height: b.height, minWidth: 960, minHeight: 600, show: false, title: PRODUCT, icon: windowIcon(),
-      backgroundColor: '#f3f6fa', autoHideMenuBar: true,
+      backgroundColor: '#eaf0f8', autoHideMenuBar: true,
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
     });
     main.setMenuBarVisibility(false);

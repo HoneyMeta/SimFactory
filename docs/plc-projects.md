@@ -52,9 +52,9 @@ hardware and programs that write system or clock memory give warnings.
 The Siemens dialect was checked against a reference program recorded on PLCSIM Advanced V21 (CPU 1511-1 PN): timers,
 counters, edges, rounding, conversions, NORM_X / SCALE_X, INT / DINT / REAL arithmetic with overflow and division by
 zero, shifts and comparisons. The recording (116 input vectors and 8 timer and counter scenarios) is in
-`tests/gold/plcsim`, and `tests/plc_gold_check.py` replays it against the soft PLC in CI. Not yet recorded: REAL values
-outside the byte image (optimized DBs, local variables) are computed in double precision, and the overflow rules of
-LREAL and the unsigned types follow REAL and INT.
+`tests/gold/plcsim`, and `tests/plc_gold_check.py` replays it against the soft PLC in CI. REAL is single
+precision everywhere (temporaries, expressions, optimized DBs); LREAL is double precision. Not in the recording: the
+overflow rules of LREAL and the unsigned types, which follow REAL and INT.
 
 ## Project view
 
@@ -65,10 +65,11 @@ dialog that compares online and offline blocks. **Simple view** switches back to
 
 ## Rule check
 
-`vfactory/plc/lint.py` checks a project or a 6.0 program against 14 rules without running it: double coils, a stop
+`vfactory/plc/lint.py` checks a project or a 6.0 program against 15 rules without running it: double coils, a stop
 button or E-stop wired as NO (from the I/O table), missing forward/reverse and star-delta interlocks, reused
 instances, variables written but never read, written inputs, unused variables, global I/O inside an FB or FC,
-overlapping addresses, reused edge memory bits, temp variables read before written, analog outputs without a limit.
+overlapping addresses, reused edge memory bits, temp variables read before written, analog outputs without a limit,
+and a PID_Compact left in manual mode because the program never writes its Mode.
 An assignment can switch rules off or change their severity; a student sandbox uses its assignment's settings.
 
 ## Sequential function charts
@@ -86,8 +87,16 @@ software, and a manifest. LAD blocks are translated to SCL network by network. A
 SimFactory were imported and compiled there without errors and exported again; `tests/tia_roundtrip_check.py` imports
 those re-exported files in CI and compares their behaviour with the originals.
 
+**Ladder export** (`export.zip?lad=1`, "Sample program (ladder)" in the PLCSIM wizard) writes the same package, but
+ladder blocks become block files (SimaticML, V21 format, `.xml`) that the Siemens programming software imports as ladder
+networks. Covered: contacts, coils, set/reset, edges, compare, MOVE, math, conversions, NORM_X / SCALE_X, timers,
+counters, FB and FC calls. A block with anything else (SR / RS boxes, jumps, PID_Compact, an expression as an operand)
+stays SCL; the package README lists it with the reason.
+
 **Import** restores files that match the manifest exactly (LAD stays LAD) and reads edited files and files without a
-manifest as an SCL subset (FUNCTION_BLOCK, FUNCTION, ORGANIZATION_BLOCK, DATA_BLOCK, TYPE).
+manifest as an SCL subset (FUNCTION_BLOCK, FUNCTION, ORGANIZATION_BLOCK, DATA_BLOCK, TYPE). A ladder block file is
+restored only while it is unchanged; an edited one is skipped with a message. A standard-access global DB without
+`NON_RETAIN` is read as retentive.
 
 To run the exported program on PLCSIM Advanced and let it control the virtual line, see
 [plcsim-advanced.md](plcsim-advanced.md).
@@ -105,7 +114,7 @@ Under `/api/p/<plant>/cells/<plc>`:
 | `GET /diag?since=` | diagnostic buffer |
 | `POST /project/lint` | rule check |
 | `POST /project/sfc` | sequential function chart to ladder |
-| `GET` / `POST /project/export.zip`, `POST /project/import` | SCL export and import (`?save=1` saves the imported project) |
+| `GET` / `POST /project/export.zip`, `POST /project/import` | SCL export (`lad=1`: ladder blocks as block files) and import (`?save=1` saves the imported project) |
 
 Site-wide: `GET /api/plc/hw` (hardware catalogue), `POST /api/plc/hw/layout` (address layout of a configuration),
 `GET /api/plc/lint/rules`, `POST /api/plc/sfc/check`.

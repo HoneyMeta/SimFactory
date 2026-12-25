@@ -85,7 +85,11 @@ function preloadApp(): Plugin {
   };
 }
 
+// 7.1 Icons: pages and Element Plus import @element-plus/icons-vue; both get our own set (src/icons, same names)
+export const vfAlias = { '@element-plus/icons-vue': path.resolve(__dirname, 'src/icons/index.ts') };
+
 export default defineConfig({
+  resolve: { alias: vfAlias },
   plugins: [vue(), vfBothTexts(), preloadApp(), keepRecentAssets()],
   // 构建标记：平时是空的（内容不变、文件名就不变，浏览器缓存照用）；tests/chunk_reload_ui.js 设 VF_BUILD_TAG 造一次"内容变了的新版本"
   define: { __VF_BUILD_TAG__: JSON.stringify(process.env.VF_BUILD_TAG || '') },

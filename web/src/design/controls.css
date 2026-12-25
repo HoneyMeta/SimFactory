@@ -1,0 +1,145 @@
+/* SimFactory controls (7.1): one look for every Element Plus control. Loaded after base.css; sizes stay those of Element Plus, so layouts do not move.
+   Rules: neutral controls are white with a hairline and a small shadow; cobalt only for the primary action, the selection and focus;
+   switchers (radio buttons, workspace tabs) are a gray track with a raised white segment; popups are rounded 10 px with inset rows. */
+
+/* ---------------- Buttons ---------------- */
+.el-button { --el-button-font-weight: var(--hm-fw-medium); letter-spacing: 0; transition: background-color var(--hm-dur-1), border-color var(--hm-dur-1), color var(--hm-dur-1), box-shadow var(--hm-dur-1), transform var(--hm-dur-1) var(--hm-ease); }
+.el-button > span { gap: 6px; }                                   /* icon and text in one button (text is an anonymous flex item, so a margin rule on :first-child cannot see it) */
+.el-button > [class*=el-icon] + span { margin-left: 6px; } .el-button > span > [class*=el-icon] + span { margin-left: 0; }
+.el-button + .el-button, .el-button + .el-dropdown, .el-dropdown + .el-button { margin-left: 8px; }
+.el-button:active:not(.is-disabled) { transform: scale(.975); }
+.el-button:focus-visible { outline: none; box-shadow: var(--hm-focus); }
+.el-button:not(.el-button--primary, .el-button--success, .el-button--warning, .el-button--danger, .el-button--info, .is-link, .is-text) {
+  --el-button-text-color: #223149; --el-button-border-color: var(--hm-border-ctl); --el-button-hover-bg-color: #fff; --el-button-hover-text-color: var(--hm-text); --el-button-hover-border-color: #a9b7c9;
+  --el-button-active-bg-color: var(--hm-surface-2); --el-button-active-text-color: var(--hm-text); --el-button-active-border-color: #a9b7c9; }
+.el-button:not(.is-link, .is-text, .is-disabled, .el-button--info) { box-shadow: 0 1px 2px rgba(16, 32, 60, .055); }
+.el-button:not(.el-button--primary, .el-button--success, .el-button--warning, .el-button--danger, .el-button--info, .is-link, .is-text, .is-disabled):hover { box-shadow: 0 1px 2px rgba(16, 32, 60, .06), 0 3px 8px -3px rgba(16, 32, 60, .16); }
+.el-button--primary:not(.is-plain, .is-link, .is-text, .is-disabled) { background-image: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)); border-color: #0f55bd;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 2px rgba(15, 70, 160, .32), 0 4px 10px -4px rgba(20, 99, 214, .5); --el-button-hover-bg-color: #2371e2; --el-button-hover-border-color: #1463d6; }
+.el-button--primary.is-disabled:not(.is-plain, .is-link, .is-text), .el-button--primary.is-disabled:not(.is-plain, .is-link, .is-text):hover { background: #e4eaf2; border-color: #dbe2ec; color: #8492a7; }
+.el-button--danger.is-plain:not(.is-disabled) { --el-button-text-color: var(--hm-fault-ink); --el-button-bg-color: #fff; --el-button-border-color: #efb9b9; --el-button-hover-bg-color: var(--hm-fault); }
+.el-button--warning.is-plain:not(.is-disabled) { --el-button-text-color: var(--hm-idle-ink); --el-button-bg-color: #fff; --el-button-border-color: #ecd09a; }
+.el-button--success.is-plain:not(.is-disabled) { --el-button-text-color: var(--hm-run-ink); --el-button-bg-color: #fff; --el-button-border-color: #a9dcbb; }
+.el-button--primary.is-plain:not(.is-disabled) { --el-button-bg-color: #fff; --el-button-border-color: #a9c6f1; }
+.el-button-group > .el-button { box-shadow: none; } .el-button-group > .el-button:active { transform: none; }
+.el-button.is-circle:not(.is-text, .is-link) { box-shadow: 0 1px 2px rgba(16, 32, 60, .055); }
+
+/* ---------------- Switchers (radio buttons): gray track, raised white segment ---------------- */
+.el-radio-group:has(> .el-radio-button) { flex-wrap: nowrap; padding: 2px; gap: 1px; border-radius: 9px; background: var(--hm-surface-3); box-shadow: inset 0 0 0 1px rgba(15, 32, 60, .055); vertical-align: middle; }
+.el-radio-button .el-radio-button__inner, .el-radio-button:first-child .el-radio-button__inner, .el-radio-button:last-child .el-radio-button__inner {
+  border: 0; border-radius: 7px; background: transparent; color: var(--hm-text-2); box-shadow: none; height: calc(var(--el-component-size) - 4px); padding: 0 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-weight: var(--hm-fw-medium); transition: background-color var(--hm-dur-2) var(--hm-ease), color var(--hm-dur-1), box-shadow var(--hm-dur-2) var(--hm-ease); }
+.el-radio-button--small .el-radio-button__inner, .el-radio-button--small:first-child .el-radio-button__inner, .el-radio-button--small:last-child .el-radio-button__inner { height: calc(var(--el-component-size-small) - 4px); padding: 0 10px; border-radius: 6px; }
+.el-radio-button--large .el-radio-button__inner { height: calc(var(--el-component-size-large) - 4px); padding: 0 18px; }
+.el-radio-button__inner:hover { color: var(--hm-text); }
+.el-radio-button.is-active .el-radio-button__original-radio:not(:disabled) + .el-radio-button__inner { background: #fff; color: var(--hm-primary-press); font-weight: var(--hm-fw-semibold); box-shadow: 0 1px 2px rgba(16, 32, 60, .12), 0 0 0 1px rgba(16, 32, 60, .04); }
+.el-radio-button.is-active .el-radio-button__original-radio:disabled + .el-radio-button__inner { background: #fff; color: var(--hm-text-3); box-shadow: 0 0 0 1px rgba(16, 32, 60, .06); }
+.el-radio-button__original-radio:focus-visible + .el-radio-button__inner { box-shadow: var(--hm-focus); border: 0; outline: 0; }
+
+/* ---------------- Inputs ---------------- */
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner { transition: box-shadow var(--hm-dur-1), background-color var(--hm-dur-1); }
+.el-input__wrapper, .el-select__wrapper { box-shadow: 0 0 0 1px var(--hm-border-ctl) inset; }
+.el-input__wrapper:hover, .el-select__wrapper.is-hovering:not(.is-focused, .is-disabled), .el-textarea__inner:hover { box-shadow: 0 0 0 1px #a9b7c9 inset; }
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--hm-primary) inset, var(--hm-ring); }
+.el-form-item.is-error .el-input__wrapper, .el-form-item.is-error .el-select__wrapper { box-shadow: 0 0 0 1px var(--hm-fault) inset; }
+.el-input-number__decrease, .el-input-number__increase { background: var(--hm-surface-2); color: var(--hm-text-3); } .el-input-number__decrease:hover, .el-input-number__increase:hover { color: var(--hm-primary); }
+.el-form-item__label { color: var(--hm-text-2); font-weight: var(--hm-fw-medium); }
+.el-checkbox { --el-checkbox-border-radius: 4px; --el-checkbox-input-border: 1px solid #b6c2d2; } .el-radio { --el-radio-input-border: 1px solid #b6c2d2; }
+.el-checkbox__input.is-checked .el-checkbox__inner, .el-checkbox__input.is-indeterminate .el-checkbox__inner { box-shadow: 0 1px 2px rgba(15, 70, 160, .3); }
+.el-checkbox__input.is-checked + .el-checkbox__label, .el-radio__input.is-checked + .el-radio__label { color: var(--hm-text); }
+.el-switch { --el-switch-off-color: #c3cddb; } .el-switch__core { min-width: 34px; border: 0; } .el-switch__core .el-switch__action { box-shadow: 0 1px 2px rgba(16, 32, 60, .3); }
+.el-slider { --el-slider-runway-bg-color: #e0e7f0; } .el-slider__bar { background: var(--hm-twin-grad); } .el-slider__button { box-shadow: 0 1px 4px rgba(16, 32, 60, .25); }
+
+/* ---------------- Tabs ---------------- */
+.el-tabs__nav-wrap::after { height: 1px; background: var(--hm-border); }
+.el-tabs__item { color: var(--hm-text-2); font-weight: var(--hm-fw-medium); } .el-tabs__item:hover { color: var(--hm-text); }
+.el-tabs__item.is-active { color: var(--hm-text); font-weight: var(--hm-fw-semibold); }
+.el-tabs__active-bar { height: 2.5px; border-radius: 3px 3px 0 0; background: var(--hm-primary); }
+.el-tabs__item:focus-visible { box-shadow: inset 0 0 0 2px rgba(20, 99, 214, .45); border-radius: 6px; }
+
+/* ---------------- Popups: selects, menus, popovers, tooltips ---------------- */
+.el-popper.is-light { border-color: rgba(15, 32, 60, .1); border-radius: 10px; box-shadow: var(--el-box-shadow-light); }
+.el-popper.is-light .el-popper__arrow::before { border-color: rgba(15, 32, 60, .1); }
+/* a tip only shows text: it must never keep a click from the button under it */
+.el-popper.is-dark[role="tooltip"] { pointer-events: none; }
+.el-popper.is-dark { background: #16243a; border-color: #16243a; border-radius: 7px; box-shadow: 0 6px 20px -6px rgba(13, 26, 46, .5); line-height: 1.55; } .el-popper.is-dark .el-popper__arrow::before { background: #16243a; border-color: #16243a; }
+.el-select-dropdown__list { padding: 5px; } .el-select-dropdown__item { border-radius: 6px; padding: 0 26px 0 10px; margin-bottom: 1px; color: var(--hm-text-2); }
+.el-select-dropdown__item.is-hovering { background: var(--hm-surface-3); color: var(--hm-text); }
+.el-select-dropdown__item.is-selected { color: var(--hm-primary-press); background: var(--hm-primary-soft); font-weight: var(--hm-fw-semibold); }
+.el-select-dropdown.is-multiple .el-select-dropdown__item.is-selected::after { right: 9px; }
+/* a long menu scrolls instead of running out of a low window */
+.el-dropdown__popper .el-scrollbar__wrap { max-height: min(560px, 62vh); }
+.el-dropdown-menu { padding: 5px; border-radius: 10px; } .el-dropdown-menu__item { border-radius: 6px; padding: 5px 10px; line-height: 22px; color: #223149; gap: 1px; }
+.el-dropdown-menu__item > .el-icon:first-child { color: var(--hm-text-3); margin-right: 7px; font-size: 15px; }
+.el-dropdown-menu__item:not(.is-disabled):hover, .el-dropdown-menu__item:not(.is-disabled):focus { background: var(--hm-surface-3); color: var(--hm-text); }
+.el-dropdown-menu__item--divided { margin: 5px 0 0; position: relative; } .el-dropdown-menu__item--divided::before { left: -5px; right: -5px; }
+.el-cascader-node, .el-autocomplete-suggestion li { border-radius: 6px; }
+
+/* ---------------- Dialogs, drawers, messages ---------------- */
+.el-overlay { backdrop-filter: blur(2px); }
+.el-dialog { --el-dialog-border-radius: 14px; border-radius: 14px; box-shadow: var(--hm-e3), 0 0 0 1px rgba(15, 32, 60, .05); } .el-dialog.is-fullscreen { border-radius: 0; }
+.el-dialog__title { font-weight: var(--hm-fw-semibold); font-size: var(--hm-fs-lg); color: var(--hm-text); }
+.el-dialog__headerbtn .el-dialog__close, .el-drawer__close-btn { border-radius: 6px; }
+.el-dialog__headerbtn:hover .el-dialog__close { color: var(--hm-text); background: var(--hm-surface-3); box-shadow: 0 0 0 4px var(--hm-surface-3); }
+.el-drawer.rtl { border-radius: 14px 0 0 14px; } .el-drawer { box-shadow: var(--hm-e3); }
+.el-message-box { --el-messagebox-border-radius: 14px; --el-messagebox-padding-primary: 18px; box-shadow: var(--hm-e3); }
+.el-message-box__title { font-weight: var(--hm-fw-semibold); }
+.el-message { --el-message-border-color-base: transparent; background: #fff; border: 1px solid rgba(15, 32, 60, .08); border-radius: 10px; box-shadow: var(--hm-e3); padding: 10px 16px; }
+.el-message .el-message__content { color: var(--hm-text) !important; font-weight: var(--hm-fw-medium); line-height: 1.5; }
+.el-notification { border-radius: 12px; border-color: rgba(15, 32, 60, .08); box-shadow: var(--hm-e3); }
+.dialog-fade-enter-active .el-dialog, .fade-in-linear-enter-active .el-message-box { animation: hm-pop 260ms var(--hm-ease) backwards; }
+@keyframes hm-pop { from { opacity: 0; transform: translateY(10px) scale(.975); } }
+
+/* ---------------- Alerts, tags, progress ---------------- */
+.el-alert { border-radius: 10px; border: 1px solid transparent; padding: 9px 14px; }
+.el-alert .el-alert__title { font-weight: var(--hm-fw-semibold); line-height: 1.5; } .el-alert .el-alert__description { color: var(--hm-text-2); margin-top: 1px; line-height: 1.55; }
+.el-alert.is-light.el-alert--success { background: #eef9f2; border-color: #cdebd8; } .el-alert.is-light.el-alert--success .el-alert__title { color: var(--hm-run-ink); }
+.el-alert.is-light.el-alert--info { background: #f1f6fe; border-color: #d4e3fa; } .el-alert.is-light.el-alert--info .el-alert__title { color: var(--hm-setup-ink); } .el-alert.is-light.el-alert--info .el-alert__icon { color: var(--hm-primary); }
+.el-alert.is-light.el-alert--warning { background: #fdf8ea; border-color: #f1e0b3; } .el-alert.is-light.el-alert--warning .el-alert__title { color: var(--hm-idle-ink); }
+.el-alert.is-light.el-alert--error { background: #fef3f3; border-color: #f6d0d0; } .el-alert.is-light.el-alert--error .el-alert__title { color: var(--hm-fault-ink); }
+.el-tag { border-radius: 6px; font-weight: var(--hm-fw-medium); }
+.el-tag--light { --el-tag-border-color: transparent; }
+.el-tag--light.el-tag--primary { --el-tag-bg-color: var(--hm-primary-soft); --el-tag-text-color: var(--hm-setup-ink); }
+.el-tag--light.el-tag--success { --el-tag-bg-color: var(--hm-run-soft); --el-tag-text-color: var(--hm-run-ink); }
+.el-tag--light.el-tag--warning { --el-tag-bg-color: var(--hm-idle-soft); --el-tag-text-color: var(--hm-idle-ink); }
+.el-tag--light.el-tag--danger { --el-tag-bg-color: var(--hm-fault-soft); --el-tag-text-color: var(--hm-fault-ink); }
+.el-tag--light.el-tag--info { --el-tag-bg-color: var(--hm-surface-3); --el-tag-text-color: var(--hm-text-2); }
+.el-progress-bar__outer { background: #e4eaf2; } .el-progress-bar__inner:not([style*="background"]) { background-image: var(--hm-twin-grad); }
+.el-progress.is-success .el-progress-bar__inner, .el-progress.is-warning .el-progress-bar__inner, .el-progress.is-exception .el-progress-bar__inner { background-image: none; }
+
+/* ---------------- Tables ---------------- */
+.el-table { --el-table-header-bg-color: var(--hm-surface-2); --el-table-row-hover-bg-color: #f4f7fc; --el-table-header-text-color: var(--hm-text-3); --el-table-border-color: #e9eef4; }
+.el-table th.el-table__cell { font-weight: var(--hm-fw-semibold); }
+.el-table:not(.el-table--border) .el-table__header-wrapper th.el-table__cell { border-bottom-color: transparent; }
+.el-table:not(.el-table--border) .el-table__header-wrapper th.el-table__cell:first-child { border-radius: 8px 0 0 8px; } .el-table:not(.el-table--border) .el-table__header-wrapper th.el-table__cell:last-child { border-radius: 0 8px 8px 0; }
+.el-table:not(.el-table--border) .el-table__body tr:last-child > td.el-table__cell { border-bottom-color: transparent; }
+.el-table:not(.el-table--border) .el-table__inner-wrapper::before { height: 0; }
+.el-table__empty-text:has(.es)::before { display: none !important; }
+.el-table__empty-text { line-height: 1.6; padding: 18px 0; color: var(--hm-text-3); }
+.el-table__empty-text::before { content: ''; display: block; width: 44px; height: 36px; margin: 0 auto 6px; background: no-repeat center/contain
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 36' fill='none' stroke='%23b3c0d1' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 21 10 6h24l7 15v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' fill='%23f3f6fa'/%3E%3Cpath d='M3 21h11l2.500 5h11l2.500-5h11'/%3E%3Cpath d='M22 1v0' stroke='%2317a99a'/%3E%3Cpath d='M16 13h12M18.500 17h7' stroke='%238fd3ca'/%3E%3C/svg%3E"); }
+.el-pagination { --el-pagination-border-radius: 6px; }
+
+/* ---------------- Collapse, steps, loading ---------------- */
+.el-collapse-item__header { font-weight: var(--hm-fw-semibold); }
+.el-loading-mask { backdrop-filter: blur(1.5px); } .el-loading-spinner .path { stroke-width: 3; }
+.el-empty__image { width: 150px; height: 116px; background: url(/art/empty-data.webp) center / contain no-repeat; } .el-empty__image > * { display: none; }
+.el-empty__description p { color: var(--hm-text-3); }
+.el-skeleton { --el-skeleton-color: #edf1f6; --el-skeleton-to-color: #e2e8f0; }
+
+/* Steps (simple): numbered pills on a line; done = teal tick, current = cobalt */
+.el-steps--simple { padding: 6px 4px 10px; border-radius: 0; background: none; }
+.el-steps--simple .el-step { counter-increment: hm-step; }
+.el-steps--simple { counter-reset: hm-step; }
+.el-step.is-simple .el-step__head { width: auto; padding-right: 9px; }
+.el-step.is-simple .el-step__icon { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--hm-surface-3); color: var(--hm-text-3); font-size: 13px; }
+.el-step.is-simple .el-step__icon.is-icon > * { font-size: 13px; }
+.el-step.is-simple .el-step__icon > * { display: none; }
+.el-step.is-simple .el-step__icon::after { content: counter(hm-step); font: 700 12px/1 var(--hm-font-num); }
+.el-step.is-simple .is-process .el-step__icon { background: var(--hm-primary); color: #fff; box-shadow: 0 0 0 4px var(--hm-primary-soft); }
+.el-step.is-simple .is-success .el-step__icon, .el-step.is-simple .is-finish .el-step__icon { background: var(--hm-run-soft); color: var(--hm-run-ink); }
+.el-step.is-simple .is-success .el-step__icon::after, .el-step.is-simple .is-finish .el-step__icon::after { content: "\2713"; }
+.el-step.is-simple .el-step__title { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--hm-text-3); }
+.el-step.is-simple .el-step__title.is-process { color: var(--hm-text); } .el-step.is-simple .el-step__title.is-success, .el-step.is-simple .el-step__title.is-finish { color: var(--hm-text-2); }
+.el-step.is-simple:not(:last-of-type) .el-step__title { max-width: none; flex: none; white-space: nowrap; }
+.el-step.is-simple .el-step__arrow::before { display: none; } .el-step.is-simple .el-step__arrow { align-self: center; } .el-step.is-simple .el-step__arrow::after { position: static; flex: 1; width: auto; height: 1.5px; margin: 0 14px; transform: none; background: var(--hm-border-strong); opacity: .7; }

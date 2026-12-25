@@ -4,6 +4,7 @@ import { $t } from './i18n';
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { FactoryScene } from './scene';
+import { FX_LAYER } from './scene_ext/look';
 
 const SKIP = new Set(['crew', 'operators', 'split', 'submodel']);
 const safe = (s: string) => String(s).replace(/[^A-Za-z0-9_.-]+/g, '_') || 'device';
@@ -16,7 +17,7 @@ function b64(buf: ArrayBuffer) {
 
 function stripLabels(o: THREE.Object3D) {
   const kill: THREE.Object3D[] = [];
-  o.traverse((c: any) => { if (c.isCSS2DObject) kill.push(c); });
+  o.traverse((c: any) => { if (c.isCSS2DObject || c.layers?.mask === 1 << FX_LAYER) kill.push(c); });
   for (const c of kill) { c.parent?.remove(c); (c as any).element?.remove?.(); }
 }
 

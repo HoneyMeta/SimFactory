@@ -1,13 +1,13 @@
 // Chart colors and reference lines, without ECharts: the design entry (loaded with the first page) uses them, ECharts loads with the first chart.
-/** Categorical colors: cobalt, cyan, amber, purple, turquoise, magenta, slate, sky blue. The first three are most common, with distinct lightness for color-vision accessibility. */
-export const PALETTE = ['#1463d6', '#0ba5c4', '#d9822b', '#6d5ae6', '#12a37f', '#d9466f', '#64748b', '#5b9bf0'];
+/** Categorical colors: cobalt, teal (the twin), honey amber, violet, sky, rose, slate, pale cobalt. The first three are most common, with distinct lightness for color-vision accessibility. */
+export const PALETTE = ['#1f6fe5', '#17a99a', '#f0a02c', '#7d6be8', '#38b3e0', '#dd5a7c', '#64748b', '#8db8f5'];
 
 /** Semantic colors (match status colors in tokens.css) */
 export const CH = {
-  primary: '#1463d6', cyan: '#0ba5c4', amber: '#d9822b', violet: '#6d5ae6',
-  ok: '#15a34a', warn: '#d99a16', bad: '#dc2b2b', idle: '#d99a16', setup: '#1463d6', offline: '#94a3b8',
+  primary: '#1f6fe5', cyan: '#17a99a', amber: '#f0a02c', violet: '#7d6be8',
+  ok: '#15a34a', warn: '#d99a16', bad: '#e0454a', idle: '#d99a16', setup: '#1f6fe5', offline: '#94a3b8',
   /** Reference lines (target, average, control limits): medium-gray dashed lines; use bad for limit violations. */
-  ref: '#7b8aa0', grid: '#edf1f6', axis: '#cbd5e1', text: '#0f1b2d', text2: '#44536a', text3: '#7b8aa0',
+  ref: '#7b8aa0', grid: '#eaeff6', axis: '#d3dce8', text: '#0f1b2d', text2: '#44536a', text3: '#7b8aa0',
   /** Light bar fill (comparison baseline, previous period) */
   soft: 'rgba(20, 99, 214, .16)',
 };

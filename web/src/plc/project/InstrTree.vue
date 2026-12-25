@@ -25,10 +25,10 @@ import { FB_TYPES } from '../plcApi';
 const props = defineProps<{ lang: string; self?: string }>();
 const emit = defineEmits<{ (e: 'pick', k: string): void }>();
 const q = ref('');
-const open = reactive<Record<string, boolean>>({ bit: true, timer: true, counter: false, cmp: false, math: false, move: false, conv: false, word: false, ctrl: false, call: true });
+const open = reactive<Record<string, boolean>>({ bit: true, timer: true, counter: false, cmp: false, math: false, move: false, conv: false, word: false, ctrl: false, tech: false, call: true });
 type It = { k: string; name: string; cn: string; st: string; tip?: string };
 const el = (k: string, st: string, name = k): It => ({ k, name, cn: T_CN[k] || '', st });
-const fb = (k: string): It => ({ k: 'FB:' + k, name: k, cn: FB_TYPES[k]?.cn || '', st: `#${FB_TYPES[k]?.prefix || 'T'}1(${FB_TYPES[k]?.in.map((p) => p + ' := ').join(', ')});\n` });
+const fb = (k: string): It => ({ k: 'FB:' + k, name: k, cn: FB_TYPES[k]?.cn || '', st: `#${FB_TYPES[k]?.prefix || 'T'}1(${FB_TYPES[k]?.in.filter((p) => p !== 'EN').map((p) => p + ' := ').join(', ')});\n` });
 const fn = (k: string): It => ({ k: 'FUNC:' + k, name: k, cn: '', st: `${k}(${FUNC_DEFS[k].in.map((p) => p + ' := ').join(', ')})` });
 const groups = computed(() => {
   const fnOf = (cat: string) => Object.keys(FUNC_DEFS).filter((k) => FUNC_DEFS[k].cat === cat).map(fn);
@@ -45,6 +45,7 @@ const groups = computed(() => {
     { k: 'conv', label: $t('plcProject.grpConversion'), items: [el('CONV', 'INT_TO_REAL()'), el('NORM_X', 'NORM_X(MIN := 0, VALUE := , MAX := 27648)'), el('SCALE_X', 'SCALE_X(MIN := 0.0, VALUE := , MAX := 100.0)'), ...fnOf('conv')] },
     { k: 'word', label: $t('plcProject.grpShift'), items: fnOf('word') },
     { k: 'ctrl', label: $t('plcProject.grpProgramControl'), items: [el('JMP', 'GOTO ;'), el('JMPN', 'IF NOT  THEN GOTO ; END_IF;'), el('RET', 'RETURN;')] },
+    { k: 'tech', label: $t('plcProject.grpTechnology'), items: ['PID_Compact'].filter((k) => FB_TYPES[k]).map(fb) },
     { k: 'call', label: $t('plcProject.grpBlocks'), items: calls },
   ].map((g) => ({ ...g, items: g.items.filter((i) => props.lang === 'LD' || i.st) }));
 });

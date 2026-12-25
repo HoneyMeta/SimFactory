@@ -15,7 +15,6 @@
               <div class="small muted" v-if="t.used_by.length">{{ $t('tables.referencedBy0', [t.used_by.map((u: any) => u.name).join($t('common.k360'))]) }}</div>
               <div class="small muted" v-else-if="t.desc">{{ t.desc }}</div>
             </div>
-            <p v-if="!list.length" class="small muted">{{ $t('tables.noDataTablesYetImport') }}</p>
             <div class="help small">
               <b>{{ $t('library.howToUse') }}</b>
               <div>· <b>{{ $t('tables.orderScheduleDrivenIncomingParts') }}</b>{{ $t('tables.includeTimeProductQuantityOrder') }}</div>
@@ -49,6 +48,7 @@
             </el-table>
             <el-pagination v-if="cur.rows.length > PS" v-model:current-page="page" :page-size="PS" :total="cur.rows.length" layout="prev, pager, next, total" small style="margin-top:6px" />
           </div>
+          <div class="card pick" v-else><EmptyState kind="data" class="dock-empty" :title="list.length ? $t('tables.pickTable') : $t('tables.noTables')" :desc="list.length ? '' : $t('tables.noDataTablesYetImport')" /></div>
         </div>
       </el-tab-pane>
 
@@ -110,6 +110,7 @@ import { ElMessage } from 'element-plus';
 import { computed, onMounted, ref } from 'vue';
 import { canEdit, del, download, get, P, post, put } from '../api';
 import DxfImport from '../components/DxfImport.vue';
+import EmptyState from '../components/EmptyState.vue';
 
 const props = defineProps<{ pid: string }>();
 const api = P(props.pid), edit = canEdit(), PS = 100;
@@ -196,7 +197,7 @@ async function delSub(id: string) { await del(`${api}/submodels/${id}`); loadSub
 
 <style scoped>
 .main { grid-template-columns: 300px minmax(0, 1fr); }
-.list { max-height: calc(100vh - 190px); overflow: auto; } .lh { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.list { max-height: calc(100vh - 170px); overflow: auto; } .lh { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .it { padding: 7px 8px; border-radius: var(--hm-r-md); border-bottom: 1px solid var(--hm-border); cursor: pointer; } .it:hover { background: var(--hm-surface-3); } .it.on { background: var(--hm-primary-soft); box-shadow: inset 3px 0 0 var(--hm-primary); }
 .help { background: var(--hm-surface-2); border: 1px solid var(--hm-border); border-radius: var(--hm-r-md); padding: 8px 10px; margin-top: 12px; line-height: 1.7; color: var(--hm-text-2); }
 .ch { display: flex; align-items: center; gap: 2px; } .cell :deep(.el-input__wrapper) { box-shadow: none; padding: 0 4px; }

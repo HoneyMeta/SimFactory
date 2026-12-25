@@ -1,6 +1,6 @@
 <template>
   <div class="pj-cs" data-k="course-studio">
-    <section class="cs-hero">
+    <section class="hm-hero cs-hero">
       <div>
         <h1>{{ $t('common.courses') }}</h1>
         <p>{{ $t('courseStudio.createCoursesWithPlcLabs') }}</p>
@@ -12,7 +12,7 @@
           <span v-else-if="clientSaas" class="vp-small vp-muted" data-k="studio-client-note">{{ $t('courseStudio.createTestAndPreviewCourses') }}</span>
         </div>
       </div>
-      <img v-if="hero.src" class="cs-art" :src="hero.src" :srcset="hero.srcset" alt="" />
+      <img v-if="hero.src" class="hm-hero-art" :src="hero.src" :srcset="hero.srcset" alt="" />
     </section>
 
     <h2 class="pj-cs-h">{{ $t('courseStudio.myCourses') }} <span class="vp-small vp-muted">{{ $t('courseStudio.n0Courses', [mine.length]) }}</span></h2>
@@ -110,7 +110,7 @@ async function fetchRemote(c: any) {
 async function create(copy?: string) {
   let name = '';
   if (!copy) {
-    const r = await ElMessageBox.prompt($t('courseEditor.courseName'), $t('courseStudio.newCourse'), { inputValue: '', inputPlaceholder: $t('courseStudio.eGPlcBasicsQuiz'), confirmButtonText: $t('courseStudio.createAndEdit'), inputValidator: (v) => !!String(v || '').trim() || $t('courseStudio.enterAName') }).catch(() => null);
+    const r = await ElMessageBox.prompt($t('courseEditor.courseName'), $t('courseStudio.newCourse'), { inputPlaceholder: $t('courseStudio.eGPlcBasicsQuiz'), confirmButtonText: $t('courseStudio.createAndEdit'), inputValidator: (v) => !!String(v || '').trim() || $t('courseStudio.enterAName') }).catch(() => null);
     if (!r) return;
     name = r.value;
   }
@@ -134,20 +134,17 @@ defineExpose({ load });
 <style scoped>
 /* 5.0.1: light theme (shared with SmartMOM) */
 .pj-cs { color: var(--hm-text); max-width: calc(1720px * var(--hm-scale)); margin: 0 auto; padding: var(--hm-sp-4) var(--hm-sp-5) 40px; box-sizing: border-box; }
-.cs-hero { position: relative; border-radius: var(--hm-r-lg); overflow: hidden; border: 1px solid var(--hm-border); min-height: 190px; box-shadow: var(--hm-e1);
-  background: radial-gradient(700px 260px at 92% -20%, rgba(11, 165, 196, .08), transparent 60%), radial-gradient(500px 220px at 100% 120%, rgba(217, 130, 43, .06), transparent 60%), var(--hm-surface); display: flex; }
-.cs-hero > div { position: relative; z-index: 1; padding: 24px 28px; max-width: 640px; }
-.cs-hero h1 { margin: 0 0 6px; font-size: var(--hm-fs-2xl); font-weight: var(--hm-fw-semibold); letter-spacing: .5px; }
+.cs-hero { flex-direction: row; min-height: 210px; }
+.cs-hero > div { position: relative; z-index: 1; padding: 28px 34px; max-width: min(640px, 52%); }
+.cs-hero h1 { margin: 0 0 8px; font-size: var(--hm-fs-3xl); font-weight: 700; letter-spacing: -.3px; }
 .cs-hero p { margin: 0; line-height: 1.75; font-size: var(--hm-fs-sm); color: var(--hm-text-2); }
-.cs-art { position: absolute; right: 0; top: 0; height: 100%; max-width: 62%; object-fit: cover; object-position: right center; pointer-events: none;
-  filter: saturate(.7) brightness(1.03); -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%); mask-image: linear-gradient(90deg, transparent, #000 28%); }
 .pj-cs-h { font-size: var(--hm-fs-lg); font-weight: var(--hm-fw-semibold); margin: 24px 0 12px; display: flex; align-items: baseline; gap: 10px; }
 .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(290px * var(--hm-scale)), 1fr)); gap: var(--hm-gap); }
 .cc { display: flex; flex-direction: column; background: var(--hm-surface); border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); overflow: hidden; box-shadow: var(--hm-e1);
   transition: box-shadow var(--hm-dur-2) var(--hm-ease), transform var(--hm-dur-2) var(--hm-ease), border-color var(--hm-dur-2) var(--hm-ease); }
-.cc:hover { transform: translateY(-1px); box-shadow: var(--hm-e2); border-color: var(--el-color-primary-light-5); }
+.cc:hover { transform: translateY(-2px); box-shadow: var(--hm-e2); border-color: var(--el-color-primary-light-5); }
 .cc-cover { position: relative; aspect-ratio: 16 / 9; background: var(--hm-surface-2); cursor: pointer; overflow: hidden; border-bottom: 1px solid var(--hm-border); }
-.cc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--hm-ease); } .cc:hover .cc-cover img { transform: scale(1.03); }
 .cc-badge { position: absolute; left: 12px; top: 12px; font-size: var(--hm-fs-2xs); line-height: 18px; padding: 1px 9px; border-radius: var(--hm-r-pill); background: var(--hm-offline-soft); color: var(--hm-offline-ink); border: 1px solid var(--hm-hairline); }
 .cc-badge.doing { background: var(--hm-idle-soft); color: var(--hm-idle-ink); } .cc-badge.done { background: var(--hm-run-soft); color: var(--hm-run-ink); }
 .cc-body { padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
@@ -159,7 +156,7 @@ defineExpose({ load });
 .kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
 .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 .cs-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px; color: var(--hm-text-3); text-align: center; background: var(--hm-surface); border: 1px dashed var(--hm-border-strong); border-radius: var(--hm-r-lg); }
-.cs-empty img { width: 200px; } .cs-empty b { color: var(--hm-text); }
-@media (max-width: 900px) { .cs-art { opacity: .3; } .pj-cs { padding: 12px; } }
+.cs-empty img { height: 132px; width: auto; } .cs-empty b { color: var(--hm-text); }
+@media (max-width: 900px) { .pj-cs { padding: 12px; } }
 html.compact .pj-cs { padding: 10px 14px 24px; } html.compact .cs-hero { min-height: 150px; }
 </style>

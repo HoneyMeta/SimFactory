@@ -1,5 +1,5 @@
 <template>
-  <!-- Empty lists: use the supplied empty-<kind>.png illustration if available; otherwise use an icon + existing text -->
+  <!-- Empty lists: use the supplied empty-<kind> illustration if available; otherwise use an icon + existing text -->
   <div class="es" :class="[{ compact, plain, art: !!img.src && !plain }]" :data-k="'empty-' + kind">
     <img v-if="img.src && !plain" :src="img.src" :srcset="img.srcset || undefined" alt="" class="es-img" @error="bad = true" />
     <el-icon v-else-if="!plain" :size="compact ? 28 : 40" class="es-i"><component :is="icon || ICONS[kind] || 'Box'" /></el-icon>
@@ -21,15 +21,18 @@ const ART: Record<string, string> = { plants: 'empty-factories', mine: 'empty-fa
   homework: 'empty-homework', submissions: 'empty-submissions', search: 'empty-search', offline: 'empty-offline' };
 const bad = ref(false);
 loadBrand();
-const img = computed(() => (bad.value || !brand.loaded ? { src: '', srcset: '' } : themed(ART[props.kind] || 'empty-' + props.kind)));
+// Shipped with the program itself (public/art), so they need no brand manifest entry
+const BUILTIN: Record<string, string> = { data: '/art/empty-data.webp' };
+const img = computed(() => (bad.value ? { src: '', srcset: '' } : BUILTIN[props.kind] ? { src: BUILTIN[props.kind], srcset: '' } : !brand.loaded ? { src: '', srcset: '' } : themed(ART[props.kind] || 'empty-' + props.kind)));
 </script>
 
 <style scoped>
 .es { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 16px; color: var(--hm-text-3); }
 .es.plain { padding: 16px 10px; }
+.es.dock-empty { flex: 1; min-height: 260px; justify-content: center; }
 .es.compact { padding: 14px 10px; }
-.es-img { width: min(240px, 70%); height: auto; margin-bottom: 8px; user-select: none; pointer-events: none; }
-.es.compact .es-img { width: min(168px, 60%); }
+.es-img { width: auto; height: 132px; max-width: 70%; object-fit: contain; margin-bottom: 12px; user-select: none; pointer-events: none; }
+.es.compact .es-img { height: 104px; margin-bottom: 8px; }
 .es-i { color: var(--hm-text-3); margin-bottom: 8px; }
 .es-t { font-size: var(--hm-fs-md); font-weight: 600; color: var(--hm-text-2); }
 .es.compact .es-t { font-size: var(--hm-fs-sm); }

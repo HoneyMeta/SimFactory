@@ -3,6 +3,8 @@
 import 'element-plus/dist/index.css';
 import '../../../design/tokens.css';
 import '../../../design/base.css';
+import '../../../design/controls.css';
+import '../../../design/fonts.css';
 import * as Icons from '@element-plus/icons-vue';
 import ElementPlus from 'element-plus';
 import { i18n, elLocale } from '../../../i18n';

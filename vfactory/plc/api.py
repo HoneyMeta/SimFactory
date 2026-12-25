@@ -769,22 +769,24 @@ def register(app, mgr):
         m, errs, rank = SFC.check(body.get('sfc') if isinstance(body.get('sfc'), dict) else body)
         return {'ok': not errs, 'errors': errs, 'sfc': m, 'rank': rank}
 
-    def _scl_zip(proj, st, cd):
+    def _scl_zip(proj, st, cd, lad=False):
+        """SCL 导出包；lad = 梯形图版（能转的梯形图块写成西门子块文件 .xml，7.1）。"""
         import re
-        from . import sclio
-        data = sclio.export_zip(proj, io_rows(cd), name=getattr(st, 'name', None) or st.id)
-        fn = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(st.id)) + '_scl.zip'
+        from . import ladxml, sclio
+        name = getattr(st, 'name', None) or st.id
+        data = ladxml.export_zip(proj, io_rows(cd), name=name) if lad else sclio.export_zip(proj, io_rows(cd), name=name)
+        fn = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(st.id)) + ('_lad.zip' if lad else '_scl.zip')
         return Response(data, media_type='application/zip', headers={'Content-Disposition': f'attachment; filename="{fn}"'})
 
     @app.get(C + '/project/export.zip')
-    async def export_scl(pid: str, bid: str):
+    async def export_scl(pid: str, bid: str, lad: int = 0):
         st, cd = svc.cell(pid, bid)
-        return _scl_zip(P.normalize(_project_of(svc, pid, st, cd)), st, cd)
+        return _scl_zip(P.normalize(_project_of(svc, pid, st, cd)), st, cd, bool(lad))
 
     @app.post(C + '/project/export.zip')
     async def export_scl_body(pid: str, bid: str, body: dict = Body(default={})):
         st, cd = svc.cell(pid, bid)
-        return _scl_zip(_body_project(pid, st, cd, body), st, cd)
+        return _scl_zip(_body_project(pid, st, cd, body), st, cd, bool(body.get('lad')))
 
     @app.post(C + '/project/import')
     async def import_scl(pid: str, bid: str, request: Request, save: int = 0):

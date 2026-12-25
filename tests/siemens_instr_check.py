@@ -11,6 +11,8 @@ _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import i18n_pin  # noqa: E402,F401
 import copy
 import math
+import struct
+import re
 import os
 import sys
 
@@ -244,24 +246,129 @@ r = scans(rt(proj(SRC, [V('a', 'Int'), V('b', 'Int'), V('c', 'Int')])), 3, lambd
 ok('SCL GOTO / 标号 / RETURN', (r.value('a'), r.value('b'), r.value('c')) == (2, 3, 2), (r.value('a'), r.value('b'), r.value('c')))
 
 # ============================================================ PID_Compact（子集）
-SRC = 'IF first THEN pid.Gain := 2.0; pid.Ti := 0.0; first := FALSE; END_IF;\npid(Setpoint := 50.0, Input := pv, ManualEnable := man, ManualValue := 30.0);\nout := pid.Output;\nper := pid.Output_PER;'
+SRC = 'IF first THEN pid.Mode := 3; pid.Gain := 2.0; pid.Ti := 0.0; first := FALSE; END_IF;\npid(Setpoint := 50.0, Input := pv, ManualEnable := man, ManualValue := 30.0);\nout := pid.Output;\nper := pid.Output_PER;'
 r = rt(proj(SRC, [V('pid', 'PID_Compact'), V('pv', 'Real', 40.0), V('out', 'Real'), V('per', 'Int'), V('man', 'Bool'), V('first', 'Bool', 'TRUE')]))
 scans(r, 2)
 ok('PID_Compact 比例作用：Gain 2 × (50 − 40) = 20 %，Output_PER = 27648 × 20 %', abs(r.value('out') - 20.0) < 1e-6 and r.value('per') == 5530,
    (r.value('out'), r.value('per')))
 r.write('pv', 0.0)
 r.write('pid.Gain', 5.0)
-scans(r, 1)
+scans(r, 60)                               # 算法采样时间 Cycle 默认 1.0 s：最多等 1 s 才重算
 ok('PID_Compact 输出限幅 0..100', r.value('out') == 100.0, r.value('out'))
 r.write('man', True)
 scans(r, 1)
 ok('PID_Compact ManualEnable：输出 = ManualValue，State = 4', r.value('out') == 30.0 and r.value('pid.State') == 4, (r.value('out'), r.value('pid.State')))
 SRC = 'pid(Setpoint := 10.0, Input := 0.0);'
 OB30 = {'name': 'Cyc', 'kind': 'OB', 'number': 30, 'lang': 'SCL', 'cycle_ms': 100, 'vars': [], 'source': SRC}
-OB100 = {'name': 'Startup', 'kind': 'OB', 'number': 100, 'lang': 'SCL', 'vars': [], 'source': 'pid.Gain := 1.0; pid.Ti := 1.0;'}
+OB100 = {'name': 'Startup', 'kind': 'OB', 'number': 100, 'lang': 'SCL', 'vars': [], 'source': 'pid.Mode := 3; pid.Gain := 1.0; pid.Ti := 1.0;'}
 r = rt(proj('out := pid.Output;', [V('pid', 'PID_Compact'), V('out', 'Real')], blocks=[OB30, OB100]))
 scans(r, 50)                               # 1 s，OB30 每 100 ms
 ok('PID_Compact 积分（放在 OB30 里）：1 s 后输出 ≈ P 10 + I 10', 18.0 <= r.value('out') <= 21.0, r.value('out'))
+SRC = ('IF first THEN pid.Mode := 3; pid.Retain.CtrlParams.Gain := 2.0; pid.Retain.CtrlParams.Ti := 0.0; pid.Config.InputPerOn := FALSE;\n'
+       '    pid.Config.OutputUpperLimit := 15.0; first := FALSE; END_IF;\n'
+       'pid(Setpoint := 50.0, Input := pv);\nout := pid.Output;\ng := pid.Retain.CtrlParams.Gain;\ng2 := pid.Gain;')
+r = rt(proj(SRC, [V('pid', 'PID_Compact'), V('pv', 'Real', 40.0), V('out', 'Real'), V('g', 'Real'), V('g2', 'Real'), V('first', 'Bool', 'TRUE')]))
+scans(r, 2)
+ok('PID_Compact 背景里的实际位置（.Retain.CtrlParams.Gain、.Config.OutputUpperLimit）和顶层写法是同一个参数（7.1）',
+   r.value('out') == 15.0 and r.value('g') == 2.0 and r.value('g2') == 2.0, (r.value('out'), r.value('g'), r.value('g2')))
+# 7.1：背景里 Mode 的起始值是 4（手动）：不写 Mode 时输出停在 ManualValue；OB100 写 Mode := 3 才自动；ModeActivate 能接
+OB30M = {'name': 'Cyc', 'kind': 'OB', 'number': 30, 'lang': 'SCL', 'cycle_ms': 100, 'vars': [], 'source': 'pid(Setpoint := 10.0, Input := 0.0);'}
+r = rt(proj('out := pid.Output;', [V('pid', 'PID_Compact'), V('out', 'Real')], blocks=[OB30M]))
+scans(r, 50)
+ok('PID_Compact 新背景是手动模式（Mode 起始值 4）：不写 Mode，偏差再大输出也停在 0，State = 4', r.value('out') == 0.0 and r.value('pid.State') == 4 and r.value('pid.Mode') == 4, (r.value('out'), r.value('pid.State'), r.value('pid.Mode')))
+OB100M = {'name': 'Startup', 'kind': 'OB', 'number': 100, 'lang': 'SCL', 'vars': [], 'source': 'pid.Mode := 3;'}
+r = rt(proj('out := pid.Output;', [V('pid', 'PID_Compact'), V('out', 'Real')], blocks=[OB30M, OB100M]))
+scans(r, 50)
+ok('OB100 里写 Mode := 3：自动模式，输出跟着偏差走', r.value('out') > 0.0 and r.value('pid.State') == 3, (r.value('out'), r.value('pid.State')))
+c = compile_program(proj('pid(Setpoint := 1.0, Input := 0.0, ModeActivate := TRUE);', [V('pid', 'PID_Compact')]), IO)
+ok('PID_Compact 调用可以接 ModeActivate', c.ok, c.errors[:1])
+c = compile_program(proj('pid.Retain.CtrlParams.NoSuch := 1.0;\npid(Setpoint := 1.0, Input := 0.0);', [V('pid', 'PID_Compact')]), IO)
+ok('PID_Compact 不支持的成员路径：报错并列出支持的路径', not c.ok and '.Retain.CtrlParams.Gain' in str(c.errors), c.errors[:1])
+
+# 7.1：梯形图里的 PID_Compact 盒子（EN / ENO）：有能流才调用，ENO = EN；转 SCL 包在 IF 里，PLCopen 带 EN / ENO
+PIDLD = {'rungs': [{'elements': [{'t': 'NO', 'var': 'Start'}, {'t': 'FB', 'fb': 'PID_Compact', 'inst': 'pid',
+                                  'in': {'Setpoint': '50.0', 'Input': 'pv'}, 'out': {'Output': 'out'}}, {'t': 'COIL', 'var': 'Lamp'}]}]}
+PIDV = [V('pid', 'PID_Compact'), V('pv', 'Real', 40.0), V('out', 'Real')]
+r = rt(proj(PIDLD, PIDV, lang='LAD'))
+r.write('pid.Mode', 3)
+scans(r, 3)
+ok('梯形图 PID_Compact 盒子：没有能流就不调用（输出、状态不变），ENO 后面的线圈断', r.value('out') == 0.0 and r.value('Lamp') is False
+   and r.value('pid.State') == 0, (r.value('out'), r.value('Lamp'), r.value('pid.State')))
+scans(r, 3, {'Start': True})
+o1 = r.value('out')
+ok('有能流才调用：自动模式算出输出，ENO = EN 接通线圈', o1 > 0 and r.value('Lamp') is True and r.value('pid.State') == 3, (o1, r.value('Lamp'), r.value('pid.State')))
+scans(r, 3, {'Start': False})
+ok('能流断开：输出保持上次的值（不调用），线圈断', r.value('out') == o1 and r.value('Lamp') is False, (r.value('out'), r.value('Lamp')))
+from vfactory.plc import plcopen as PO  # noqa: E402
+from vfactory.plc import sclio as SIO  # noqa: E402
+fs = SIO.export_files(proj(PIDLD, PIDV, lang='LAD'), IO)
+fs = fs[0] if isinstance(fs, tuple) else fs
+scl = fs['Sources/4_OB/Main.scl'].decode('utf-8-sig')
+ok('梯形图 → SCL：PID_Compact 的调用包在能流的 IF 里，ENO 后面的线圈接能流', re.search(r'IF #(\w+) THEN\s+"pid"\(Setpoint := 50\.0', scl)
+   and re.search(r'"Lamp" := #\w+;', scl), scl[-400:])
+pprog = {'id': 'main', 'name': 'm', 'lang': 'LD', 'vars': [{'name': 'pid', 'type': 'PID_COMPACT'}, {'name': 'pv', 'type': 'REAL'}, {'name': 'out', 'type': 'REAL'}],
+         'source': PIDLD}
+px = PO.export_xml(pprog, IO, vendor_data=False)
+px = px.decode('utf-8') if isinstance(px, bytes) else px
+ok('PLCopen：PID_Compact 盒子带 EN 输入、ENO 输出', 'formalParameter="EN"' in px and 'formalParameter="ENO"' in px, px.count('formalParameter'))
+pp, _, _ = PO.import_xml(px)
+ra, rb = PlcRuntime(pprog, io=IO), PlcRuntime(pp, io=IO)
+ra.write('pid.Mode', 3)
+rb.write('pid.Mode', 3)
+seq = [False] * 3 + [True] * 5 + [False] * 3
+ta, tb = [], []
+for s_ in seq:
+    ra.scan(inp({'Start': s_}), 0.02)
+    rb.scan(inp({'Start': s_}), 0.02)
+    ta.append((round(ra.value('out'), 6), ra.value('Lamp')))
+    tb.append((round(rb.value('out'), 6), rb.value('Lamp')))
+ok('PLCopen 只按图形导回来：能编译，行为和原程序一样（EN 接能流、ENO 接线圈）', rb.last_compile['ok'] and ta == tb, (rb.last_compile.get('errors'), ta[-4:], tb[-4:]))
+
+# 7.1：PID_Compact 的算法细节（采样周期、设定值权重、微分滤波、抗积分饱和、手自动切换）
+from vfactory.plc import fb as FBM  # noqa: E402
+
+
+def pid_run(calls, dt=0.1, **par):
+    """直接调 PID_Compact：calls = [(Setpoint, Input), ...]，每次间隔 dt 秒；先 Reset 一次。返回每次调用后的 (Output, IntegralSum)。"""
+    fi = FBM.FBInst('PID_COMPACT')
+    f = fi.f
+    f['MODE'] = 3
+    now = 0
+    f['RESET'] = True
+    FBM._pid_compact(f, now)
+    f['RESET'] = False
+    f.update({k.upper(): v for k, v in par.items()})
+    out = []
+    for sp, pv in calls:
+        now += int(dt * 1e6)
+        f['SETPOINT'], f['INPUT'] = sp, pv
+        FBM._pid_compact(f, now)
+        out.append((f['OUTPUT'], f['INTEGRALSUM']))
+    return out
+
+
+o = pid_run([(10.0, 0.0)] * 21, gain=1.0, ti=1.0)
+ok('PID_Compact 算法采样时间 Cycle 默认 1.0 s：OB30 每 100 ms 调一次，输出每 10 次调用才变一次',
+   [round(x[0], 6) for x in (o[0], o[9], o[10], o[19], o[20])] == [20.0, 20.0, 30.0, 30.0, 40.0], [round(x[0], 4) for x in o])
+o = pid_run([(10.0, 0.0)] * 6, gain=1.0, ti=1.0, cycle=0.1)
+ok('PID_Compact Cycle = 0.1：每次调用都算，积分每次加 e × 0.1 / Ti', abs(o[5][0] - 16.0) < 1e-9 and abs(o[5][1] - 6.0) < 1e-9, o[5])
+o = pid_run([(100.0, float(n)) for n in range(1, 12)], gain=1.0, ti=0.0, cycle=0.5)
+ok('PID_Compact 两次计算之间测量值取平均（含本次）：第 1 次用 1，第 2 次用 2..6 的平均 4，第 3 次用 7..11 的平均 9',
+   [o[0][0], o[5][0], o[10][0]] == [99.0, 96.0, 91.0] and o[4][0] == 99.0, [x[0] for x in o])
+o = pid_run([(100.0, float(n)) for n in range(0, 8)], gain=1.0, ti=0.0, cycle=0.39)
+ok('PID_Compact 每 n 次调用算一次，n = Cycle ÷ 调用间隔向下取整（0.39 s / 100 ms → 3）：第 4 次调用用 1..3 的平均 2 重算',
+   o[2][0] == 100.0 and o[3][0] == 98.0, [x[0] for x in o])
+o = pid_run([(50.0, 0.0), (50.0, 1.5), (50.0, 2.5)], gain=1.0, ti=0.0, td=0.5, tdfiltratio=0.0, cycle=0.1)
+ok('PID_Compact 微分 TdFiltRatio = 0：后向差分 Td × Δ(c·SP − PV) / h，不振铃', abs(o[1][0] - (48.5 - 7.5)) < 1e-9 and abs(o[2][0] - (47.5 - 5.0)) < 1e-9,
+   [x[0] for x in o])
+o = pid_run([(50.0, 0.0), (50.0, 1.5)], gain=1.0, ti=0.0, td=0.5, cycle=0.1)
+ok('PID_Compact 微分默认 TdFiltRatio 0.2：双线性离散，滤波时间 0.1 s → D = 2·Td·Δ / (2·0.1 + h)',
+   abs(o[1][0] - (48.5 + 2 * 0.5 * -1.5 / 0.3)) < 1e-9, [x[0] for x in o])
+o = pid_run([(30.0, 47.15)], gain=5.0, ti=2.0, cycle=0.1, integralsum=18.0)
+ok('PID_Compact 抗积分饱和按加这一步之前的积分判断：5 ×（−17.15 + 18）> 0 没顶在下限，照常积分，算完再限到 0',
+   abs(o[0][1] - (18.0 - 17.15 * 0.1 / 2.0)) < 1e-9 and o[0][0] == 0.0, o)
+o = pid_run([(30.0, 49.0)], gain=5.0, ti=2.0, cycle=0.1, integralsum=18.0)
+ok('PID_Compact 输出顶在下限、偏差还往外推：积分不动', o[0][1] == 18.0 and o[0][0] == 0.0, o)
 
 # ============================================================ 硬件组态：自动地址
 lay = HW.layout({'cpu': 'c14', 'board': 'sb-ai1', 'modules': [{'slot': 2, 'type': 'di16'}, {'slot': 3, 'type': 'ai4'}, {'slot': 4, 'type': 'ai4aq2'},
@@ -358,6 +465,52 @@ st_ = {x['name']: x['status'] for x in rows}
 ok('逐块比较：OB1 相同、FB 不同、FC 只在离线', st_ == {'Main': 'same', 'Motor_FB': 'different', 'Calc': 'offline_only'} and hw_same, st_)
 rows, hw_same = P.compare(dict(off, device=DEV), r.project)
 ok('逐块比较：组态不同时 hw_same = False', hw_same is False)
+
+# ============================================================ REAL 单精度、非规格化数（7.1）
+F32 = struct.Struct('<f')
+
+
+def f32_(x):
+    return F32.unpack(F32.pack(x))[0]
+
+
+SRC = ('#t := a + b;\nr1 := #t - a;\nr2 := (a + b) - a;\nr3 := a * b / c;\nr4 := SQRT(a * a);\n'
+       'r5 := 0.1;\nq := r5 = 0.1;\nl1 := 0.1;\nql := l1 = 0.1;\nl2 := -0.1;\nr7 := DINT_TO_REAL(16777217);\n'
+       'r8 := "In_D" * 1.0E30;\nr9 := 1.0 / "In_D";\n')
+VARS = [V('a', 'Real'), V('b', 'Real'), V('c', 'Real'), {'name': 't', 'type': 'Real', 'section': 'VAR_TEMP'}] + \
+       [V(n, 'Real') for n in ('r1', 'r2', 'r3', 'r4', 'r5', 'r7', 'r8', 'r9')] + [V('l1', 'LReal'), V('l2', 'LReal'), V('q', 'Bool'), V('ql', 'Bool')]
+r = rt(proj(SRC, VARS, tags=[{'name': 'In_D', 'type': 'Real', 'addr': '%MD100'}]))
+
+
+def real_run(a, b, c):
+    for k, x in (('a', a), ('b', b), ('c', c)):
+        r.write(k, x)
+    scans(r, 1)
+    return {k: r.value(k) for k in ('r1', 'r2', 'r3', 'r4')}
+
+
+x = real_run(1e8, 1.0, 1.0)
+ok('REAL 单精度：临时变量里 (1e8 + 1) - 1e8 = 0', x['r1'] == 0.0, x)
+ok('REAL 单精度：同一个表达式里 (1e8 + 1) - 1e8 也是 0', x['r2'] == 0.0, x)
+x = real_run(1e30, 1e30, 1e30)
+ok('REAL 中间结果溢出：1e30 * 1e30 / 1e30 = +无穷大，SQRT(1e30 * 1e30) = +无穷大', x['r3'] == math.inf and x['r4'] == math.inf, x)
+x = real_run(0.1, 0.2, 0.3)
+ok('REAL：0.1 + 0.2 - 0.1 = 0.20000001788…（按单精度一步一步算）', x['r1'] == 0.20000001788139343 and x['r2'] == x['r1'], x)
+ok('REAL 变量存单精度：r5 := 0.1 → 0.100000001…，和常量 0.1 比较相等', r.value('r5') == f32_(0.1) and r.value('q') is True,
+   (r.value('r5'), r.value('q')))
+ok('LREAL 不受影响：l1 := 0.1 是双精度 0.1，l2 := -0.1 也是', r.value('l1') == 0.1 and r.value('ql') is True and r.value('l2') == -0.1,
+   (r.value('l1'), r.value('l2')))
+ok('DINT_TO_REAL(16777217) = 16777216.0（单精度只有 24 位尾数）', r.value('r7') == 16777216.0, r.value('r7'))
+r.mem.M[100:104] = struct.pack('>f', 1e-40)          # 从外面（S7 / HMI）写进来的非规格化数
+scans(r, 1)
+ok('非规格化的 REAL 读出来当 0：1e-40 * 1e30 = 0', r.value('r8') == 0.0, r.value('r8'))
+ok('除以非规格化数 = 除以 0：结果 NaN，不停机', math.isnan(r.value('r9')) and r.state == 'RUN', (r.value('r9'), r.state))
+x = real_run(1e-20, 1e-20, 1.0)
+ok('REAL 结果是非规格化数时变成 0：1e-20 * 1e-20 / 1 = 0（不是 1e-40）', f32_(1e-40) != 0 and x['r3'] == 0.0, x)
+r.write('a', 3.0e38)
+r.write('b', 3.0e38)
+scans(r, 1)
+ok('REAL 加法溢出：3e38 + 3e38 = +无穷大（不是 6e38）', r.value('r2') == math.inf, r.value('r2'))
 
 # ============================================================ 结果
 n_ok = sum(1 for _, x in res if x)

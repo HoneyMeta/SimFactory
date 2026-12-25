@@ -8,30 +8,32 @@ body { font-size: var(--hm-fs-sm); }
 .st-Setup { background: var(--hm-setup-soft); color: var(--hm-setup-ink); }
 .st-Planned { background: #efecfd; color: #4b3d8f; }
 .kpi b { font-size: var(--hm-fs-xl); }
-/* <el-button><el-icon/>Text</el-button>: add spacing between the icon and text inside the shared span */
-.el-button > span > .el-icon:first-child:not(:last-child) { margin-right: 4px; }
 
 /* ---- 3D scene labels (used by scene.ts) ---- */
 .scene-host { position: absolute; inset: 0; overflow: hidden; }
 .scene-host canvas { display: block; }
 .labels { position: absolute; top: 0; left: 0; z-index: 1; }
-.lbl { pointer-events: none; font-size: 11.5px; background: rgba(255,255,255,.92); border: 1px solid var(--hm-border-strong); border-radius: 6px; padding: 1px 7px; white-space: nowrap; transform: translateY(-14px);
-  color: var(--hm-text); box-shadow: 0 1px 3px rgba(15, 32, 60, .08); }
-.lbl b { font-weight: 600; } .lbl small { color: var(--hm-text-2); }
-.lbl.alarm { border-color: var(--hm-fault); background: #fff1f1; } .lbl.alarm small { color: var(--hm-fault-ink); }
-.lbl.sel { border-color: var(--hm-primary); box-shadow: 0 0 0 2px rgba(20, 99, 214, .3); }
-.lbl .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
-.lbl .area { font-size: 15px; font-weight: 700; color: var(--hm-text-2); background: none; border: none; }
+/* Equipment label: small white tag with a stem that points at the machine; the dot carries the status color */
+.lbl { pointer-events: none; font-size: 11.5px; line-height: 20px; background: rgba(255, 255, 255, .94); border: 1px solid rgba(24, 52, 96, .12); border-radius: 7px; padding: 0 8px; white-space: nowrap;
+  color: var(--hm-text); box-shadow: 0 1px 2px rgba(16, 36, 72, .10), 0 5px 14px -4px rgba(16, 36, 72, .20); }
+.lbl:has(> .dot):not(.mini)::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--lead, 7px); background: linear-gradient(rgba(24, 52, 96, .42), rgba(24, 52, 96, .05)); }
+.lbl b { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; font-weight: 600; } .lbl small { color: var(--hm-text-3); font-size: 11px; font-weight: 400; }
+.lbl.brief small { display: none; } .lbl.brief b::after { content: ' \26A0'; color: var(--hm-fault-ink); }
+.lbl.alarm { border-color: color-mix(in srgb, var(--hm-fault) 55%, transparent); background: #fff4f4; } .lbl.alarm small { color: var(--hm-fault-ink); font-weight: 500; }
+.lbl.sel { border-color: var(--hm-primary); box-shadow: 0 0 0 3px rgba(20, 99, 214, .2), 0 5px 14px -4px rgba(16, 36, 72, .24); }
+.lbl .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.lbl .area { font-size: 14px; font-weight: 600; letter-spacing: .08em; color: #4b617f; background: none; border: none; text-shadow: 0 0 6px rgba(255, 255, 255, .95), 0 0 2px #fff; }
 .lbl:has(.area), .lbl:has(.node), .lbl:has(.agv), .lbl:has(.wk) { background: none; border: none; box-shadow: none; }
-.lbl .node { font-size: 11px; color: var(--hm-text-2); background: rgba(255,255,255,.85); border-radius: 4px; padding: 0 5px; }
-.lbl .agv { font-size: 10.5px; background: var(--hm-amber-ink); color: #fff; border-radius: 4px; padding: 0 5px; }
-.lbl .agv.Charging { background: var(--hm-primary); } .lbl .agv.Blocked { background: var(--hm-fault); }
+.lbl .node { font-size: 11px; line-height: 17px; color: var(--hm-text-2); background: rgba(255, 255, 255, .86); border-radius: 5px; padding: 0 6px; }
+.lbl .agv { display: inline-block; font-size: 10.5px; line-height: 17px; font-family: var(--hm-font-num); font-weight: 600; background: #fff; color: var(--hm-amber-ink); border-radius: 5px; padding: 0 7px; box-shadow: 0 1px 2px rgba(16, 36, 72, .12), 0 3px 10px -3px rgba(16, 36, 72, .22); }
+.lbl .agv::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--hm-amber); vertical-align: 1px; }
+.lbl .agv.Charging { color: var(--hm-primary); } .lbl .agv.Charging::before { background: var(--hm-primary); } .lbl .agv.Blocked { color: var(--hm-fault-ink); } .lbl .agv.Blocked::before { background: var(--hm-fault); }
 .lbl.flat { background: none; border: none; transform: none; box-shadow: none; }
-.step { font-size: 11.5px; background: rgba(20, 99, 214, .92); color: #fff; border-radius: 999px; padding: 1px 9px 1px 2px; white-space: nowrap; box-shadow: 0 1px 4px rgba(15, 32, 60, .2); }
-.step i { display: inline-block; font-style: normal; background: #fff; color: var(--hm-primary); border-radius: 50%; width: 17px; height: 17px; line-height: 17px; text-align: center; margin-right: 5px; font-weight: 700; font-size: 10.5px; }
+.step { font-size: 11.5px; line-height: 21px; background: linear-gradient(90deg, #1463d6, #1277b8); color: #fff; border-radius: 999px; padding: 0 10px 0 3px; white-space: nowrap; box-shadow: 0 2px 8px -1px rgba(16, 60, 130, .38); }
+.step i { display: inline-block; font-style: normal; background: #fff; color: var(--hm-primary); border-radius: 50%; width: 16px; height: 16px; line-height: 16px; text-align: center; margin-right: 6px; font-weight: 700; font-size: 10px; font-family: var(--hm-font-num); }
 .lbl.cur .step { background: var(--hm-amber); } .lbl.cur .step i { color: var(--hm-amber-ink); }
-.lbl.track { background: var(--hm-primary); color: #fff; border: 0; font-size: 12px; padding: 3px 9px; text-align: center; box-shadow: 0 2px 8px rgba(15, 32, 60, .25); }
-.lbl .wk { font-size: 10px; color: var(--hm-text); background: rgba(255,255,255,.85); border-radius: 4px; padding: 0 4px; }
+.lbl.track { background: linear-gradient(90deg, #1463d6, #1277b8); color: #fff; border: 0; font-size: 12px; padding: 2px 10px; text-align: center; box-shadow: 0 3px 12px -2px rgba(16, 60, 130, .4); }
+.lbl .wk { font-size: 10px; line-height: 15px; color: var(--hm-text-2); background: rgba(255, 255, 255, .88); border-radius: 4px; padding: 0 5px; }
 .lbl.busy .wk { background: var(--hm-run); color: #fff; }
 .flow-on .node.n-raw, .flow-on .node.n-cnc_in, .flow-on .node.n-fg { display: none; }
 .hide-labels .lbl:not(.track):not(.flat) { display: none; }

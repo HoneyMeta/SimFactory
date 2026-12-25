@@ -1,21 +1,22 @@
 <template>
-  <div class="login hm-grid-bg" :class="{ art: !!bg }">
+  <div class="login" :class="{ art: !!bg }">
     <LangSwitch class="lang-pos" />
     <div class="lg-card">
-    <div class="intro" :style="bg ? { backgroundImage: `url(${bg})` } : {}">
+    <div class="intro">
+      <img v-if="bg" class="lg-art" :src="bg" alt="" />
       <img :src="logoSrc()" :alt="$t('common.simfactory')" :class="{ word: wordmark }" />
       <h1 v-if="!wordmark">{{ $t('common.simfactory') }}</h1>
       <p>{{ $t('layout.industrialDigitalTwinSimulationPlatf') }}</p>
       <ul>
-        <li>{{ $t('login.realisticSignalsDrivenByProcess') }}</li>
-        <li>{{ $t('login.scenarioOrchestrationExperimentsAndO') }}</li>
-        <li>{{ $t('login.integrationTestingForMesScada') }}</li>
-        <li>{{ $t('login.plcLabCoursesLadderDiagram') }}</li>
+        <li><el-icon><Check /></el-icon>{{ $t('login.realisticSignalsDrivenByProcess') }}</li>
+        <li><el-icon><Check /></el-icon>{{ $t('login.scenarioOrchestrationExperimentsAndO') }}</li>
+        <li><el-icon><Check /></el-icon>{{ $t('login.integrationTestingForMesScada') }}</li>
+        <li><el-icon><Check /></el-icon>{{ $t('login.plcLabCoursesLadderDiagram') }}</li>
       </ul>
     </div>
     <!-- Desktop client: server address + server account (from "Users & Roles" in the web app), or standalone use without a server -->
     <div v-if="desk.on" class="box">
-      <h2>{{ $t('common.signIn') }}</h2>
+      <img class="lg-mark" :src="logoSrc()" :alt="$t('common.simfactory')" /><h2>{{ $t('common.signIn') }}</h2>
       <el-form @submit.prevent="goDesk" label-position="top">
         <!-- 5.0: connect to Honey Cloud by default; schools/companies with self-hosted servers enter their own address (button, not an input, to preserve the input order below) -->
         <div class="srv-pick" data-k="login-srv-pick">
@@ -38,7 +39,7 @@
     </div>
     <!-- First run of a production install (no administrator yet): create one here (GET/POST /api/setup/admin) -->
     <div v-else-if="setup.needed" class="box" data-test="setup-admin">
-      <h2>{{ $t('login.setupTitle') }}</h2>
+      <img class="lg-mark" :src="logoSrc()" :alt="$t('common.simfactory')" /><h2>{{ $t('login.setupTitle') }}</h2>
       <el-form @submit.prevent="createAdmin" label-position="top">
         <el-form-item :label="$t('login.setupName')"><el-input v-model="setup.name" size="large" autofocus /></el-form-item>
         <el-form-item :label="$t('common.username')"><el-input v-model="setup.username" size="large" /></el-form-item>
@@ -49,7 +50,7 @@
       <div class="demo">{{ $t('login.setupIntro') }}</div>
     </div>
     <div v-else class="box">
-      <h2>{{ $t('common.signIn') }}</h2>
+      <img class="lg-mark" :src="logoSrc()" :alt="$t('common.simfactory')" /><h2>{{ $t('common.signIn') }}</h2>
       <el-form @submit.prevent="go" label-position="top">
         <el-form-item :label="$t('common.username')"><el-input v-model="u" size="large" autofocus /></el-form-item>
         <el-form-item :label="$t('common.password')"><el-input v-model="p" type="password" size="large" show-password @keyup.enter="go" /></el-form-item>
@@ -188,33 +189,39 @@ function pwDone() { pwOpen.value = false; const r = pwResolve; pwResolve = null;
 </script>
 
 <style scoped>
-/* 5.0.1: light theme (shared with SmartMOM): fine light-gray grid canvas, white cards, cobalt-blue primary button; amber only for the logo and tagline */
-.lang-pos { position: fixed; top: 14px; right: 16px; z-index: 5; }
-.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; color: var(--hm-text); }
-.lg-card { display: flex; align-items: center; justify-content: center; gap: 70px; flex-wrap: wrap; }
-.intro { color: var(--hm-text); max-width: 420px; } .intro img { height: 72px; } .intro img.word { height: 48px; width: auto; } .intro h1 { font-size: 34px; margin: 12px 0 4px; letter-spacing: 3px; }
-.intro p { color: var(--hm-amber-ink); margin: 0 0 18px; font-size: 15px; } .intro ul { padding-left: 18px; color: var(--hm-text-2); line-height: 2; font-size: 14px; }
-.box { width: min(380px, 100%); background: var(--hm-surface); border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); padding: 26px 28px 18px; box-shadow: var(--hm-e3); }
-/* Illustrated layout: one card, illustration on the left (logo and intro above), form on the right */
-.login.art .lg-card { gap: 0; flex-wrap: nowrap; width: min(1120px, 100%); height: min(720px, calc(100vh - 40px)); background: var(--hm-surface); border-radius: var(--hm-r-lg); overflow: hidden;
-  box-shadow: var(--hm-e3); border: 1px solid var(--hm-border); }
-.login.art .intro { align-self: stretch; flex: none; width: calc(min(720px, 100vh - 40px) * 0.818); max-width: 56%; background-size: cover; background-position: center bottom;
-  background-color: var(--hm-surface-2); color: var(--hm-text); padding: 5% 7% 0; border-right: 1px solid var(--hm-border); }
-.login.art .intro img.word { height: 40px; }
-.login.art .intro p { color: var(--hm-amber-ink); margin: 10px 0 8px; letter-spacing: 2px; font-size: 13.5px; }
-.login.art .intro ul { color: var(--hm-text-2); line-height: 1.6; font-size: 12.5px; padding-left: 16px; margin: 0; }
-.login.art .box { flex: 1; box-shadow: none; border: 0; border-radius: 0; display: flex; flex-direction: column; justify-content: center; padding: 30px min(64px, 6vw); width: auto; max-width: none; }
-.login.art .box > * { width: 100%; max-width: 360px; margin-left: auto; margin-right: auto; }
-@media (max-width: 900px) { .login.art .intro { display: none; } .login.art .lg-card { height: auto; width: min(440px, 100%); } }
-h2 { margin: 0 0 14px; font-size: var(--hm-fs-xl); font-weight: var(--hm-fw-semibold); color: var(--hm-text); }
-.demo { margin-top: 14px; font-size: var(--hm-fs-xs); color: var(--hm-text-2); background: var(--hm-surface-2); border: 1px solid var(--hm-border); border-radius: var(--hm-r-md); padding: 8px 10px; line-height: 1.6; }
+/* 7.1: the left side is the "desk" with the machine cell and its hologram twin, the form is a raised sheet on the right (same picture as the app shell) */
+.lang-pos { position: fixed; top: 26px; right: 30px; z-index: 5; }
+.login { min-height: 100vh; display: flex; color: var(--hm-text);
+  background: radial-gradient(760px 520px at 0% 0%, rgba(20, 99, 214, .09), transparent 64%), radial-gradient(820px 560px at 52% 108%, rgba(16, 160, 143, .10), transparent 62%), #f0f6fe; }
+.lg-card { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(430px, .78fr); }
+.intro { position: relative; min-width: 0; padding: clamp(28px, 6vh, 64px) clamp(32px, 5.2vw, 96px) 0; overflow: hidden; } .intro > * { position: relative; }
+.intro img { height: 60px; } .intro img.word { height: 44px; width: auto; }
+.intro img.lg-art { position: absolute; left: 50%; bottom: -5vh; height: min(88vh, 1240px); width: auto; max-width: none; transform: translateX(-50%); mix-blend-mode: multiply; pointer-events: none; user-select: none; }
+.intro h1 { font-size: 34px; font-weight: 700; margin: 12px 0 0; letter-spacing: -.2px; }
+.intro p { margin: 12px 0 14px; font-size: 17px; font-weight: 600; letter-spacing: .04em; color: var(--hm-text); }
+.intro ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 7px 28px; font-size: var(--hm-fs-sm); color: var(--hm-text-2); }
+.intro li { display: flex; align-items: center; gap: 7px; } .intro li .el-icon { color: var(--hm-twin); font-size: 14px; }
+.box { margin: 12px 12px 12px 0; padding: 40px 36px 24px; display: flex; flex-direction: column; justify-content: center; background: var(--hm-surface); border: 1px solid var(--hm-border); border-radius: 22px; box-shadow: var(--hm-e3); animation: lg-in .5s var(--hm-ease) both; }
+@keyframes lg-in { from { opacity: 0; transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) { .box { animation: none; } }
+.box > * { width: 100%; max-width: 364px; margin-left: auto; margin-right: auto; }
+.box .lg-mark { display: none; }
+h2 { margin: 0 0 22px; font-size: 27px; font-weight: 700; letter-spacing: -.2px; color: var(--hm-text); }
+.box :deep(.el-form-item) { margin-bottom: 16px; } .box :deep(.el-form-item__label) { font-weight: 500; color: var(--hm-text-2); }
+.box :deep(.el-form > .el-button) { margin-top: 6px; height: 44px; font-size: 15px; }
+.demo { margin-top: 18px; font-size: var(--hm-fs-xs); color: var(--hm-text-3); line-height: 1.7; }
 .alone { margin-top: 10px; text-align: center; }
-.srv-pick { display: flex; gap: 6px; margin-bottom: 10px; }
-.srv-pick button { flex: 1; border: 1px solid var(--el-border-color); background: var(--hm-surface); border-radius: var(--hm-r-sm); padding: 7px 6px; font: inherit; font-size: var(--hm-fs-sm); cursor: pointer; color: var(--hm-text-2); }
-.srv-pick button:hover:not(:disabled) { border-color: var(--el-color-primary-light-5); color: var(--hm-primary); }
-.srv-pick button.on { border-color: var(--hm-primary); color: var(--hm-primary); background: var(--hm-primary-soft); font-weight: 600; }
+.srv-pick { display: flex; gap: 2px; margin-bottom: 16px; padding: 3px; border-radius: var(--hm-r-md); background: var(--hm-surface-3); }
+.srv-pick button { flex: 1; border: 0; background: transparent; border-radius: 6px; padding: 8px 6px; font: inherit; font-size: var(--hm-fs-sm); cursor: pointer; color: var(--hm-text-2); transition: background var(--hm-dur-1), color var(--hm-dur-1); }
+.srv-pick button:hover:not(:disabled) { color: var(--hm-text); }
+.srv-pick button.on { color: var(--hm-primary); background: var(--hm-surface); font-weight: 600; box-shadow: var(--hm-e1), 0 0 0 1px var(--hm-hairline); }
 .cloud-tip { font-size: var(--hm-fs-xs); color: var(--hm-idle-ink); margin: -4px 0 8px; line-height: 1.5; }
-.foot { margin-top: 14px; text-align: center; font-size: var(--hm-fs-xs); color: var(--hm-text-3); }
+.foot { margin-top: 22px; font-size: var(--hm-fs-xs); color: var(--hm-text-3); }
 .pj-try { margin-top: 12px; }
 .pj-try-note { margin-top: 6px; font-size: var(--hm-fs-xs); color: var(--hm-text-2); line-height: 1.6; }
+@media (max-width: 1100px) { .intro ul { grid-template-columns: max-content; } }
+@media (max-width: 900px) {
+  .lg-card { grid-template-columns: minmax(0, 1fr); align-items: center; justify-items: center; } .intro { display: none; }
+  .box { width: min(440px, calc(100% - 24px)); margin: 64px 12px 24px; box-sizing: border-box; } .box .lg-mark { display: block; width: auto; height: 34px; margin: 0 auto 18px; }
+}
 </style>

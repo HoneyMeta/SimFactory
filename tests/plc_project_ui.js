@@ -164,8 +164,8 @@ const PROJECT = { format: 'vf-plc-project', version: 1, dialect: 'siemens', devi
   const wIn = page.locator('[data-k=watch-table] tbody tr').first().locator('input.pj-in').first();
   await wIn.fill('"Data".count'); await wIn.press('Tab');
   let live = '';
-  for (let i = 0; i < 16 && !/^\d+$/.test(live.trim()); i++) { await sleep(500); live = await page.locator('[data-k=watch-table] tbody tr').first().locator('td.live').innerText().catch(() => ''); }
-  ok('Watch table shows a live DB value', /^\d+$/.test(live.trim()), live);
+  for (let i = 0; i < 16 && !/^-?\d+$/.test(live.trim()); i++) { await sleep(500); live = await page.locator('[data-k=watch-table] tbody tr').first().locator('td.live').innerText().catch(() => ''); }
+  ok('Watch table shows a live DB value', /^-?\d+$/.test(live.trim()), live);
   await shot(page, 'pj07_watch');
 
   // Diagnostic buffer

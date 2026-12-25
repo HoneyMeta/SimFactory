@@ -232,7 +232,7 @@ defineExpose({ gotoLine, insertText });
 .ste-host :deep(.st-bp) { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ld-bad); }
 .ste-host :deep(.st-halt) { background: var(--ld-halt-bg) !important; box-shadow: inset 3px 0 0 var(--ld-halt); }
 .ste-host :deep(.st-val) { display: inline-block; margin: 0 2px 0 3px; padding: 0 4px; border-radius: 3px; font-size: 11px; line-height: 15px; vertical-align: 1px;
-  background: var(--ld-hov); color: var(--ld-tx); font-family: Consolas, monospace; }
+  background: var(--ld-hov); color: var(--ld-tx); font-family: var(--hm-font-mono); }
 .ste-host :deep(.st-val.t) { background: var(--ld-pow-bg); color: var(--ld-pow); }
 .ste-host :deep(.st-val.f) { background: var(--ld-hov); color: var(--ld-mu); }
 .ste-host :deep(.st-val.forced) { outline: 1px solid var(--ld-force); color: var(--ld-force); }

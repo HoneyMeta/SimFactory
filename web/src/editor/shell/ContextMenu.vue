@@ -64,6 +64,6 @@ onUnmounted(() => { removeEventListener('pointerdown', away); removeEventListene
 .xm-c { width: 14px; text-align: center; color: var(--el-color-primary); flex: none; }
 .xm-l { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .xm-h { color: var(--el-text-color-secondary); }
-.xm kbd { font: 11px ui-monospace, Consolas, monospace; color: var(--el-text-color-secondary); background: none; border: 0; }
+.xm kbd { font: 11px var(--hm-font-mono); color: var(--el-text-color-secondary); background: none; border: 0; }
 .xm-a { color: var(--el-text-color-secondary); }
 </style>

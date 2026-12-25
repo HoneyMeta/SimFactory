@@ -33,8 +33,8 @@
               <el-button link @click="traceOf(row)">{{ $t('devio.trace') }}</el-button>
               <el-popconfirm v-if="manage" :title="$t('devio.deleteConnConfirm')" @confirm="remove(row)"><template #reference><el-button link type="danger">{{ $t('common.delete') }}</el-button></template></el-popconfirm>
             </template></el-table-column>
+            <template #empty><EmptyState kind="data" compact :title="$t('devio.noConns0')" :desc="$t('devio.noConns1')" /></template>
           </el-table>
-          <EmptyHint v-if="!conns.length" />
         </div>
       </el-tab-pane>
       <el-tab-pane :label="$t('devio.adapters')" name="adapters">
@@ -87,8 +87,9 @@
 <script setup lang="ts">
 import { $t } from '../i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { defineComponent, h, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import { del, get, post, put } from '../api';
+import EmptyState from '../components/EmptyState.vue';
 import ConnDialog from '../devio/ConnDialog.vue';
 import TraceView from '../devio/TraceView.vue';
 import { canManage, connections, fmtVal, isAdminRole, qualityText, SITE, sitePath, STATE_COLOR, stateText } from '../devio/devio';
@@ -96,7 +97,6 @@ import { canManage, connections, fmtVal, isAdminRole, qualityText, SITE, sitePat
 const manage = canManage(), admin = isAdminRole();
 const tab = ref('conns'), conns = ref<any[]>([]), vals = ref<Record<string, any>>({}), expanded = ref<string[]>([]);
 const sessions = ref<any[]>([]), procs = ref<any[]>([]), dlg = ref(false), cur = ref<any>(null), traceConn = ref('');
-const EmptyHint = defineComponent({ setup: () => () => h('p', { class: 'muted small', style: 'padding:10px' }, $t('devio.noConnectionsYet')) });
 
 function endpoint(c: any) {
   const k = c.config || {};

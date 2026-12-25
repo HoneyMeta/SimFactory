@@ -4,22 +4,24 @@
   /* ---- Density: scale font sizes, spacing, control heights, and shell dimensions with viewport width (1.0 / 1.125 / 1.25; breakpoints at end of file) ---- */
   --hm-scale: 1;
   /* ---- Surfaces ---- */
-  --hm-canvas: #f3f6fa;            /* Main canvas (with fine grid) */
+  --hm-shell: #e9eef5;             /* Desk behind the shell: sidebar and top bar lie on it (7.1) */
+  --hm-canvas: #f6f8fb;            /* Work sheet: the page area, a raised sheet on the desk */
   --hm-surface: #ffffff;           /* Cards and tables */
-  --hm-surface-2: #f7f9fc;         /* Secondary surfaces: table headers and toolbars */
-  --hm-surface-3: #eef2f7;         /* Hover and group backgrounds */
+  --hm-surface-2: #f5f7fb;         /* Secondary surfaces: table headers and toolbars */
+  --hm-surface-3: #ecf0f6;         /* Hover and group backgrounds */
   --hm-glass: rgba(255, 255, 255, .78);
   --hm-glass-strong: rgba(255, 255, 255, .9);
   --hm-glass-blur: saturate(160%) blur(14px);
-  --hm-border: #e2e8f0;
-  --hm-border-strong: #cbd5e1;
-  --hm-hairline: rgba(15, 32, 60, .08);
-  --hm-grid-line: rgba(30, 64, 120, .045);
+  --hm-border: #e1e7ef;
+  --hm-border-strong: #c6d0dd;
+  --hm-border-ctl: #d5dde8;        /* Inputs and buttons */
+  --hm-hairline: rgba(15, 32, 60, .075);
+  --hm-grid-line: rgba(30, 64, 120, .05);
 
   /* ---- Text ---- */
-  --hm-text: #0f1b2d;
-  --hm-text-2: #44536a;
-  --hm-text-3: #7b8aa0;
+  --hm-text: #0d1a2e;
+  --hm-text-2: #3d4c64;
+  --hm-text-3: #65748b;            /* ≥ 4.5:1 on white and on the sheet (7.1; was 3.5:1) */
   --hm-text-inv: #ffffff;
 
   /* ---- Primary colors: crisp cobalt blue + cyan (data/AI), with brand amber accents ---- */
@@ -31,6 +33,9 @@
   --hm-cyan: #0ba5c4;
   --hm-cyan-soft: #e3f6fa;
   --hm-cyan-ink: #0a6f87;          /* Text on cyan / background for white text (contrast ≥ 4.5; --hm-cyan is for lines and graphics only) */
+  /* The twin: cobalt → teal, as the hologram in the illustrations. Progress, active marks, simulation results. */
+  --hm-twin: #10a08f; --hm-twin-soft: #e2f6f3; --hm-twin-ink: #0b6f64;
+  --hm-twin-grad: linear-gradient(90deg, #1463d6, #17a99a);
   --hm-amber: #d9822b;             /* Honey brand color */
   --hm-amber-soft: #fcf1e5;
   --hm-amber-ink: #9a5513;
@@ -50,14 +55,15 @@
   --hm-setup: #1463d6;    --hm-setup-soft: #e8f0fd; --hm-setup-ink: #124b9e;
 
   /* ---- Typography ---- */
-  --hm-font: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-  --hm-font-num: "DIN Alternate", "Bahnschrift", "Segoe UI", "HarmonyOS Sans SC", system-ui, sans-serif;   /* Numerals: condensed, tabular */
-  --hm-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", monospace;
+  /* HM Sans / HM Mono: bundled Latin letters and figures (IBM Plex, OFL; see fonts/). Chinese comes from the system font. */
+  --hm-font: "HM Sans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --hm-font-num: "HM Sans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;   /* Figures: all digits the same width */
+  --hm-font-mono: "HM Mono", "Cascadia Mono", Consolas, "SF Mono", "PingFang SC", "Microsoft YaHei UI", monospace;
   /* Font sizes scale with --hm-scale (large-screen density; see end of file) */
   --hm-fs-2xs: calc(11px * var(--hm-scale)); --hm-fs-xs: calc(12px * var(--hm-scale)); --hm-fs-sm: calc(13px * var(--hm-scale)); --hm-fs-md: calc(14px * var(--hm-scale));
-  --hm-fs-lg: calc(16px * var(--hm-scale)); --hm-fs-xl: calc(20px * var(--hm-scale)); --hm-fs-2xl: calc(26px * var(--hm-scale)); --hm-fs-3xl: calc(34px * var(--hm-scale));
+  --hm-fs-lg: calc(16px * var(--hm-scale)); --hm-fs-xl: calc(21px * var(--hm-scale)); --hm-fs-2xl: calc(26px * var(--hm-scale)); --hm-fs-3xl: calc(32px * var(--hm-scale));
   --hm-lh: 1.55;
-  --hm-fw-medium: 500; --hm-fw-semibold: 600;
+  --hm-fw-medium: 500; --hm-fw-semibold: 600; --hm-fw-bold: 700;
 
   /* ---- Spacing (multiples of 4) ---- */
   --hm-sp-1: calc(4px * var(--hm-scale)); --hm-sp-2: calc(8px * var(--hm-scale)); --hm-sp-3: calc(12px * var(--hm-scale)); --hm-sp-4: calc(16px * var(--hm-scale));
@@ -66,16 +72,17 @@
   --hm-gap: calc(14px * var(--hm-scale)); --hm-pad: calc(14px * var(--hm-scale));
 
   /* ---- Border radii ---- */
-  --hm-r-xs: 3px; --hm-r-sm: 5px; --hm-r-md: 8px; --hm-r-lg: 12px; --hm-r-pill: 999px;
+  --hm-r-xs: 4px; --hm-r-sm: 6px; --hm-r-md: 8px; --hm-r-lg: 12px; --hm-r-xl: 16px; --hm-r-pill: 999px;
 
   /* ---- Elevation ---- */
-  --hm-e1: 0 1px 2px rgba(15, 32, 60, .05);
-  --hm-e2: 0 1px 2px rgba(15, 32, 60, .05), 0 4px 14px rgba(15, 32, 60, .06);
-  --hm-e3: 0 2px 6px rgba(15, 32, 60, .08), 0 14px 38px rgba(15, 32, 60, .14);
+  --hm-e1: 0 1px 2px rgba(16, 32, 60, .045), 0 1px 1px rgba(16, 32, 60, .02);
+  --hm-e2: 0 1px 2px rgba(16, 32, 60, .05), 0 8px 20px -8px rgba(16, 32, 60, .16);
+  --hm-e3: 0 2px 6px -1px rgba(16, 32, 60, .08), 0 22px 48px -12px rgba(16, 32, 60, .24);
   --hm-focus: 0 0 0 2px #fff, 0 0 0 4px rgba(20, 99, 214, .5);
+  --hm-ring: 0 0 0 3px rgba(20, 99, 214, .14);        /* Focused input: soft outer ring */
 
   /* ---- Motion ---- */
-  --hm-ease: cubic-bezier(.2, .7, .2, 1);
+  --hm-ease: cubic-bezier(.2, .7, .2, 1); --hm-spring: cubic-bezier(.3, 1.35, .5, 1);
   --hm-dur-1: 120ms; --hm-dur-2: 200ms; --hm-dur-3: 320ms;
 
   /* ---- Shell dimensions ---- */
@@ -98,21 +105,28 @@
   --el-color-warning: #d99a16;
   --el-color-danger: #dc2b2b;
   --el-color-error: #dc2b2b;
-  --el-border-radius-base: 6px;
-  --el-border-radius-small: 4px;
-  --el-border-color: #dbe2ea;
-  --el-border-color-light: #e2e8f0;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-color: #d5dde8;
+  --el-border-color-light: #e1e7ef;
   --el-border-color-lighter: #e9eef4;
-  --el-text-color-primary: #0f1b2d;
-  --el-text-color-regular: #44536a;
-  --el-text-color-secondary: #7b8aa0;
+  --el-text-color-primary: #0d1a2e;
+  --el-text-color-regular: #3d4c64;
+  --el-text-color-secondary: #65748b;
+  --el-text-color-placeholder: #8c99ac;
+  --el-text-color-disabled: #a5b0c0;
+  --el-disabled-bg-color: #f1f4f8;
+  --el-disabled-text-color: #8b98ab;
+  --el-mask-color: rgba(250, 251, 253, .72);
+  --el-overlay-color-lighter: rgba(24, 44, 78, .34);
   --el-fill-color-light: #f4f7fb;
-  --el-fill-color-lighter: #f7f9fc;
-  --el-bg-color-page: #f3f6fa;
+  --el-fill-color-lighter: #f5f7fb;
+  --el-bg-color-page: #f6f8fb;
   --el-font-family: var(--hm-font);
   --el-font-size-base: var(--hm-fs-sm); --el-font-size-small: var(--hm-fs-xs); --el-font-size-extra-small: var(--hm-fs-2xs); --el-font-size-medium: var(--hm-fs-md); --el-font-size-large: var(--hm-fs-lg);
   --el-component-size: calc(32px * var(--hm-scale)); --el-component-size-small: calc(24px * var(--hm-scale)); --el-component-size-large: calc(40px * var(--hm-scale));
-  --el-box-shadow-light: 0 2px 6px rgba(15, 32, 60, .08), 0 10px 28px rgba(15, 32, 60, .1);
+  --el-box-shadow-light: 0 2px 6px -1px rgba(16, 32, 60, .08), 0 16px 36px -10px rgba(16, 32, 60, .2);
+  --el-box-shadow: var(--hm-e3);
 
   /* ---- Legacy variables (used by older SimFactory pages, mapped to new tokens) ---- */
   --honey: var(--hm-amber); --ink: var(--hm-text); --mu: var(--hm-text-3); --bg: var(--hm-canvas); --card: var(--hm-surface); --line: var(--hm-border); --fg: var(--hm-text);
@@ -133,3 +147,6 @@
 @media (min-width: 2300px) { :root { --hm-scale: 1.25; } }
 /* SimFactory compact layout (compact.ts, 1280×720 and up): always most compact */
 html.compact:root { --hm-scale: 1; }
+
+/* English text needs the Latin quotes and dashes of the bundled font; Chinese text keeps the wide ones of the system font */
+html[lang="en"]:root { --hm-font: "HM Sans", "HM Sans Punct", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei UI", sans-serif; }

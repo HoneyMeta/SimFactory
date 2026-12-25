@@ -2,6 +2,8 @@
 import 'element-plus/dist/index.css';
 import '../design/tokens.css';
 import '../design/base.css';
+import '../design/controls.css';
+import '../design/fonts.css';
 import '../style.css';
 import '../editor/editor.css';
 import * as Icons from '@element-plus/icons-vue';

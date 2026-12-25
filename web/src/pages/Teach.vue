@@ -203,7 +203,7 @@ onUnmounted(() => { stop(); });
   background: var(--hm-primary-soft); border: 1px solid var(--hm-primary-soft-2); color: var(--hm-text-2); }
 .saas-learner .el-icon { color: var(--hm-primary); }
 .tp-tools { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; flex-wrap: wrap; }
-.tp-box { height: calc(100vh - 230px); min-height: 520px; border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); overflow: hidden; background: var(--hm-surface); box-shadow: var(--hm-e1); }
+.tp-box { height: calc(100vh - 206px); min-height: 520px; border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); overflow: hidden; background: var(--hm-surface); box-shadow: var(--hm-e1); }
 .lesson-wrap { padding: 10px 14px 12px; height: calc(100vh - var(--vf-shell-top)); box-sizing: border-box; display: flex; flex-direction: column; }
 .tp-box.full { flex: 1; height: auto; min-height: 480px; }
 .tp-box.narrow { max-width: 860px; }
@@ -222,6 +222,6 @@ onUnmounted(() => { stop(); });
 </style>
 
 <style>
-:root { --vf-shell-top: 86px; }            /* Top bar 52 + breadcrumbs 34 */
-html.compact { --vf-shell-top: 72px; }     /* Compact: 44 + 28 */
+:root { --vf-shell-top: 66px; }            /* Top bar 56 + margin under the sheet 10 (7.1) */
+html.compact { --vf-shell-top: 54px; }     /* Compact: 46 + 8 */
 </style>

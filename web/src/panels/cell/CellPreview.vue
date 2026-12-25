@@ -15,6 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CellModel } from '../../scene_ext/cell';
+import { addLight, fitShadow } from '../../scene_ext/look';
 
 const props = defineProps<{ cell: any; live?: any; selected?: string }>();
 const host = ref<HTMLElement>();
@@ -25,8 +26,8 @@ let model: CellModel, ro: ResizeObserver | null = null, raf = 0, clock = new THR
 
 /** Light background (--hm-canvas) + fine cobalt-gray grid. */
 function setupBackdrop() {
-  scene.background = new THREE.Color(0xf3f6fa);
-  grid = new THREE.GridHelper(30, 60, 0xb9c6d6, 0xdde4ee); grid.position.y = -0.001; scene.add(grid);
+  scene.background = new THREE.Color(0xf6f8fb); scene.fog = new THREE.Fog(0xf6f8fb, 14, 34);
+  grid = new THREE.GridHelper(60, 120, 0xb4c3d8, 0xdfe6f0); grid.position.y = -0.001; scene.add(grid);
 }
 
 function setView(k: string) {
@@ -62,9 +63,7 @@ onMounted(() => {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
   controls = new OrbitControls(camera, labels.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7380, 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(-4, 9, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 5, bottom: -5, near: 0.5, far: 30 }); scene.add(sun);
+  fitShadow(addLight(renderer, scene), 12, 8);
   setupBackdrop();
   model = new CellModel({ labels: tags.value });
   model.build(props.cell || { components: [] }, props.cell?.size); model.idle(); scene.add(model.group);
@@ -90,7 +89,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); ro?.disconnect(); model?.clea
 .cpv { position: relative; width: 100%; height: 100%; min-height: 160px; border-radius: var(--hm-r-md, 8px); overflow: hidden; background: var(--hm-canvas, #f3f6fa); border: 1px solid var(--hm-border, #e2e8f0); }
 .cpv :deep(canvas) { display: block; }
 .cpv :deep(.cpv-labels) { position: absolute; inset: 0; pointer-events: none; }
-.cpv :deep(.cell-tag) { font: 10px Consolas, monospace; color: var(--tx, var(--el-text-color-primary)); background: color-mix(in srgb, var(--bg2, #fff) 85%, transparent); border: 1px solid var(--ln, #ccc); padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+.cpv :deep(.cell-tag) { font: 10px var(--hm-font-mono); color: var(--tx, var(--el-text-color-primary)); background: color-mix(in srgb, var(--bg2, #fff) 85%, transparent); border: 1px solid var(--ln, #ccc); padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 .cpv-bar { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; align-items: center; font-size: 11px; color: var(--tx, var(--el-text-color-primary)); z-index: 2; }
 .cpv-bar button { background: color-mix(in srgb, var(--bg2, #fff) 88%, transparent); color: inherit; border: 1px solid var(--ln2, var(--el-border-color)); border-radius: 3px; padding: 1px 7px; cursor: pointer; font-size: 11px; }
 .cpv-bar button.on { border-color: var(--hm-primary, #1463d6); color: var(--hm-primary, #1463d6); background: var(--hm-primary-soft, #e8f0fd); font-weight: 600; }

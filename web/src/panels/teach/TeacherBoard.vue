@@ -109,11 +109,11 @@ onBeforeUnmount(() => stop?.());
 .tb-cnt { display: inline-flex; gap: 12px; font-size: 13px; }
 .tb-bad { color: #b91c1c; font-weight: 600; }
 .tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-.tb-card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; background: #fff; min-height: 74px; }
+.tb-card { border: 1px solid var(--hm-border); border-radius: 10px; padding: 11px 12px; background: var(--hm-surface); box-shadow: var(--hm-e1); transition: border-color var(--hm-dur-1), box-shadow var(--hm-dur-2); min-height: 74px; }
 .tb-card.click { cursor: pointer; }
-.tb-card.click:hover { border-color: #93c5fd; }
+.tb-card.click:hover { border-color: #b9cfee; box-shadow: var(--hm-e2); }
 .tb-card.stuck { border-color: #f87171; background: #fef2f2; }
-.tb-card.off { opacity: .62; }
+.tb-card.off { background: transparent; box-shadow: none; border-style: dashed; }
 .tb-card.done { border-color: #bbf7d0; }
 .tb-task { margin: 4px 0; }
 .tb-kind { display: inline-block; font-size: 11px; color: #475569; background: #f1f5f9; border-radius: 3px; padding: 0 4px; margin-right: 4px; }
@@ -124,5 +124,5 @@ onBeforeUnmount(() => stop?.());
 .tb-flt { color: #92400e; background: #fef3c7; border-radius: 3px; padding: 0 4px; }
 .tb-ckt { color: #334155; background: #e2e8f0; border-radius: 3px; padding: 0 4px; }
 .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mono { font-family: Consolas, monospace; }
+.mono { font-family: var(--hm-font-mono); }
 </style>

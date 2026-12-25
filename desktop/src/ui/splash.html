@@ -5,30 +5,30 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>SimFactory</title>
 <style>
-  /* 启动画面图片（desktop/build/splash.png，640×400，浅色底）：y≈310 以下留给版本号和进度条，310 处有一条淡分隔线 */
+  /* 启动画面图片（desktop/build/splash.png，1280×800，按 640×400 画，高分屏不糊）：y≈310 以下留给版本号和进度条 */
   html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; }
-  body { background: #f9f7f4; color: #1f2329; -webkit-app-region: drag; }
+  body { background: #f0f5fc; color: #14223a; -webkit-app-region: drag; }
   .art { position: absolute; inset: 0; background-size: 640px 400px; background-position: 0 0; background-repeat: no-repeat; }
   /* 没有图片时的占位：产品名 + 标志 */
   .ph { position: absolute; inset: 0; }
   .ph .name { position: absolute; left: 124px; top: 44px; font-size: 26px; font-weight: 700; letter-spacing: 1px; }
-  .ph .sub { position: absolute; left: 125px; top: 84px; font-size: 13px; color: #646a73; }
+  .ph .sub { position: absolute; left: 125px; top: 84px; font-size: 13px; color: #5c6c86; }
   .ph .hex { position: absolute; left: 44px; top: 38px; width: 64px; height: 64px; }
-  .ph .rule { position: absolute; left: 40px; right: 40px; top: 310px; height: 1px; background: #e6e2dc; }
-  .status { position: absolute; left: 40px; top: 334px; font-size: 13px; color: #3d434b; }
-  .ver { position: absolute; right: 40px; top: 335px; font-size: 12px; color: #8a9099; }
-  .bar { position: absolute; left: 40px; right: 40px; top: 366px; height: 3px; border-radius: 2px; overflow: hidden; background: #ebe6df; }
-  .bar i { position: absolute; top: 0; bottom: 0; width: 30%; border-radius: 2px; background: #d99528; animation: run 1.4s ease-in-out infinite; }
+  .ph .rule { position: absolute; left: 40px; right: 40px; top: 310px; height: 1px; background: #dbe4f1; }
+  .status { position: absolute; left: 40px; top: 334px; font-size: 13px; color: #3a4a63; }
+  .ver { position: absolute; right: 40px; top: 335px; font-size: 12px; color: #7a8aa3; }
+  .bar { position: absolute; left: 40px; right: 40px; top: 366px; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(20, 60, 120, .1); }
+  .bar i { position: absolute; top: 0; bottom: 0; width: 30%; border-radius: 2px; background: linear-gradient(90deg, #1463d6, #17b3a0); animation: run 1.4s ease-in-out infinite; }
   @keyframes run { 0% { left: -30%; } 100% { left: 100%; } }
-  .err { display: none; position: absolute; left: 32px; right: 32px; top: 150px; bottom: 20px; padding: 14px 16px; border-radius: 8px; box-sizing: border-box;
-         background: #ffffff; border: 1px solid #e3ded7; box-shadow: 0 6px 24px rgba(31, 35, 41, .12); -webkit-app-region: no-drag; display: none; flex-direction: column; }
+  .err { display: none; position: absolute; left: 32px; right: 32px; top: 150px; bottom: 20px; padding: 14px 16px; border-radius: 12px; box-sizing: border-box;
+         background: #ffffff; border: 1px solid #dfe7f2; box-shadow: 0 10px 30px -8px rgba(15, 40, 80, .28); -webkit-app-region: no-drag; display: none; flex-direction: column; }
   .err h4 { margin: 0 0 6px; font-size: 15px; color: #b3261e; }
-  .err p { flex: 1; margin: 0 0 12px; font-size: 12.5px; line-height: 1.55; color: #3d434b; overflow: auto; white-space: pre-wrap; word-break: break-all; user-select: text; }
+  .err p { flex: 1; margin: 0 0 12px; font-size: 12.5px; line-height: 1.55; color: #3a4a63; overflow: auto; white-space: pre-wrap; word-break: break-all; user-select: text; }
   .err .btns { display: flex; gap: 8px; justify-content: flex-end; }
-  button { font: inherit; font-size: 13px; padding: 6px 16px; border-radius: 6px; border: 1px solid #d5d0c8; background: #fff; color: #1f2329; cursor: pointer; }
-  button:hover { background: #f4f1ec; }
-  button.primary { background: #d99528; border-color: #d99528; color: #fff; font-weight: 600; }
-  button.primary:hover { background: #ce841e; }
+  button { font: inherit; font-size: 13px; padding: 6px 16px; border-radius: 7px; border: 1px solid #d3dcea; background: #fff; color: #14223a; cursor: pointer; }
+  button:hover { background: #f0f5fc; }
+  button.primary { background: #1463d6; border-color: #1463d6; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #0f52b5; }
   body.failed .status, body.failed .bar, body.failed .ver { display: none; }
   body.failed .err { display: flex; }
 </style>

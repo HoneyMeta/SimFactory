@@ -7,7 +7,7 @@
       <span class="grow" />
       <button v-if="d?.layer" class="plc-btn" data-act="open-wiring" @click="openWiring"><el-icon><Connection /></el-icon>{{ $t('sensors.openWiring') }}</button>
     </div>
-    <div v-if="!cells.length" class="pad muted">{{ $t('sensors.noBench') }}</div>
+    <EmptyState v-if="!cells.length" kind="data" class="dock-empty" :title="$t('sensors.noBench')" />
     <div v-else-if="err && !d" class="pad muted">{{ err }}</div>
     <div v-else-if="d" class="body">
       <div v-for="s in d.stations" :key="s.comp" class="st" :data-station="s.comp">
@@ -87,6 +87,7 @@ import { canEdit, get, P, post } from '../../api';
 import { blocksById, ed } from '../../editor/store';
 import { cs } from '../cell/state';
 import { benchCells } from './open';
+import EmptyState from '../../components/EmptyState.vue';
 
 const props = defineProps<{ pid: string; wide?: boolean }>();
 const ro = computed(() => !canEdit());

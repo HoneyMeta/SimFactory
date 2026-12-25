@@ -79,10 +79,10 @@ async function act(comp: string, action: string, value: any = null) {
 .lamp i { width: 12px; height: 12px; border-radius: 50%; background: var(--el-fill-color-darker); box-shadow: inset 0 0 0 1px var(--el-border-color-darker); }
 .lamp.on.c-green i { background: #22c55e; box-shadow: 0 0 8px #22c55e; } .lamp.on.c-red i { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 .lamp.on.c-yellow i { background: #f5c518; box-shadow: 0 0 8px #f5c518; } .lamp.on.c-blue i { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
-.disp b { background: #0c0f12; color: #ff3b30; padding: 1px 6px; border-radius: 3px; font-family: Consolas, monospace; letter-spacing: 1px; }
+.disp b { background: #0c0f12; color: #ff3b30; padding: 1px 6px; border-radius: 3px; font-family: var(--hm-font-mono); letter-spacing: 1px; }
 .pot { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
 .pj-tx b { min-width: 56px; } .pj-tx small { font-size: 10.5px; }
-.mono { font-family: Consolas, monospace; } .muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; }
+.mono { font-family: var(--hm-font-mono); } .muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; }
 /* Large buttons (floating operator panel) */
 .opp.big { gap: 10px; }
 .opp.big .pb { min-width: 74px; min-height: 46px; font-size: 14px; border-radius: 10px; justify-content: center; }

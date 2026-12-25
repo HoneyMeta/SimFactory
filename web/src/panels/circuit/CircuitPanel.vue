@@ -1,12 +1,12 @@
 <template>
   <div class="ckp" :class="{ wide }" data-k="circuit-panel">
-    <div v-if="!circuitCells.length" class="pad muted">{{ $t('circuit.noCircuit') }}
+    <EmptyState v-if="!circuitCells.length" kind="data" class="dock-empty" :title="noCkt[0]" :desc="noCkt.slice(1).join(' ')">
       <div v-if="staff && layerCell" class="row io-on">
         <el-select v-model="ioStyle" size="small" style="width: 150px"><el-option value="pnp" :label="$t('circuit.stylePnp')" /><el-option value="npn" :label="$t('circuit.styleNpn')" /></el-select>
         <el-tooltip :content="$t('circuit.ioLayerTip')"><el-button size="small" type="primary" :loading="layerBusy" data-k="circuit-io-on" @click="setLayer(true)">
           {{ $t('circuit.ioLayerFor', [layerCell.name || layerCell.id]) }}</el-button></el-tooltip>
       </div>
-    </div>
+    </EmptyState>
     <template v-else>
       <div class="ck-bar">
         <el-select v-if="circuitCells.length > 1" :model-value="ck.bid" size="small" style="width: 140px" @update:model-value="onCell">
@@ -179,6 +179,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { canEdit, get, P, session } from '../../api';
 import { blocksById, ed, mode as runModeRef } from '../../editor/store';
 import { cellBlocks, cs } from '../cell/state';
+import EmptyState from '../../components/EmptyState.vue';
 import Schematic from './Schematic.vue';
 import Multimeter from './Multimeter.vue';
 import DevicePanel from './DevicePanel.vue';
@@ -188,6 +189,8 @@ import {
 } from './state';
 
 const props = defineProps<{ pid: string; wide?: boolean }>();
+/** "No circuit here. Add one …": the first sentence is the title, the rest the explanation */
+const noCkt = computed(() => $t('circuit.noCircuit').split(/(?<=[\u3002.])\s*/).filter(Boolean));
 const MODES = ['op', 'meter', 'wire'];
 const mode = ref('op');
 const tab = ref('meter');
@@ -411,5 +414,5 @@ async function setLayer(on: boolean) {
 .log { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
 .ev { padding: 1px 2px; } .ev.sf { color: var(--el-color-danger); font-weight: 600; } .ev.ft { color: #b45309; }
 .lnk { cursor: pointer; color: var(--el-color-primary); }
-.muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; } .mono { font-family: Consolas, monospace; } .pad { padding: 12px; }
+.muted { color: var(--el-text-color-secondary); } .small { font-size: 11.5px; } .mono { font-family: var(--hm-font-mono); } .pad { padding: 12px; }
 </style>

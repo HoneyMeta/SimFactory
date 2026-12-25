@@ -86,7 +86,7 @@ defineExpose({ load });
 </script>
 
 <style scoped>
-.school-work { margin-bottom: 10px; border-left: 3px solid var(--el-color-primary); }
+.school-work { margin-bottom: 10px; border-color: #c5dafa; background: linear-gradient(180deg, #f5f9ff, #fff 70%); }
 .sw-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--el-border-color-extra-light); }
 .sw-item:first-of-type { margin-top: 6px; }
 .sw-item .t { font-size: 13px; }

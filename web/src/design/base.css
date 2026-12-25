@@ -2,6 +2,8 @@
 
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; height: 100%; }
+button, input, textarea, select { font-family: inherit; }   /* browsers give form controls their own font (Arial on Windows) */
+code, kbd, samp, pre { font-family: var(--hm-font-mono); }
 body {
   font-family: var(--hm-font); font-size: var(--hm-fs-sm); line-height: var(--hm-lh); color: var(--hm-text); background: var(--hm-canvas);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
@@ -25,11 +27,11 @@ a { color: var(--hm-primary); text-decoration: none; } a:hover { text-decoration
 .hm-grid-bg {
   background-color: var(--hm-canvas);
   background-image:
-    radial-gradient(1200px 600px at 85% -10%, rgba(11, 165, 196, .06), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(217, 130, 43, .045), transparent 60%),
+    radial-gradient(1200px 600px at 85% -10%, rgba(20, 99, 214, .06), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(16, 160, 143, .05), transparent 60%),
     linear-gradient(var(--hm-grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--hm-grid-line) 1px, transparent 1px);
-  background-size: auto, auto, 24px 24px, 24px 24px;
+  background-size: auto, auto, 28px 28px, 28px 28px;
   background-position: 0 0, 0 0, -1px -1px, -1px -1px;
 }
 
@@ -40,13 +42,13 @@ a { color: var(--hm-primary); text-decoration: none; } a:hover { text-decoration
 /* bottom: room for the floating AI button, so it never lies on the last row (7.0.5) */
 .page, .hm-page { padding: var(--hm-sp-4) var(--hm-sp-5) 68px; max-width: calc(1920px * var(--hm-scale)); }
 .page-head, .hm-page-head { display: flex; align-items: center; gap: 10px; margin-bottom: var(--hm-sp-4); flex-wrap: wrap; min-height: 34px; }
-.page-head h2, .hm-page-head h2 { font-size: var(--hm-fs-xl); margin: 0; font-weight: var(--hm-fw-semibold); letter-spacing: .01em; color: var(--hm-text); }
+.page-head h2, .hm-page-head h2 { font-size: var(--hm-fs-xl); margin: 0; font-weight: var(--hm-fw-bold); letter-spacing: 0; line-height: 1.3; color: var(--hm-text); }
 .page-head .sub, .hm-page-head .sub { color: var(--hm-text-3); font-size: var(--hm-fs-xs); }
 .page-head .grow, .grow { flex: 1; }
 
 /* ---------------- Cards ---------------- */
 .card, .hm-card {
-  background: var(--hm-surface); border-radius: var(--hm-r-lg); border: 1px solid var(--hm-border); padding: 14px 16px; box-shadow: var(--hm-e1);
+  background: var(--hm-surface); border-radius: var(--hm-r-lg); border: 1px solid var(--hm-border); padding: 15px 17px; box-shadow: var(--hm-e1);
   position: relative;
 }
 .card h3, .hm-card h3 { margin: 0 0 10px; font-size: var(--hm-fs-md); font-weight: var(--hm-fw-semibold); display: flex; align-items: center; gap: 8px; color: var(--hm-text); }
@@ -68,10 +70,11 @@ a { color: var(--hm-primary); text-decoration: none; } a:hover { text-decoration
   background: var(--hm-surface); border: 1px solid var(--hm-border); border-radius: var(--hm-r-lg); padding: 12px 14px 11px; position: relative; overflow: hidden;
   box-shadow: var(--hm-e1); transition: border-color var(--hm-dur-2) var(--hm-ease), box-shadow var(--hm-dur-2) var(--hm-ease);
 }
-.kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--hm-border-strong); opacity: .7; }
-.kpi.ok::before { background: var(--hm-run); } .kpi.warn::before { background: var(--hm-idle); } .kpi.bad::before { background: var(--hm-fault); }
+/* State = a dot in the corner; neutral values have none */
+.kpi::before { content: none; position: absolute; right: 13px; top: 13px; width: 8px; height: 8px; border-radius: 50%; }
+.kpi.ok::before { content: ''; background: var(--hm-run); box-shadow: 0 0 0 3px var(--hm-run-soft); } .kpi.warn::before { content: ''; background: var(--hm-idle); box-shadow: 0 0 0 3px var(--hm-idle-soft); } .kpi.bad::before { content: ''; background: var(--hm-fault); box-shadow: 0 0 0 3px var(--hm-fault-soft); }
 .kpi small { color: var(--hm-text-3); font-size: var(--hm-fs-xs); display: block; letter-spacing: .02em; }
-.kpi b { font-size: var(--hm-fs-2xl); font-family: var(--hm-font-num); font-variant-numeric: tabular-nums; display: block; margin-top: 2px; font-weight: 600; line-height: 1.2; color: var(--hm-text); }
+.kpi b { font-size: var(--hm-fs-2xl); letter-spacing: -.01em; font-family: var(--hm-font-num); font-variant-numeric: tabular-nums; display: block; margin-top: 2px; font-weight: 600; line-height: 1.2; color: var(--hm-text); }
 .kpi i { font-style: normal; color: var(--hm-text-3); font-size: var(--hm-fs-xs); }
 .kpi.warn b { color: var(--hm-idle-ink); } .kpi.bad b { color: var(--hm-fault-ink); } .kpi.ok b { color: var(--hm-run-ink); }
 .kpi:hover { border-color: var(--hm-border-strong); box-shadow: var(--hm-e2); }
@@ -93,17 +96,17 @@ a { color: var(--hm-primary); text-decoration: none; } a:hover { text-decoration
 .st-offline { background: var(--hm-offline-soft); color: var(--hm-offline-ink); }
 
 /* ---------------- Data tables (consistent, compact Element Plus tables) ---------------- */
-.el-table { --el-table-header-bg-color: var(--hm-surface-2); --el-table-row-hover-bg-color: #f2f6fc; --el-table-current-row-bg-color: var(--hm-primary-soft);
-  --el-table-border-color: var(--hm-border); --el-table-header-text-color: var(--hm-text-2); font-size: var(--hm-fs-sm); }
+.el-table { --el-table-current-row-bg-color: var(--hm-primary-soft);
+  font-size: var(--hm-fs-sm); }
 .el-table .cell { white-space: nowrap; }
 .el-table th.el-table__cell { font-weight: var(--hm-fw-semibold); font-size: var(--hm-fs-xs); letter-spacing: .02em; }
-.el-table .el-table__cell { padding: 6px 0; }
+.el-table .el-table__cell { padding: 7px 0; }
 .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell { background: #fafbfd; }
 .el-table td .mono, .el-table td.is-num { font-variant-numeric: tabular-nums; }
 
 /* Native tables (HmDataTable and custom tables use .hm-table) */
 .hm-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--hm-fs-sm); }
-.hm-table thead th { position: sticky; top: 0; z-index: 1; background: var(--hm-surface-2); color: var(--hm-text-2); font-weight: var(--hm-fw-semibold); font-size: var(--hm-fs-xs);
+.hm-table thead th { position: sticky; top: 0; z-index: 1; background: var(--hm-surface-2); color: var(--hm-text-3); font-weight: var(--hm-fw-semibold); font-size: var(--hm-fs-xs);
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--hm-border); white-space: nowrap; user-select: none; }
 .hm-table thead th.sortable { cursor: pointer; } .hm-table thead th.sortable:hover { color: var(--hm-text); }
 .hm-table td { padding: 6px 10px; border-bottom: 1px solid #edf1f6; white-space: nowrap; color: var(--hm-text); }
@@ -114,9 +117,6 @@ a { color: var(--hm-primary); text-decoration: none; } a:hover { text-decoration
 /* ---------------- Element Plus tweaks ---------------- */
 .el-button { font-weight: var(--hm-fw-medium); }
 .el-drawer__header { margin-bottom: 8px; font-weight: 600; color: var(--hm-text); }
-.el-dialog { border-radius: var(--hm-r-lg); }
-.el-input__wrapper, .el-select__wrapper { box-shadow: 0 0 0 1px var(--el-border-color) inset; }
-.el-progress-bar__outer { background: var(--hm-surface-3); }
 /* Input prefix/suffix buttons (e.g. "Scan"): default secondary gray falls below 3:1 contrast on light backgrounds */
 .el-input-group__append, .el-input-group__prepend { color: var(--hm-text-2); }
 .el-tag { font-variant-numeric: tabular-nums; }
@@ -137,14 +137,24 @@ body.ai-ctrl [data-ai-key]:hover, body.ai-ctrl [data-ai-rows] .el-table__row:hov
 @keyframes hm-fade-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .hm-pulse { animation: hm-pulse 1.8s infinite; }
 .hm-enter { animation: hm-fade-up var(--hm-dur-3) var(--hm-ease) both; }
+/* A page comes in once, block by block (backwards only: no leftover stacking context for sticky or fixed children) */
+@keyframes hm-rise { from { opacity: 0; transform: translateY(8px); } }
+.main > .page > *, .main > .hm-page > *, .main > .wc > * { animation: hm-rise 380ms var(--hm-ease) backwards; }
+.main > .page > :nth-child(2) { animation-delay: 35ms; } .main > .page > :nth-child(3) { animation-delay: 70ms; } .main > .page > :nth-child(4) { animation-delay: 105ms; } .main > .page > :nth-child(n + 5) { animation-delay: 140ms; }
 .hm-slide-right-enter-active, .hm-slide-right-leave-active { transition: transform var(--hm-dur-3) var(--hm-ease), opacity var(--hm-dur-2) var(--hm-ease); }
 .hm-slide-right-enter-from, .hm-slide-right-leave-to { transform: translateX(16px); opacity: 0; }
 .hm-fade-enter-active, .hm-fade-leave-active { transition: opacity var(--hm-dur-2) var(--hm-ease), transform var(--hm-dur-2) var(--hm-ease); }
 .hm-fade-enter-from, .hm-fade-leave-to { opacity: 0; transform: translateY(-3px) scale(.985); }
 @media (prefers-reduced-motion: reduce) {
-  .hm-pulse, .ai-flash, .hm-enter { animation: none !important; }
+  .hm-pulse, .ai-flash, .hm-enter, .main > * > * { animation: none !important; }
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
 
 /* Overlays must appear above the shell and AI panel */
 .assist-pop { z-index: 3100 !important; }
+
+/* ---- Page banner with artwork (start page, courses, exams, interviews): text on the empty left side, the picture bleeds off the right edge ---- */
+.hm-hero { position: relative; display: flex; flex-direction: column; min-height: 200px; overflow: hidden; border: 1px solid #dbe6f5; border-radius: 16px; color: var(--hm-text); background: linear-gradient(100deg, #fbfdff 0%, #f0f6fe 42%, #ebf3fe 100%); }
+.hm-hero-art { position: absolute; right: 0; top: 50%; height: 124%; width: auto; max-width: none; transform: translateY(-50%); pointer-events: none; user-select: none; mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 34%); mask-image: linear-gradient(90deg, transparent 4%, #000 34%); }
+@media (max-width: 1000px) { .hm-hero-art { opacity: .32; } }

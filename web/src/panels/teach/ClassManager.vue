@@ -208,7 +208,7 @@ function printSlips(accounts: any[]) {
   const site = location.origin;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${$t('classManager.loginSlips')} ${esc(cur.value?.name || '')}</title><style>
     body{font-family:"Microsoft YaHei",sans-serif;margin:12mm} .g{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
-    .s{border:1px dashed #888;padding:4mm 5mm;font-size:13px;line-height:1.8} .s b{font-size:15px} .u{font-family:Consolas,monospace;font-size:15px}
+    .s{border:1px dashed #888;padding:4mm 5mm;font-size:13px;line-height:1.8} .s b{font-size:15px} .u{font-family: var(--hm-font-mono);font-size:15px}
     @media print{button{display:none}}</style></head><body><button onclick="print()">${$t('classManager.print')}</button>
     <h3>${esc(cur.value?.name || '')} ${$t('classManager.loginSlips2')}</h3><div class="g">${accounts.map((a) => `<div class="s"><b>${esc(a.name)}</b><br>${$t('classManager.url')}${esc(site)}<br>
     ${$t('classManager.account')}<span class="u">${esc(a.username)}</span><br>${$t('classManager.password')}<span class="u">${esc(a.password)}</span><br><small>${$t('classManager.changeYourPasswordAfterYour')}</small></div>`).join('')}</div></body></html>`);

@@ -81,7 +81,7 @@ async function newMeter() {
 .mm { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .mm-body { display: grid; grid-template-columns: 1fr 96px; grid-template-rows: auto auto; gap: 6px; padding: 8px; border-radius: 10px;
   background: #fbbf24; border: 1px solid #d97706; box-shadow: inset 0 0 0 3px #fcd34d; }
-.mm-lcd { grid-column: 1; background: #d9e4c8; border: 2px solid #4b5563; border-radius: 4px; padding: 4px 8px; color: #111827; font-family: Consolas, monospace; min-height: 66px; }
+.mm-lcd { grid-column: 1; background: #d9e4c8; border: 2px solid #4b5563; border-radius: 4px; padding: 4px 8px; color: #111827; font-family: var(--hm-font-mono); min-height: 66px; }
 .mm-lcd.warn { background: #fecaca; }
 .mm-lcd.beep { background: #bbf7d0; }
 .mm-mode { font-size: 11px; display: flex; gap: 6px; align-items: center; }
@@ -108,5 +108,5 @@ async function newMeter() {
 .mm-hint { font-size: 11.5px; }
 .mm-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .mm-alert { font-size: 12px; padding: 4px 8px; border-radius: 4px; background: var(--el-color-danger-light-9); color: var(--el-color-danger); border: 1px solid var(--el-color-danger-light-5); }
-.muted { color: var(--el-text-color-secondary); } .mono { font-family: Consolas, monospace; }
+.muted { color: var(--el-text-color-secondary); } .mono { font-family: var(--hm-font-mono); }
 </style>

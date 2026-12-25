@@ -25,8 +25,8 @@ const opt = computed(() => {
   return {
     tooltip: { formatter: (p: any) => p.data?.ev ? `<b>#${p.data.ev.i + 1}</b> ${desc(p.data.ev)}<br/>${lab(xk.value)} ${p.value[0]}<br/>${lab(yk.value)} ${p.value[1]}${p.data.ev.feasible ? '' : $t('paretoChart.brSpanStyleColorCh')}` : '' },
     legend: { top: 0, right: 0, data: [$t('paretoChart.candidate'), $t('paretoChart.constraintsNotMet'), $t('paretoChart.paretoFront'), $t('common.recommended')] },
-    grid: { left: 70, right: 20, top: 34, bottom: 44 },
-    xAxis: { type: 'value', name: lab(xk.value), nameLocation: 'middle', nameGap: 26, scale: true },
+    grid: { left: 70, right: 20, top: 34, bottom: 50 },
+    xAxis: { type: 'value', name: lab(xk.value), nameLocation: 'middle', nameGap: 28, scale: true },
     yAxis: { type: 'value', name: lab(yk.value), nameLocation: 'middle', nameGap: 50, nameRotate: 90, scale: true },
     series: [
       { name: $t('paretoChart.candidate'), type: 'scatter', symbolSize: 9, itemStyle: { color: CH.primary, opacity: 0.7 }, data: ev.filter((e: any) => e.feasible && !e.front).map(pt) },

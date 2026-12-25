@@ -409,7 +409,7 @@ if not only or 'scene' in only:
         w = r['stats']['water']['PU1']
         ok('s17 参考答案：压力全程在合格带里、不振荡、不跳闸', w['in_band'] >= 0.95 and w['crossings'] <= 8 and r['stats']['drives']['VF1']['trips'] == 0
            and w['ok_s'] > 100, w)
-        r = scoring.score_scene(sc, sub17('"PID_Pressure".Gain := 10.0;', '"PID_Pressure".Gain := 0.5;'))
+        r = scoring.score_scene(sc, sub17('"PID_Pressure".Retain.CtrlParams.Gain := 10.0;', '"PID_Pressure".Retain.CtrlParams.Gain := 0.5;'))
         w = r['stats']['water']['PU1']
         ok('s17 PID 增益太小：压力跟不上用水量，丢合格带分', w['in_band'] < 0.5 and r['score'] <= 70, (r['score'], w['crossings'], w['in_band']))
         r = scoring.score_scene(sc, sub17('MAX := 27648), MAX := 10.0);', 'MAX := 27648), MAX := 16.0);'))

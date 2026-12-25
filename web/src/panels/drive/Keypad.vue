@@ -64,7 +64,7 @@ const ghost = computed(() => (props.dialect === 'siemens' ? '88888' : '8888.8'))
 .led.on i { background: #3ee05c; box-shadow: 0 0 6px #3ee05c; }
 .led.on.f i { background: #ff3b2f; box-shadow: 0 0 6px #ff3b2f; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
-.key { height: 38px; border: 0; border-radius: 7px; background: linear-gradient(#5b6574, #48515f); color: #eef2f7; font: 700 13px/1 Consolas, "Microsoft YaHei", monospace; cursor: pointer;
+.key { height: 38px; border: 0; border-radius: 7px; background: linear-gradient(#5b6574, #48515f); color: #eef2f7; font: 700 13px/1 var(--hm-font-mono); cursor: pointer;
   box-shadow: 0 2px 0 #1d232b, inset 0 1px 0 rgba(255, 255, 255, .18); }
 .key:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 #1d232b, inset 0 2px 4px rgba(0, 0, 0, .4); }
 .key:disabled { opacity: .55; cursor: default; }

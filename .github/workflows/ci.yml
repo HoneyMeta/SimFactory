@@ -61,6 +61,7 @@ jobs:
           python tests/plc_station_check.py
           python tests/plc_diag_internal_check.py
           python tests/scl_io_check.py
+          python tests/ladxml_check.py   # ladder blocks as SimaticML XML for the Siemens programming software (structure rules)
           python tests/siemens_instr_check.py
           python tests/plc_gold_check.py   # soft PLC vs data recorded on PLCSIM Advanced (tests/gold/plcsim)
           python tests/tia_roundtrip_check.py   # SCL that the Siemens programming software re-exported (recorded 2026-12) imports and behaves the same
@@ -260,6 +261,8 @@ jobs:
         run: python tests/i18n_web_check.py
       - name: Style sheets (no global class name used by two components)
         run: python tests/css_clash_check.py
+      - name: Icons (every name used is in the generated set)
+        run: python tests/icons_check.py
       - name: Build
         working-directory: web
         run: |

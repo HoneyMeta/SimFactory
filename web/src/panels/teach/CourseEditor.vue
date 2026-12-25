@@ -90,7 +90,7 @@
             <el-form-item :label="$t('courseEditor.tags')"><el-select v-model="c.tags" multiple filterable allow-create default-first-option :placeholder="$t('courseEditor.eGPlcProductionLine')" style="width: 100%" /></el-form-item>
             <el-form-item :label="$t('courseEditor.cover')">
               <div class="covers">
-                <div v-for="u in meta.covers" :key="u" class="cv" :class="{ on: c.cover === u }" @click="c.cover = u"><img :src="u" alt="" /></div>
+                <div v-for="u in meta.covers" :key="u" class="cv" :class="{ on: c.cover === u }" @click="c.cover = u"><img :src="brandUrl(u.replace('/brand/', '')) || u" alt="" /></div>
                 <div v-if="String(c.cover || '').startsWith('assets/')" class="cv on"><img :src="coverUrl" alt="" /></div>
                 <label class="cv up"><input type="file" accept=".png,.jpg,.jpeg,.webp" @change="upload" /><el-icon :size="20"><Upload /></el-icon><span>{{ $t('reportExport.upload') }}</span></label>
               </div>
@@ -278,6 +278,7 @@
 </template>
 
 <script setup lang="ts">
+import { brandUrl } from '../../brand';
 import { $t, variants } from '../../i18n';
 // 4.6 Course editor: course info, chapters, lessons (templates: PLC lab / line task / quiz / equipment selection / MES operation), order, prerequisites, unlocks, and grading rules (all data-driven).
 // Saves in course file format (vfactory/courses/__init__.py), validated by the server; preview = student walkthrough; publish = frozen, signed course package.

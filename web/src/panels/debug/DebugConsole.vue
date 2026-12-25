@@ -432,7 +432,7 @@ onBeforeUnmount(() => { stops.forEach((f) => f()); stopRun?.(); });
 .pts .val { white-space: nowrap; }
 .eps { display: grid; gap: 4px; } .ep { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; } .ep > .vp-muted:first-child { width: 72px; }
 .ep code { background: var(--el-fill-color-light); color: var(--el-text-color-primary); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
-.lnk { cursor: pointer; margin-right: 6px; font-family: Consolas, monospace; }
+.lnk { cursor: pointer; margin-right: 6px; font-family: var(--hm-font-mono); }
 .rule { margin-top: 4px; }
 .nowrap { flex-wrap: nowrap; }
 .msg-head { display: flex; gap: 8px; border-bottom: 1px solid var(--el-border-color-lighter); padding: 2px; }
@@ -443,10 +443,10 @@ onBeforeUnmount(() => { stops.forEach((f) => f()); stopRun?.(); });
 .msg .topic { word-break: break-all; min-width: 0; }
 .payload { margin: 4px 0; padding: 6px; background: var(--el-fill-color-light); border-radius: 4px; font-size: 11.5px; white-space: pre-wrap; word-break: break-all; }
 .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mono-ta :deep(textarea), .mono-in :deep(input) { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }
-.step { border: 1px solid var(--el-border-color-lighter); border-left: 3px solid var(--el-border-color); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; background: var(--el-fill-color-blank); }
-.step.pass { border-left-color: var(--ok, var(--el-color-success)); } .step.fail { border-left-color: var(--bad, var(--el-color-danger)); } .step.skip { border-left-color: var(--el-text-color-placeholder); }
-.step.busy { border-left-color: var(--el-color-primary); }
+.mono-ta :deep(textarea), .mono-in :deep(input) { font-family: var(--hm-font-mono); font-size: 12px; }
+.step { border: 1px solid var(--el-border-color-lighter); border-radius: var(--hm-r-md, 8px); padding: 8px 10px; margin-bottom: 6px; background: var(--el-fill-color-blank); }
+.step.pass { border-color: #bfe6cd; background: linear-gradient(180deg, #f4fbf7, #fff 60%); } .step.fail { border-color: var(--el-color-danger-light-7); background: linear-gradient(180deg, var(--el-color-danger-light-9), #fff 70%); } .step.skip { background: var(--el-fill-color-lighter); }
+.step.busy { border-color: var(--el-color-primary); box-shadow: 0 0 0 3px var(--el-color-primary-light-9); }
 .step .idx { width: 18px; text-align: right; color: var(--el-text-color-secondary); font-size: 12px; flex: none; }
 .step .res { width: 14px; font-weight: 700; flex: none; } .step.pass .res { color: var(--ok, var(--el-color-success)); } .step.fail .res { color: var(--bad, var(--el-color-danger)); }
 .step .fields { margin: 6px 0 2px; gap: 4px 6px; } .step .sname { margin-top: 4px; }

@@ -45,5 +45,5 @@ onBeforeUnmount(() => stop?.());
 <style scoped>
 .wo-runs { margin-bottom: 10px; }
 tr.none td { opacity: .6; }
-.mono { font-family: Consolas, monospace; }
+.mono { font-family: var(--hm-font-mono); }
 </style>

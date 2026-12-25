@@ -143,7 +143,7 @@ async function toggle(p: any) {
 .tfd-warn { color: #92400e; background: #fef3c7; border-radius: 4px; padding: 4px 8px; margin-bottom: 8px; }
 .tfd-sec { margin-bottom: 10px; }
 .tfd-sw { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-.tfd-k { position: relative; width: 40px; height: 40px; border-radius: 6px; border: 2px solid #94a3b8; background: #f8fafc; cursor: pointer; font: 600 15px Consolas, monospace; color: #334155; }
+.tfd-k { position: relative; width: 40px; height: 40px; border-radius: 6px; border: 2px solid #94a3b8; background: #f8fafc; cursor: pointer; font: 600 15px var(--hm-font-mono); color: #334155; }
 .tfd-k:hover:not(:disabled) { border-color: #2563eb; }
 .tfd-k.on { background: #dc2626; border-color: #991b1b; color: #fff; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
 .tfd-k.part { border-color: #f59e0b; background: #fffbeb; }
@@ -151,7 +151,7 @@ async function toggle(p: any) {
 .tfd-n { position: absolute; top: -7px; right: -7px; min-width: 16px; height: 16px; border-radius: 8px; background: #f59e0b; color: #fff; font-size: 10px; line-height: 16px; padding: 0 3px; }
 .tfd-legend { max-height: 180px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 4px; padding: 4px 6px; }
 .tfd-li { display: flex; gap: 6px; padding: 1px 0; }
-.tfd-li b { min-width: 18px; text-align: right; font-family: Consolas, monospace; }
+.tfd-li b { min-width: 18px; text-align: right; font-family: var(--hm-font-mono); }
 .tfd-li.on { color: #b91c1c; }
 .tfd-f { margin-top: 4px; }
 .tfd-act { margin-top: 10px; flex-wrap: wrap; gap: 6px; }
