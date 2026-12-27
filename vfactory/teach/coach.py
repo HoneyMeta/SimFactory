@@ -89,7 +89,7 @@ class Coach:
             return
         from ..control import scenes as cs
         sc = cs.get_scene(sid)
-        if not sc:
+        if not sc or ts.is_wiring(sc):                  # 接线课没有 PLC 程序：没有程序检查表和自动预检（用接线检查）
             return
         # 4.6：老师在课程编辑器里选了部分评分项 / 加了"按 X → Y 秒内输出 Z"的检查：实时检查表、演示、自动测试预检和最终评分用同一份改过的场景
         ov = self._lesson_overlay()

@@ -265,7 +265,10 @@ watch(() => [circuitCells.value.map((b: any) => b.id).join(','), (ed.sel || []).
   if (ck.bid && (ck.bid !== before || !ck.data)) load(props.pid);
 });
 watch(nl, (n) => {
-  if (n && !(n.sheets || []).some((s: any) => s.id === sheetId.value)) sheetId.value = n.sheets?.[0]?.id || '';
+  if (!n || (n.sheets || []).some((s: any) => s.id === sheetId.value)) return;
+  const t = ck.data?.task;                                    // wiring lesson: open the sheet to be wired, ready to wire
+  sheetId.value = (n.sheets || []).find((s: any) => s.id === t?.sheet)?.id || n.sheets?.[0]?.id || '';
+  if (t) setMode('wire');
 });
 async function reloadNet() {
   try { const r = await get(P(props.pid) + `/cells/${encodeURIComponent(ck.bid)}/circuit` + (ck.comp ? `?comp=${encodeURIComponent(ck.comp)}` : ''), true); ck.data = r; ck.st = r.state; } catch { /* */ }

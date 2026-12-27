@@ -1,6 +1,6 @@
 """Circuit lessons as control scenes: 'circuit_<netlist id>' -> a scene with one control cell holding the circuit part EC1.
 Wiring tasks (netlist `wiring_tasks`, see wiring.py): 'circuit_<netlist id>__<task id>' -> the same scene with the task's wires
-removed from the part (params.edits) and a `wiring_task` summary.
+removed from the part (params.edits), a `wiring_task` summary, a task text and scoring rules (wiring.py grades the wiring; there is no PLC).
 
 A netlist with PLC terminals can carry a PLC lesson (`plc_lesson`: reference program, test steps, scoring rules, task text),
 for example a machine whose control circuit was replaced by a PLC: the scene then grades a program like any PLC scene.
@@ -10,6 +10,7 @@ They are not in control.scenes.scene_ids() / list_scenes() (the PLC scene librar
 """
 from __future__ import annotations
 
+from ..i18n import _tr
 from . import netlist as N
 
 PREFIX = 'circuit_'
@@ -20,15 +21,15 @@ def scene_ids():
     return [PREFIX + x['id'] for x in N.library()] + [PREFIX + t['key'] for t in wiring.tasks()]
 
 
-def get_scene(sid):
+def get_scene(sid, tk=None):
+    """tk: the wiring task if the caller already has it (wiring.tasks()), so a list does not look each one up again."""
     sid = str(sid or '')
     if not sid.startswith(PREFIX):
         return None
     nid = sid[len(PREFIX):]
-    tk = None
     if '__' in nid:
         from . import wiring
-        tk = wiring.task(nid)
+        tk = tk or wiring.task(nid)
         if tk is None:
             return None
         nid = tk['netlist']
@@ -53,6 +54,10 @@ def get_scene(sid):
            'circuit': {'tests': [t.get('name') or '' for t in nl.get('tests') or []], 'fault_points': len(nl.get('fault_points') or [])}}
     if tk is not None:
         out['wiring_task'] = {'id': tk['id'], 'name': name, 'desc': desc, 'remove': list(tk['remove']), 'n': tk['n']}
+        if not has_plc:
+            from . import wiring
+            out['scoring'] = {'rules': wiring.rules(nl, tk)}
+            out['task_md'] = _task_md(name, desc, tk['n'])
     les = nl.get('plc_lesson')
     if has_plc and isinstance(les, dict) and tk is None:
         import copy
@@ -61,6 +66,22 @@ def get_scene(sid):
                 out[k] = copy.deepcopy(les[k])
         out['plc_lesson'] = True
     return out
+
+
+def _task_md(name, desc, n):
+    """Task text of a wiring task: what is asked, how to do it in the software."""
+    return '\n\n'.join([
+        '# ' + name, desc,
+        '## ' + _tr('要求'),
+        '\n'.join('- ' + x for x in (
+            _tr('按原理图补上缺少的导线，一共 {n} 处连接。同一个节点上的几个端子，先接哪个、后接哪个都可以。', n=n),
+            _tr('接完以后通电试车，按按钮时电路的动作要正确，熔断器不能熔断。'))),
+        '## ' + _tr('怎么做'),
+        '\n'.join(f'{i}. {x}' for i, x in enumerate((
+            _tr('打开"电气控制电路"窗口：点左侧图标栏里的闪电图标。'),
+            _tr('切到"接线"页，点"接线"按钮，再依次点两个端子，就接好一根线；接错了在导线清单里删掉。'),
+            _tr('点"检查接线"，看少接了哪里、多接了哪里、通电试车能不能通过。'),
+            _tr('都对了就回到本课点"提交评分"。没接完也可以交，按接对的比例给分。')), 1))])
 
 
 def list_scenes():

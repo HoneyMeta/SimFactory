@@ -885,7 +885,8 @@
   "yes": "Yes",
   "youAreHere": "You are here",
   "ok": "OK",
-  "noData": "No data yet"
+  "noData": "No data yet",
+  "wiringLesson": "Wiring"
  },
  "compact": {
   "autoCompactWhenWindowIs": "Auto (compact when window is smaller than 1366×800)"
@@ -3688,7 +3689,10 @@
   "thisScenarioHasNoInjectable": "This scenario has no injectable failures listed.",
   "total0PreviewInThe": "Total: {0} (preview in the \"Hints\" tab in Step 1)",
   "totalScoreOnly": " · Total score only",
-  "troubleshootingTaskTheseFailuresAre": "Troubleshooting task: These failures are applied as soon as each student's sandbox is created."
+  "troubleshootingTaskTheseFailuresAre": "Troubleshooting task: These failures are applied as soon as each student's sandbox is created.",
+  "wiringTasks": "Wiring tasks (no PLC, the wiring is graded)",
+  "wiringSummary": "{0} connections and a power-on test",
+  "wiringAfter": "After publishing, students see the assignment under \"My Courses\", wire the circuit in their own sandbox and get their score right after submitting."
  },
  "quality": {
   "awaitingDisposition": "Awaiting disposition",
@@ -4898,7 +4902,16 @@
   "yourTeacherHasReceivedYour": "Your teacher has received your factory and will review it, assign a score, and leave feedback. See \"Official Grade\" below.",
   "yourTeacherHasSetCorrect": "Your teacher has set correct answers and explanations to appear only after the deadline ({0}).",
   "yourTeacherHasSetCorrect2": "Your teacher has set correct answers and explanations to appear only after the deadline, but no deadline is set for this assignment.",
-  "zoomIn": "Zoom In"
+  "zoomIn": "Zoom In",
+  "wiringGradeTip": "Compares your wiring with the diagram, powers it up and grades it",
+  "wiringGoalsIntro": "After submission your wiring is compared with the diagram and powered up, then graded on the items below. You can hand in unfinished work.",
+  "nothingWiredYet": "Nothing wired yet: connect the wires in the \"Electrical circuit\" window first",
+  "afterWiring": "Once the wires are connected, click \"Submit for Grading\". Your wiring is compared with the diagram, powered up and graded.",
+  "nextWire": "Next: open the \"Electrical circuit\" window, go to its \"Wiring\" tab, click \"Wiring\", then click two terminals one after the other.",
+  "openCircuit": "Open circuit window",
+  "wireExtra": "{0} connections are wrong. Remove this one first: {1}",
+  "wireMissing": "{0} connections are still missing. You can do this one next: {1}",
+  "wireDone": "The wiring is right and the power-on test passed. You can submit for grading."
  },
  "teach": {
   "backToEditor": "Back to Editor",

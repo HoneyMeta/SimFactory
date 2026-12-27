@@ -214,6 +214,53 @@ r = call('POST', C2 + '/io_layer', {'on': True, 'style': 'npn'}, tok=A)
 g = call('GET', C2, tok=A)
 ok('and on again, NPN', r['ok'] and r['on'] and g['comp'] == 'EIO' and g['netlist']['style'] == 'npn', g['netlist'].get('style'))
 
+# ---------------- wiring lesson: no PLC, the student hands in the wiring ----------------
+aid3 = call('POST', '/api/teach/assignments', {'class_id': cid, 'scene': 'circuit_start_stop__ctrl', 'title': f'wiring {STAMP}', 'due': '2030-01-01 18:00'}, tok=T)['id']
+A3 = f'/api/teach/assignments/{aid3}'
+d = call('GET', A3 + '/task', tok=S2)
+ok('wiring lesson: task text, marked as wiring, rules with points', d['scene'].get('wiring') is True and len(d['scene']['task_md']) > 150
+   and [r['key'] for r in d['scene']['rules']] == ['wiring', 'test1', 'test2'] and sum(r['weight'] for r in d['scene']['rules']) == 100, d['scene'].get('rules'))
+sb3 = call('POST', A3 + '/sandbox', tok=S2)
+C3 = f"/api/p/{sb3['pid']}/cells/{sb3['bid']}/circuit"
+lst = call('GET', '/api/teach/scenes', tok=T)
+ok('teacher finds the wiring tasks in the scene list, after the PLC scenes', sum(1 for s in lst if s.get('wiring')) >= 11 and not lst[0].get('wiring')
+   and next(s for s in lst if s['id'] == 'circuit_start_stop__ctrl')['wiring'] == 7 and call('GET', '/api/teach/scenes/circuit_start_stop__ctrl', tok=T)['wiring'] is True)
+ok('the circuit window gets the sheet to wire', call('GET', C3, tok=S2)['task'] == {'sheet': 'ctrl', 'n': 7} and g['task'] is None)
+ok('nothing wired: nothing to hand in', call('GET', A3 + '/live', tok=S2)['has_program'] is False)
+try:
+    call('POST', A3 + '/submit', {}, tok=S2)
+    ok('nothing wired: submit is refused and says so', False)
+except urllib.error.HTTPError as e:
+    msg = json.loads(e.read()).get('detail', '')
+    ok('nothing wired: submit is refused and says so', e.code == 400 and '接线' in msg, msg)
+r = call('POST', C3 + '/check', {'tests': True}, tok=S2)
+todo = r['missing']
+ok('wiring check lists the missing connections', len(todo) == 7 and not r['extra'], todo)
+for a, b in todo[:3]:
+    call('POST', C3 + '/wires', {'from': a, 'to': b}, tok=S2)
+ok('some wires on: there is something to hand in', call('GET', A3 + '/live', tok=S2)['has_program'] is True)
+r = call('POST', A3 + '/submit', {}, tok=S2)
+ok('3 of 7 connections: part of the points', r['status'] == 'scored' and 20 < r['score'] < 30, (r['score'], [d.get('value_text') for d in r['details']]))
+for _ in range(8):                                        # the check names the next missing pair until nothing is left
+    todo = call('POST', C3 + '/check', {'tests': False}, tok=S2)['missing']
+    if not todo:
+        break
+    call('POST', C3 + '/wires', {'from': todo[0][0], 'to': todo[0][1]}, tok=S2)
+r = call('POST', A3 + '/submit', {}, tok=S2)
+ok('all connected: 100 points', r['status'] == 'scored' and r['score'] == 100, (r['score'], [(d['key'], d['score'], d.get('value_text')) for d in r['details']]))
+sid3 = r['id']
+q = urllib.request.Request(B + A3 + '/package', headers={'Authorization': 'Bearer ' + S2})
+ok('the wiring can be exported as an assignment package', urllib.request.urlopen(q, timeout=60).read()[:2] == b'PK')
+rv = call('POST', f'/api/teach/submissions/{sid3}/open', {}, tok=T)
+r = call('POST', f"/api/p/{rv['pid']}/cells/{rv['bid']}/circuit/check", {'tests': True}, tok=T)
+ok('teacher opens the submission: the student wiring is there and works', r['ok'] and r['tests_ok'], r.get('msg'))
+ok('teacher sees the submission in the class grades', any(s['id'] == sid3 and s['score'] == 100 for s in call('GET', A3 + '/submissions', tok=T)))
+call('POST', C3 + '/reset', {'wiring': True}, tok=A)
+r = call('POST', C3 + '/check', {'tests': False}, tok=S2)
+ok('staff reset wiring in a wiring task: back to its start, not to the finished drawing', len(r['missing']) == 7 and call('GET', A3 + '/live', tok=S2)['has_program'] is False, len(r['missing']))
+r = call('POST', A3 + '/sandbox/reset', {'clear_program': True}, tok=S2)
+ok('start over: sandbox as at the beginning', len(call('POST', C3 + '/check', {'tests': False}, tok=S2)['missing']) == 7)
+
 bad = [n for n, g in res if not g]
 print(f'\n{len(res) - len(bad)}/{len(res)} passed', ('; failed: ' + ', '.join(bad)) if bad else '')
 sys.exit(1 if bad else 0)

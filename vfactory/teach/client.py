@@ -486,7 +486,8 @@ def register(app, mgr):
         if u.get('role') == 'student':
             return await open_own(u, pkg, t, art)
         if t.kind == 'cell':
-            cfg, programs = t.plant_cfg(title), {'CELL1': art}
+            from . import scenes
+            cfg, programs = scenes.review_cfg(t, title, art)
         else:
             import copy
             cfg, programs = copy.deepcopy(art), None

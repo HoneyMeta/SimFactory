@@ -1,5 +1,31 @@
 # Changelog
 
+## 7.1.1 (2026-12-27)
+
+Wiring tasks are now assignments: a teacher picks a motor circuit in the publish wizard, students wire it on the
+drawing, and the program grades it.
+
+### New
+
+- **Wiring tasks in the publish wizard.** Teaching > Individual Assignments lists the wiring tasks of the circuit library
+  (start-stop, forward/reverse, star-delta and the other motor circuits) below the PLC scenes, with their task text and
+  scoring rules. `GET /api/teach/scenes` returns them too, marked with `wiring` (the number of connections).
+- **Wiring tasks are graded.** 60 points go to the connections, by the share that is right (a wrong connection cancels a
+  right one); 40 points go to the power-on tests. The assignment has a task text and opens on the drawing to wire, "Show
+  next step" names the next missing connection, teachers can open a submission with the student's wiring, and assignment
+  packages carry the wiring.
+
+### Fixed
+
+- **Wiring assignments could not be handed in.** For a circuit without a PLC (`circuit_<netlist>__<task>`), "Submit for
+  Grading" stayed grey and asked for a PLC program.
+- Resetting the wiring in such an assignment goes back to its start instead of the finished drawing.
+- **Linux and Docker: a submission could wait forever** when many students handed in at the same moment. The scoring
+  processes were copies of the running server (`fork`), and a copy made while another thread held a lock never got past
+  that lock. Scoring and experiment processes now start fresh, as they already did on Windows and macOS.
+- Tests: `tests/pool_start_check.py`; the two checks of a broken MQTT link wait for the next report instead of a fixed
+  time.
+
 ## 7.1.0 (2026-12-25)
 
 A new look for every page, ladder programs as block files for the Siemens programming software, and a soft PLC that

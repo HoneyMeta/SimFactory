@@ -99,6 +99,23 @@ def _circuit(mgr, pid, bid, comp=None):
     return rt, st, cc
 
 
+def _wiring_task(rt):
+    """The wiring task this sandbox was made from (circuit/scenes.py), None for any other plant."""
+    from .scenes import get_scene
+    return (get_scene((getattr(rt, 'cfg', None) or {}).get('scene')) or {}).get('wiring_task')
+
+
+def _task(rt, cc):
+    """For the panel: a wiring task opens on the sheet to be wired -> {'sheet', 'n'}."""
+    tk = _wiring_task(rt)
+    if not tk:
+        return None
+    from .wiring import term_sheet
+    ref = cc.base()
+    w = next((w for w in ref['wires'] if w['id'] in tk['remove']), None)
+    return {'sheet': term_sheet(ref, w['from']) if w else None, 'n': tk['n']}
+
+
 def _persist(rt, st, cc):
     """Wiring edits go into the part's params (cell definition + model), so they survive a reload."""
     ckt = cc.ckt
@@ -176,8 +193,8 @@ def register(app, mgr):
     # ---------------- one circuit part ----------------
     @app.get('/api/p/{pid}/cells/{bid}/circuit')
     async def circuit_get(pid: str, bid: str, request: Request, comp: str = ''):
-        _, st, cc = _circuit(mgr, pid, bid, comp)
-        d = {'comp': cc.id, 'comps': _comps(st), 'netlist': netlist_view(cc.ckt.nl, cc.ckt.wires), 'state': cc.ckt.state(), 'labels': _labels(),
+        rt, st, cc = _circuit(mgr, pid, bid, comp)
+        d = {'comp': cc.id, 'comps': _comps(st), 'task': _task(rt, cc), 'netlist': netlist_view(cc.ckt.nl, cc.ckt.wires), 'state': cc.ckt.state(), 'labels': _labels(),
              'staff': _user(request).get('role') in STAFF, 'io_link': cc.link is not None, 'wo': _wo_active(pid)}
         if _user(request).get('role') not in STAFF:
             d['netlist'].pop('fault_points', None)
@@ -319,8 +336,9 @@ def register(app, mgr):
         rt, st, cc = _circuit(mgr, pid, bid, body.get('comp'))
         if body.get('wiring'):
             _need(request, staff=True)
-            cc.d.setdefault('params', {})['edits'] = {}
-            cc.p['edits'] = {}
+            tk = _wiring_task(rt)                         # a wiring task goes back to its start (its wires missing), not to the finished drawing
+            cc.d.setdefault('params', {})['edits'] = {'add': [], 'remove': list(tk['remove'])} if tk else {}
+            cc.p['edits'] = cc.d['params']['edits']
             faults, tags = cc.ckt.fault_list(), dict(cc.tags)
             cc.init()
             for f in faults:                              # faults stay

@@ -145,7 +145,7 @@ def effective(params):
     nl = base(params)
     ed = params.get('edits') or {}
     rm = {str(x) for x in ed.get('remove') or []}
-    add = [dict(w) for w in ed.get('add') or [] if isinstance(w, dict)]
+    add = [dict(w, user=True) for w in ed.get('add') or [] if isinstance(w, dict)]        # stays marked as wired by the student after a reload
     if rm or add:
         nl['wires'] = [w for w in nl['wires'] if w['id'] not in rm] + add
         nl = normalize(nl)

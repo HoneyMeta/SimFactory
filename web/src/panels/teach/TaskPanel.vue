@@ -48,7 +48,7 @@
               <el-icon class="st"><Lock v-if="l.state === 'locked'" /><CircleCheckFilled v-else-if="l.state === 'done'" /><VideoPlay v-else /></el-icon>
               <span class="lt vp-grow">{{ l.title }}</span>
               <span v-if="l.requires" class="kind real" :title="$t('benches.needsDeviceHint')">{{ $t('benches.realShort') }}</span>
-              <span class="kind" :class="l.kind">{{ KIND_CN[l.kind] || l.kind }}</span>
+              <span class="kind" :class="l.kind">{{ l.wiring ? $t('common.wiringLesson') : KIND_CN[l.kind] || l.kind }}</span>
               <span class="sc" :class="scoreCls(l.best)">{{ l.best ?? '' }}</span>
             </div>
           </div>
@@ -74,7 +74,7 @@
       <!-- Lesson -->
       <div v-if="cur" class="tp-detail" data-k="lesson-detail">
         <div v-if="splitOn" class="vp-head dtl-head">
-          <span class="kind big" :class="cur.kind">{{ KIND_CN[cur.kind] || cur.kind }}</span>
+          <span class="kind big" :class="cur.kind">{{ isWiring ? $t('common.wiringLesson') : KIND_CN[cur.kind] || cur.kind }}</span>
           <span v-if="cur.scene?.requires" class="kind big real" data-k="lesson-requires">{{ $t('benches.needsDevice') }}</span>
           <span class="ttl">{{ cur.assignment.title }}</span>
           <span v-if="cur.course" class="vp-small vp-muted">{{ cur.course.name }}</span>
@@ -126,15 +126,15 @@
           <el-tag v-else-if="isWo" size="small" effect="plain" data-k="wo-kind">{{ $t('workOrder.kind') }}</el-tag>
           <el-button v-else-if="!inSandbox" type="primary" size="small" :loading="busy === 'enter'" data-k="enter-lesson" @click="enter()"><el-icon><Position /></el-icon>{{ cur.sandbox === 'none' ? $t('taskPanel.startLesson') : $t('taskPanel.continueLesson') }}</el-button>
           <el-tag v-else size="small" type="success" effect="plain">{{ $t('taskPanel.youAreWorkingOnThis') }}</el-tag>
-          <el-dropdown v-if="!isPlant && !noSandbox && !isWo" size="small" trigger="click" @command="reset">
+          <el-dropdown v-if="!isPlant && !noSandbox && !isWo && !isWiring" size="small" trigger="click" @command="reset">
             <el-button size="small" :loading="busy === 'reset'" :disabled="cur.sandbox === 'none'">{{ $t('taskPanel.startOver') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
             <template #dropdown><el-dropdown-menu>
               <el-dropdown-item command="keep">{{ $t('taskPanel.resetEquipmentToItsInitial') }}</el-dropdown-item>
               <el-dropdown-item command="clear">{{ $t('taskPanel.startOverClearTheProgram') }}</el-dropdown-item>
             </el-dropdown-menu></template>
           </el-dropdown>
-          <el-button v-else-if="!noSandbox && !isWo" size="small" :loading="busy === 'reset'" :disabled="cur.sandbox === 'none'" @click="reset('clear')">{{ $t('taskPanel.resetFactory') }}</el-button>
-          <el-tooltip v-if="!isWo" :content="submitBlock || (cur.desktop ? $t('taskPanel.runAndGradeLocallyAgainst') : $t('taskPanel.automaticallyRunAndGradeAgainst'))" placement="bottom">
+          <el-button v-else-if="!noSandbox && !isWo" size="small" :loading="busy === 'reset'" :disabled="cur.sandbox === 'none'" @click="reset('clear')">{{ isWiring ? $t('taskPanel.startOver') : $t('taskPanel.resetFactory') }}</el-button>
+          <el-tooltip v-if="!isWo" :content="submitBlock || (isWiring ? $t('taskPanel.wiringGradeTip') : cur.desktop ? $t('taskPanel.runAndGradeLocallyAgainst') : $t('taskPanel.automaticallyRunAndGradeAgainst'))" placement="bottom">
             <span><el-button size="small" type="success" :loading="busy === 'submit'" data-k="submit-score" @click="submit" :disabled="!!submitBlock"><el-icon><Upload /></el-icon>{{ cur.desktop ? $t('taskPanel.gradeLocally') : $t('common.submitForGrading') }}</el-button></span>
           </el-tooltip>
           <el-button v-if="isPreview && cur.viewer === 'trial' && !noSandbox && !isWo" size="small" type="warning" plain :loading="busy === 'ref'" :disabled="cur.sandbox === 'none'"
@@ -229,7 +229,7 @@
               </div>
               <div v-else-if="isQuiz" class="vp-small vp-muted" style="margin-bottom: 8px" data-k="goals-intro">{{ $t('taskPanel.yourAnswersAreSavedAutomatically', [cur.desktop ? $t('taskPanel.gradeLocally') : $t('common.submitForGrading'), cur.desktop ? $t('taskPanel.gradedImmediatelyOnThisComputer') : '']) }}</div>
               <div v-else-if="cur.kind === 'mes'" class="vp-small vp-muted" style="margin-bottom: 8px" data-k="goals-intro">{{ $t('taskPanel.completeTheFollowingStepsIn') }}</div>
-              <div v-else-if="!isFactory" class="vp-small vp-muted" style="margin-bottom: 8px" data-k="goals-intro">{{ $t('taskPanel.afterSubmissionTheSystemTest') }}</div>
+              <div v-else-if="!isFactory" class="vp-small vp-muted" style="margin-bottom: 8px" data-k="goals-intro">{{ isWiring ? $t('taskPanel.wiringGoalsIntro') : $t('taskPanel.afterSubmissionTheSystemTest') }}</div>
               <div v-if="isPlant && progress.locked?.length" class="vp-card locked-warn" data-k="locked-warn">
                 <b>{{ $t('taskPanel.note') }}</b>{{ $t('taskPanel.n0TheLiveFiguresBelow', [progress.locked.join($t('common.k344'))]) }}</div>
               <div v-for="r in rules" :key="r.key" class="goal vp-card" :data-rule="r.key">
@@ -271,7 +271,7 @@
           <el-tab-pane v-if="liveCheck" :label="$t('common.logs')" name="log">
             <div class="vp-body log-body"><RunLog :key="cur.pid" :pid="cur.pid" /></div>
           </el-tab-pane>
-          <el-tab-pane v-if="!isPlant && !isFactory && !noSandbox" :label="$t('taskPanel.iOTable')" name="io">
+          <el-tab-pane v-if="!isPlant && !isFactory && !noSandbox && !isWiring" :label="$t('taskPanel.iOTable')" name="io">
             <div class="vp-body">
               <div v-if="narrow" class="io-cards">
                 <div v-for="e in cur.scene.io" :key="e.name" class="io-card">
@@ -457,7 +457,7 @@ const tab = ref('task');
 const loading = ref(false);
 const busy = ref('');
 const showAll = ref(false);
-const live = reactive<any>({ running: false, io: null, plc: null, plc_block: null, progress: null, has_program: false, takeover: null, faults_active: 0, diagnose: null, hint: '', env: null, ctl: null });
+const live = reactive<any>({ running: false, bid: null, io: null, plc: null, plc_block: null, progress: null, has_program: false, takeover: null, faults_active: 0, diagnose: null, hint: '', env: null, ctl: null });
 /** 6.0 device blocks: which ones run on the real bench and which on the twin. */
 const envTitle = (env: any) => (env?.devices || []).map((d: any) => `${d.name || d.id}: ${envText(d.mode) || d.mode}${d.why ? ' (' + d.why + ')' : ''}`).join('\n');
 const answers = reactive<Record<string, any>>({});
@@ -483,6 +483,8 @@ const noSandbox = computed(() => ['quiz', 'mes'].includes(cur.value?.kind) || cu
 const isFactory = computed(() => cur.value?.kind === 'factory');
 /** 7.0 troubleshooting work order: the work-order tab replaces the goals/checklist, hints, reset and submit buttons (the server refuses them during a run). */
 const isWo = computed(() => cur.value?.kind === 'workorder');
+/** Wiring lesson: no PLC, the wiring itself is handed in (vfactory/circuit/wiring.py). */
+const isWiring = computed(() => !!cur.value?.scene?.wiring);
 const isPreview = computed(() => String(cur.value?.assignment?.course || '').startsWith('_preview-'));     // "Preview as Student" while the teacher authors a course
 const rules = computed(() => cur.value?.scene?.rules || []);
 const progress = computed(() => live.progress || {});
@@ -498,7 +500,7 @@ const submitBlock = computed(() => {
     return isQuiz.value && !rules.value.some((r: any) => answers[r.key] !== undefined) ? $t('taskPanel.answerTheQuestionsBeforeSubmitting') : '';
   }
   if (cur.value.sandbox === 'none') return $t('taskPanel.clickStartThisLessonFirst');
-  if (!isPlant.value && !live.has_program) return $t('taskPanel.noProgramHasBeenDownloaded');
+  if (!isPlant.value && !live.has_program) return isWiring.value ? $t('taskPanel.nothingWiredYet') : $t('taskPanel.noProgramHasBeenDownloaded');
   const l = cur.value.limits;
   if (l?.max_subs && l.used >= l.max_subs && cur.value.viewer !== 'trial') return $t('taskPanel.noSubmissionsRemainingMaximum0', [l.max_subs]);
   return '';
@@ -511,10 +513,11 @@ const facBlock = computed(() => {
   return '';
 });
 const emptyScoreText = computed(() => (isFactory.value ? (desk.on ? $t('taskPanel.selectAFactoryFromMy2') : $t('taskPanel.selectAFactoryFromMy3'))
-  : isPlant.value ? $t('taskPanel.afterEditingTheModelAnd') : $t('taskPanel.afterWritingYourProgramAnd')));
+  : isPlant.value ? $t('taskPanel.afterEditingTheModelAnd') : isWiring.value ? $t('taskPanel.afterWiring') : $t('taskPanel.afterWritingYourProgramAnd')));
 /** PLC lesson: sandbox is open but the PLC has no program / is stopped—a normal starting state. Tell students what to do next, not an alarm. */
 const nextStep = computed<any>(() => {
   const c = cur.value;
+  if (isWiring.value && !c.parent && !watching.value && inSandbox.value && !live.has_program) return { text: $t('taskPanel.nextWire'), btn: $t('taskPanel.openCircuit'), go: () => tourGo('circuit') };
   if (!c || c.parent || watching.value || isPlant.value || isFactory.value || c.sandbox === 'none' || !live.plc_block) return null;   // exam items: no guidance
   if (!live.has_program) return { text: $t('taskPanel.nextProgramThePlcAnd'), btn: $t('taskPanel.openPlcPanel'), go: () => tourGo('plc') };
   if (live.plc && live.plc !== 'RUN') {
@@ -526,7 +529,7 @@ const nextStep = computed<any>(() => {
   return null;
 });
 /** 4.5: in a PLC lesson sandbox, the grading criteria tab becomes a live checklist, with a separate "Log" tab. */
-const liveCheck = computed(() => !!cur.value && !isPlant.value && !isFactory.value && !isWo.value && cur.value.sandbox !== 'none' && !review.value);
+const liveCheck = computed(() => !!cur.value && !isPlant.value && !isFactory.value && !isWo.value && !isWiring.value && cur.value.sandbox !== 'none' && !review.value);
 const hintBox = ref('');
 let hintN = 0;
 const esc = (t: any) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
@@ -536,7 +539,13 @@ async function hintNext() {
   if (!c) return;
   busy.value = 'hint';
   try {
-    if (!isPlant.value) {
+    if (isWiring.value) {
+      const r = live.has_program && live.bid ? await post(`/api/p/${encodeURIComponent(c.pid)}/cells/${encodeURIComponent(live.bid)}/circuit/check`, { tests: true }) : null;
+      const pair = (x: any[]) => `<b>${esc(x[0])} — ${esc(x[1])}</b>`;
+      hintBox.value = !r ? $t('taskPanel.nextWire') : r.extra?.length ? $t('taskPanel.wireExtra', [r.extra.length, pair(r.extra[0])])
+        : r.missing?.length ? $t('taskPanel.wireMissing', [r.missing.length, pair(r.missing[0])]) : r.ok ? $t('taskPanel.wireDone') : esc(r.msg);
+      if (!r) tourGo('circuit');
+    } else if (!isPlant.value) {
       if (!live.has_program) { hintBox.value = $t('taskPanel.nextBWriteAndDownload'); return; }
       if (live.plc && live.plc !== 'RUN') { hintBox.value = $t('taskPanel.nextThePlcIsNot'); return; }
       const r = await get(`/api/p/${encodeURIComponent(c.pid)}/coach?since=999999999`, true);
@@ -643,7 +652,7 @@ function startLive() {
     if (!cur.value || isFactory.value) return;
     const r = await get(`/api/teach/assignments/${cur.value.assignment.id}/live`, true);
     const was = live.faults_active;
-    Object.assign(live, { running: r.running, io: r.io || null, plc: r.plc || null, plc_block: r.plc_block || null, progress: r.progress || null, has_program: !!r.has_program,
+    Object.assign(live, { running: r.running, bid: r.bid || null, io: r.io || null, plc: r.plc || null, plc_block: r.plc_block || null, progress: r.progress || null, has_program: !!r.has_program,
       takeover: r.takeover || null, faults_active: r.faults_active || 0, diagnose: r.diagnose || null, hint: r.hint || '', env: r.env || null, ctl: r.ctl || null });
     if (!was && live.faults_active && cur.value.viewer !== 'trial') ElNotification({ title: $t('taskPanel.equipmentFailure2'), message: $t('taskPanel.yourTeacherHasInjectedA'), type: 'warning' });
     cur.value.sandbox = r.sandbox;
@@ -828,7 +837,7 @@ watch(() => ed.pick, (v) => { if (!v && picking.value) picking.value = ''; });
 
 // ---- Five-step onboarding, first-login password change ----
 function maybeTour() {
-  if (isFactory.value || isWo.value || hasActiveTour() || cur.value?.parent) return;   // work orders have their own step pills; the "five steps" tour is for normal lessons (not exam items)
+  if (isFactory.value || isWo.value || isWiring.value || hasActiveTour() || cur.value?.parent) return;   // work orders have their own step pills; the "five steps" tour is for normal lessons (not exam items)
   try { if (localStorage.getItem('vf_teach_tour')) return; } catch { return; }
   // Opening the "PLC" panel during the tour replaces the left sidebar; resume at the same step on returning to "My Courses"
   let s = 0;
@@ -843,6 +852,7 @@ async function tourGo(what: string) {
     ed.sel = [plcId.value];
     window.dispatchEvent(new CustomEvent('vf:open-panel', { detail: { id: 'plc-editor-float' } }));
   }
+  else if (what === 'circuit') { const m = await import('../circuit/state'); m.openCircuit(true); }
   else if (what === 'console') { const m = await import('../cell/state'); m.openConsole(true); }
 }
 function pwLater() { try { sessionStorage.setItem('vf_pw_later', '1'); } catch { /* */ } }

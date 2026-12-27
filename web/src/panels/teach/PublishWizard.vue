@@ -62,11 +62,15 @@
         <el-input v-model="kw" size="small" :placeholder="$t('publishWizard.searchScenarios')" clearable style="margin-bottom: 6px" />
         <div v-if="!scenes.length" class="vp-empty">{{ $t('publishWizard.theScenarioLibraryIsEmpty') }}</div>
         <div class="vp-list scene-list">
-          <div v-for="s in shown" :key="s.id" class="vp-item" :class="{ on: form.scene === s.id }" @click="pickScene(s)" :data-scene="s.id">
+          <template v-for="(s, i) in shown" :key="s.id">
+          <div v-if="s.wiring && !shown[i - 1]?.wiring" class="grp vp-small" data-k="pw-wiring">{{ $t('publishWizard.wiringTasks') }}</div>
+          <div class="vp-item" :class="{ on: form.scene === s.id }" @click="pickScene(s)" :data-scene="s.id">
             <div class="vp-row sp"><span class="t"><el-icon v-if="form.scene === s.id" class="vp-pass"><CircleCheckFilled /></el-icon>{{ s.level !== null && s.level !== undefined ? s.level + '. ' : '' }}{{ s.name }}</span></div>
-            <div class="vp-small vp-muted">{{ $t('publishWizard.n0IO1Failure', [s.io_count, s.faults.length, s.has_reference ? $t('publishWizard.referenceSolutionIncluded') : '']) }}</div>
+            <div v-if="s.wiring" class="vp-small vp-muted">{{ $t('publishWizard.wiringSummary', [s.wiring]) }}</div>
+            <div v-else class="vp-small vp-muted">{{ $t('publishWizard.n0IO1Failure', [s.io_count, s.faults.length, s.has_reference ? $t('publishWizard.referenceSolutionIncluded') : '']) }}</div>
             <div class="vp-small" v-if="s.error" style="color: var(--el-color-danger)">{{ $t('publishWizard.invalidScenarioFile0', [s.error]) }}</div>
           </div>
+          </template>
         </div>
       </div>
       <div class="right">
@@ -79,13 +83,13 @@
             <el-tab-pane :label="$t('common.assignmentBrief')" name="md"><div class="vp-md" v-html="md(detail.task_md || '')" /></el-tab-pane>
             <el-tab-pane :label="$t('publishWizard.grading0Criteria', [detail.rules.length])" name="rules">
               <table class="vp-tbl"><tr><th>{{ $t('courseEditor.criterion') }}</th><th>{{ $t('publishWizard.requirements') }}</th><th class="num">{{ $t('publishWizard.points') }}</th></tr>
-                <tr v-for="r in detail.rules" :key="r.key"><td>{{ r.label || r.key }}</td><td>{{ humanRule(r) }}</td><td class="num">{{ r.weight }}</td></tr></table>
+                <tr v-for="r in detail.rules" :key="r.key"><td>{{ r.label || r.key }}</td><td>{{ r.goal || humanRule(r) }}</td><td class="num">{{ r.weight }}</td></tr></table>
             </el-tab-pane>
-            <el-tab-pane :label="$t('publishWizard.iO0', [detail.io.length])" name="io">
+            <el-tab-pane v-if="!detail.wiring" :label="$t('publishWizard.iO0', [detail.io.length])" name="io">
               <table class="vp-tbl"><tr><th>{{ $t('common.name') }}</th><th>{{ $t('common.direction') }}</th><th>{{ $t('common.address') }}</th><th>{{ $t('common.description') }}</th></tr>
                 <tr v-for="e in detail.io" :key="e.name"><td class="mono">{{ e.name }}</td><td>{{ e.dir === 'in' ? $t('common.input') : $t('common.output') }}</td><td class="mono">{{ e.addr }}</td><td class="vp-muted">{{ e.desc || e.comment || '' }}</td></tr></table>
             </el-tab-pane>
-            <el-tab-pane :label="$t('publishWizard.hints0', [detail.hints.length])" name="hints">
+            <el-tab-pane v-if="!detail.wiring" :label="$t('publishWizard.hints0', [detail.hints.length])" name="hints">
               <div v-for="(h, i) in detail.hints" :key="i" class="vp-card vp-small" style="margin-bottom: 6px"><b>{{ $t('publishWizard.hint0', [i + 1]) }}</b><div class="vp-md" v-html="md(h)" /></div>
               <div v-if="!detail.hints.length" class="vp-muted vp-small">{{ $t('publishWizard.thisScenarioHasNoHints') }}</div>
             </el-tab-pane>
@@ -176,14 +180,14 @@
         <el-form-item :label="$t('common.hint')"><el-switch v-model="form.hints" :active-text="$t('publishWizard.showStudentsTheScenarioS')" />
           <span v-if="detail?.hints?.length" class="vp-small vp-muted" style="margin-left: 8px">{{ $t('publishWizard.total0PreviewInThe', [detail.hints.length]) }}</span></el-form-item>
         <el-form-item :label="$t('common.aiTutor')"><el-switch v-model="form.tutor" :active-text="$t('publishWizard.allowStudentsToAskThe')" /></el-form-item>
-        <el-form-item :label="$t('publishWizard.injectableFailures')">
+        <el-form-item v-if="!detail?.wiring" :label="$t('publishWizard.injectableFailures')">
           <div class="vp-small vp-muted" style="width: 100%">{{ $t('publishWizard.selectFailuresYouCanInject') }}</div>
           <el-checkbox-group v-model="faultSel">
             <div v-for="(f, i) in sceneFaults" :key="i"><el-checkbox :value="i">{{ faultLabel(f) }}</el-checkbox></div>
           </el-checkbox-group>
           <div v-if="!sceneFaults.length" class="vp-small vp-muted">{{ $t('publishWizard.thisScenarioHasNoInjectable') }}</div>
         </el-form-item>
-        <el-form-item :label="$t('publishWizard.initialFailures')">
+        <el-form-item v-if="!detail?.wiring" :label="$t('publishWizard.initialFailures')">
           <div class="vp-small vp-muted" style="width: 100%">{{ $t('publishWizard.troubleshootingTaskTheseFailuresAre') }}</div>
           <el-checkbox-group v-model="startSel">
             <div v-for="(f, i) in sceneFaults" :key="i"><el-checkbox :value="i">{{ faultLabel(f) }}</el-checkbox></div>
@@ -196,7 +200,7 @@
 
     <div v-show="step === 3" class="pw-pane">
       <div class="vp-kv confirm">
-        <span>{{ $t('common.type') }}</span><span>{{ factory ? $t('publishWizard.submitAFactoryFactoryDesign') : isWo ? $t('workOrder.kind') : $t('common.plcLab') }}</span>
+        <span>{{ $t('common.type') }}</span><span>{{ factory ? $t('publishWizard.submitAFactoryFactoryDesign') : isWo ? $t('workOrder.kind') : detail?.wiring ? $t('publishWizard.wiringTasks') : $t('common.plcLab') }}</span>
         <template v-if="isWo"><span>{{ $t('workOrder.pwWorkOrder') }}</span><span>{{ woSel?.title }}</span>
           <span>{{ $t('workOrder.pwMode') }}</span><span>{{ form.wo_mode === 'exam' ? $t('workOrder.examMode') : $t('workOrder.practiceMode') }}</span></template>
         <template v-else-if="!factory"><span>{{ $t('common.scenario') }}</span><span>{{ scene?.name }}</span></template>
@@ -211,14 +215,16 @@
         </template>
         <template v-else>
           <span>{{ $t('publishWizard.hintsAiTutor') }}</span><span>{{ form.hints ? $t('publishWizard.showHints') : $t('publishWizard.hideHints') }} / {{ form.tutor ? $t('operatorPanel.on') : $t('operatorPanel.off') }}</span>
-          <span>{{ $t('publishWizard.injectableFailures') }}</span><span>{{ faultSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
-          <span>{{ $t('publishWizard.initialFailures') }}</span><span>{{ startSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
+          <template v-if="!detail?.wiring">
+            <span>{{ $t('publishWizard.injectableFailures') }}</span><span>{{ faultSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
+            <span>{{ $t('publishWizard.initialFailures') }}</span><span>{{ startSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
+          </template>
           <template v-if="hasSlot('task.requires')"><span>{{ $t('benches.device') }}</span><span data-k="pw-requires">{{ reqText(reqBody(req)) }}</span></template>
         </template>
       </div>
       <div v-if="!factory && !isWo && detail?.warnings?.length" class="warn vp-small" style="margin-top: 10px">{{ $t('publishWizard.thereAre0PrePublish', [detail.warnings.length]) }}</div>
       <div class="vp-small vp-muted" style="margin-top: 10px">{{ factory ? $t('publishWizard.afterPublishingStudentsWillSee')
-        : isWo ? $t('workOrder.pwAfter') : $t('publishWizard.afterPublishingStudentsWillSee2') }}</div>
+        : isWo ? $t('workOrder.pwAfter') : detail?.wiring ? $t('publishWizard.wiringAfter') : $t('publishWizard.afterPublishingStudentsWillSee2') }}</div>
     </div>
 
     <div class="vp-row sp pw-foot">
@@ -355,6 +361,7 @@ onMounted(async () => {
 .pw-scene .left.wide { width: 52%; }
 .pw-scene .right { flex: 1; min-width: 0; overflow: auto; border-left: 1px solid var(--el-border-color-lighter); padding-left: 12px; }
 .scene-list { overflow: auto; }
+.scene-list .grp { padding: 10px 4px 4px; font-weight: 600; color: var(--el-text-color-secondary); }
 .pw-wo-tools { gap: 6px; margin-bottom: 8px; }
 .pw-wo-tag { margin-left: 4px; }
 .warn { background: var(--el-color-warning-light-9); border: 1px solid var(--el-color-warning-light-5); border-radius: 5px; padding: 6px 10px; margin-bottom: 6px; }

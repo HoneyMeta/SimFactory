@@ -314,8 +314,12 @@ async def mqtt_checks():
     ok('#74 断开期间订阅本厂主题被拒', rc and rc[0] == 0x80, rc)
     await c2.disconnect()
     q0 = http(P + '/signals/status')['mqtt_stats']
-    await asyncio.sleep(3)
-    q1 = http(P + '/signals/status')['mqtt_stats']
+    t1 = time.time()                                     # nothing is produced for a few seconds now and then: wait for the next report
+    while True:
+        await asyncio.sleep(1)
+        q1 = http(P + '/signals/status')['mqtt_stats']
+        if q1['mes_queue'] > q0['mes_queue'] or time.time() - t1 > 25:
+            break
     comm('mqtt', '')
     # the backlog goes out in the next sends (every 0.2 s); the running plant keeps adding new parts and events, so a
     # single reading can catch one that is waiting for the next send: wait until the queue is seen empty

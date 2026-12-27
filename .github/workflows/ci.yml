@@ -61,6 +61,7 @@ jobs:
           python tests/plc_station_check.py
           python tests/plc_diag_internal_check.py
           python tests/scl_io_check.py
+          python tests/pool_start_check.py   # worker processes start fresh, not as a copy of the threaded server
           python tests/ladxml_check.py   # ladder blocks as SimaticML XML for the Siemens programming software (structure rules)
           python tests/siemens_instr_check.py
           python tests/plc_gold_check.py   # soft PLC vs data recorded on PLCSIM Advanced (tests/gold/plcsim)

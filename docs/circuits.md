@@ -71,7 +71,13 @@ run) and runs the netlist's functional tests with power on, so a wrong short blo
 A netlist can declare ready-made tasks under `wiring_tasks` (`{id, name, desc, remove}`, where `remove` is a sheet id,
 `all` or a list of wire ids). The examples have 11, such as "wire the control circuit of start-stop" or "wire the main
 circuit of star-delta". Each task opens as the scene `circuit_<netlist id>__<task id>`: the circuit with the task's
-wires removed. The check grades it like any wiring task.
+wires removed.
+
+**Assign one to a class:** in *Teaching > Individual Assignments*, the wiring tasks are listed after the PLC scenes.
+Students wire on the drawing and click *Submit for Grading*. 60 points go to the connections, by the share that is
+right (a wrong connection cancels a right one), and 40 points to the power-on tests. Unfinished work can be handed in.
+*Show next step* names a missing connection, and the teacher can open a submission with the student's wiring in it.
+Weights can be changed like those of any other task.
 
 ## In a control cell
 

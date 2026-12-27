@@ -11,6 +11,12 @@
 Ready-made tasks are data in the netlists: `wiring_tasks: [{id, name, desc, remove: ctrl | main | all | [wire ids]}]`.
 tasks() lists them; each opens as the circuit scene 'circuit_<netlist>__<task id>' (circuit/scenes.py), whose circuit part
 carries the task's edits, so the student starts from the drawing with those wires missing.
+
+Grading (a wiring task as a lesson: no PLC, the work handed in is the wiring itself):
+
+    work(cell_def, scene)  -> {'wiring': {'add': [...], 'remove': [...]}} (None: nothing wired yet)
+    rules(netlist, task)   -> the scene's scoring rules: the connections (WIRE_POINTS, by the share that is right) + the powered tests
+    score(scene, work)     -> {ok, score, max, details, ...} like control/scoring.py
 """
 from __future__ import annotations
 
@@ -77,11 +83,9 @@ def tasks(nid=None):
     """Wiring tasks declared by the netlists on the search path (one netlist with nid):
     [{key: '<netlist>__<task id>', id, netlist, name, desc, level, remove: [wire ids], n}]."""
     out = []
-    for x in N.library():
-        if nid and x['id'] != nid:
-            continue
+    for i in [nid] if nid else [x['id'] for x in N.library()]:       # one netlist: read that one only (every poll of a wiring lesson asks for its task)
         try:
-            nl = N.load(x['id'])
+            nl = N.load(i)
         except N.NetlistError:
             continue
         for t in nl.get('wiring_tasks') or []:
@@ -156,3 +160,112 @@ def check(ref, student, run_tests=True, dt=0.02):
     else:
         out['msg'] = _tr('接线和原理图一致，但通电试车没通过')
     return out
+
+
+# ---------------- grading a wiring task ----------------
+WIRE_POINTS = 60                     # points for the connections; the rest is shared by the powered tests
+MAX_WIRES = 400                      # wires accepted in one hand-in
+
+
+def rules(nl, tk):
+    """Scoring rules of a wiring task (shown in the lesson, weights adjustable by the teacher like any other rule)."""
+    names = [t.get('name') or '' for t in nl.get('tests') or []]
+    pts = WIRE_POINTS if names else 100
+    out = [{'key': 'wiring', 'label': _tr('接线和原理图一致'), 'op': '>=', 'value': tk['n'], 'weight': pts,
+            'goal': _tr('按原理图接对 {n} 处连接，按接对的比例给分；接错一处抵掉一处', n=tk['n']),
+            'how': _tr('接好后点"检查接线"，会列出少接和多接的地方')}]
+    rest = 100 - pts
+    for i, nm in enumerate(names):
+        w = rest // len(names) + (1 if i < rest % len(names) else 0)
+        out.append({'key': f'test{i + 1}', 'label': _tr('通电试车：{n}', n=nm), 'op': '==', 'value': 1, 'weight': w,
+                    'goal': _tr('按你的接线通电试车，这一项动作要正确'),
+                    'how': _tr('合上电源，按按钮看接触器和电动机的动作；熔断器熔断说明有短路')})
+    return out
+
+
+def clean(edits, tk):
+    """Wiring edits from a hand-in (it may come from an assignment package): known keys only, as text. The wires the task took
+    away count as taken away whatever the hand-in says: only wires the student added can replace them."""
+    ed = edits if isinstance(edits, dict) else {}
+    add, rm = ([x for x in v][:MAX_WIRES] if isinstance(v, (list, tuple)) else [] for v in (ed.get('add'), ed.get('remove')))
+    own = set(tk['remove'])
+    add = [{k: str(w[k])[:80] for k in ('id', 'from', 'to', 'no', 'via') if w.get(k) not in (None, '')}
+           for w in add if isinstance(w, dict) and w.get('from') and w.get('to')]
+    for i, w in enumerate(add):
+        if not w.get('id') or w['id'] in own:
+            w['id'] = f'H{i + 1}'
+    return {'add': add, 'remove': list(tk['remove']) + [str(x)[:80] for x in rm if str(x) not in own]}
+
+
+def is_work(x):
+    return isinstance(x, dict) and isinstance(x.get('wiring'), dict)
+
+
+def _part(cell_def):
+    return next((c for c in (cell_def or {}).get('components') or [] if c.get('type') == 'circuit'), None)
+
+
+def work(cell_def, scene):
+    """What the student wired in the cell of a wiring task -> {'wiring': edits}; None if it still is as the task gave it."""
+    c = _part(cell_def)
+    tk = (scene or {}).get('wiring_task')
+    if c is None or not tk:
+        return None
+    ed = clean((c.get('params') or {}).get('edits'), tk)
+    if not ed['add'] and len(ed['remove']) == len(tk['remove']):
+        return None
+    return {'wiring': ed}
+
+
+def install(cfg, x, scene):
+    """Put a handed-in wiring into a sandbox model (plant config) made from the task's scene, in place."""
+    for b in cfg.get('blocks') or []:
+        c = _part((b.get('params') or {}).get('cell'))
+        if c is not None and is_work(x):
+            c.setdefault('params', {})['edits'] = clean(x['wiring'], scene['wiring_task'])
+            return True
+    return False
+
+
+def score(scene, x):
+    """Grade a wiring task (scene from circuit/scenes.py) -> the same shape as control/scoring.py score_scene."""
+    tk = scene['wiring_task']
+    ed = clean(x.get('wiring') if isinstance(x, dict) else None, tk)
+    nid = scene['netlist']
+    ref = N.load(nid)
+    try:
+        stu = N.effective({'netlist': nid, 'edits': ed})
+        r = check(ref, stu)
+    except N.NetlistError as e:
+        return {'ok': False, 'error': _tr('电路网表加载失败：{e}', e=e), 'score': 0, 'max': 100, 'details': []}
+    start = check(ref, N.effective({'netlist': nid, 'edits': {'remove': list(tk['remove'])}}))
+    total = max(1, len(start['missing']))
+    right = max(0, total - len(r['missing']) - len(r['extra']))
+    free = {i for i, t in enumerate(start['tests']) if t['ok']}               # passed by a panel with nothing wired ("stays off")
+    runs = any(t['ok'] for i, t in enumerate(r['tests']) if i not in free)    # ... count once the machine really does something
+    got = {'wiring': right}
+    for i, t in enumerate(r['tests']):
+        got[f'test{i + 1}'] = 1 if t['ok'] and (i not in free or runs) else 0
+    det, tot, mx = [], 0.0, 0.0
+    for rule in (scene.get('scoring') or {}).get('rules') or []:
+        k, w = rule.get('key'), float(rule.get('weight') or 0)
+        v = got.get(k)
+        full = total if k == 'wiring' else 1
+        pt = round(w * min(1.0, (v or 0) / full), 2)
+        good = v is not None and v >= full
+        why = ''
+        if k == 'wiring':
+            txt = _tr('接对 {a} / {b} 处', a=right, b=total)
+            if r['missing'] or r['extra']:
+                why = _tr('少接 {m} 处，多接 {e} 处', m=len(r['missing']), e=len(r['extra']))
+        else:
+            txt = _tr('通过') if good else _tr('没通过')
+            if not good:
+                why = _tr('通电试车时 {f} 熔断：接线有短路', f=_tr('、').join(r['blown'])) if r['blown'] else _tr('通电试车时动作不对')
+        mx += w
+        tot += pt
+        det.append({'key': k, 'label': rule.get('label') or k, 'op': rule.get('op'), 'target': full, 'value': v, 'weight': w, 'score': pt, 'ok': good,
+                    'goal': rule.get('goal') or '', 'value_text': txt, 'desc': why, 'text': _tr('{a}：{b}', a=rule.get('label') or k, b=txt)})
+    return {'ok': True, 'score': round(tot, 2), 'max': round(mx, 2) or 100, 'details': det,
+            'stats': {'right': right, 'total': total, 'missing': len(r['missing']), 'extra': len(r['extra']), 'blown': r['blown']},
+            'checks': {}, 'log': [{'t': 0, 'msg': r['msg']}]}

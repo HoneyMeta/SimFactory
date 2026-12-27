@@ -38,7 +38,7 @@ class CellTask:
 
     def public(self, hints=True):
         d = scenes.public_scene(self.scene, hints)
-        d.update(kind='cell', kind_cn=_tr('PLC 控制'), brief_md=self.plc_note() + d.get('task_md', ''), plc=self.plc_id(), requires=self.requires)
+        d.update(kind='cell', kind_cn=_tr('电路接线') if self.wiring else _tr('PLC 控制'), wiring=self.wiring, brief_md=self.plc_note() + d.get('task_md', ''), plc=self.plc_id(), requires=self.requires)
         return d
 
     def plc_id(self):
@@ -65,8 +65,17 @@ class CellTask:
     def clear(self, rt):
         scenes.clear_faults(rt)
 
+    @property
+    def wiring(self):
+        """接线课（没有 PLC）：交的是接线 {'wiring': {add, remove}}，不是程序。"""
+        return scenes.is_wiring(self.scene)
+
     def artifact(self, rt):
-        return scenes.get_program(rt)
+        return scenes.wiring_work(rt, self.scene) if self.wiring else scenes.get_program(rt)
+
+    def nothing_yet(self):
+        """没有可交的东西时的提示。"""
+        return _tr('还没有接线：先在"电气控制电路"窗口里把线接上，再提交') if self.wiring else _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再提交')
 
     def active_faults(self, rt):
         return scenes.active_faults(rt)
@@ -87,6 +96,9 @@ class CellTask:
 
     def score_call(self, artifact, answers=None):
         o = self.overlay()
+        if self.wiring:
+            from ..i18n import lang
+            return scenes.score_wiring_job, (self.scene['id'], artifact, o, lang())
         return (scenes.score_job, (self.scene['id'], artifact, o)) if o else (scenes.score_job, (self.scene['id'], artifact))
 
     def live(self, rt, answers=None):

@@ -885,7 +885,8 @@
   "yes": "是",
   "youAreHere": "当前位置",
   "ok": "确定",
-  "noData": "暂无数据"
+  "noData": "暂无数据",
+  "wiringLesson": "接线"
  },
  "compact": {
   "autoCompactWhenWindowIs": "自动（窗口小于 1366×800 时紧凑）"
@@ -3688,7 +3689,10 @@
   "thisScenarioHasNoInjectable": "这个场景没有可注入故障清单。",
   "total0PreviewInThe": "共 {0} 条（第 1 步\"提示\"页签可预览）",
   "totalScoreOnly": " · 只显示总分",
-  "troubleshootingTaskTheseFailuresAre": "排故任务：每个学生的沙箱一创建就带上这些故障。"
+  "troubleshootingTaskTheseFailuresAre": "排故任务：每个学生的沙箱一创建就带上这些故障。",
+  "wiringTasks": "接线任务（没有 PLC，接好线自动评分）",
+  "wiringSummary": "{0} 处连接，通电试车",
+  "wiringAfter": "发布后学生在\"我的课程\"里看到任务，进入自己的沙箱接线，提交后自动评分。"
  },
  "quality": {
   "awaitingDisposition": "待处置",
@@ -4898,7 +4902,16 @@
   "yourTeacherHasReceivedYour": "老师收到了你的工厂，看过以后给分数和评语（在下面\"老师那边的成绩\"里看）。",
   "yourTeacherHasSetCorrect": "老师设置了截止（{0}）以后才显示正确答案和解析。",
   "yourTeacherHasSetCorrect2": "老师设置了截止以后才显示正确答案和解析（这个作业还没设截止时间）。",
-  "zoomIn": "放大看"
+  "zoomIn": "放大看",
+  "wiringGradeTip": "对照原理图检查接线，再通电试车，自动打分",
+  "wiringGoalsIntro": "提交后系统对照原理图检查你接的线，再通电试车，按下面几项给分。没接完也可以交。",
+  "nothingWiredYet": "还没有接线：先在\"电气控制电路\"窗口里把线接上",
+  "afterWiring": "接好线后点\"提交评分\"，系统对照原理图检查接线，再通电试车，自动打分。",
+  "nextWire": "下一步：打开\"电气控制电路\"窗口，在\"接线\"页里点\"接线\"，再依次点两个端子。",
+  "openCircuit": "打开电路窗口",
+  "wireExtra": "有 {0} 处接错了，先拆掉其中一处：{1}",
+  "wireMissing": "还差 {0} 处没接，接下来可以接：{1}",
+  "wireDone": "接线正确，通电试车也通过了，可以点\"提交评分\"。"
  },
  "teach": {
   "backToEditor": "回到编辑器",

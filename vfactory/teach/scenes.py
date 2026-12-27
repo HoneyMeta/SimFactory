@@ -191,10 +191,36 @@ def list_scenes():
     return out
 
 
+_wiring: dict = {}       # 语言 → (网表文件和时间, 清单)
+
+
+def list_wiring():
+    """能布置成作业的接线任务（circuit/wiring.py），发布向导里排在 PLC 场景后面；不在 task_ids() 里：考试和课程编辑器只用有程序的场景。"""
+    out = []
+    try:
+        from ..circuit import netlist, scenes as cs, wiring
+        from ..i18n import lang
+        sig = [(f.path, f.stat().st_mtime) for d in netlist.search_dirs() if os.path.isdir(d) for f in os.scandir(d) if f.is_file()]
+        c = _wiring.get(lang())
+        if c and c[0] == sig:
+            return copy.deepcopy(c[1])
+        for t in wiring.tasks():
+            s = cs.get_scene(cs.PREFIX + t['key'], t)
+            if is_wiring(s):
+                out.append({**summary(s), 'wiring': t['n']})
+    except Exception:                                     # noqa: BLE001
+        import logging
+        logging.getLogger('vfactory.teach').exception('wiring tasks')
+        return out
+    out.sort(key=lambda x: (x.get('level') or 99, x['id']))
+    _wiring[lang()] = (sig, copy.deepcopy(out))
+    return out
+
+
 def public_scene(s, hints=True):
     """学生看到的场景：任务书、I/O 表、评分规则、提示（老师允许时）；不含参考答案。"""
     return {'id': s['id'], 'name': name_of(s), 'task_md': task_md(s), 'io': io_of(s),
-            'rules': [{k: r.get(k) for k in ('key', 'label', 'op', 'value', 'weight', 'desc', 'how')} for r in rules_of(s) if isinstance(r, dict)],
+            'rules': [{k: r.get(k) for k in ('key', 'label', 'op', 'value', 'weight', 'desc', 'how', 'goal') if k != 'goal' or r.get('goal')} for r in rules_of(s) if isinstance(r, dict)],
             'hints': hints_of(s) if hints else [], 'level': _get(s, 'level', 'difficulty', default=None)}
 
 
@@ -433,6 +459,27 @@ def get_program(rt, bid=None):
     return prog
 
 
+def is_wiring(s):
+    """接线课（vfactory/circuit/wiring.py）：没有 PLC，交的是接线。"""
+    return bool((s or {}).get('wiring_task')) and (s.get('plc') or {}).get('mode') == 'none'
+
+
+def wiring_work(rt, s, bid=None):
+    """接线课里学生接的线 {'wiring': {add, remove}}；还没动过接线时返回 None。"""
+    from ..circuit import wiring
+    return wiring.work(getattr(cell(rt, bid), 'cell_def', None), s)
+
+
+def review_cfg(task, title, art):
+    """老师复核一次提交用的沙箱：(工厂模型, 要装进 PLC 的程序)。接线课把学生接的线装进模型，没有程序。"""
+    cfg = task.plant_cfg(title)
+    from ..circuit import wiring
+    if wiring.is_work(art):
+        wiring.install(cfg, art, task.scene)
+        return cfg, None
+    return cfg, {'CELL1': art}
+
+
 def _get_program(rt, bid=None):
     """学生当前的 PLC 程序（bid：控制单元或 PLC 块编号，不给时第一个控制单元的 PLC）：
     优先取最后下载到 PLC 的那份（软 PLC 的存储 data/plc/<沙箱>/cells/<PLC 块>.json；迁移来的 PLC 还没有自己的记录时读原单元的），
@@ -520,6 +567,19 @@ def overlay_scene(s, lesson):
     return s
 
 
+def score_wiring_job(scene_id, work, overlay=None, language=None):
+    """接线课的评分（进程池里跑）。明细里带数字的句子没法在显示时再翻译，按交卷人的界面语言生成。"""
+    from .. import i18n
+    from ..circuit import wiring
+    with i18n.use(language or i18n.default_lang()):
+        s = load_scene(scene_id)
+        if s and overlay:
+            s = overlay_scene(s, overlay)
+        if not s or not is_wiring(s):
+            return {'ok': False, 'error': _tr('没有场景 {scene_id}', scene_id=scene_id), 'score': 0, 'max': 100, 'details': []}
+        return normalize_result(wiring.score(s, work))
+
+
 def score_job(scene_id, program, overlay=None):
     """在进程池里跑：用学生程序把场景从头跑一遍，按评分规则打分。返回 {score, max, details:[...], stats, ok, error?}
     overlay：老师做的课对场景的改动（rubric / tests / extra_rules，见 overlay_scene）。"""
@@ -528,6 +588,8 @@ def score_job(scene_id, program, overlay=None):
         s = overlay_scene(s, overlay)
     if not s:
         return {'ok': False, 'error': _tr('没有场景 {scene_id}', scene_id=scene_id), 'score': 0, 'max': 100, 'details': []}
+    if is_wiring(s):                                      # 接线课：评的是接线（接线对照 + 通电试车）
+        return score_wiring_job(scene_id, program, overlay)
     try:
         from ..control import scoring
     except ImportError as e:
@@ -560,6 +622,8 @@ def _bigrams(t):
 def check_scene(s):
     """返回提醒列表：评分项在任务书正文里找不到对应的要求；任务书说"不要求"的内容却被评分。（启发式，给老师发布前看）"""
     import re as _re
+    if is_wiring(s):                                      # 任务书和评分项都由 circuit/wiring.py 生成
+        return []
     md = task_md(s) or ''
     body = _re.split(r'#+\s*(?:评分|Scoring|Grading)', md)[0]
     body_bg = _bigrams(body)

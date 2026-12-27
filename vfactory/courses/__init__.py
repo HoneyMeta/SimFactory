@@ -222,13 +222,19 @@ def get_lesson(cid, lid):
     return c, None
 
 
+def is_wiring(lesson):
+    """接线课（场景 circuit_<网表>__<任务>，见 vfactory/circuit/scenes.py）：没有 PLC，界面上标"接线"。"""
+    sc = str((lesson or {}).get('scene') or '')
+    return (lesson or {}).get('kind') == 'cell' and sc.startswith('circuit_') and '__' in sc
+
+
 def course_card(c):
     ls = lessons(c)
     return {'id': c['id'], 'name': c['name'], 'desc': c.get('desc', ''), 'level': c.get('level'), 'lessons': len(ls), 'cover': c.get('cover'),
             'tags': c.get('tags') or [], 'origin': c.get('origin') or 'builtin', 'owner': c.get('owner'), 'order': c.get('order'),
             'version': (c.get('package') or {}).get('version') or c.get('version'),
             'kinds': sorted({l.get('kind', 'plant') for _ch, l in ls}),
-            'chapters': [{'id': ch['id'], 'title': ch['title'], 'lessons': [{'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant')}
+            'chapters': [{'id': ch['id'], 'title': ch['title'], 'lessons': [{'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': is_wiring(l)}
                                                                        for l in ch.get('lessons') or []]} for ch in c.get('chapters') or []]}
 
 

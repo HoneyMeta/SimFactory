@@ -34,7 +34,7 @@
             <span class="st"><el-icon v-if="l.state === 'locked'"><Lock /></el-icon><el-icon v-else-if="l.state === 'done'"><CircleCheckFilled /></el-icon>
               <el-icon v-else-if="l.aid === course.next"><VideoPlay /></el-icon><span v-else class="ring" /></span>
             <span class="lt">{{ l.title }}<small v-if="l.state === 'locked'">{{ lockText(l) }}</small></span>
-            <span class="kchip" :class="l.kind"><el-icon><component :is="KIND_ICON[l.kind] || 'Reading'" /></el-icon>{{ KIND_CN[l.kind] || l.kind }}</span>
+            <span class="kchip" :class="l.kind"><el-icon><component :is="KIND_ICON[l.kind] || 'Reading'" /></el-icon>{{ l.wiring ? $t('common.wiringLesson') : KIND_CN[l.kind] || l.kind }}</span>
             <span class="sc" :class="l.best === null || l.best === undefined ? '' : l.best >= 60 ? 'vp-pass' : 'vp-fail'">{{ l.best ?? '' }}</span>
           </div>
         </template>

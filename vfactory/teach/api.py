@@ -70,7 +70,7 @@ from fastapi.responses import Response
 
 from .. import store
 from .. import courses
-from ..procwatch import watch_parent
+from ..procwatch import pool_context, watch_parent
 from . import db, scenes
 from . import package as pk
 from .sandbox import Pool, pid_for, user_part
@@ -81,7 +81,7 @@ _pool = None
 
 def _pool_init():
     """评分进程启动时先装上扩展包：实训版的机床电路、课包、工单目录都是扩展包 setup() 里登记的。
-    Windows 的进程池是新起的 Python 进程，不继承主进程里登记的东西，不装就找不到这些课和场景。
+    进程池是新起的 Python 进程（procwatch.pool_context），不继承主进程里登记的东西，不装就找不到这些课和场景。
     主进程没了评分进程自己退出（procwatch）。"""
     watch_parent()
     try:
@@ -94,7 +94,7 @@ def _pool_init():
 def score_pool():
     global _pool
     if _pool is None:
-        _pool = ProcessPoolExecutor(max_workers=3, initializer=_pool_init)
+        _pool = ProcessPoolExecutor(max_workers=3, mp_context=pool_context(), initializer=_pool_init)
     return _pool
 
 
@@ -550,15 +550,15 @@ def register(app, mgr):
 
     # ---------------- 场景库 ----------------
     @app.get('/api/teach/scenes')
-    async def scene_list(request: Request):
+    def scene_list(request: Request):                            # 同步函数：在线程里跑，第一次读场景文件时不占事件循环
         need_teacher(request)
-        return scenes.list_scenes()
+        return scenes.list_scenes() + scenes.list_wiring()
 
     @app.get('/api/teach/scenes/{sid}')
     async def scene_get(sid: str, request: Request):
         need_teacher(request)
         s = need_scene(sid)
-        return {**scenes.public_scene(s, True), 'faults': scenes.faults_of(s), 'reference': scenes.reference_of(s), 'cell': scenes.cell_of(s),
+        return {**scenes.public_scene(s, True), 'wiring': scenes.is_wiring(s), 'faults': scenes.faults_of(s), 'reference': scenes.reference_of(s), 'cell': scenes.cell_of(s),
                 'warnings': scenes.check_scene(s)}
 
     # ---------------- 班级 ----------------
@@ -1003,7 +1003,7 @@ def register(app, mgr):
                 for l in ch.get('lessons') or []:
                     it = got.get(l['id'])
                     if it:
-                        ls.append({'aid': it['id'], 'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'state': it['state'],
+                        ls.append({'aid': it['id'], 'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': courses.is_wiring(l), 'state': it['state'],
                                    'locked': it['locked'], 'best': it['best'], 'submissions': it['submissions'], 'sandbox': it['sandbox'], 'due': it['due'],
                                    'time_h': l.get('time_h'), 'prereq': ((l.get('unlock') or {}).get('after') if isinstance(l.get('unlock'), dict) else None)})
                 if ls:
@@ -1227,7 +1227,7 @@ def register(app, mgr):
             program = t.artifact(rt)
             env = _benches_env(rt)
         if not program:
-            raise HTTPException(400, _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再提交'))
+            raise HTTPException(400, t.nothing_yet() if hasattr(t, 'nothing_yet') else _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再提交'))
         answers = None
         if isinstance(t, LessonTask):
             if body.get('answers'):
@@ -1393,7 +1393,11 @@ def register(app, mgr):
     def _sandbox_package(a, t, username, rt):
         """把沙箱里的作业打包：PLC 程序（控制每个单元的 PLC 块最后下载的那份）/ 模型、作答、运行摘要、本机最高分。"""
         programs, model = {}, None
-        if t.kind == 'cell':
+        if t.kind == 'cell' and getattr(t, 'wiring', False):      # 接线课：交的是接线
+            c, w = scenes.cell(rt), t.artifact(rt)
+            if c is not None and w:
+                programs[c.id] = w
+        elif t.kind == 'cell':
             for cid, plc in scenes.program_targets(rt):      # 按单元编号存（和 4.2 的包兼容），程序取自控制它的 PLC 块
                 p = scenes.get_program(rt, plc.id)
                 if p:
@@ -1461,7 +1465,7 @@ def register(app, mgr):
             rt = await pool.ensure(who, a, t)
         programs, model, answers, runlog, local = _sandbox_package(a, t, who, rt)
         if t.kind == 'cell' and not programs:
-            raise HTTPException(400, _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再导出'))
+            raise HTTPException(400, t.nothing_yet() if getattr(t, 'wiring', False) else _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再导出'))
         meta = _pkg_meta(a, t, who, {'local_score': local})
         hook = getattr(app.state, 'package_meta', None)       # 客户端：换成学校服务器的作业号、地址
         if hook:
@@ -1553,7 +1557,7 @@ def register(app, mgr):
             raise HTTPException(400, _tr('这次提交没有程序/模型快照'))
         title = _tr('复核 · {username} 第 {sid} 号提交 · {v}', username=r['username'], sid=sid, v=a.get('title') or t.name)
         if t.kind == 'cell':
-            cfg, programs = t.plant_cfg(title), {'CELL1': prog}
+            cfg, programs = scenes.review_cfg(t, title, prog)
         elif t.kind == 'factory':                  # 提交的工厂：模型 + 每台 PLC 的程序（按 PLC 块编号装）
             cfg, programs = copy.deepcopy(prog.get('model') or {}), copy.deepcopy(prog.get('programs') or {})
             cfg.setdefault('plant', {})['name'] = title[:40]

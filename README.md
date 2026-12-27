@@ -29,8 +29,9 @@
 
 > [!TIP]
 > **New in 7.1:** a new look for every page, ladder programs as block files for the Siemens programming software, and a
-> soft PLC that computes REAL values in single precision like the real CPU. Since 7.0: frequency drives with a keypad,
-> multi-screen HMIs, robot and servo scenes, ten motor circuits with wiring tasks, and a visitor trial for public servers.
+> soft PLC that computes REAL values in single precision like the real CPU. 7.1.1 adds wiring tasks for motor circuits
+> that a teacher assigns and the program grades. Since 7.0: frequency drives with a keypad, multi-screen HMIs, robot and
+> servo scenes, ten motor circuits, and a visitor trial for public servers.
 > On Windows you can also run the [portable zip](#windows-portable-no-installation) without installing anything. See the
 > [changelog](CHANGELOG.md).
 
@@ -202,9 +203,9 @@ Demo plant: a fictional ductile-iron foundry with machining.
   contactors, timers, buttons, limit switches, motors, transformers, rectifiers and mechanical parts for machine
   circuits; 14 fault kinds with repairs; lockout and tag.
 - Schematics with GB/T 4728-style symbols, live wires, an operating panel and a 10 MΩ multimeter with two probes.
-- Wiring tasks checked by network equivalence and a powered test. A circuit can be part of a control cell, with its PLC
-  terminals as the cell's I/O. Example circuits: start-stop, forward/reverse, star-delta. Details in
-  [docs/circuits.md](docs/circuits.md).
+- Wiring tasks checked by network equivalence and a powered test; a teacher can assign one to a class and it is graded
+  automatically. A circuit can be part of a control cell, with its PLC terminals as the cell's I/O. Example circuits:
+  start-stop, forward/reverse, star-delta. Details in [docs/circuits.md](docs/circuits.md).
 
 ### Teaching
 

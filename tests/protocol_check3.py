@@ -185,8 +185,12 @@ async def mqtt_checks(a):
     link_fault(lm, 'disconnect')
     await asyncio.sleep(1)
     q0 = http(P + '/signals/status')['mqtt_stats']
-    await asyncio.sleep(4)
-    q1 = http(P + '/signals/status')['mqtt_stats']
+    t1 = time.time()                                     # 这几秒里可能刚好没有报工：等到下一条
+    while True:
+        await asyncio.sleep(1)
+        q1 = http(P + '/signals/status')['mqtt_stats']
+        if q1['mes_queue'] + q1['mes_held'] > q0['mes_queue'] + q0['mes_held'] or time.time() - t1 > 25:
+            break
     mes = next(n for n in arch()['nodes'] if n['id'] == 'MES1')
     ok(f'网络线 {lm}（网关→MES）断开：_mes 存在网关、MES 显示路断', q1['mes_queue'] + q1['mes_held'] > q0['mes_queue'] + q0['mes_held'] and not mes['mes']['path_up'],
        f"队列 {q0['mes_queue'] + q0['mes_held']} → {q1['mes_queue'] + q1['mes_held']}，path_up={mes['mes']['path_up']}")
