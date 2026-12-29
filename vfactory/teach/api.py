@@ -1011,7 +1011,7 @@ def register(app, mgr):
             flat = [l for ch in chs for l in ch['lessons']]
             out.append({'course': course, 'name': c['name'], 'desc': c.get('desc', ''), 'level': c.get('level'), 'class_id': cid,
                         'cover': c.get('cover'), 'origin': c.get('origin') or 'builtin', 'tags': c.get('tags') or [], 'order': c.get('order'),
-                        'kinds': sorted({l['kind'] for ch in chs for l in ch['lessons']}),
+                        'kinds': courses.kinds_of(l for ch in chs for l in ch['lessons']),
                         'best_sum': round(sum(l['best'] or 0 for ch in chs for l in ch['lessons']), 1),
                         'class_name': next(iter(got.values()))['class_name'], 'chapters': chs, 'done': sum(1 for l in flat if l['state'] == 'done'),
                         'total': len(flat), 'next': next((l['aid'] for l in flat if l['state'] == 'open'), None)})

@@ -106,7 +106,7 @@ def online():
     call('POST', f"/api/teach/classes/{cls['id']}/roster", {'csv': f'账号,姓名\n{stu},课程同学\n', 'default_password': '123456'}, T)
     S = login(stu, '123456')
     meta = call('GET', '/api/teach/authoring/meta', tok=T)
-    ok('编辑器选项：5 种课的模板、PLC 场景（带评分项）、工厂模板', len(meta['templates']) == 5 and meta['scenes'] and meta['scenes'][0]['rules'] and meta['plants'],
+    ok('编辑器选项：6 种课的模板、PLC 场景（带评分项）、工厂模板', len(meta['templates']) == 6 and meta['scenes'] and meta['scenes'][0]['rules'] and meta['plants'],
        [t['id'] for t in meta['templates']])
     ok('签名算法 Ed25519', meta['signature'] == 'ed25519', meta['signature'])
     d = call('POST', '/api/teach/authoring', {'name': f'接口测试课 {STAMP}'}, T)
@@ -399,8 +399,44 @@ def authoring_checks(T, cls, stu, S):
     ok('PLC 课也试运行：不写程序的分数 + 场景自带参考程序的分数', (pl.get('start') or {}).get('pct') is not None and pl.get('ref_source') == 'scene' and pl['ref']['pct'] >= 60,
        {k: pl.get(k) for k in ('ref_source',)} | {'start': (pl.get('start') or {}).get('pct'), 'ref': (pl.get('ref') or {}).get('pct')})
     ok('测验 / MES 课不试运行', 'q1' not in v['baseline'] and 'ms' not in v['baseline'] and not v['pending'], list(v['baseline']))
+    wiring_lesson(T)
     ok('学生不能看出题检查', code('GET', f'/api/teach/authoring/{cid}/checks', None, S) == 403)
     del cls, stu
+
+
+def wiring_lesson(T):
+    """7.1.2：老师自己的课里放接线课（课型模板"电路接线"）。"""
+    from vfactory.circuit import wiring
+    from vfactory.teach import scenes
+    m = call('GET', '/api/teach/authoring/meta', tok=T)
+    ws = [x for x in m['scenes'] if x.get('wiring')]
+    ok('课程编辑器：有"电路接线"模板，场景里有接线任务', any(t['id'] == 'wiring' and t['kind'] == 'cell' for t in m['templates']) and len(ws) >= 8 and all(x['rules'] for x in ws),
+       ([t['id'] for t in m['templates']], len(ws)))
+    sid = 'circuit_start_stop__ctrl'
+    d = call('POST', '/api/teach/authoring', {'name': f'接线小课 {STAMP}'}, T)
+    c = {'name': f'接线小课 {STAMP}', 'chapters': [{'id': 'c1', 'title': '一', 'lessons': [
+        {'id': 'wi', 'title': '接一个起保停', 'kind': 'cell', 'scene': sid, 'brief_md': '先接停止按钮，再接起动按钮。', 'hints': ['自锁触点和 SB2 并联']}]}]}
+    call('PUT', f"/api/teach/authoring/{d['id']}", {'course': c}, T)
+    v = call('POST', f"/api/teach/authoring/{d['id']}/checks", {'wait': True}, T)
+    b = v['baseline'].get('wi') or {}
+    ok('接线课试运行：一根都不接 0 分，照原理图接满分，没有错误', (b.get('start') or {}).get('pct') == 0 and (b.get('ref') or {}).get('pct') == 100 and b.get('ref_source') == 'wiring' and v['errors'] == 0,
+       (b, [i['msg'] for i in v['issues']]))
+    pv = call('POST', f"/api/teach/authoring/{d['id']}/preview", {}, T)
+    L = pv['chapters'][0]['lessons'][0]
+    ok('预览：课型是接线', pv['kinds'] == ['wiring'] and L['wiring'] is True, (pv['kinds'], L))
+    tk = call('GET', f"/api/teach/assignments/{L['aid']}/task", tok=T)
+    md = tk['scene'].get('task_md') or ''
+    ok('学生看到老师自己写的说明和提示，后面还有通用做法', '先接停止按钮，再接起动按钮。' in md and len(md) > 60 and '自锁触点和 SB2 并联' in json.dumps(tk, ensure_ascii=False), md[:200])
+    v = call('POST', f"/api/teach/authoring/{d['id']}/reference", {'lesson': 'wi', 'program': wiring.full_work(scenes.load_scene(sid))}, T)
+    ok('把自己接好的线存为参考做法：摘要写接了几根线', v['refs']['wi']['summary'][0].startswith('接了 ') and v['refs']['wi']['summary'][0].endswith(' 根线'), v['refs'].get('wi'))
+    v = call('POST', f"/api/teach/authoring/{d['id']}/checks", {'wait': True}, T)
+    ok('老师的参考做法满分', v['baseline']['wi']['ref_source'] == 'teacher' and v['baseline']['wi']['ref']['pct'] == 100, v['baseline']['wi'])
+    p = call('POST', f"/api/teach/authoring/{d['id']}/publish", {}, T)
+    ok('接线课可以发布', p['version'] == 1, p.get('version'))
+    d3 = call('POST', '/api/teach/authoring', {'name': f'电机电路副本 {STAMP}', 'copy': 'motor_circuits'}, T)
+    ok('内置的电机控制电路课可以复制来改', len([1 for ch in d3['course']['chapters'] for _ in ch['lessons']]) == 15, str(d3)[:200])
+    for x in (d['id'], d3['id']):
+        call('DELETE', f'/api/teach/authoring/{x}', None, T)
 
 
 if __name__ == '__main__':

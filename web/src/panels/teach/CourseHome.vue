@@ -236,7 +236,7 @@ onMounted(async () => { await load(); takePath(); });
 .cc-body { padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .cc-kinds { display: flex; gap: 5px; flex-wrap: wrap; min-height: 20px; }
 .kchip { font-size: var(--hm-fs-2xs); padding: 1px 7px; border-radius: var(--hm-r-xs); background: var(--hm-offline-soft); color: var(--hm-offline-ink); }
-.kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
+.kchip.cell, .kchip.wiring { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
 .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 .cc-title { margin: 2px 0 0; font-size: var(--hm-fs-lg); font-weight: var(--hm-fw-semibold); line-height: 1.35; color: var(--hm-text); }
 .cc-desc { margin: 0; font-size: var(--hm-fs-xs); line-height: 1.6; color: var(--hm-text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px; }

@@ -201,6 +201,13 @@ def is_work(x):
     return isinstance(x, dict) and isinstance(x.get('wiring'), dict)
 
 
+def full_work(scene):
+    """The hand-in that puts every missing wire back as drawn: the reference of a wiring task (full marks)."""
+    tk = scene['wiring_task']
+    rm = set(tk['remove'])
+    return {'wiring': {'remove': list(tk['remove']), 'add': [{'from': w['from'], 'to': w['to']} for w in N.load(scene['netlist'])['wires'] if w['id'] in rm]}}
+
+
 def _part(cell_def):
     return next((c for c in (cell_def or {}).get('components') or [] if c.get('type') == 'circuit'), None)
 

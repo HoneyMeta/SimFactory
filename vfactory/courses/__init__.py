@@ -228,12 +228,17 @@ def is_wiring(lesson):
     return (lesson or {}).get('kind') == 'cell' and sc.startswith('circuit_') and '__' in sc
 
 
+def kinds_of(ls):
+    """课程卡片上的课型标签：接线课单独标成 wiring（它的 kind 是 cell，和 PLC 课一样）。"""
+    return sorted({'wiring' if l.get('wiring') or is_wiring(l) else l.get('kind', 'plant') for l in ls})
+
+
 def course_card(c):
     ls = lessons(c)
     return {'id': c['id'], 'name': c['name'], 'desc': c.get('desc', ''), 'level': c.get('level'), 'lessons': len(ls), 'cover': c.get('cover'),
             'tags': c.get('tags') or [], 'origin': c.get('origin') or 'builtin', 'owner': c.get('owner'), 'order': c.get('order'),
             'version': (c.get('package') or {}).get('version') or c.get('version'),
-            'kinds': sorted({l.get('kind', 'plant') for _ch, l in ls}),
+            'kinds': kinds_of(l for _ch, l in ls),
             'chapters': [{'id': ch['id'], 'title': ch['title'], 'lessons': [{'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': is_wiring(l)}
                                                                        for l in ch.get('lessons') or []]} for ch in c.get('chapters') or []]}
 

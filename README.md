@@ -30,8 +30,8 @@
 > [!TIP]
 > **New in 7.1:** a new look for every page, ladder programs as block files for the Siemens programming software, and a
 > soft PLC that computes REAL values in single precision like the real CPU. 7.1.1 adds wiring tasks for motor circuits
-> that a teacher assigns and the program grades. Since 7.0: frequency drives with a keypad, multi-screen HMIs, robot and
-> servo scenes, ten motor circuits, and a visitor trial for public servers.
+> that a teacher assigns and the program grades, and 7.1.2 adds a course built on them. Since 7.0: frequency drives with
+> a keypad, multi-screen HMIs, robot and servo scenes, ten motor circuits, and a visitor trial for public servers.
 > On Windows you can also run the [portable zip](#windows-portable-no-installation) without installing anything. See the
 > [changelog](CHANGELOG.md).
 
@@ -210,9 +210,10 @@ Demo plant: a fictional ductile-iron foundry with machining.
 ### Teaching
 
 - Built-in courses: Factory and Equipment Basics, Sensors and Actuators, Production Operations Basics, PLC Control
-  Basics (15 lessons), Production Line Simulation and Optimization (machining), Foundry Operations, MES Basics.
-- Lesson types: PLC exercise, production-line task graded by KPI, budget and limit rules, fault diagnosis, quiz,
-  "point at the device" and MES tasks; teachers build their own courses in a course editor.
+  Basics (15 lessons), Motor Control Circuits (11 wiring lessons, 4 quizzes), Production Line Simulation and
+  Optimization (machining), Foundry Operations, MES Basics.
+- Lesson types: PLC exercise, circuit wiring, production-line task graded by KPI, budget and limit rules, fault
+  diagnosis, quiz, "point at the device" and MES tasks; teachers build their own courses in a course editor.
 - Classes, roster import, assignments, one sandbox per student (sleeps when idle), automatic grading with anti-cheat
   checks, teacher review, fault injection for troubleshooting exercises, live class progress, grade book export.
 - Troubleshooting work orders: accept a repair request, investigate the running line, diagnose, lock out, repair,

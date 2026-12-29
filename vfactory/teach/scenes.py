@@ -548,10 +548,23 @@ def forget_program(pid):
 # ---------------- 评分 ----------------
 def overlay_scene(s, lesson):
     """4.6 老师做的 PLC 课在场景上的改动（声明式）：rubric = 只用这些评分项；tests = 追加的测试步骤（和场景 test.steps 同格式）；
-    extra_rules = 追加的评分项（key 对应 tests 里某个 check 的 key，或某个统计量）。没有改动时原样返回。"""
-    if not s or not lesson or not any(lesson.get(k) is not None for k in ('rubric', 'tests', 'extra_rules')):
+    extra_rules = 追加的评分项（key 对应 tests 里某个 check 的 key，或某个统计量）。没有改动时原样返回。
+    课里写了 brief_md / hints 时，任务书和提示用课里的（接线课只换开头的说明，后面的要求和做法是系统写的）；没写就用场景自带的。"""
+    if not s or not lesson:
+        return s
+    own, tips = str(lesson.get('brief_md') or '').strip(), [str(h) for h in lesson.get('hints') or [] if str(h).strip()]
+    if not own and not tips and not any(lesson.get(k) is not None for k in ('rubric', 'tests', 'extra_rules')):
         return s
     s = copy.deepcopy(s)
+    if own and is_wiring(s):
+        from ..circuit.scenes import task_text
+        own = task_text(str(lesson.get('title') or name_of(s)), own, s['wiring_task']['n'])
+    if own:
+        s['task_md'] = own
+    if tips:
+        s['hints'] = tips
+    if not any(lesson.get(k) is not None for k in ('rubric', 'tests', 'extra_rules')):
+        return s
     rs = [r for r in rules_of(s) if isinstance(r, dict)]
     if lesson.get('rubric') is not None:
         keep = set(lesson.get('rubric') or [])

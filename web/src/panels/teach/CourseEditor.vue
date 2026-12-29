@@ -39,7 +39,7 @@
         </div>
         <div v-if="g.lesson && baseline[g.lesson]?.start" class="ck-base" data-k="ck-baseline">
           <table>
-            <tr><th>{{ $t('courseEditor.criterion') }}</th><th>{{ kindOf(g.lesson) === 'cell' ? $t('courseEditor.startingStateNoCode') : $t('courseEditor.startingModelUnchanged') }}</th><th v-if="baseline[g.lesson].ref">{{ REF_CN[baseline[g.lesson].ref_source] || $t('courseEditor.referenceSolution') }}</th></tr>
+            <tr><th>{{ $t('courseEditor.criterion') }}</th><th>{{ isWiring(lessonOf(g.lesson)) ? $t('courseEditor.startingNoWires') : kindOf(g.lesson) === 'cell' ? $t('courseEditor.startingStateNoCode') : $t('courseEditor.startingModelUnchanged') }}</th><th v-if="baseline[g.lesson].ref">{{ REF_CN[baseline[g.lesson].ref_source] || $t('courseEditor.referenceSolution') }}</th></tr>
             <tr v-for="d in baseline[g.lesson].start.details" :key="d.key">
               <td>{{ d.label }}</td><td :class="d.ok ? 'ok' : 'no'">{{ d.ok ? '✓' : '✗' }} {{ d.value_text }}</td>
               <td v-if="baseline[g.lesson].ref" :class="refRow(g.lesson, d.key)?.ok ? 'ok' : 'no'">{{ refRow(g.lesson, d.key)?.ok ? '✓' : '✗' }} {{ refRow(g.lesson, d.key)?.value_text }}</td>
@@ -64,7 +64,7 @@
               <el-button link size="small" :disabled="ci === c.chapters.length - 1" :title="$t('courseEditor.moveDown')" @click="moveCh(ci, 1)"><el-icon><Bottom /></el-icon></el-button></span>
           </div>
           <div v-for="(l, li) in ch.lessons" :key="l._k" class="tn ls" :class="{ on: sel.t === 'l' && sel.ci === ci && sel.li === li, bad: lessonBad(l) }" :data-lesson="l.id" @click="sel = { t: 'l', ci, li }">
-            <el-icon><component :is="KIND_ICON[l.kind] || 'Reading'" /></el-icon><span class="pj-tt">{{ l.title || $t('courseEditor.untitledLesson') }}</span>
+            <el-icon><component :is="KIND_ICON[isWiring(l) ? 'wiring' : l.kind] || 'Reading'" /></el-icon><span class="pj-tt">{{ l.title || $t('courseEditor.untitledLesson') }}</span>
             <span class="ops" @click.stop><el-button link size="small" :title="$t('courseEditor.moveUp')" @click="moveL(ci, li, -1)"><el-icon><Top /></el-icon></el-button>
               <el-button link size="small" :title="$t('courseEditor.moveDown')" @click="moveL(ci, li, 1)"><el-icon><Bottom /></el-icon></el-button></span>
           </div>
@@ -111,7 +111,7 @@
 
         <!-- Lesson -->
         <template v-else-if="sel.t === 'l' && curL">
-          <div class="lh"><span class="kchip" :class="curL.kind"><el-icon><component :is="KIND_ICON[curL.kind]" /></el-icon>{{ tplName(curL) }}</span>
+          <div class="lh"><span class="kchip" :class="curL.kind"><el-icon><component :is="KIND_ICON[isWiring(curL) ? 'wiring' : curL.kind]" /></el-icon>{{ tplName(curL) }}</span>
             <h3>{{ curL.title || $t('courseEditor.untitledLesson') }}</h3><span class="grow" />
             <el-button size="small" text type="danger" @click="delLesson(sel.ci!, sel.li!)"><el-icon><Delete /></el-icon>{{ $t('courseEditor.deleteThisLesson') }}</el-button></div>
           <el-tabs v-model="ltab" class="ltabs">
@@ -129,7 +129,7 @@
                     <el-option v-for="o in earlier" :key="o.id" :value="o.id" :label="o.title" /></el-select></el-form-item>
                 <el-form-item :label="$t('courseEditor.passingScore')"><el-input-number :model-value="curL.unlock?.min ?? 60" :min="0" :max="100" controls-position="right" @change="(v: any) => setUnlockMin(v)" />
                   <span class="vp-small vp-muted" style="margin-left: 8px">{{ $t('courseEditor.studentsMustReachThisScore') }}</span></el-form-item>
-                <el-form-item :label="$t('common.assignmentBrief')"><el-input v-model="curL.brief_md" type="textarea" :rows="8" :placeholder="$t('courseEditor.assignmentBriefShownToStudents')" data-k="ce-brief" /></el-form-item>
+                <el-form-item :label="$t('common.assignmentBrief')"><el-input v-model="curL.brief_md" type="textarea" :rows="8" :placeholder="isWiring(curL) ? $t('courseEditor.briefWiring') : curL.kind === 'cell' ? $t('courseEditor.briefCell') : $t('courseEditor.assignmentBriefShownToStudents')" data-k="ce-brief" /></el-form-item>
                 <el-form-item :label="$t('common.hint')"><div class="hints">
                   <div v-for="(h, i) in curL.hints" :key="i" class="vp-row"><el-input v-model="curL.hints[i]" class="vp-grow" :placeholder="$t('courseEditor.hintsForStudentsWhoGet')" /><el-button link @click="curL.hints.splice(i, 1)"><el-icon><Delete /></el-icon></el-button></div>
                   <el-button size="small" text type="primary" @click="curL.hints.push('')"><el-icon><Plus /></el-icon>{{ $t('courseEditor.addHint') }}</el-button></div></el-form-item>
@@ -139,10 +139,10 @@
             <!-- PLC lab -->
             <el-tab-pane v-if="curL.kind === 'cell'" :label="$t('courseEditor.scenarioGrading')" name="spec">
               <el-form label-width="96px" size="small">
-                <el-form-item :label="$t('courseEditor.labScenario')">
+                <el-form-item :label="isWiring(curL) ? $t('courseEditor.wiringTask') : $t('courseEditor.labScenario')">
                   <el-select v-model="curL.scene" filterable style="width: 100%" data-k="ce-scene" @change="onScene">
-                    <el-option v-for="s in meta.scenes" :key="s.id" :value="s.id" :label="`${s.id} ${s.name}`" /></el-select></el-form-item>
-                <el-form-item :label="$t('courseEditor.lockModel')"><el-switch :model-value="curL.lock_model !== false" :active-text="$t('courseEditor.studentsCanOnlyWriteCode')" @change="(v: any) => (curL.lock_model = v ? undefined : false)" /></el-form-item>
+                    <el-option v-for="s in sceneList" :key="s.id" :value="s.id" :label="s.wiring ? s.name : `${s.id} ${s.name}`" /></el-select></el-form-item>
+                <el-form-item v-if="!isWiring(curL)" :label="$t('courseEditor.lockModel')"><el-switch :model-value="curL.lock_model !== false" :active-text="$t('courseEditor.studentsCanOnlyWriteCode')" @change="(v: any) => (curL.lock_model = v ? undefined : false)" /></el-form-item>
                 <el-form-item v-if="scene" :label="$t('courseEditor.criterion')">
                   <div class="rubric">
                     <el-checkbox-group :model-value="rubric" @change="(v: any) => (curL.rubric = v)">
@@ -151,7 +151,7 @@
                     <div class="vp-small vp-muted">{{ $t('courseEditor.uncheckedCriteriaAreExcludedFrom') }}</div>
                   </div>
                 </el-form-item>
-                <el-form-item v-if="scene" :label="$t('courseEditor.customChecks')">
+                <el-form-item v-if="scene && !scene.wiring" :label="$t('courseEditor.customChecks')">
                   <div class="xt">
                     <div class="vp-small vp-muted" style="margin-bottom: 6px">{{ $t('courseEditor.examplePressStartAtT') }}</div>
                     <div v-for="(x, i) in custom" :key="i" class="xt-row" :data-custom="i">
@@ -305,7 +305,7 @@ const job = ref<any>({});
 const refs = ref<Record<string, any>>({});
 const goals = ref<Record<string, any>>({});
 const SEV: Record<string, string> = { error: $t('common.error'), warn: $t('courseEditor.warning'), info: $t('opsApp.notes') };
-const REF_CN: Record<string, string> = { teacher: $t('courseEditor.referenceSolution'), scene: $t('courseEditor.scenarioReferenceProgram'), lesson: $t('courseEditor.lessonReferenceSolution') };
+const REF_CN: Record<string, string> = { teacher: $t('courseEditor.referenceSolution'), scene: $t('courseEditor.scenarioReferenceProgram'), wiring: $t('courseEditor.refWiring'), lesson: $t('courseEditor.lessonReferenceSolution') };
 const shared = ref(false);
 const busy = ref('');
 const saveMsg = ref('');
@@ -318,12 +318,15 @@ const curCh = computed(() => (sel.value.t !== 'course' ? c.chapters[sel.value.ci
 const curL = computed<any>(() => (sel.value.t === 'l' ? c.chapters[sel.value.ci!]?.lessons[sel.value.li!] : null));
 watch(() => sel.value.t === 'l' && curL.value?._k, () => { if (!['base', 'spec', 'plant', 'rules'].includes(ltab.value) || sel.value.t === 'l') ltab.value = 'base'; loadCustom(); });
 const scene = computed(() => meta.scenes.find((s: any) => s.id === curL.value?.scene));
+/** Wiring lesson: a circuit scene with a wiring task, no PLC program. Same lesson kind (cell) as a PLC lab. */
+const isWiring = (l: any) => l?.kind === 'cell' && /^circuit_.+__/.test(l.scene || '');
+const sceneList = computed(() => meta.scenes.filter((s: any) => !!s.wiring === isWiring(curL.value)));
 const plant = computed(() => meta.plants.find((p: any) => p.id === curL.value?.plant));
 const ioIn = computed(() => (scene.value?.io || []).filter((e: any) => e.dir === 'in'));
 const ioOut = computed(() => (scene.value?.io || []).filter((e: any) => e.dir === 'out'));
 const rubric = computed(() => curL.value?.rubric ?? (scene.value?.rules || []).map((r: any) => r.key));
 const blockOf = (id: string) => plant.value?.blocks.find((b: any) => b.id === id);
-const tplName = (l: any) => ({ cell: $t('common.plcLab'), plant: $t('courseEditor.lineTask'), quiz: $t('common.quiz'), point: $t('courseEditor.selectEquipmentOnTheDiagram'), mes: $t('courseEditor.mesTask'), diagnose: $t('common.troubleshooting') } as any)[l.kind] || l.kind;
+const tplName = (l: any) => isWiring(l) ? $t('common.wiringLesson') : ({ cell: $t('common.plcLab'), plant: $t('courseEditor.lineTask'), quiz: $t('common.quiz'), point: $t('courseEditor.selectEquipmentOnTheDiagram'), mes: $t('courseEditor.mesTask'), diagnose: $t('common.troubleshooting') } as any)[l.kind] || l.kind;
 const coverUrl = computed(() => `/api/teach/courses/${encodeURIComponent(props.id)}/assets/${encodeURIComponent(String(c.cover).slice(7))}?token=${encodeURIComponent(session.token || '')}`);
 const lessonBad = (l: any) => issues.value.some((i: any) => i.level === 'error' && (i.lesson ? i.lesson === l.id : variants('courseEditor.lesson0').some((t) => i.where === t.replace('{0}', l.title || l.id))));
 const earlier = computed(() => {
@@ -343,7 +346,8 @@ const unlockMode = computed({
 function setUnlockMin(v: number) { curL.value.unlock = { ...(curL.value.unlock || {}), min: v }; }
 const totalWeight = computed(() => (curL.value?.rules || []).reduce((n: number, r: any) => n + (Number(r.weight) || 0), 0));
 const allLessons = () => c.chapters.flatMap((ch: any, ci: number) => ch.lessons.map((l: any, li: number) => ({ l, ci, li })));
-const kindOf = (lid: string) => allLessons().find((x: any) => x.l.id === lid)?.l.kind;
+const lessonOf = (lid: string) => allLessons().find((x: any) => x.l.id === lid)?.l;
+const kindOf = (lid: string) => lessonOf(lid)?.kind;
 const goalOf = (r: any) => (curL.value && r?.key ? goals.value[curL.value.id]?.[r.key] : null);
 const refRow = (lid: string, key: string) => (baseline.value[lid]?.ref?.details || []).find((d: any) => d.key === key);
 // Group issues by "course / chapter / lesson" (lessons in outline order; include lessons with trial run results but no issues), with errors first in each group.
@@ -526,7 +530,7 @@ function blankLesson(t: string): any {
   const kind = tpl?.kind || t;
   const n = c.chapters.reduce((a: number, ch: any) => a + ch.lessons.length, 0) + 1;
   const l: any = { _k: key(), id: `l${n}${Math.random().toString(36).slice(2, 4)}`, title: `${tpl?.name || $t('courseEditor.newLesson')} ${n}`, kind, brief_md: '', hints: [], rules: [] };
-  if (kind === 'cell') l.scene = meta.scenes[0]?.id;
+  if (kind === 'cell') l.scene = meta.scenes.find((s: any) => !!s.wiring === (t === 'wiring'))?.id;
   if (kind === 'plant') Object.assign(l, { plant: meta.plants.find((p: any) => p.id === 'mc02_serial')?.id || meta.plants[0]?.id, time_h: 8, seed: 7, params: [], rules: [{ ...freshRule('kpi'), weight: 100 }] });
   if (kind === 'point') Object.assign(l, { plant: meta.plants.find((p: any) => p.id === 'mc03_bottleneck')?.id || meta.plants[0]?.id, params: [], rules: [{ ...freshRule('pick'), weight: 100 }], lock: { structure: true } });
   if (kind === 'quiz') l.rules = [freshRule('single')];
@@ -682,5 +686,5 @@ defineExpose({ save, c });
 .choices-ed { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
 .mes-note { margin-bottom: 10px; background: var(--el-fill-color-lighter); line-height: 1.7; }
 .kchip { font-size: 11.5px; padding: 2px 8px; border-radius: 6px; background: var(--el-fill-color); color: var(--el-text-color-secondary); display: inline-flex; align-items: center; gap: 4px; }
-.kchip.cell { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); } .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
+.kchip.cell, .kchip.wiring { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); } .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 </style>

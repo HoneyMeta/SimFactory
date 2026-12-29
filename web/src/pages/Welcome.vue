@@ -239,7 +239,7 @@ loadBrand();
 const hero = computed(() => (brand.loaded ? themed('welcome-hero') : { src: '', srcset: '' }));
 /** Course covers (art assets): by chapter for PLC courses (basic logic / sorting and counting / transport and storage / line interlocks), by course otherwise. */
 const PLC_CH: Record<string, string> = { c1: 'course-plc-logic', c2: 'course-plc-sorting', c3: 'course-plc-handling', c4: 'course-plc-line' };
-const COURSE: Record<string, string> = { plc_basics: 'course-plc', machining: 'course-machining', foundry: 'course-foundry' };
+const COURSE: Record<string, string> = { plc_basics: 'course-plc', machining: 'course-machining', foundry: 'course-foundry', motor_circuits: 'course-motor' };
 function coverFor(course = '', chapter = '') {
   if (!brand.loaded) return '';
   return (course === 'plc_basics' && PLC_CH[chapter] ? brandUrl(PLC_CH[chapter] + '.webp') : '') || (COURSE[course] ? brandUrl(COURSE[course] + '.webp') : '');

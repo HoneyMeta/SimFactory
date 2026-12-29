@@ -4,7 +4,7 @@
 ROUND / CEIL / FLOOR / TRUNC、NORM_X（不限幅）/ SCALE_X、JMP / LABEL、RET、PID_Compact 子集；
 硬件组态（自动地址、槽数限制、下载前检查）、系统存储器 / 时钟存储器字节、暖启动、只能强制外设 I/Q、
 除零 / 越界不停机写诊断缓冲区（on_error=diag）和停机（on_error=stop / IEC）、MRES、逐块在线 / 离线比较；
-取整、溢出、除零、MIN >= MAX 这些边界按 PLCSIM Advanced 实测（全部数据见 tests/plc_gold_check.py）。
+取整、溢出、除零、MIN >= MAX 这些边界（全部数据见 tests/plc_gold_check.py）。
 """
 import os as _os, sys as _sys  # noqa: E401
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
@@ -186,7 +186,7 @@ LD_CONV = {'rungs': [{'elements': [{'t': 'CONV', 'in': 'Level', 'out': 'r1', 'fr
 r = scans(rt(proj(LD_CONV, [V('r1', 'Real'), V('r2', 'Real', 41.6), V('i1', 'DInt')], lang='LAD')), 1, {'Level': 77})
 ok('梯形图 CONV 盒子（Int → Real，Real → DInt）', r.value('r1') == 77.0 and r.value('i1') == 42, (r.value('r1'), r.value('i1')))
 
-# ============================================================ 边界（PLCSIM Advanced 实测）
+# ============================================================ 边界
 SRC = ('a := REAL_TO_INT(r25);\nb := REAL_TO_INT(rm15);\nc := REAL_TO_INT(big);\nd := ROUND(big2);\nz := zero;\nq := 10 / z;\nm := 10 MOD z;\n'
        'x := 1.0 / INT_TO_REAL(z);\nsq := SQRT(-1.0);\nlim := LIMIT(MN := 100, IN := 50, MX := 0);\nnx := NORM_X(MIN := 10, VALUE := 7, MAX := 10);\n'
        'sx := SCALE_X(MIN := 0, VALUE := 1.2, MAX := 27648);\nsn := SCALE_X(MIN := 0, VALUE := -1.5, MAX := 27648);\nn := n + 1;')

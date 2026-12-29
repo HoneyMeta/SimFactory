@@ -1201,7 +1201,7 @@ def _binop(e, ctx):
     soft = ctx.runtime_error(_tr('除数为零'), e) if op in ('/', 'MOD') else None
     s7 = ctx.dialect == 'siemens'
     if soft is None and s7 and op in ('/', 'MOD'):
-        soft = _no_fault          # 西门子：除零不停机（PLCSIM 实测：整数结果 0，REAL 结果 NaN）
+        soft = _no_fault          # 西门子：除零不停机（整数结果 0，REAL 结果 NaN）
     if ta == 'TIME' or tb == 'TIME':
         if op in ('+', '-') and ta == tb == 'TIME':
             t = 'TIME'
@@ -1315,7 +1315,7 @@ def _conv(src_t, dst_t, ctx, node):
         if getattr(ctx, 'dialect', None) == 'siemens':
             lo, hi = INT_RANGE.get(dst_t) or (-2 ** 31, 2 ** 31 - 1)
             nb = 8 if src_t == 'LREAL' else 4
-            return lambda v, w=w, lo=lo, hi=hi, nb=nb: w(s7_to_int(v, round, lo, hi, nb))   # 正中间取偶数；溢出 → 位模式（PLCSIM 实测）
+            return lambda v, w=w, lo=lo, hi=hi, nb=nb: w(s7_to_int(v, round, lo, hi, nb))   # 正中间取偶数；溢出 → 位模式
         return lambda v, w=w: w(_round_half_away(v))
     if dst_t in REALS:
         return lambda v, w=w: w(float(v))
@@ -1400,7 +1400,7 @@ def _call(e, ctx):
         if ctx.dialect == 'siemens':
             def lim(m, lo=fmn, x=fin, hi=fmx):
                 a, v, b = lo(m), x(m), hi(m)
-                return v if a > b else min(max(v, a), b)      # 西门子：MN > MX 时输出 IN（PLCSIM 实测）
+                return v if a > b else min(max(v, a), b)      # 西门子：MN > MX 时输出 IN
             return lim, t
         return (lambda m, lo=fmn, x=fin, hi=fmx: min(max(x(m), lo(m)), hi(m))), t
     if name == 'SEL':
@@ -1472,8 +1472,8 @@ def _call(e, ctx):
         f, t = args[0]
         if not is_num(t):
             ctx.error(_tr('{name} 的参数应该是数值', name=name), e)
-        g = {'ROUND': round, 'CEIL': math.ceil, 'FLOOR': math.floor}[name]     # ROUND：正中间取偶数（PLCSIM 实测）
-        if ctx.dialect == 'siemens':      # 超出 DINT、NaN、无穷大：结果是 REAL 的位模式（PLCSIM 实测）
+        g = {'ROUND': round, 'CEIL': math.ceil, 'FLOOR': math.floor}[name]     # ROUND：正中间取偶数
+        if ctx.dialect == 'siemens':      # 超出 DINT、NaN、无穷大：结果是 REAL 的位模式
             return (lambda m, f=f, g=g, lo=INT_RANGE['DINT'][0], hi=INT_RANGE['DINT'][1]: s7_to_int(f(m), g, lo, hi)), 'DINT'
         return (lambda m, f=f, g=g, w=wrapper('DINT'): w(g(f(m)))), 'DINT'
     if name == 'SWAP':
@@ -1532,7 +1532,7 @@ def _norm_scale(e, ctx, which):
         def nx(m, a=fmn, v=fv, b=fmx, s7=s7):
             lo, hi = a(m), b(m)
             if s7 and lo >= hi:
-                return f32(float(v(m)))       # 西门子：MIN >= MAX 时输出 VALUE（PLCSIM 实测）
+                return f32(float(v(m)))       # 西门子：MIN >= MAX 时输出 VALUE
             if hi == lo:
                 return 0.0
             return f32((float(v(m)) - lo) / float(hi - lo))
@@ -1549,7 +1549,7 @@ def _norm_scale(e, ctx, which):
             if not math.isfinite(y):
                 return 0 if s7 else (hi_ if y == math.inf else lo_ if y == -math.inf else 0)
             r = round(y)                                          # 正中间取偶数
-            if s7:      # PLCSIM 实测：超出上限 → 上限；低于下限 → 按位宽回绕；NaN / 无穷大 → 0
+            if s7:      # 超出上限 → 上限；低于下限 → 按位宽回绕；NaN / 无穷大 → 0
                 return hi_ if r > hi_ else w(r)
             return min(max(r, lo_), hi_)
         return sxi, concrete(t)

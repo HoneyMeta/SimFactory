@@ -57,7 +57,7 @@ def get_scene(sid, tk=None):
         if not has_plc:
             from . import wiring
             out['scoring'] = {'rules': wiring.rules(nl, tk)}
-            out['task_md'] = _task_md(name, desc, tk['n'])
+            out['task_md'] = task_text(name, desc, tk['n'])
     les = nl.get('plc_lesson')
     if has_plc and isinstance(les, dict) and tk is None:
         import copy
@@ -68,7 +68,7 @@ def get_scene(sid, tk=None):
     return out
 
 
-def _task_md(name, desc, n):
+def task_text(name, desc, n):
     """Task text of a wiring task: what is asked, how to do it in the software."""
     return '\n\n'.join([
         '# ' + name, desc,

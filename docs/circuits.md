@@ -73,6 +73,10 @@ A netlist can declare ready-made tasks under `wiring_tasks` (`{id, name, desc, r
 circuit of star-delta". Each task opens as the scene `circuit_<netlist id>__<task id>`: the circuit with the task's
 wires removed.
 
+**As a course:** *Teaching > Courses > Motor Control Circuits: Wiring* takes students through eleven of these tasks, from
+start-stop to star-delta, with a quiz per chapter. In the course editor a lesson of the type *Wiring* holds any wiring
+task, with your own introduction and hints.
+
 **Assign one to a class:** in *Teaching > Individual Assignments*, the wiring tasks are listed after the PLC scenes.
 Students wire on the drawing and click *Submit for Grading*. 60 points go to the connections, by the share that is
 right (a wrong connection cancels a right one), and 40 points to the power-on tests. Unfinished work can be handed in.

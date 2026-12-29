@@ -278,7 +278,7 @@ FB_DEFS_S7 = dict(FB_DEFS)
 FB_DEFS_S7['SR'] = {'in': {'S': 'BOOL', 'R1': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'run': _sr_s7, 'pin': 'S', 'pout': 'Q', 'cn': '复位优先触发器（SR）'}
 FB_DEFS_S7['RS'] = {'in': {'R': 'BOOL', 'S1': 'BOOL'}, 'out': {'Q': 'BOOL'}, 'run': _rs_s7, 'pin': 'R', 'pout': 'Q', 'cn': '置位优先触发器（RS）'}
 # 西门子 S7-1500 的计数器实例（IEC_COUNTER）里，CTU 的输出 Q 存在成员 QU，CTD 的存在 QD：
-# 调用时写 Q => …，读实例成员却要写 #实例.QU / #实例.QD（写 #实例.Q 西门子编程软件报“未定义”，PLCSIM 实测）。
+# 调用时写 Q => …，读实例成员却要写 #实例.QU / #实例.QD（写 #实例.Q 西门子编程软件报“未定义”）。
 # 两种写法都认 .QU / .QD（导出改过的文件导回 IEC 写法的项目时也能编译）；西门子写法里读 .Q 编译器给提示
 CTR_Q = {'CTU': 'QU', 'CTD': 'QD'}
 for _t, _m in CTR_Q.items():
@@ -313,7 +313,7 @@ def _round_half_away(x):
     return int(math.floor(x + 0.5)) if x >= 0 else -int(math.floor(-x + 0.5))
 
 
-# ---------------------------------------------------------------- 西门子 S7-1500 的数值细节（PLCSIM Advanced V2.9 实测，tests/gold/plcsim）
+# ---------------------------------------------------------------- 西门子 S7-1500 的数值细节（见 tests/gold/plcsim）
 _FMT = {4: struct.Struct('>f'), 8: struct.Struct('>d')}
 
 

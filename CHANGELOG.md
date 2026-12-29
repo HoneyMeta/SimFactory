@@ -1,5 +1,28 @@
 # Changelog
 
+## 7.1.2 (2026-12-29)
+
+A built-in course on motor control circuits, and wiring lessons in the courses teachers build.
+
+### New
+
+- **Course "Motor Control Circuits: Wiring"** (`motor_circuits`): four chapters with 11 wiring lessons and 4 quizzes, from
+  start-stop, jog and forward/reverse to star-delta, two-speed motors and braking. Students wire on the drawing and are
+  graded on the connections and a power-on test; every quiz question has an explanation. No PLC and no programming.
+  Chinese and English, with its own cover.
+- **Wiring lessons in the course editor.** The lesson type *Wiring* holds any wiring task of the circuit library, with the
+  teacher's own introduction and hints. The check before publishing tries it with nothing wired and wired as drawn, and a
+  teacher can store their own wiring as the reference. Course cards and lesson lists mark wiring lessons as such.
+- The visitor trial offers the new course (default of `VF_VISITOR_COURSES`: `plc_basics,motor_circuits,machining`), and so
+  does the demo class.
+
+### Fixed
+
+- **A teacher's own assignment brief and hints of a PLC lab lesson were not shown to students**: they always got the text
+  of the scene. Now the lesson's text is used; a lesson without one keeps the text of the scene.
+- The trial run in the course editor answers in the language of the teacher, not in the language of the server.
+- Tests: `tests/motor_course_check.py`, `tests/wiring_course_ui.js`.
+
 ## 7.1.1 (2026-12-27)
 
 Wiring tasks are now assignments: a teacher picks a motor circuit in the publish wizard, students wire it on the

@@ -1086,7 +1086,12 @@
   "warnings0": "Warnings {0}",
   "whereFilterJsonEG": "where Filter (JSON, e.g. {\"product\": \"SGH-450\"})",
   "whereIsNotValidJson": "where is not valid JSON.",
-  "whereMustBeAJson": "where must be a JSON object."
+  "whereMustBeAJson": "where must be a JSON object.",
+  "briefWiring": "Replaces the introduction of the brief. The wiring requirements and the steps are added by the system (Markdown supported)",
+  "briefCell": "Leave empty to use the brief of the scenario. If you write one, students see yours instead (Markdown supported)",
+  "wiringTask": "Wiring task",
+  "refWiring": "Wired as drawn",
+  "startingNoWires": "Start (nothing wired)"
  },
  "courseHome": {
   "all0": "All {0}",

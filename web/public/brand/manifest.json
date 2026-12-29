@@ -120,6 +120,15 @@
    "scale": "1x"
   },
   {
+   "path": "/brand/course-motor.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 42998,
+   "purpose": "Course cover: Motor Control Circuits (course id motor_circuits)",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
    "path": "/brand/course-plc-bank.webp",
    "width": 960,
    "height": 540,

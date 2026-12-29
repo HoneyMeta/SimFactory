@@ -20,8 +20,14 @@ def verify(cids=None, only=None, quiet=False):
             kind = l.get('kind', 'plant')
             if kind == 'cell':
                 from ..teach import scenes
-                ok = scenes.load_scene(l['scene']) is not None
-                rows.append({'course': cid, 'lesson': l['id'], 'title': l['title'], 'kind': kind, 'start': None, 'ref': None, 'ok': ok, 'secs': 0})
+                s = scenes.load_scene(l['scene'])
+                if scenes.is_wiring(s):                    # 接线课：没接线 0 分、照原理图接满分
+                    from ..circuit import wiring
+                    a, b = scenes.score_job(l['scene'], None, l), scenes.score_job(l['scene'], wiring.full_work(s), l)
+                    rows.append({'course': cid, 'lesson': l['id'], 'title': l['title'], 'kind': kind, 'start': a['score'], 'ref': b['score'], 'max': b['max'],
+                                 'ok': a['ok'] and b['ok'] and a['score'] == 0 and b['score'] == b['max'], 'secs': 0})
+                    continue
+                rows.append({'course': cid, 'lesson': l['id'], 'title': l['title'], 'kind': kind, 'start': None, 'ref': None, 'ok': s is not None, 'secs': 0})
                 continue
             if kind in ('quiz', 'mes'):                    # 4.6 测验 / MES 课：没作答 0 分、参考答案满分（MES 课要 MES 模块，只查规则）
                 from .rules import validate_rule
@@ -79,7 +85,14 @@ def _brief(r, lesson=None):
             'pct': round(float(r.get('score') or 0) / mx * 100, 1), 'details': det, 'error': err, 'log': [str(x)[:200] for x in (r.get('log') or [])[:4]]}
 
 
-def baseline(lesson, ref=None, course_id=None):
+def baseline(lesson, ref=None, course_id=None, language=None):
+    """试运行一课（见 _baseline）。language：出题老师的界面语言，结果里的名称和说明用它写（进程池里不知道是谁点的）。"""
+    from .. import i18n
+    with i18n.use(language or i18n.default_lang()):
+        return _baseline(lesson, ref, course_id)
+
+
+def _baseline(lesson, ref=None, course_id=None):
     """进程池里跑（和学生交作业同一条评分路径）：本课起始模型（学生什么都不改）评一次；有参考做法时再评一次参考做法。
     ref：老师在预览里存的参考做法 {model?, program?, answers?}；没有时用课里自带的 reference（复制内置课程带来的）或 PLC 场景自带的参考程序。"""
     import copy
@@ -97,6 +110,13 @@ def baseline(lesson, ref=None, course_id=None):
             if not s:
                 return {**out, 'error': _tr('PLC 场景 {get} 不存在', get=l.get('scene'))}
             s = scenes.overlay_scene(s, l)
+            if scenes.is_wiring(s):                        # 接线课：起始 = 一根线都没接，参考 = 照原理图接好（老师自己接的存为参考时用老师的）
+                from ..circuit import wiring
+                out['start'] = _brief(scenes.normalize_result(wiring.score(s, None)))
+                out['ref'] = _brief(scenes.normalize_result(wiring.score(s, ref.get('program') or wiring.full_work(s))))
+                out['ref_source'] = 'teacher' if ref.get('program') else 'wiring'
+                out['secs'] = round(time.time() - t0, 1)
+                return out
             out['start'] = _brief(scenes.normalize_result(score_scene(s, copy.deepcopy(EMPTY_PROGRAM))))
             if ref.get('program'):
                 out['ref'], out['ref_source'] = _brief(scenes.normalize_result(score_scene(s, copy.deepcopy(ref['program'])))), 'teacher'

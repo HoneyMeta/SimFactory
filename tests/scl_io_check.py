@@ -5,7 +5,7 @@
   - 原样往返：所有参考程序和测试项目 导出 → 导入，project_hash 相同（项目也完全一样）
   - 不带清单（按 SCL 解析）：能编译，随机输入跑几百个扫描周期，输出和原程序一模一样
   - 改过一个文件：只有它按 SCL 解析，别的原样还原；手写的 SCL 源文件（子集）；出错的文件；并入已有项目
-  - 计数器实例的输出：西门子的 CTU 实例里 Q 读成 .QU、CTD 读成 .QD（PLCSIM 实测：写 .Q 编译不过），导出时改写，西门子写法里 .Q 有提示
+  - 计数器实例的输出：西门子的 CTU 实例里 Q 读成 .QU、CTD 读成 .QD（写 .Q 编译不过），导出时改写，西门子写法里 .Q 有提示
 """
 import os as _os, sys as _sys  # noqa: E401
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
@@ -326,7 +326,7 @@ same, why = same_behaviour(norm(proj([CNTOB, CNTFB], dbs=CNTDB)), r['project'], 
 ok('导出的 SCL 按西门子写法导回来：.QU / .QD 能编译、没有提示，随机输入输出和原程序一样', r['ok'] and r['project']['dialect'] == 'siemens' and c2.ok
    and not ctr_warns(c2) and same, (r['errors'][:2], c2 and c2.warnings, why))
 
-# ============================================================ 单独的定时器、计数器背景数据块（2026-12 在真软件里实测）
+# ============================================================ 单独的定时器、计数器背景数据块
 # 西门子：数据块类型是 IEC_TIMER / IEC_COUNTER，调用写 "TM".TON(…)、"C1".CTU(…)；写 "TM"(…) 报"无效的函数名"
 SYSOB = ob1('TM(IN := Start, PT := T#100ms);\nLamp := TM.Q;\nTF(IN := Stop, PT := T#60ms);\nC1(CU := Start, R := NOT Stop, PV := 3);\n'
             '"Off_DB"(IN := Start, PT := T#40ms);\nMotor := C1.Q OR TF.Q OR "Off_DB".Q;',

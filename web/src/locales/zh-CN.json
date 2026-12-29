@@ -1086,7 +1086,12 @@
   "warnings0": "提醒 {0}",
   "whereFilterJsonEG": "条件 where（JSON，如 {\"product\": \"SGH-450\"}）",
   "whereIsNotValidJson": "where 不是有效的 JSON",
-  "whereMustBeAJson": "where 要是 JSON 对象"
+  "whereMustBeAJson": "where 要是 JSON 对象",
+  "briefWiring": "写了就替换任务书开头的说明；接线要求和操作步骤由系统写在后面（支持 Markdown）",
+  "briefCell": "不写就用场景自带的任务书；写了，学生看到的就是这里的（支持 Markdown）",
+  "wiringTask": "接线任务",
+  "refWiring": "照原理图接线",
+  "startingNoWires": "起始（还没接线）"
  },
  "courseHome": {
   "all0": "全部 {0}",

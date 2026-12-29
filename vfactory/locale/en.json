@@ -6350,5 +6350,8 @@
 "都对了就回到本课点\"提交评分\"。没接完也可以交，按接对的比例给分。": "When it is right, go back to this lesson and click \"Submit for Grading\". You can hand in unfinished work; points follow the share that is right.",
 "还没有接线：先在\"电气控制电路\"窗口里把线接上，再提交": "Nothing wired yet: connect the wires in the \"Electrical circuit\" window, then submit",
 "电路接线": "Wiring",
-"作业包里没有接线": "The assignment package contains no wiring"
+"作业包里没有接线": "The assignment package contains no wiring",
+"选一个接线任务：学生在原理图上接线，提交后对照原理图检查并通电试车，自动评分。没有 PLC，不用写程序。": "Choose a wiring task. Students wire the circuit on the drawing; on submission it is checked against the drawing, tested with power on and graded. No PLC and no program.",
+"接了 {n} 根线": "{n} wires connected",
+"照原理图接好的线": "Wired as in the drawing"
 }

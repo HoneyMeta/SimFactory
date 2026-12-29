@@ -1,0 +1,102 @@
+// 7.1.2: the built-in wiring course and wiring lessons in the course editor, in the browser (zh-CN and en).
+//   VF_URL=http://127.0.0.1:<port> node tests/wiring_course_ui.js      (a temporary server with VF_DEMO=1, never the live 8800 / 8900)
+const path = require('path');
+const { chromium } = require(path.join(process.env.APPDATA || '', 'npm/node_modules/playwright'));
+const B = process.env.VF_URL || 'http://127.0.0.1:8800';
+const OUT = process.env.SHOT_DIR || path.join(__dirname, 'shots_wiring_course');
+require('fs').mkdirSync(OUT, { recursive: true });
+const res = [];
+const ok = (n, c, d = '') => { res.push([n, !!c]); console.log((c ? 'PASS ' : 'FAIL ') + n, String(typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 260)); };
+const api = async (m, u, b, t, lang = 'zh-CN') => {
+  const r = await fetch(B + u, { method: m, headers: { 'Content-Type': 'application/json', 'X-Lang': lang, ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined });
+  if (!r.ok) throw new Error(`${m} ${u} ${r.status} ${await r.text()}`);
+  return r.json();
+};
+const login = async (u, p) => (await api('POST', '/api/login', { username: u, password: p })).token;
+const I = (k) => `input[data-k="${k}"], [data-k="${k}"] input`;
+const HAN = /[一-龥]/;
+
+(async () => {
+  const S = Date.now().toString(36);
+  const A = await login('admin', 'honey123');
+  await api('POST', '/api/admin/users', { username: 'mt_' + S, name: 'Teacher M', role: 'teacher', password: 'teach123' }, A);
+  const T = await login('mt_' + S, 'teach123');
+  const cid = (await api('POST', '/api/teach/classes', { name: 'motor ' + S }, T)).id;
+  await api('POST', `/api/teach/classes/${cid}/roster`, { csv: `学号,姓名,密码\nms_${S},Student M,stu12345\n` }, T);
+  await api('POST', '/api/teach/courses/motor_circuits/publish', { class_id: cid, open_all: true }, T);
+  const br = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader'] });
+  const page = async (lang, tok, errs) => {
+    const ctx = await br.newContext({ viewport: { width: 1500, height: 940 }, locale: lang });
+    await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('vf_lang', l); localStorage.setItem('vf_token', t); localStorage.setItem('vf_teach_tour', '1'); localStorage.setItem('vf_guide_off', '1'); localStorage.setItem('vf_welcome_off', '1'); sessionStorage.setItem('vf_pw_later', '1'); } catch { /* */ } }, [lang, tok]);
+    const pg = await ctx.newPage(); pg.on('pageerror', (e) => errs.push(e.message)); return pg;
+  };
+  await Promise.all(['zh-CN', 'en'].map(async (lang) => {
+    const zh = lang === 'zh-CN';
+    let errs = [];
+    // ---- student: card, course page, a wiring lesson
+    const P = await login('ms_' + S, 'stu12345');
+    let p = await page(lang, P, errs);
+    await p.goto(B + '/courses', { waitUntil: 'networkidle' });
+    const card = p.locator('.course-card[data-course="motor_circuits"]');
+    await card.waitFor({ timeout: 30000 }); await p.waitForTimeout(800);
+    const kinds = await card.locator('.cc-kinds').innerText();
+    ok(`${lang}: course card: wiring and quiz, its own cover`, (zh ? /接线/ : /Wiring/).test(kinds) && !/PLC/.test(kinds) && (await card.locator('.cc-cover img').evaluate((e) => e.naturalWidth > 100 && /course-motor/.test(e.currentSrc))), kinds);
+    await p.screenshot({ path: `${OUT}/${lang}_1_card.png` });
+    const my = (await api('GET', '/api/teach/my/courses', null, P, lang)).courses.find((c) => c.course === 'motor_circuits');
+    const les = my.chapters.flatMap((c) => c.lessons);
+    ok(`${lang}: 15 lessons, all open`, les.length === 15 && les.every((l) => l.state === 'open'), les.map((l) => l.state).join(' '));
+    await p.goto(`${B}/courses?c=motor_circuits&cls=${cid}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    await p.screenshot({ path: `${OUT}/${lang}_2_course.png` });
+    const w2 = les.find((l) => l.id === 'w02');
+    await api('POST', `/api/teach/assignments/${w2.aid}/sandbox`, {}, P);
+    await p.goto(`${B}/p/sb-ms_${S}-${w2.aid}/workbench`);
+    await p.waitForSelector('[data-k=lesson-detail]', { timeout: 40000 }); await p.waitForSelector('[data-k=circuit-sheet]', { timeout: 40000 }); await p.waitForTimeout(3000);
+    let t = (await p.locator('[data-k=lesson-detail]').innerText()).replace(/\s+/g, ' ');
+    ok(`${lang}: the lesson shows the introduction of the course and the general steps`, zh ? /从熔断器 FU2 出发/.test(t) && /检查接线/.test(t) : /From fuse FU2/.test(t) && /Check wiring/.test(t) && !HAN.test(t.replace(/Student M/g, '')), t.slice(0, 400));
+    await p.screenshot({ path: `${OUT}/${lang}_3_lesson.png` });
+    ok(`${lang}: student pages: no page errors`, !errs.length, errs);
+    await p.context().close();
+    // ---- teacher: a wiring lesson in the course editor
+    errs = []; p = await page(lang, T, errs);
+    await p.goto(B + '/courses', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    await p.locator('[data-k="new-course"]').click(); await p.waitForTimeout(500);
+    const name = `W ${lang} ${S}`;
+    await p.locator('.el-message-box input').fill(name);
+    await p.locator('.el-message-box__btns button').last().click();
+    await p.waitForSelector('[data-k="course-editor"]', { timeout: 20000 }); await p.waitForTimeout(1200);
+    await p.locator('[data-k="add-lesson-0"]').click(); await p.waitForTimeout(400);
+    await p.screenshot({ path: `${OUT}/${lang}_4_templates.png` });
+    await p.locator('.el-dropdown-menu__item[data-tpl="wiring"]:visible').click(); await p.waitForTimeout(700);
+    await p.locator(I('ce-l-title')).fill(zh ? '正反转控制电路' : 'Forward and reverse');
+    await p.locator('textarea[data-k="ce-brief"], [data-k="ce-brief"] textarea').first().fill(zh ? '先接互锁，再接自锁。' : 'Wire the interlock first, then the hold-in contacts.');
+    await p.locator('.ltabs .el-tabs__item').nth(1).click(); await p.waitForTimeout(500);
+    await p.locator('[data-k="ce-scene"]').click(); await p.waitForTimeout(500);
+    const opts = await p.locator('.el-select-dropdown__item:visible').allInnerTexts();
+    ok(`${lang}: the task list has the wiring tasks only`, opts.length === 11 && !opts.some((x) => /s\d\d_|circuit_/.test(x)) && (zh || !opts.some((x) => HAN.test(x))), opts);
+    const pick = await api('GET', '/api/teach/authoring/meta', null, T, lang).then((m) => m.scenes.find((s) => s.id === 'circuit_fwd_rev__ctrl').name);
+    await p.locator('.el-select-dropdown__item:visible', { hasText: pick }).first().click(); await p.waitForTimeout(600);
+    const form = await p.locator('.ce-form').innerText();
+    ok(`${lang}: no program settings: no custom checks, no "students only write code"`, (await p.locator('[data-k="ce-add-check"]').count()) === 0 && (await p.locator('.rubric .el-checkbox').count()) >= 2 && !/PLC/.test(form), form.slice(0, 300));
+    await p.screenshot({ path: `${OUT}/${lang}_5_editor.png` });
+    await p.locator('[data-k="ce-save"]').click(); await p.waitForTimeout(1500);
+    const d = (await api('GET', '/api/teach/authoring', null, T)).find((c) => c.name === name);
+    const full = await api('GET', `/api/teach/authoring/${d.id}`, null, T, lang);
+    const L = full.course.chapters[0].lessons[0];
+    ok(`${lang}: saved as a wiring lesson`, L.kind === 'cell' && L.scene === 'circuit_fwd_rev__ctrl' && !!L.brief_md, L);
+    await p.locator('[data-k="ck-baseline"]').waitFor({ timeout: 30000 }).catch(() => null); await p.waitForTimeout(500);
+    const tb = (await p.locator('[data-k="ck-baseline"]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    ok(`${lang}: trial run: nothing wired 0, wired as drawn 100`, (zh ? /还没接线/ : /nothing wired/).test(tb) && !/PLC|模型|model/i.test(tb) && /\b0\b/.test(tb) && /100/.test(tb) && (zh || !HAN.test(tb)), tb);
+    await p.locator('[data-k="ce-checks"]').scrollIntoViewIfNeeded().catch(() => null);
+    await p.screenshot({ path: `${OUT}/${lang}_6_checks.png` });
+    await p.locator('[data-k="ce-preview"]').click(); await p.locator('[data-k="course-preview"] .lesson').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600);
+    const pv = await p.locator('[data-k="course-preview"]').innerText();
+    ok(`${lang}: preview as a student: one wiring lesson`, (await p.locator('[data-k="course-preview"] .lesson').count()) === 1 && (zh ? /接线/ : /Wiring/).test(pv), pv.slice(0, 200));
+    await p.screenshot({ path: `${OUT}/${lang}_7_preview.png` });
+    ok(`${lang}: editor: no page errors`, !errs.length, errs);
+    await p.context().close();
+  }));
+  await br.close();
+  const bad = res.filter((r) => !r[1]);
+  console.log(`\n${res.length - bad.length}/${res.length} passed` + (bad.length ? '; failed: ' + bad.map((r) => r[0]).join(', ') : ''));
+  process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.error('ERROR', e); process.exit(1); });

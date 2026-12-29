@@ -45,7 +45,7 @@ TAG_SHEET = 'PLC Tags'
 TAG_COLS = ('Name', 'Path', 'Data Type', 'Logical Address', 'Comment', 'Hmi Visible', 'Hmi Accessible', 'Hmi Writeable', 'Typeobject ID', 'Version ID')
 TIA_FB = {'TON': 'TON_TIME', 'TOF': 'TOF_TIME', 'TP': 'TP_TIME', 'TONR': 'TONR_TIME', 'CTU': 'CTU_INT', 'CTD': 'CTD_INT', 'CTUD': 'CTUD_INT'}
 # 单独的背景数据块（不在 FB 里的定时器、计数器实例）：西门子编程软件里类型是 IEC_TIMER / IEC_COUNTER，
-# 调用要写成 "TM".TON(…)、"C1".CTU(…)；写成 "TM"(…) 会报"无效的函数名"（2026-12 在真软件里实测）。
+# 调用要写成 "TM".TON(…)、"C1".CTU(…)；写成 "TM"(…) 会报"无效的函数名"。
 SYS_INST = {'TON': 'IEC_TIMER', 'TOF': 'IEC_TIMER', 'TP': 'IEC_TIMER', 'TONR': 'IEC_TIMER',
             'CTU': 'IEC_COUNTER', 'CTD': 'IEC_COUNTER', 'CTUD': 'IEC_COUNTER'}
 GENERIC_INST = {'IEC_TIMER': ('TON', 'TOF', 'TP', 'TONR')}
@@ -1095,7 +1095,7 @@ def export_files(project, io=None, name=None):
 
 def _encode(path, v):
     """源文件和 README 带 BOM：西门子编程软件见到 BOM 才按 UTF-8 读，没有 BOM 按系统代码页（中文 Windows 是 GBK）读，
-    中文注释和标题会乱码，乱码还会吞掉后面的引号或注释结尾（2026-12-11 在 PLCSIM Advanced 实测）。清单 json 不带。"""
+    中文注释和标题会乱码，乱码还会吞掉后面的引号或注释结尾。清单 json 不带。"""
     if not isinstance(v, str):
         return v
     return v.encode('utf-8-sig' if path.lower().endswith(('.scl', '.db', '.udt', '.txt')) else 'utf-8')

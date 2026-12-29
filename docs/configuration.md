@@ -75,7 +75,7 @@ See [Deployment → Shared and public servers](deployment.md#shared-and-public-s
 | `VF_VISITOR_MAX` | `20` | Trials at the same time. Each running trial uses one student sandbox (about 5 per CPU core). |
 | `VF_VISITOR_PER_IP` | `2` | Trials at the same time from one network address. |
 | `VF_VISITOR_COOLDOWN_S` | `20` | Seconds between two trial starts from one network address. |
-| `VF_VISITOR_COURSES` | `plc_basics,machining` | Courses published to the trial class (all lessons open). |
+| `VF_VISITOR_COURSES` | `plc_basics,motor_circuits,machining` | Courses published to the trial class (all lessons open). |
 | `VF_VISITOR_AI` | off | `1`: trial accounts may use the AI tutor (model calls are paid per request). |
 | `VF_VISITOR_SWEEP_S` | `30` | Seconds between two clean-up passes for expired trials. |
 

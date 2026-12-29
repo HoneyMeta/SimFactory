@@ -6,7 +6,7 @@
   VF_VISITOR_MAX=20          同时最多几个体验账号（每个体验账号运行时占一个学生沙箱，按 CPU 核数定，约每核 5 个）
   VF_VISITOR_PER_IP=2        同一个网络地址同时最多几个
   VF_VISITOR_COOLDOWN_S=20   同一个网络地址两次开始体验至少隔几秒
-  VF_VISITOR_COURSES=plc_basics,machining   体验班里发布的课程（全部开放，不用按顺序解锁）
+  VF_VISITOR_COURSES=plc_basics,motor_circuits,machining   体验班里发布的课程（全部开放，不用按顺序解锁）
   VF_VISITOR_AI=0            体验账号能不能用 AI 助教（默认不能：大模型按次计费）
 
 体验账号：账号 try_<随机>，角色学生，没有密码（不能用账号密码登录）；都在"免登录体验"班里，班的老师是停用的系统账号 try_teacher。
@@ -115,7 +115,7 @@ def _ensure_class():
     c = db.q('select id from classes where teacher=?', (TEACHER,), one=True)
     cid = c['id'] if c else db.x('insert into classes(name,teacher,descr,created) values(?,?,?,?)',
                                      (_tr('免登录体验'), TEACHER, _tr('外网访客的临时账号，到时自动删除'), store.now()))
-    wanted = [x.strip() for x in (os.environ.get('VF_VISITOR_COURSES') or 'plc_basics,machining').split(',') if x.strip()]
+    wanted = [x.strip() for x in (os.environ.get('VF_VISITOR_COURSES') or 'plc_basics,motor_circuits,machining').split(',') if x.strip()]
     for course in wanted:
         try:
             demo._publish(cid, course, TEACHER)
