@@ -18,6 +18,7 @@
       <el-tooltip v-else-if="desk.on" :content="$t('workbench.thisFactoryRunsOnServer', [desk.server])"><span class="ed-chip server" @click="router.push('/settings')">{{ $t('common.server') }}</span></el-tooltip>
       <span v-if="watchOnly" class="ed-chip warn" :title="$t('workbench.teacherViewOfAStudent')">{{ $t('workbench.viewing0ReadOnly', [ed.teach?.student || '']) }}</span>
       <span v-else-if="pid.startsWith('sb-')" class="ed-chip" :title="$t('workbench.labSandboxVisibleOnlyTo')">{{ $t('common.labSandbox') }}</span>
+      <template v-if="!stuBench"><!-- wiring and data acquisition lessons store the student's work by themselves -->
       <span v-if="ed.live.length" class="ed-chip warn" :title="$t('workbench.parameterAndPositionChangesMade')" @click="openModel('changes')">{{ $t('workbench.runtimeChanges0Unsaved', [ed.live.length]) }}</span>
       <el-tooltip v-if="ed.structural" :content="$t('workbench.equipmentOrConnectionsHaveChanged')">
         <el-button size="small" type="warning" :disabled="!canEdit() || busyCtl" data-tour="wb-apply" @click="play()"><el-icon><VideoPlay /></el-icon>{{ $t('workbench.applyChangesAndRun') }}</el-button></el-tooltip>
@@ -26,6 +27,7 @@
         <el-icon><component :is="vErr ? 'CircleClose' : vWarn ? 'Warning' : 'CircleCheck'" /></el-icon>{{ vErr ? $t('workbench.errors0', [vErr]) : vWarn ? $t('workbench.n0Warnings', [vWarn]) : $t('workbench.validationPassed') }}</el-button>
       <el-button size="small" @click="openVersions"><el-icon><Clock /></el-icon> {{ $t('common.version') }}</el-button>
       <el-button size="small" type="primary" :disabled="!ed.changes.length || !!vErr || !canEdit()" @click="applyOpen = true"><el-icon><Upload /></el-icon> {{ $t('common.save') }}</el-button>
+      </template>
       <GuideButton area="workbench" size="sm" />
       <LangSwitch compact class="ed-lang" />
       <el-tooltip :content="$t('workbench.commandPaletteCtrlK')"><el-button size="small" text @click="openPalette"><el-icon><Search /></el-icon></el-button></el-tooltip>
@@ -324,10 +326,15 @@ async function stopWrites() {
 // Students only have the "Teaching" workspace; show only panels needed for the lab (fewer for PLC lessons than production line lessons).
 const wsList = computed(() => (isStudent() ? { teach: WORKSPACES.teach } : WORKSPACES));
 const STU_CELL = ['teach-task', 'teach-courses', 'plc-editor', 'plc-hmi', 'cell-editor', 'breakpoints', 'events'];
+/** Lessons without a PLC (wiring, data acquisition): the lesson's own window instead of the PLC panels, so it can be opened again after closing. */
+const STU_BENCH: Record<string, string[]> = { wiring: ['teach-task', 'teach-courses', 'circuit-float', 'events'], daq: ['teach-task', 'teach-courses', 'daq-float', 'events'] };
 const STU_PLANT = [...STU_CELL, 'outliner', 'library', 'model', 'parts', 'analysis', 'experiments', 'plan', 'design-sop'];
+const stuBench = computed(() => isStudent() && ed.teach?.kind === 'cell' && STU_BENCH[ed.teach?.bench]);
 const actPanels = computed(() => {
-  let list = panelsFor(ed.workspace).filter((p) => p.place !== 'inspector' && !p.hidden);
-  if (isStudent()) { const allow = ed.teach?.kind === 'cell' ? STU_CELL : STU_PLANT; list = list.filter((p) => allow.includes(p.id)); }
+  const all = panelsFor(ed.workspace).filter((p) => p.place !== 'inspector');
+  let list = all.filter((p) => !p.hidden);
+  if (stuBench.value) list = all.filter((p) => stuBench.value.includes(p.id));
+  else if (isStudent()) { const allow = ed.teach?.kind === 'cell' ? STU_CELL : STU_PLANT; list = list.filter((p) => allow.includes(p.id)); }
   return [...list.filter(isCommon), ...list.filter((p) => !isCommon(p))];
 });
 const ownCount = computed(() => { const n = actPanels.value.filter(isCommon).length; return n < actPanels.value.length ? n : 0; });

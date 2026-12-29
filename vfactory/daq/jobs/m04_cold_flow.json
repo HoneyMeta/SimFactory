@@ -1,0 +1,88 @@
+{
+ "id": "m04_cold_flow",
+ "name": "负数和累计量：冷库与流量计",
+ "desc": "有符号数、线圈和离散输入、全反的字节顺序、64 位累计量。",
+ "level": 2,
+ "intro": "冷库是零下十几度。-18.1 ℃ 在寄存器里存成 65355：最高位是 1，表示负数。数据类型选成无符号数，就会读到 6535.5 ℃。\n\n流量计的累计量要一直往上加，用 64 位浮点数存，占四个寄存器。它的瞬时流量四个字节全部反过来放，字节顺序是 DCBA。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "cold_room",
+   "label": "1 号冷库温控仪",
+   "net": {
+    "ip": "192.168.10.51",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D2",
+   "type": "flow_meter",
+   "label": "循环水流量计",
+   "net": {
+    "ip": "192.168.10.52",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "cold1_temp",
+   "name": "cold1_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "库温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "cold1_evap",
+   "name": "cold1_evap",
+   "dev": "D1",
+   "reg": "te",
+   "label": "蒸发器温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "cold1_cooling",
+   "name": "cold1_cooling",
+   "dev": "D1",
+   "reg": "cool",
+   "label": "制冷输出",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "cold1_door",
+   "name": "cold1_door",
+   "dev": "D1",
+   "reg": "door",
+   "label": "库门打开",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "water_flow",
+   "name": "water_flow",
+   "dev": "D2",
+   "reg": "q",
+   "label": "瞬时流量",
+   "unit": "m³/h",
+   "period_ms": 1000
+  },
+  {
+   "key": "water_total",
+   "name": "water_total",
+   "dev": "D2",
+   "reg": "total",
+   "label": "累计流量",
+   "unit": "m³",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "制冷输出在线圈区，库门开关在离散输入区，两个区都有 0 号地址，不要选反。"
+ ]
+}

@@ -34,7 +34,7 @@
             <span class="st"><el-icon v-if="l.state === 'locked'"><Lock /></el-icon><el-icon v-else-if="l.state === 'done'"><CircleCheckFilled /></el-icon>
               <el-icon v-else-if="l.aid === course.next"><VideoPlay /></el-icon><span v-else class="ring" /></span>
             <span class="lt">{{ l.title }}<small v-if="l.state === 'locked'">{{ lockText(l) }}</small></span>
-            <span class="kchip" :class="l.kind"><el-icon><component :is="KIND_ICON[l.wiring ? 'wiring' : l.kind] || 'Reading'" /></el-icon>{{ l.wiring ? $t('common.wiringLesson') : KIND_CN[l.kind] || l.kind }}</span>
+            <span class="kchip" :class="lessonKind(l)"><el-icon><component :is="KIND_ICON[lessonKind(l)] || 'Reading'" /></el-icon>{{ KIND_CN[lessonKind(l)] || l.kind }}</span>
             <span class="sc" :class="l.best === null || l.best === undefined ? '' : l.best >= 60 ? 'vp-pass' : 'vp-fail'">{{ l.best ?? '' }}</span>
           </div>
         </template>
@@ -47,7 +47,7 @@
 import { $t } from '../../i18n';
 // 4.6 Course details (right drawer on the student courses page): chapters, lesson status (locked / available / completed), and grades; click a lesson to open it.
 import { computed, reactive, watch } from 'vue';
-import { courseCover, KIND_CN, KIND_ICON, nextLesson, pct } from './courses';
+import { courseCover, KIND_CN, lessonKind, KIND_ICON, nextLesson, pct } from './courses';
 import './panel.css';
 
 const props = defineProps<{ course: any }>();
@@ -98,6 +98,6 @@ function lockText(l: any) { return l.prereq?.length ? $t('courseDetail.completeP
 .cd-l .lt small { font-size: var(--hm-fs-2xs); color: var(--hm-text-3); }
 .cd-l .sc { width: 34px; text-align: right; font-weight: 700; font-family: var(--hm-font-num); font-variant-numeric: tabular-nums; }
 .kchip { font-size: var(--hm-fs-2xs); padding: 1px 7px; border-radius: var(--hm-r-xs); background: var(--hm-offline-soft); color: var(--hm-offline-ink); display: inline-flex; align-items: center; gap: 3px; flex: none; }
-.kchip.cell, .kchip.wiring { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
+.kchip.cell, .kchip.wiring, .kchip.daq { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .kchip.plant, .kchip.point { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .kchip.quiz, .kchip.factory { background: var(--hm-run-soft); color: var(--hm-run-ink); }
 .kchip.diagnose, .kchip.workorder { background: var(--hm-fault-soft); color: var(--hm-fault-ink); } .kchip.mes { background: var(--hm-cyan-soft); color: var(--hm-cyan-ink); }
 </style>

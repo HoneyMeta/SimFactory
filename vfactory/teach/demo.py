@@ -14,7 +14,7 @@ from .. import courses, store
 from . import db
 
 STUDENTS = [('demo_s01', '张伟'), ('demo_s02', '李娜'), ('demo_s03', '王强'), ('demo_s04', '刘洋'), ('demo_s05', '陈静'), ('demo_s06', '杨帆')]
-COURSES = ['machining', 'plc_basics', 'motor_circuits']
+COURSES = ['machining', 'plc_basics', 'motor_circuits', 'data_acquisition']
 
 
 def _publish(class_id, cid, teacher):

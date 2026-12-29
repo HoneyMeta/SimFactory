@@ -64,9 +64,11 @@
         <div class="vp-list scene-list">
           <template v-for="(s, i) in shown" :key="s.id">
           <div v-if="s.wiring && !shown[i - 1]?.wiring" class="grp vp-small" data-k="pw-wiring">{{ $t('publishWizard.wiringTasks') }}</div>
+          <div v-if="s.daq && !shown[i - 1]?.daq" class="grp vp-small" data-k="pw-daq">{{ $t('publishWizard.daqTasks') }}</div>
           <div class="vp-item" :class="{ on: form.scene === s.id }" @click="pickScene(s)" :data-scene="s.id">
             <div class="vp-row sp"><span class="t"><el-icon v-if="form.scene === s.id" class="vp-pass"><CircleCheckFilled /></el-icon>{{ s.level !== null && s.level !== undefined ? s.level + '. ' : '' }}{{ s.name }}</span></div>
             <div v-if="s.wiring" class="vp-small vp-muted">{{ $t('publishWizard.wiringSummary', [s.wiring]) }}</div>
+            <div v-else-if="s.daq" class="vp-small vp-muted">{{ $t('publishWizard.daqSummary', [s.daq]) }}</div>
             <div v-else class="vp-small vp-muted">{{ $t('publishWizard.n0IO1Failure', [s.io_count, s.faults.length, s.has_reference ? $t('publishWizard.referenceSolutionIncluded') : '']) }}</div>
             <div class="vp-small" v-if="s.error" style="color: var(--el-color-danger)">{{ $t('publishWizard.invalidScenarioFile0', [s.error]) }}</div>
           </div>
@@ -85,11 +87,11 @@
               <table class="vp-tbl"><tr><th>{{ $t('courseEditor.criterion') }}</th><th>{{ $t('publishWizard.requirements') }}</th><th class="num">{{ $t('publishWizard.points') }}</th></tr>
                 <tr v-for="r in detail.rules" :key="r.key"><td>{{ r.label || r.key }}</td><td>{{ r.goal || humanRule(r) }}</td><td class="num">{{ r.weight }}</td></tr></table>
             </el-tab-pane>
-            <el-tab-pane v-if="!detail.wiring" :label="$t('publishWizard.iO0', [detail.io.length])" name="io">
+            <el-tab-pane v-if="!detail.bench" :label="$t('publishWizard.iO0', [detail.io.length])" name="io">
               <table class="vp-tbl"><tr><th>{{ $t('common.name') }}</th><th>{{ $t('common.direction') }}</th><th>{{ $t('common.address') }}</th><th>{{ $t('common.description') }}</th></tr>
                 <tr v-for="e in detail.io" :key="e.name"><td class="mono">{{ e.name }}</td><td>{{ e.dir === 'in' ? $t('common.input') : $t('common.output') }}</td><td class="mono">{{ e.addr }}</td><td class="vp-muted">{{ e.desc || e.comment || '' }}</td></tr></table>
             </el-tab-pane>
-            <el-tab-pane v-if="!detail.wiring" :label="$t('publishWizard.hints0', [detail.hints.length])" name="hints">
+            <el-tab-pane v-if="!detail.bench" :label="$t('publishWizard.hints0', [detail.hints.length])" name="hints">
               <div v-for="(h, i) in detail.hints" :key="i" class="vp-card vp-small" style="margin-bottom: 6px"><b>{{ $t('publishWizard.hint0', [i + 1]) }}</b><div class="vp-md" v-html="md(h)" /></div>
               <div v-if="!detail.hints.length" class="vp-muted vp-small">{{ $t('publishWizard.thisScenarioHasNoHints') }}</div>
             </el-tab-pane>
@@ -180,14 +182,14 @@
         <el-form-item :label="$t('common.hint')"><el-switch v-model="form.hints" :active-text="$t('publishWizard.showStudentsTheScenarioS')" />
           <span v-if="detail?.hints?.length" class="vp-small vp-muted" style="margin-left: 8px">{{ $t('publishWizard.total0PreviewInThe', [detail.hints.length]) }}</span></el-form-item>
         <el-form-item :label="$t('common.aiTutor')"><el-switch v-model="form.tutor" :active-text="$t('publishWizard.allowStudentsToAskThe')" /></el-form-item>
-        <el-form-item v-if="!detail?.wiring" :label="$t('publishWizard.injectableFailures')">
+        <el-form-item v-if="!detail?.bench" :label="$t('publishWizard.injectableFailures')">
           <div class="vp-small vp-muted" style="width: 100%">{{ $t('publishWizard.selectFailuresYouCanInject') }}</div>
           <el-checkbox-group v-model="faultSel">
             <div v-for="(f, i) in sceneFaults" :key="i"><el-checkbox :value="i">{{ faultLabel(f) }}</el-checkbox></div>
           </el-checkbox-group>
           <div v-if="!sceneFaults.length" class="vp-small vp-muted">{{ $t('publishWizard.thisScenarioHasNoInjectable') }}</div>
         </el-form-item>
-        <el-form-item v-if="!detail?.wiring" :label="$t('publishWizard.initialFailures')">
+        <el-form-item v-if="!detail?.bench" :label="$t('publishWizard.initialFailures')">
           <div class="vp-small vp-muted" style="width: 100%">{{ $t('publishWizard.troubleshootingTaskTheseFailuresAre') }}</div>
           <el-checkbox-group v-model="startSel">
             <div v-for="(f, i) in sceneFaults" :key="i"><el-checkbox :value="i">{{ faultLabel(f) }}</el-checkbox></div>
@@ -200,7 +202,7 @@
 
     <div v-show="step === 3" class="pw-pane">
       <div class="vp-kv confirm">
-        <span>{{ $t('common.type') }}</span><span>{{ factory ? $t('publishWizard.submitAFactoryFactoryDesign') : isWo ? $t('workOrder.kind') : detail?.wiring ? $t('publishWizard.wiringTasks') : $t('common.plcLab') }}</span>
+        <span>{{ $t('common.type') }}</span><span>{{ factory ? $t('publishWizard.submitAFactoryFactoryDesign') : isWo ? $t('workOrder.kind') : detail?.bench === 'daq' ? $t('publishWizard.daqTasks') : detail?.wiring ? $t('publishWizard.wiringTasks') : $t('common.plcLab') }}</span>
         <template v-if="isWo"><span>{{ $t('workOrder.pwWorkOrder') }}</span><span>{{ woSel?.title }}</span>
           <span>{{ $t('workOrder.pwMode') }}</span><span>{{ form.wo_mode === 'exam' ? $t('workOrder.examMode') : $t('workOrder.practiceMode') }}</span></template>
         <template v-else-if="!factory"><span>{{ $t('common.scenario') }}</span><span>{{ scene?.name }}</span></template>
@@ -215,7 +217,7 @@
         </template>
         <template v-else>
           <span>{{ $t('publishWizard.hintsAiTutor') }}</span><span>{{ form.hints ? $t('publishWizard.showHints') : $t('publishWizard.hideHints') }} / {{ form.tutor ? $t('operatorPanel.on') : $t('operatorPanel.off') }}</span>
-          <template v-if="!detail?.wiring">
+          <template v-if="!detail?.bench">
             <span>{{ $t('publishWizard.injectableFailures') }}</span><span>{{ faultSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
             <span>{{ $t('publishWizard.initialFailures') }}</span><span>{{ startSel.map((i) => faultLabel(sceneFaults[i])).join($t('common.k360')) || $t('common.none') }}</span>
           </template>
@@ -224,7 +226,7 @@
       </div>
       <div v-if="!factory && !isWo && detail?.warnings?.length" class="warn vp-small" style="margin-top: 10px">{{ $t('publishWizard.thereAre0PrePublish', [detail.warnings.length]) }}</div>
       <div class="vp-small vp-muted" style="margin-top: 10px">{{ factory ? $t('publishWizard.afterPublishingStudentsWillSee')
-        : isWo ? $t('workOrder.pwAfter') : detail?.wiring ? $t('publishWizard.wiringAfter') : $t('publishWizard.afterPublishingStudentsWillSee2') }}</div>
+        : isWo ? $t('workOrder.pwAfter') : detail?.bench === 'daq' ? $t('publishWizard.daqAfter') : detail?.wiring ? $t('publishWizard.wiringAfter') : $t('publishWizard.afterPublishingStudentsWillSee2') }}</div>
     </div>
 
     <div class="vp-row sp pw-foot">

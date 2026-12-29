@@ -152,9 +152,10 @@ export function openConsole(force = false) {
     if (w) { w.x = Math.max(60, innerWidth - size[0] - 360); w.y = Math.max(90, innerHeight - size[1] - 150); }
   });
 }
-// Cells holding a relay-contactor circuit have their own operating panel in the circuit window (panels/circuit), so they do not open the console.
+// Cells holding a relay-contactor circuit have their own operating panel in the circuit window (panels/circuit), cells with a data acquisition
+// gateway theirs (panels/daq), so they do not open the console.
 // The PLC I/O wiring diagram (a circuit part with params.io_link) does not count: those cells are PLC scenes with the console as usual.
-const consoleCells = computed(() => cellBlocks.value.filter((b: any) => !(b.params?.cell?.components || []).some((c: any) => c.type === 'circuit' && !c.params?.io_link)));
+const consoleCells = computed(() => cellBlocks.value.filter((b: any) => !(b.params?.cell?.components || []).some((c: any) => (c.type === 'circuit' && !c.params?.io_link) || c.type === 'daq_gateway')));
 watch(() => [ed.pid, consoleCells.value.length, session.user?.role], () => {
   if (session.user?.role === 'student' && String(ed.pid || '').startsWith('sb-') && consoleCells.value.length) openConsole();
 });

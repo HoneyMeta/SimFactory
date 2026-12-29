@@ -106,7 +106,7 @@ def online():
     call('POST', f"/api/teach/classes/{cls['id']}/roster", {'csv': f'账号,姓名\n{stu},课程同学\n', 'default_password': '123456'}, T)
     S = login(stu, '123456')
     meta = call('GET', '/api/teach/authoring/meta', tok=T)
-    ok('编辑器选项：6 种课的模板、PLC 场景（带评分项）、工厂模板', len(meta['templates']) == 6 and meta['scenes'] and meta['scenes'][0]['rules'] and meta['plants'],
+    ok('编辑器选项：7 种课的模板、PLC 场景（带评分项）、工厂模板', len(meta['templates']) == 7 and meta['scenes'] and meta['scenes'][0]['rules'] and meta['plants'],
        [t['id'] for t in meta['templates']])
     ok('签名算法 Ed25519', meta['signature'] == 'ed25519', meta['signature'])
     d = call('POST', '/api/teach/authoring', {'name': f'接口测试课 {STAMP}'}, T)

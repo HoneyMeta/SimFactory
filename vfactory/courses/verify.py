@@ -21,9 +21,8 @@ def verify(cids=None, only=None, quiet=False):
             if kind == 'cell':
                 from ..teach import scenes
                 s = scenes.load_scene(l['scene'])
-                if scenes.is_wiring(s):                    # 接线课：没接线 0 分、照原理图接满分
-                    from ..circuit import wiring
-                    a, b = scenes.score_job(l['scene'], None, l), scenes.score_job(l['scene'], wiring.full_work(s), l)
+                if scenes.bench_kind(s):                   # 接线课、采集课：什么都没做 0 分、照原理图接 / 照手册配满分
+                    a, b = scenes.score_job(l['scene'], None, l), scenes.score_job(l['scene'], scenes.bench(s).full_work(s), l)
                     rows.append({'course': cid, 'lesson': l['id'], 'title': l['title'], 'kind': kind, 'start': a['score'], 'ref': b['score'], 'max': b['max'],
                                  'ok': a['ok'] and b['ok'] and a['score'] == 0 and b['score'] == b['max'], 'secs': 0})
                     continue
@@ -110,11 +109,11 @@ def _baseline(lesson, ref=None, course_id=None):
             if not s:
                 return {**out, 'error': _tr('PLC 场景 {get} 不存在', get=l.get('scene'))}
             s = scenes.overlay_scene(s, l)
-            if scenes.is_wiring(s):                        # 接线课：起始 = 一根线都没接，参考 = 照原理图接好（老师自己接的存为参考时用老师的）
-                from ..circuit import wiring
-                out['start'] = _brief(scenes.normalize_result(wiring.score(s, None)))
-                out['ref'] = _brief(scenes.normalize_result(wiring.score(s, ref.get('program') or wiring.full_work(s))))
-                out['ref_source'] = 'teacher' if ref.get('program') else 'wiring'
+            if scenes.bench_kind(s):                       # 接线课、采集课：起始 = 什么都没做，参考 = 照原理图接好 / 照手册配好（老师自己做的存为参考时用老师的）
+                b = scenes.bench(s)
+                out['start'] = _brief(scenes.normalize_result(b.score(s, None)))
+                out['ref'] = _brief(scenes.normalize_result(b.score(s, ref.get('program') or b.full_work(s))))
+                out['ref_source'] = 'teacher' if ref.get('program') else scenes.bench_kind(s)
                 out['secs'] = round(time.time() - t0, 1)
                 return out
             out['start'] = _brief(scenes.normalize_result(score_scene(s, copy.deepcopy(EMPTY_PROGRAM))))

@@ -1,0 +1,180 @@
+{
+ "id": "m06_station",
+ "name": "综合：空压站数据采集",
+ "desc": "网络设备和串口仪表混在一起，5 台设备 12 个点。",
+ "level": 3,
+ "intro": "空压站要上能源管理系统，需要 12 个点。空压机和流量计走网络，另外三块仪表挂在 COM1 上，串口参数和上一课不一样。\n\n先把 5 个连接都做到在线，再按设备一台一台加点。每加完一台就和表头读数对一对，不要等全部加完再查。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "compressor",
+   "label": "2 号空压机",
+   "net": {
+    "ip": "192.168.20.11",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D2",
+   "type": "flow_meter",
+   "label": "冷却水流量计",
+   "net": {
+    "ip": "192.168.20.12",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D3",
+   "type": "power_meter",
+   "label": "空压机电表",
+   "net": {
+    "com": "COM1",
+    "unit": 11,
+    "baud": 19200,
+    "parity": "N",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D4",
+   "type": "pump_drive",
+   "label": "冷却水泵变频器",
+   "net": {
+    "com": "COM1",
+    "unit": 12,
+    "baud": 19200,
+    "parity": "N",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D5",
+   "type": "climate",
+   "label": "站房温湿度",
+   "net": {
+    "com": "COM1",
+    "unit": 13,
+    "baud": 19200,
+    "parity": "N",
+    "stop": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "ac2_pressure",
+   "name": "ac2_pressure",
+   "dev": "D1",
+   "reg": "p",
+   "label": "排气压力",
+   "unit": "MPa",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac2_state",
+   "name": "ac2_state",
+   "dev": "D1",
+   "reg": "state",
+   "label": "运行状态",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac2_hours",
+   "name": "ac2_hours",
+   "dev": "D1",
+   "reg": "hours",
+   "label": "累计运行时间",
+   "unit": "h",
+   "period_ms": 10000
+  },
+  {
+   "key": "cw_flow",
+   "name": "cw_flow",
+   "dev": "D2",
+   "reg": "q",
+   "label": "瞬时流量",
+   "unit": "m³/h",
+   "period_ms": 1000
+  },
+  {
+   "key": "cw_temp",
+   "name": "cw_temp",
+   "dev": "D2",
+   "reg": "tw",
+   "label": "水温",
+   "unit": "℃",
+   "period_ms": 5000
+  },
+  {
+   "key": "ac2_current",
+   "name": "ac2_current",
+   "dev": "D3",
+   "reg": "ia",
+   "label": "A 相电流",
+   "unit": "A",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac2_kw",
+   "name": "ac2_kw",
+   "dev": "D3",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac2_kwh",
+   "name": "ac2_kwh",
+   "dev": "D3",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 10000
+  },
+  {
+   "key": "cp_freq",
+   "name": "cp_freq",
+   "dev": "D4",
+   "reg": "f",
+   "label": "输出频率",
+   "unit": "Hz",
+   "period_ms": 1000
+  },
+  {
+   "key": "cp_fault",
+   "name": "cp_fault",
+   "dev": "D4",
+   "reg": "sw",
+   "label": "故障",
+   "unit": "",
+   "period_ms": 1000,
+   "bit": 3
+  },
+  {
+   "key": "room_temp",
+   "name": "room_temp",
+   "dev": "D5",
+   "reg": "t",
+   "label": "温度",
+   "unit": "℃",
+   "period_ms": 5000
+  },
+  {
+   "key": "room_hum",
+   "name": "room_hum",
+   "dev": "D5",
+   "reg": "h",
+   "label": "湿度",
+   "unit": "%",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "累计运行时间是 32 位数，占 10 和 11 两个寄存器，高位在前。"
+ ],
+ "run_s": 70
+}

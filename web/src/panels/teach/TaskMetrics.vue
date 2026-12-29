@@ -13,6 +13,14 @@
         </div>
         <div class="vp-small vp-muted">{{ $t('taskMetrics.metricsAreEstimatesBasedOn') }}</div>
       </template>
+      <!-- Lessons without a PLC (wiring, data acquisition) -->
+      <template v-else-if="noPlc">
+        <div v-if="gate" class="vp-kv" style="margin-bottom: 8px" data-k="metrics-daq">
+          <span>{{ $t('taskMetrics.connsOnline') }}</span><span>{{ gate.online }} / {{ gate.conns }}</span>
+          <span>{{ $t('taskMetrics.pointsGood') }}</span><span>{{ gate.good }} / {{ gate.points }}</span>
+        </div>
+        <div class="vp-small vp-muted">{{ $t('taskMetrics.noPlcHere') }}</div>
+      </template>
       <!-- PLC lessons: parts, PLC, I/O -->
       <template v-else>
         <div class="vp-kv" style="margin-bottom: 8px">
@@ -41,6 +49,8 @@ import './panel.css';
 const props = defineProps<{ pid?: string }>();
 const data = ref<any>(null);
 const aid = computed(() => ((props.pid || '').startsWith('sb-review-') ? 0 : Number((props.pid || '').match(/^sb-.+-(\d+)$/)?.[1] || 0)));   // A review sandbox is not an assignment sandbox.
+const gate = computed<any>(() => Object.values(data.value?.stats?.daq || {})[0]);
+const noPlc = computed(() => !data.value?.plc_block && !Object.keys(data.value?.io || {}).length);
 let stop: any = null;
 const who = computed(() => (props.pid || '').match(/^sb-(.+)-\d+$/)?.[1] || '');
 let me: any = null;

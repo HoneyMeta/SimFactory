@@ -3285,3 +3285,7 @@ CLASSES.update(_drive_parts.CLASSES)
 # 7.0 S9 传感器台：带型号的传感器（真实检测距离、背景、亮面/透明件）、按顺序发料（vfactory/sensors/parts.py）
 from ..sensors import parts as _sensor_parts  # noqa: E402
 CLASSES.update(_sensor_parts.CLASSES)
+
+# 7.2 数据采集练习：采集网关和现场设备（vfactory/daq/parts.py）
+from ..daq import parts as _daq_parts  # noqa: E402
+CLASSES.update(_daq_parts.CLASSES)

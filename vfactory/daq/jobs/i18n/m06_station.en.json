@@ -1,0 +1,23 @@
+{
+ "综合：空压站数据采集": "Final task: data collection for a compressor station",
+ "网络设备和串口仪表混在一起，5 台设备 12 个点。": "Network devices and serial instruments together: five devices, twelve points.",
+ "空压站要上能源管理系统，需要 12 个点。空压机和流量计走网络，另外三块仪表挂在 COM1 上，串口参数和上一课不一样。\n\n先把 5 个连接都做到在线，再按设备一台一台加点。每加完一台就和表头读数对一对，不要等全部加完再查。": "The compressor station is to be connected to the energy management system, with twelve points. The compressor and the flow meter are on the network, the other three instruments on COM1 with serial settings different from the last lesson.\n\nBring all five connections online first, then add the points device by device. Compare each device with its display before you go on to the next.",
+ "2 号空压机": "Compressor 2",
+ "冷却水流量计": "Cooling water flow meter",
+ "空压机电表": "Compressor meter",
+ "冷却水泵变频器": "Cooling pump drive",
+ "站房温湿度": "Station climate",
+ "排气压力": "Discharge pressure",
+ "运行状态": "Operating state",
+ "累计运行时间": "Running hours",
+ "瞬时流量": "Flow rate",
+ "水温": "Water temperature",
+ "A 相电流": "Current phase A",
+ "有功功率": "Active power",
+ "有功电能": "Active energy",
+ "输出频率": "Output frequency",
+ "故障": "Fault",
+ "温度": "Temperature",
+ "湿度": "Humidity",
+ "累计运行时间是 32 位数，占 10 和 11 两个寄存器，高位在前。": "The running hours are a 32-bit value in registers 10 and 11, high word first."
+}

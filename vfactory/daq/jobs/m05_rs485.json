@@ -1,0 +1,105 @@
+{
+ "id": "m05_rs485",
+ "name": "一条 485 总线上的三块仪表",
+ "desc": "串口参数、站号和总线占用。",
+ "level": 2,
+ "intro": "三块仪表并联在网关的 COM1 上，靠站号区分，同一时刻只能有一块应答。同一条总线上，波特率、校验位和停止位必须全部一样，站号必须都不一样。\n\n总线一次只能传一个请求，点越多、波特率越低，一圈就越慢。注意看连接里的“总线占用”，超过 70% 就快忙不过来了。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "climate",
+   "label": "车间温湿度",
+   "net": {
+    "com": "COM1",
+    "unit": 1,
+    "baud": 9600,
+    "parity": "E",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D2",
+   "type": "cold_room",
+   "label": "2 号冷库温控仪",
+   "net": {
+    "com": "COM1",
+    "unit": 2,
+    "baud": 9600,
+    "parity": "E",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D3",
+   "type": "power_meter",
+   "label": "照明电表",
+   "net": {
+    "com": "COM1",
+    "unit": 3,
+    "baud": 9600,
+    "parity": "E",
+    "stop": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "shop_temp",
+   "name": "shop_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "shop_hum",
+   "name": "shop_hum",
+   "dev": "D1",
+   "reg": "h",
+   "label": "湿度",
+   "unit": "%",
+   "period_ms": 2000
+  },
+  {
+   "key": "cold2_temp",
+   "name": "cold2_temp",
+   "dev": "D2",
+   "reg": "t",
+   "label": "库温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "cold2_door",
+   "name": "cold2_door",
+   "dev": "D2",
+   "reg": "door",
+   "label": "库门打开",
+   "unit": "",
+   "period_ms": 500
+  },
+  {
+   "key": "light_kw",
+   "name": "light_kw",
+   "dev": "D3",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "light_kwh",
+   "name": "light_kwh",
+   "dev": "D3",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "三个连接都选 COM1，波特率、校验位和停止位填成一样的，只有站号不同。",
+  "温湿度变送器的地址从 1 开始，没有 0 号寄存器。"
+ ]
+}

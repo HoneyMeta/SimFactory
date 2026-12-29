@@ -1,5 +1,34 @@
 # Changelog
 
+## 7.2.0 (2026-12-30)
+
+Data acquisition training: a virtual collection gateway, six field devices with manuals, and a course.
+
+### New
+
+- **Course "Industrial Data Acquisition"** (`data_acquisition`): three chapters with six labs and three quizzes. Students
+  read the manual of a compressor, a pump drive, a power meter, a cold store and serial instruments, set up Modbus TCP and
+  Modbus RTU connections and a point list, and compare the collected values with the displays of the devices. Graded
+  automatically; no PLC, no programming, no hardware. Chinese and English.
+- **Gateway window**: connections with their state, raw bytes next to every value and how the value was calculated, and
+  every message on the wire taken apart byte by byte. *Check* names the mistake of each point: neighbouring register,
+  byte order, signed or unsigned, scale, interval.
+- **Behaviour of real devices**: manuals that count addresses from 0, from 1 or in hexadecimal, four byte orders, timeouts,
+  exception codes, one shared bus per serial port with the time each message needs at its baud rate.
+- **Lesson type *Data acquisition*** in the course editor, and the six tasks in the publish wizard.
+- The visitor trial and the demo class offer the new course (default of `VF_VISITOR_COURSES`:
+  `plc_basics,motor_circuits,data_acquisition,machining`).
+- Details in [docs/data-acquisition.md](docs/data-acquisition.md).
+
+### Fixed
+
+- **Wiring lessons: the circuit window could not be opened again after closing it.** In lessons without a PLC the
+  activity bar now has the window of the lesson instead of the PLC panels.
+- *Task Metrics* no longer shows empty PLC and I/O sections in lessons without a PLC.
+- The "next step" note in the narrow course panel keeps its text next to the icon.
+- `tests/icons_check.py` also looks at icon names inside expressions.
+- Tests: `tests/daq_check.py`, `tests/daq_course_ui.js`.
+
 ## 7.1.2 (2026-12-29)
 
 A built-in course on motor control circuits, and wiring lessons in the courses teachers build.

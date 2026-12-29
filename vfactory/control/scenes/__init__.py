@@ -75,6 +75,9 @@ def get_scene(sid):
         if str(sid).startswith('drive_'):           # 7.0 变频器任务（vfactory/drive/tasks.py，同样不进场景列表）
             from ...drive import tasks as drive_tasks
             return drive_tasks.get_scene(sid)
+        if str(sid).startswith('daq_'):             # 7.2 数据采集任务（vfactory/daq/tasks.py，同样不进场景列表）
+            from ...daq import tasks as daq_tasks
+            return daq_tasks.get_scene(sid)
         if str(sid).startswith('circuit_'):         # 7.0 电气控制电路课（vfactory/circuit/scenes.py，不进上面的场景列表）
             from ...circuit import scenes as circuit_scenes
             return circuit_scenes.get_scene(sid)

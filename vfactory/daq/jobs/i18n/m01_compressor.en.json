@@ -1,0 +1,11 @@
+{
+ "采集空压机的数据": "Collect data from an air compressor",
+ "一台 Modbus TCP 设备，3 个点：压力、温度和运行信号。": "One Modbus TCP device, three points: pressure, temperature and the running signal.",
+ "空压机站要把压力、温度和运行信号送到车间看板。空压机控制器已经接到车间网络，你要在网关里建好连接，再配 3 个采集点。\n\n寄存器里存的是整数，压力 0.712 MPa 存成 712。网关按“采集值 = 寄存器里的数 × 倍率”换算回来，所以压力的倍率填 0.001。": "The compressor station has to send pressure, temperature and the running signal to the shop-floor board. The compressor controller is already on the network. Set up the connection in the gateway, then three points.\n\nRegisters hold whole numbers: a pressure of 0.712 MPa is stored as 712. The gateway converts it back as \"value = register × scale\", so the scale of the pressure is 0.001.",
+ "1 号空压机": "Compressor 1",
+ "排气压力": "Discharge pressure",
+ "排气温度": "Discharge temperature",
+ "运行中": "Running",
+ "连接一直不在线时，先核对 IP 地址和端口：Modbus TCP 的端口一般是 502。": "If the connection stays offline, check the IP address and the port first. Modbus TCP normally uses port 502.",
+ "运行信号在离散输入区，不在保持寄存器区，加点时要先把“寄存器区”改过来。": "The running signal is a discrete input, not a holding register. Change the memory area of the point first."
+}

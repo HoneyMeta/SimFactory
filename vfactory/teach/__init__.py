@@ -45,7 +45,7 @@ broadcast_pids: dict = {}
 _MODEL_WRITE = re.compile(r'^/api/p/[^/]+/(model/(apply|ops)|station(/[^/]+)?|plant|cells/[^/]+)$')
 _MODEL_WRITE_OK = re.compile(r'^/api/p/[^/]+/station/[^/]+/(write|fault|enable)$')
 # 复核沙箱 sb-review-…（老师打开学生的一次提交来运行）：只能运行、按操作台、强制 I/O，不能改学生交的程序和模型
-_REVIEW_DENY = re.compile(r'^/api/p/[^/]+/(cells/[^/]+/(program(/download|/import)?|plc/external)|hmi/.*)$')
+_REVIEW_DENY = re.compile(r'^/api/p/[^/]+/(cells/[^/]+/(program(/download|/import)?|plc/external|daq/work)|hmi/.*)$')
 REVIEW_PREFIX = 'sb-review-'
 
 

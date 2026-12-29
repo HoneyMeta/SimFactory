@@ -1,0 +1,52 @@
+{
+ "id": "m01_compressor",
+ "name": "采集空压机的数据",
+ "desc": "一台 Modbus TCP 设备，3 个点：压力、温度和运行信号。",
+ "level": 1,
+ "intro": "空压机站要把压力、温度和运行信号送到车间看板。空压机控制器已经接到车间网络，你要在网关里建好连接，再配 3 个采集点。\n\n寄存器里存的是整数，压力 0.712 MPa 存成 712。网关按“采集值 = 寄存器里的数 × 倍率”换算回来，所以压力的倍率填 0.001。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "compressor",
+   "label": "1 号空压机",
+   "net": {
+    "ip": "192.168.10.21",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "ac1_pressure",
+   "name": "ac1_pressure",
+   "dev": "D1",
+   "reg": "p",
+   "label": "排气压力",
+   "unit": "MPa",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac1_temp",
+   "name": "ac1_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "排气温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac1_run",
+   "name": "ac1_run",
+   "dev": "D1",
+   "reg": "run",
+   "label": "运行中",
+   "unit": "",
+   "period_ms": 1000
+  }
+ ],
+ "hints": [
+  "连接一直不在线时，先核对 IP 地址和端口：Modbus TCP 的端口一般是 502。",
+  "运行信号在离散输入区，不在保持寄存器区，加点时要先把“寄存器区”改过来。"
+ ]
+}

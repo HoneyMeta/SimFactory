@@ -228,9 +228,15 @@ def is_wiring(lesson):
     return (lesson or {}).get('kind') == 'cell' and sc.startswith('circuit_') and '__' in sc
 
 
+def bench_of(lesson):
+    """没有 PLC 的课：'wiring' 接线 / 'daq' 数据采集（场景 daq_<任务>，见 vfactory/daq/tasks.py）；其他课返回 ''。"""
+    l = lesson or {}
+    return 'wiring' if is_wiring(l) else 'daq' if l.get('kind') == 'cell' and str(l.get('scene') or '').startswith('daq_') else ''
+
+
 def kinds_of(ls):
-    """课程卡片上的课型标签：接线课单独标成 wiring（它的 kind 是 cell，和 PLC 课一样）。"""
-    return sorted({'wiring' if l.get('wiring') or is_wiring(l) else l.get('kind', 'plant') for l in ls})
+    """课程卡片上的课型标签：接线课、采集课单独标出来（它们的 kind 是 cell，和 PLC 课一样）。"""
+    return sorted({l.get('bench') or ('wiring' if l.get('wiring') else '') or bench_of(l) or l.get('kind', 'plant') for l in ls})
 
 
 def course_card(c):
@@ -239,7 +245,7 @@ def course_card(c):
             'tags': c.get('tags') or [], 'origin': c.get('origin') or 'builtin', 'owner': c.get('owner'), 'order': c.get('order'),
             'version': (c.get('package') or {}).get('version') or c.get('version'),
             'kinds': kinds_of(l for _ch, l in ls),
-            'chapters': [{'id': ch['id'], 'title': ch['title'], 'lessons': [{'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': is_wiring(l)}
+            'chapters': [{'id': ch['id'], 'title': ch['title'], 'lessons': [{'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': is_wiring(l), 'bench': bench_of(l)}
                                                                        for l in ch.get('lessons') or []]} for ch in c.get('chapters') or []]}
 
 

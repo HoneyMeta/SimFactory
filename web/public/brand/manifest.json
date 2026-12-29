@@ -66,6 +66,15 @@
    "scale": "1x"
   },
   {
+   "path": "/brand/course-daq.webp",
+   "width": 960,
+   "height": 540,
+   "bytes": 31158,
+   "purpose": "Course cover: Industrial Data Acquisition (course id data_acquisition) and data acquisition courses",
+   "theme": "any",
+   "scale": "1x"
+  },
+  {
    "path": "/brand/course-electrician.webp",
    "width": 960,
    "height": 540,

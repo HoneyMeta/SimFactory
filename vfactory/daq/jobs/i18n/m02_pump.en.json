@@ -1,0 +1,13 @@
+{
+ "采集水泵变频器": "Collect data from a pump drive",
+ "手册用 40001 的写法，还要从状态字里取出一位。": "The manual writes addresses as 40001, and one point is a single bit of the status word.",
+ "这台变频器的手册用 40001 这种写法。4 表示保持寄存器，后面的 0001 是第几个，从 1 开始数；而报文里的地址从 0 开始。所以手册写 40002，网关里填 1。\n\n“运行中”没有单独的寄存器，它是状态字 40001 的第 0 位。数据类型选“位”，再填位号。": "The manual of this drive writes addresses as 40001. The 4 stands for holding registers and 0001 is the position, counted from 1. Addresses on the wire start at 0, so 40002 in the manual is 1 in the gateway.\n\n\"Running\" has no register of its own. It is bit 0 of the status word 40001: choose the data type \"bit\" and enter the bit number.",
+ "循环水泵变频器": "Cooling water pump drive",
+ "输出频率": "Output frequency",
+ "输出电流": "Output current",
+ "电机转速": "Motor speed",
+ "运行中": "Running",
+ "频率到达": "At set frequency",
+ "读出来的频率像是给定频率？那是地址多加了 1。": "Does the frequency you read look like the set frequency? Then the address is one too high.",
+ "状态字的倍率保持 1，取一位出来只会是 0 或 1。": "Leave the scale of a bit at 1: a single bit is either 0 or 1."
+}

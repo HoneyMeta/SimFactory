@@ -481,3 +481,7 @@ _drive_ext.register(globals())
 # 7.0 S9 传感器台：传感器型号、输出类型、背景参数，发料顺序（vfactory/sensors/catalog_ext.py）
 from ..sensors import catalog_ext as _sensor_ext  # noqa: E402
 _sensor_ext.register(globals())
+
+# 7.2 数据采集练习：采集网关和现场设备（vfactory/daq/catalog_ext.py）
+from ..daq import catalog_ext as _daq_ext  # noqa: E402
+_daq_ext.register(globals())

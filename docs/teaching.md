@@ -156,8 +156,8 @@ module structure of the teaching MES was designed with reference to the open-sou
 ## Checks
 
 `tests/teach_check.py`, `teach_audit_check.py`, `course_check.py` (`--offline` without a server),
-`courses_check.py`, `motor_course_check.py`, `package_check.py`, `coach_overlay_check.py`, `tutor_point_check.py`, `mes_edu_check.py`,
+`courses_check.py`, `motor_course_check.py`, `daq_check.py`, `package_check.py`, `coach_overlay_check.py`, `tutor_point_check.py`, `mes_edu_check.py`,
 `wo_check.py`, `wo_author_check.py`, `teach_board_check.py`, `teach_ctl_check.py`, `teach_rubric_check.py`,
 `course_pick_check.py`, `drive_check.py`, `drive_api_check.py`, `hmi_check.py` (`--api` with a server),
 `VF_WO=wo_water_01 wo_check.py`; browser walk-throughs `teach_ui.js`, `courses_ui.js`, `basic_courses_ui.js`, `mes_edu_ui.js`,
-`board_ui.js`, `ctl_ui.js`, `rubric_ui.js`, `course_pick_ui.js`, `wo_editor_ui.js`, `wiring_course_ui.js`.
+`board_ui.js`, `ctl_ui.js`, `rubric_ui.js`, `course_pick_ui.js`, `wo_editor_ui.js`, `wiring_course_ui.js`, `daq_course_ui.js`.

@@ -349,7 +349,7 @@ async def answer(mgr, user, aid, question, history=None):
         return {'answer': text or _tr('（助教没有回答，请换个问法）'), 'filtered': filtered, 'points': pts,
                 'context': {'blocks': len(model.get('blocks') or []), 'last_score': last and last.get('score')}}
     s = t.scene
-    prog = None if getattr(t, 'wiring', False) else t.artifact(rt)          # 接线课没有程序
+    prog = None if getattr(t, 'bench', '') else t.artifact(rt)              # 接线课、采集课没有程序
     trace = pool.trace(rt).text(60)
     cat = cell_catalog(t, rt, prog)
     msgs = build_messages(s, prog, trace, last, question, history, a['hints'], cat)

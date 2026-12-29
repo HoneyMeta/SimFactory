@@ -552,13 +552,13 @@ def register(app, mgr):
     @app.get('/api/teach/scenes')
     def scene_list(request: Request):                            # 同步函数：在线程里跑，第一次读场景文件时不占事件循环
         need_teacher(request)
-        return scenes.list_scenes() + scenes.list_wiring()
+        return scenes.list_scenes() + scenes.list_wiring() + scenes.list_daq()
 
     @app.get('/api/teach/scenes/{sid}')
     async def scene_get(sid: str, request: Request):
         need_teacher(request)
         s = need_scene(sid)
-        return {**scenes.public_scene(s, True), 'wiring': scenes.is_wiring(s), 'faults': scenes.faults_of(s), 'reference': scenes.reference_of(s), 'cell': scenes.cell_of(s),
+        return {**scenes.public_scene(s, True), 'wiring': scenes.is_wiring(s), 'bench': scenes.bench_kind(s), 'faults': scenes.faults_of(s), 'reference': scenes.reference_of(s), 'cell': scenes.cell_of(s),
                 'warnings': scenes.check_scene(s)}
 
     # ---------------- 班级 ----------------
@@ -1003,7 +1003,7 @@ def register(app, mgr):
                 for l in ch.get('lessons') or []:
                     it = got.get(l['id'])
                     if it:
-                        ls.append({'aid': it['id'], 'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': courses.is_wiring(l), 'state': it['state'],
+                        ls.append({'aid': it['id'], 'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': courses.is_wiring(l), 'bench': courses.bench_of(l), 'state': it['state'],
                                    'locked': it['locked'], 'best': it['best'], 'submissions': it['submissions'], 'sandbox': it['sandbox'], 'due': it['due'],
                                    'time_h': l.get('time_h'), 'prereq': ((l.get('unlock') or {}).get('after') if isinstance(l.get('unlock'), dict) else None)})
                 if ls:
@@ -1393,7 +1393,7 @@ def register(app, mgr):
     def _sandbox_package(a, t, username, rt):
         """把沙箱里的作业打包：PLC 程序（控制每个单元的 PLC 块最后下载的那份）/ 模型、作答、运行摘要、本机最高分。"""
         programs, model = {}, None
-        if t.kind == 'cell' and getattr(t, 'wiring', False):      # 接线课：交的是接线
+        if t.kind == 'cell' and getattr(t, 'bench', ''):         # 接线课交接线，采集课交网关配置
             c, w = scenes.cell(rt), t.artifact(rt)
             if c is not None and w:
                 programs[c.id] = w
@@ -1465,7 +1465,7 @@ def register(app, mgr):
             rt = await pool.ensure(who, a, t)
         programs, model, answers, runlog, local = _sandbox_package(a, t, who, rt)
         if t.kind == 'cell' and not programs:
-            raise HTTPException(400, t.nothing_yet() if getattr(t, 'wiring', False) else _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再导出'))
+            raise HTTPException(400, t.nothing_yet() if getattr(t, 'bench', '') else _tr('沙箱里还没有程序：先写好程序并下载到 PLC，再导出'))
         meta = _pkg_meta(a, t, who, {'local_score': local})
         hook = getattr(app.state, 'package_meta', None)       # 客户端：换成学校服务器的作业号、地址
         if hook:

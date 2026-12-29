@@ -1,0 +1,13 @@
+{
+ "采集三相电表": "Collect data from a power meter",
+ "32 位数占两个寄存器，还要乘互感器变比。": "32-bit values take two registers, and the transformer ratio has to be applied.",
+ "一个寄存器只有 16 位，最大只能存 65535。电压要带小数，电能的数很大，所以电表用两个寄存器拼成一个 32 位数。两个寄存器谁先谁后，各家不一样，手册会写明。顺序错了，读出来就是很大或者很小的怪数。\n\n电流经 100/5 A 互感器接入，仪表里是二次侧的值，乘变比 20 才是实际电流。": "One register has only 16 bits and holds at most 65535. The voltage has decimals and the energy count is large, so the meter joins two registers into one 32-bit value. Makers differ in which register comes first; the manual says so. With the wrong order you read absurdly large or small numbers.\n\nThe current comes through 100/5 A transformers. The meter holds the secondary value; multiply by the ratio 20 to get the real current.",
+ "空压站电表": "Compressor station meter",
+ "A 相电压": "Voltage phase A",
+ "A 相电流": "Current phase A",
+ "有功功率": "Active power",
+ "频率": "Frequency",
+ "有功电能": "Active energy",
+ "电能的倍率是两个数相乘：0.01 × 20 = 0.2。": "The scale of the energy is the product of two factors: 0.01 × 20 = 0.2.",
+ "0x0012 换成十进制是 18，0x0020 是 32。": "0x0012 is 18 in decimal, 0x0020 is 32."
+}

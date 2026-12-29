@@ -1135,6 +1135,7 @@ def build_app(mgr: Manager) -> FastAPI:
     from .circuit import api as circuit_api; circuit_api.register(app, mgr)   # 7.0 电气控制电路：电路图、万用表、故障排查、接线
     from .drive import api as drive_api; drive_api.register(app, mgr)   # 7.0 变频器：操作面板、参数、对照表
     from .sensors import api as sensors_api; sensors_api.register(app, mgr)   # 7.0 S9 传感器台：选型、调距离、亮通/暗通、PNP/NPN
+    from .daq import api as daq_api; daq_api.register(app, mgr)   # 7.2 数据采集练习：虚拟采集网关，连接、点表、报文、检查
     from . import delivery; delivery.register(app, mgr)   # 5.0 标准交付包（点表 / DXF / GLB / README）、原始现场模式、动作级信号
     from . import tenancy; tenancy.register(app, mgr)     # 5.0 单位、席位、授权、运维后台 /api/ops、单位管理 /api/org、进度上报、AI 代理
     from . import plugins; plugins.register(app, mgr)     # 6.0 扩展包（实训版 simfactory_pro 等）：路由 + GET /api/ext

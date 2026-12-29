@@ -1,0 +1,14 @@
+{
+ "负数和累计量：冷库与流量计": "Negative values and totals: cold store and flow meter",
+ "有符号数、线圈和离散输入、全反的字节顺序、64 位累计量。": "Signed values, coils and discrete inputs, a reversed byte order and a 64-bit total.",
+ "冷库是零下十几度。-18.1 ℃ 在寄存器里存成 65355：最高位是 1，表示负数。数据类型选成无符号数，就会读到 6535.5 ℃。\n\n流量计的累计量要一直往上加，用 64 位浮点数存，占四个寄存器。它的瞬时流量四个字节全部反过来放，字节顺序是 DCBA。": "The cold store is well below zero. -18.1 °C is stored as 65355: the top bit is 1, which marks a negative number. Read as unsigned, it would show 6535.5 °C.\n\nThe total of the flow meter keeps growing, so it is a 64-bit floating-point number in four registers. The flow rate is stored with all four bytes reversed: byte order DCBA.",
+ "1 号冷库温控仪": "Cold store 1 controller",
+ "循环水流量计": "Cooling water flow meter",
+ "库温": "Room temperature",
+ "蒸发器温度": "Evaporator temperature",
+ "制冷输出": "Cooling output",
+ "库门打开": "Door open",
+ "瞬时流量": "Flow rate",
+ "累计流量": "Total volume",
+ "制冷输出在线圈区，库门开关在离散输入区，两个区都有 0 号地址，不要选反。": "The cooling output is a coil and the door switch a discrete input. Both areas have an address 0: do not mix them up."
+}

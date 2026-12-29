@@ -45,6 +45,8 @@ TEMPLATES = [
      'desc': '选一个 PLC 实训场景：学生写梯形图/ST，提交后用场景的自动测试序列评分。可以只选用部分评分项，再加自己的测试步骤。'},
     {'id': 'wiring', 'kind': 'cell', 'name': '电路接线', 'icon': 'Connection',
      'desc': '选一个接线任务：学生在原理图上接线，提交后对照原理图检查并通电试车，自动评分。没有 PLC，不用写程序。'},
+    {'id': 'daq', 'kind': 'cell', 'name': '数据采集', 'icon': 'Collection',
+     'desc': '选一个数据采集任务：学生在采集网关里建连接、配点表，把设备的数据采对。提交后按配置采一遍，和设备的真实值对比评分。没有 PLC，不用写程序。'},
     {'id': 'line', 'kind': 'plant', 'name': '产线任务', 'icon': 'DataLine',
      'desc': '选一个工厂模板，先改好参数，规定哪些参数学生能改；用固定随机种子跑 N 小时，按指标目标评分（如 8 小时合格品 ≥ K、OEE ≥ x）。'},
     {'id': 'quiz', 'kind': 'quiz', 'name': '测验', 'icon': 'EditPen',
@@ -56,7 +58,7 @@ TEMPLATES = [
 ]
 COVERS = ['course-custom-mixed.png', 'course-custom-quiz.png', 'course-custom-line.png', 'course-custom-mes.png', 'course-plc.png', 'course-motor.png', 'course-machining.png',
           'course-foundry.png', 'course-plc-logic.png', 'course-plc-sorting.png', 'course-plc-handling.png', 'course-plc-line.png',
-          'course-plc-bank.webp', 'course-electrician.webp', 'course-trial.webp']
+          'course-plc-bank.webp', 'course-electrician.webp', 'course-trial.webp', 'course-daq.webp']
 
 
 def _ready():
@@ -380,7 +382,7 @@ def baseline_issues(l, res, running=False):
         bad = [d for d in ref.get('details') or [] if not d.get('ok')]
         miss = _tr('；').join(_phrase(rules[d['key']], l, d) if d.get('key') in rules and rules[d['key']].get('kind', 'kpi') in ('kpi', 'limit', 'budget')
                         else _tr('「{get}」', get=d.get("label")) for d in bad[:4])
-        who = {'teacher': _tr('参考做法'), 'scene': _tr('场景自带的参考程序'), 'wiring': _tr('照原理图接好的线'), 'lesson': _tr('课里自带的参考做法')}.get(src, _tr('参考做法'))
+        who = {'teacher': _tr('参考做法'), 'scene': _tr('场景自带的参考程序'), 'wiring': _tr('照原理图接好的线'), 'daq': _tr('照手册配好的点表'), 'lesson': _tr('课里自带的参考做法')}.get(src, _tr('参考做法'))
         if ref.get('error'):
             A('error' if src == 'teacher' else 'warn', 'reference', _tr('{who}试运行出错：{error}', who=who, error=ref["error"]))
         elif ref.get('pct', 0) < pas:
@@ -617,9 +619,9 @@ def register(app, mgr):
         need_teacher(request)
         from ..courses.scoring import METRIC_CN
         sc = []
-        for s in scenes.list_scenes() + scenes.list_wiring():
+        for s in scenes.list_scenes() + scenes.list_wiring() + scenes.list_daq():
             full = scenes.load_scene(s['id'])
-            sc.append({'id': s['id'], 'name': s.get('name'), 'level': s.get('level'), 'desc': s.get('desc'), 'wiring': s.get('wiring'),
+            sc.append({'id': s['id'], 'name': s.get('name'), 'level': s.get('level'), 'desc': s.get('desc'), 'wiring': s.get('wiring'), 'bench': 'wiring' if s.get('wiring') else 'daq' if s.get('daq') else '',
                        'rules': [{k: r.get(k) for k in ('key', 'label', 'op', 'value', 'weight')} for r in scenes.rules_of(full) if isinstance(r, dict)],
                        'io': [{k: e.get(k) for k in ('name', 'dir', 'type', 'addr', 'desc')} for e in scenes.io_of(full)],
                        'duration': ((full or {}).get('test') or {}).get('duration')})
@@ -746,7 +748,7 @@ def register(app, mgr):
                 if not a:
                     continue
                 st = lesson_state(a, u['username'], bc)
-                ls.append({'aid': a['id'], 'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': courses.is_wiring(l), 'state': st['state'], 'locked': False,
+                ls.append({'aid': a['id'], 'id': l['id'], 'title': l['title'], 'kind': l.get('kind', 'plant'), 'wiring': courses.is_wiring(l), 'bench': courses.bench_of(l), 'state': st['state'], 'locked': False,
                            'best': st['best'], 'submissions': 0, 'due': None})
             if ls:
                 chs.append({'id': ch['id'], 'title': ch['title'], 'lessons': ls})
@@ -912,6 +914,7 @@ def register(app, mgr):
         if kind == 'cell':
             data['program'] = program
             from ..circuit.wiring import is_work
+            from ..daq.tasks import is_work as is_daq_work
             from ..plc.project import is_project, ob1_view
             if is_project(program):
                 program = ob1_view(program)            # 摘要按 OB1 算（多块项目原样存进 data['program']）
@@ -919,6 +922,8 @@ def register(app, mgr):
             data['summary'] = [_tr('{v}程序 {n} {v2}', v='ST' if program.get('lang') == 'st' else _tr('梯形图'), n=n, v2=_tr('行') if program.get('lang') == 'st' else _tr('个梯级'))]
             if is_work(program):
                 data['summary'] = [_tr('接了 {n} 根线', n=len(program['wiring'].get('add') or []))]
+            if is_daq_work(program):
+                data['summary'] = [_tr('配了 {a} 个连接、{b} 个点', a=len(program['daq'].get('conns') or []), b=len(program['daq'].get('points') or []))]
         else:
             data['model'] = model
             data['summary'] = model_diff(courses.start_model(lesson), model) or [_tr('和起始模型一样（什么都没改）')]

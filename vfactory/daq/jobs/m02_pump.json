@@ -1,0 +1,72 @@
+{
+ "id": "m02_pump",
+ "name": "采集水泵变频器",
+ "desc": "手册用 40001 的写法，还要从状态字里取出一位。",
+ "level": 1,
+ "intro": "这台变频器的手册用 40001 这种写法。4 表示保持寄存器，后面的 0001 是第几个，从 1 开始数；而报文里的地址从 0 开始。所以手册写 40002，网关里填 1。\n\n“运行中”没有单独的寄存器，它是状态字 40001 的第 0 位。数据类型选“位”，再填位号。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "pump_drive",
+   "label": "循环水泵变频器",
+   "net": {
+    "ip": "192.168.10.31",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "pump_freq",
+   "name": "pump_freq",
+   "dev": "D1",
+   "reg": "f",
+   "label": "输出频率",
+   "unit": "Hz",
+   "period_ms": 1000
+  },
+  {
+   "key": "pump_current",
+   "name": "pump_current",
+   "dev": "D1",
+   "reg": "a",
+   "label": "输出电流",
+   "unit": "A",
+   "period_ms": 1000
+  },
+  {
+   "key": "pump_speed",
+   "name": "pump_speed",
+   "dev": "D1",
+   "reg": "rpm",
+   "label": "电机转速",
+   "unit": "r/min",
+   "period_ms": 1000
+  },
+  {
+   "key": "pump_run",
+   "name": "pump_run",
+   "dev": "D1",
+   "reg": "sw",
+   "label": "运行中",
+   "unit": "",
+   "period_ms": 1000,
+   "bit": 0
+  },
+  {
+   "key": "pump_at_speed",
+   "name": "pump_at_speed",
+   "dev": "D1",
+   "reg": "sw",
+   "label": "频率到达",
+   "unit": "",
+   "period_ms": 1000,
+   "bit": 4
+  }
+ ],
+ "hints": [
+  "读出来的频率像是给定频率？那是地址多加了 1。",
+  "状态字的倍率保持 1，取一位出来只会是 0 或 1。"
+ ]
+}

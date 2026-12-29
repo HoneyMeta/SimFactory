@@ -922,6 +922,76 @@ function mkCabinet(d: any): CV {
   return { g, d, up: (v: any) => { setLed(pw, !!v?.on, 0xf5c518); setLed(rn, !!v?.run, 0x22c55e); } };
 }
 
+// 7.2 data acquisition exercise: the gateway cabinet and the field instruments, joined by a cable duct on the floor (blue: Ethernet, orange: RS485)
+const CASE = M(0xe9edf1, { roughness: 0.45 }), DARK = M(0x2a333d, { roughness: 0.5 }), NET = M(0x2f6fd0, { roughness: 0.6 }), BUS = M(0xe58a1f, { roughness: 0.6 });
+const GATEWAY_Y = -0.8;                     // where the duct along the gateway runs (cell coordinates; vfactory/daq/tasks.py puts the cabinet behind it)
+
+function mkGateway(d: any): CV {
+  const g = new THREE.Group();
+  const L = num(d.size?.[0], 0.8), W = num(d.size?.[1], 0.4), H = 1.45;
+  const body = box(L, H, W, CASE); body.position.y = H / 2 + 0.05; g.add(body);
+  const plinth = box(L * 0.96, 0.05, W * 0.94, DARK); plinth.position.y = 0.025; g.add(plinth);
+  const window_ = box(L * 0.62, 0.5, 0.012, MAT.glass); window_.position.set(0, 1.02, W / 2 + 0.006); g.add(window_);
+  const unit = box(L * 0.44, 0.2, 0.012, M(0xf6f8fa)); unit.position.set(0, 1.04, W / 2 + 0.014); g.add(unit);
+  const handle = box(0.022, 0.15, 0.03, MAT.black); handle.position.set(L * 0.4, 0.72, W / 2 + 0.02); g.add(handle);
+  const leds = [0, 1, 2, 3, 4, 5].map((i) => { const l = led(0.011); l.position.set(-L * 0.17 + i * L * 0.068, 1.09, W / 2 + 0.026); g.add(l); return l; });
+  for (let i = 0; i < 4; i++) { const p = box(0.035, 0.03, 0.01, MAT.black); p.position.set(-L * 0.13 + i * L * 0.087, 1.0, W / 2 + 0.024); g.add(p); }
+  const mast = cylY(0.008, 0.26, MAT.black); mast.position.set(L * 0.36, H + 0.18, 0); g.add(mast);
+  return { g, d, up: (v: any) => { const on = num(v?.on, 0), n = num(v?.n, 0); leds.forEach((l, i) => setLed(l, i < n, i < on ? 0x22c55e : 0xef4444)); } };
+}
+
+function mkFieldDevice(d: any): CV {
+  const g = new THREE.Group();
+  const kind = P(d, 'kind', 'meter'), wire = P(d, 'link', 'net') === 'rs485' ? BUS : NET;
+  const [px, py] = d.pos || [0, 0.7];
+  const run = led(0.014);
+  let spin: THREE.Object3D | null = null;
+  if (kind === 'compressor') {
+    const body = box(0.78, 0.86, 0.52, M(0x3c78b5, { metalness: 0.25, roughness: 0.45 })); body.position.set(-0.03, 0.49, -0.05); g.add(body);
+    const front = box(0.7, 0.5, 0.012, CASE); front.position.set(-0.03, 0.4, 0.216); g.add(front);
+    for (let i = 0; i < 6; i++) { const s = box(0.3, 0.012, 0.01, DARK, false); s.position.set(-0.19, 0.27 + i * 0.05, 0.226); g.add(s); }
+    const pad = box(0.17, 0.11, 0.014, DARK); pad.position.set(0.2, 0.52, 0.222); g.add(pad); run.position.set(0.27, 0.62, 0.23);
+    const out = cylY(0.028, 0.3, MAT.chrome); out.position.set(0.24, 1.05, -0.12); g.add(out);
+  } else if (kind === 'pump_drive') {
+    const base = box(0.62, 0.05, 0.3, MAT.aluDark); base.position.set(0, 0.045, 0.12); g.add(base);
+    const motor = cylX(0.105, 0.3, MAT.motor, 24); motor.position.set(-0.13, 0.19, 0.12); g.add(motor);
+    const vol = cylZ(0.13, 0.09, M(0x2c66ad, { metalness: 0.35, roughness: 0.4 }), 28); vol.position.set(0.16, 0.2, 0.12); g.add(vol);
+    spin = new THREE.Group(); spin.position.set(0.16, 0.2, 0.17); g.add(spin);
+    for (let i = 0; i < 3; i++) { const b = box(0.014, 0.17, 0.006, MAT.chrome); b.rotation.z = i * Math.PI / 3; spin.add(b); }
+    const pipe = cylY(0.032, 0.34, MAT.chrome); pipe.position.set(0.16, 0.45, 0.12); g.add(pipe);
+    const post = box(0.05, 0.8, 0.05, MAT.leg); post.position.set(-0.13, 0.4, -0.14); g.add(post);
+    const drive = box(0.22, 0.34, 0.14, M(0x4a5560, { metalness: 0.3, roughness: 0.5 })); drive.position.set(-0.13, 0.84, -0.1); g.add(drive);
+    const pad = box(0.13, 0.1, 0.008, MAT.black); pad.position.set(-0.13, 0.9, -0.027); g.add(pad); run.position.set(-0.13, 0.76, -0.024);
+  } else if (kind === 'cold_room') {
+    const room = box(0.84, 1.12, 0.6, CASE); room.position.set(0, 0.6, -0.04); g.add(room);
+    const door = box(0.36, 0.84, 0.02, M(0xd4dde6, { metalness: 0.35, roughness: 0.35 })); door.position.set(-0.17, 0.52, 0.27); g.add(door);
+    const bar = box(0.02, 0.22, 0.03, MAT.chrome); bar.position.set(-0.03, 0.55, 0.295); g.add(bar);
+    const ctl = box(0.17, 0.13, 0.03, DARK); ctl.position.set(0.24, 0.82, 0.275); g.add(ctl); run.position.set(0.3, 0.86, 0.292);
+    const cooler = box(0.42, 0.16, 0.34, MAT.aluDark); cooler.position.set(0.12, 1.24, -0.06); g.add(cooler);
+  } else if (kind === 'flow') {
+    const pipe = cylX(0.075, 0.86, MAT.alu, 24); pipe.position.set(0, 0.55, 0); g.add(pipe);
+    for (const x of [-0.3, 0.3]) { const leg = box(0.05, 0.5, 0.05, MAT.leg); leg.position.set(x, 0.25, 0); g.add(leg); }
+    const tube = cylX(0.115, 0.24, MAT.blue, 28); tube.position.set(0, 0.55, 0); g.add(tube);
+    for (const x of [-0.14, 0.14]) { const fl = cylX(0.135, 0.03, MAT.chrome, 28); fl.position.set(x, 0.55, 0); g.add(fl); }
+    const neck = cylY(0.035, 0.12, MAT.blue); neck.position.set(0, 0.71, 0); g.add(neck);
+    const head = cylZ(0.105, 0.13, MAT.blue, 28); head.position.set(0, 0.85, 0); g.add(head);
+    const face = cylZ(0.085, 0.01, MAT.glass, 28); face.position.set(0, 0.85, 0.068); g.add(face); run.position.set(0, 0.8, 0.076);
+  } else {                                   // meter, transmitter: a small box on a post
+    const small = kind === 'climate';
+    const post = box(0.05, 0.95, 0.05, MAT.leg); post.position.set(0, 0.48, -0.06); g.add(post);
+    const foot = box(0.28, 0.015, 0.24, MAT.aluDark); foot.position.set(0, 0.02, -0.04); g.add(foot);
+    const body = box(small ? 0.15 : 0.34, small ? 0.2 : 0.32, 0.12, CASE); body.position.set(0, 1.0, 0); g.add(body);
+    const scr = box(small ? 0.1 : 0.24, small ? 0.06 : 0.14, 0.008, MAT.glass); scr.position.set(0, small ? 1.04 : 1.03, 0.062); g.add(scr);
+    if (small) { const tip = cylY(0.018, 0.1, MAT.chrome); tip.position.set(0, 0.85, 0); g.add(tip); }
+    run.position.set(0, small ? 0.96 : 0.9, 0.066);
+  }
+  g.add(run);
+  const back = GATEWAY_Y - py, a = box(0.05, 0.03, Math.abs(back), wire, false), b = box(Math.max(0.05, Math.abs(px)), 0.03, 0.05, wire, false);
+  a.position.set(0, 0.028, back / 2); b.position.set(-px / 2, 0.028, back); g.add(a); if (px) g.add(b);
+  let ang = 0;
+  return { g, d, up: (v: any, c) => { setLed(run, !!v?.on, v?.run ? 0x22c55e : 0xf5c518); if (spin && v?.run) { ang += (c?.dt || 0.016) * 14; spin.rotation.z = ang; } } };
+}
+
 const MAKERS: Record<string, (d: any) => CV> = {
   filler: mkFiller, capper: mkCapper, labeler: mkLabeler, robot: mkRobot, servo_axis: mkServoAxis, case_packer: mkCasePacker, check_sensor: mkDown,
   belt_conveyor: mkConveyor, roller_conveyor: mkConveyor, curved_conveyor: mkCurved, chain_transfer: mkChainTransfer,
@@ -931,6 +1001,7 @@ const MAKERS: Record<string, (d: any) => CV> = {
   gripper: mkGripper, motor: mkMotor, button: mkPanelItem, switch: mkPanelItem, estop: mkPanelItem, lamp: mkPanelItem, display: mkPanelItem,
   potentiometer: mkPanelItem, rack: mkRack, pallet: mkPallet, circuit: mkCabinet,
   transmitter: mkTransmitter, pressure_tx: mkTransmitter, vfd: mkVfd, pump: mkPump,
+  daq_gateway: mkGateway, field_device: mkFieldDevice,
 };
 export const PANEL_TYPES = new Set(['button', 'switch', 'estop', 'lamp', 'display', 'potentiometer']);
 

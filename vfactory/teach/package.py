@@ -225,11 +225,11 @@ def artifact(pkg: Package, task):
             raise PackageError(_tr('作业包里没有工厂模型（model.yaml），或者不是 2.0 以后的工厂模型'))
         from ..plc.project import has_code
         return {'model': pkg.model, 'programs': {k: v for k, v in pkg.programs.items() if has_code(v)}}
-    if task.kind == 'cell' and getattr(task, 'wiring', False):        # 接线课：program/ 里存的是接线
-        from ..circuit.wiring import is_work
-        p = next((x for x in pkg.programs.values() if is_work(x)), None)
+    if task.kind == 'cell' and getattr(task, 'bench', ''):            # 接线课、采集课：program/ 里存的是接线或网关配置
+        from . import scenes
+        p = next((x for x in pkg.programs.values() if scenes.bench(task.scene).is_work(x)), None)
         if p is None:
-            raise PackageError(_tr('作业包里没有接线'))
+            raise PackageError(_tr('作业包里没有采集配置') if task.bench == 'daq' else _tr('作业包里没有接线'))
         return p
     if task.kind == 'cell':
         if not pkg.programs:

@@ -217,6 +217,13 @@ def list_wiring():
     return out
 
 
+def list_daq():
+    """能布置成作业的数据采集任务（daq/tasks.py），发布向导里排在接线任务后面；和接线任务一样不在 task_ids() 里。"""
+    from ..daq import tasks
+    out = [{**summary(s), 'daq': len(s['daq_task']['points'])} for s in map(tasks.get_scene, tasks.scene_ids())]
+    return sorted(out, key=lambda x: (x.get('level') or 99, x['id']))
+
+
 def public_scene(s, hints=True):
     """学生看到的场景：任务书、I/O 表、评分规则、提示（老师允许时）；不含参考答案。"""
     return {'id': s['id'], 'name': name_of(s), 'task_md': task_md(s), 'io': io_of(s),
@@ -464,6 +471,33 @@ def is_wiring(s):
     return bool((s or {}).get('wiring_task')) and (s.get('plc') or {}).get('mode') == 'none'
 
 
+def is_daq(s):
+    """数据采集课（vfactory/daq/tasks.py）：没有 PLC，交的是采集网关的配置。"""
+    return bool((s or {}).get('daq_task')) and (s.get('plc') or {}).get('mode') == 'none'
+
+
+def bench_kind(s):
+    """没有 PLC 的课交什么：'wiring' 接线 / 'daq' 采集配置；'' = 普通 PLC 课，交程序。"""
+    return 'wiring' if is_wiring(s) else 'daq' if is_daq(s) else ''
+
+
+def bench(s):
+    """没有 PLC 的课的评分模块（circuit/wiring.py 或 daq/tasks.py），两边都有 work / is_work / install / full_work / score。"""
+    k = bench_kind(s)
+    if k == 'daq':
+        from ..daq import tasks
+        return tasks
+    if k == 'wiring':
+        from ..circuit import wiring
+        return wiring
+    return None
+
+
+def bench_work(rt, s, bid=None):
+    """没有 PLC 的课里学生做好的东西 {'wiring': …} / {'daq': …}；还没动手时返回 None。"""
+    return bench(s).work(getattr(cell(rt, bid), 'cell_def', None), s)
+
+
 def wiring_work(rt, s, bid=None):
     """接线课里学生接的线 {'wiring': {add, remove}}；还没动过接线时返回 None。"""
     from ..circuit import wiring
@@ -471,11 +505,11 @@ def wiring_work(rt, s, bid=None):
 
 
 def review_cfg(task, title, art):
-    """老师复核一次提交用的沙箱：(工厂模型, 要装进 PLC 的程序)。接线课把学生接的线装进模型，没有程序。"""
+    """老师复核一次提交用的沙箱：(工厂模型, 要装进 PLC 的程序)。接线课、采集课把学生做的装进模型，没有程序。"""
     cfg = task.plant_cfg(title)
-    from ..circuit import wiring
-    if wiring.is_work(art):
-        wiring.install(cfg, art, task.scene)
+    b = bench(task.scene)
+    if b is not None and b.is_work(art):
+        b.install(cfg, art, task.scene)
         return cfg, None
     return cfg, {'CELL1': art}
 
@@ -549,7 +583,7 @@ def forget_program(pid):
 def overlay_scene(s, lesson):
     """4.6 老师做的 PLC 课在场景上的改动（声明式）：rubric = 只用这些评分项；tests = 追加的测试步骤（和场景 test.steps 同格式）；
     extra_rules = 追加的评分项（key 对应 tests 里某个 check 的 key，或某个统计量）。没有改动时原样返回。
-    课里写了 brief_md / hints 时，任务书和提示用课里的（接线课只换开头的说明，后面的要求和做法是系统写的）；没写就用场景自带的。"""
+    课里写了 brief_md / hints 时，任务书和提示用课里的（接线课、采集课只换开头的说明，后面的要求和做法是系统写的）；没写就用场景自带的。"""
     if not s or not lesson:
         return s
     own, tips = str(lesson.get('brief_md') or '').strip(), [str(h) for h in lesson.get('hints') or [] if str(h).strip()]
@@ -559,6 +593,9 @@ def overlay_scene(s, lesson):
     if own and is_wiring(s):
         from ..circuit.scenes import task_text
         own = task_text(str(lesson.get('title') or name_of(s)), own, s['wiring_task']['n'])
+    if own and is_daq(s):
+        from ..daq.tasks import task_text
+        own = task_text(str(lesson.get('title') or name_of(s)), own, s['daq_task'])
     if own:
         s['task_md'] = own
     if tips:
@@ -580,17 +617,19 @@ def overlay_scene(s, lesson):
     return s
 
 
-def score_wiring_job(scene_id, work, overlay=None, language=None):
-    """接线课的评分（进程池里跑）。明细里带数字的句子没法在显示时再翻译，按交卷人的界面语言生成。"""
+def score_bench_job(scene_id, work, overlay=None, language=None):
+    """接线课、采集课的评分（进程池里跑）。明细里带数字的句子没法在显示时再翻译，按交卷人的界面语言生成。"""
     from .. import i18n
-    from ..circuit import wiring
     with i18n.use(language or i18n.default_lang()):
         s = load_scene(scene_id)
         if s and overlay:
             s = overlay_scene(s, overlay)
-        if not s or not is_wiring(s):
+        if not s or not bench_kind(s):
             return {'ok': False, 'error': _tr('没有场景 {scene_id}', scene_id=scene_id), 'score': 0, 'max': 100, 'details': []}
-        return normalize_result(wiring.score(s, work))
+        return normalize_result(bench(s).score(s, work))
+
+
+score_wiring_job = score_bench_job                        # 7.1.2 的名字
 
 
 def score_job(scene_id, program, overlay=None):
@@ -601,8 +640,8 @@ def score_job(scene_id, program, overlay=None):
         s = overlay_scene(s, overlay)
     if not s:
         return {'ok': False, 'error': _tr('没有场景 {scene_id}', scene_id=scene_id), 'score': 0, 'max': 100, 'details': []}
-    if is_wiring(s):                                      # 接线课：评的是接线（接线对照 + 通电试车）
-        return score_wiring_job(scene_id, program, overlay)
+    if bench_kind(s):                                     # 接线课：接线对照 + 通电试车；采集课：按配置采一遍，和设备的真实值比
+        return score_bench_job(scene_id, program, overlay)
     try:
         from ..control import scoring
     except ImportError as e:
@@ -635,7 +674,7 @@ def _bigrams(t):
 def check_scene(s):
     """返回提醒列表：评分项在任务书正文里找不到对应的要求；任务书说"不要求"的内容却被评分。（启发式，给老师发布前看）"""
     import re as _re
-    if is_wiring(s):                                      # 任务书和评分项都由 circuit/wiring.py 生成
+    if bench_kind(s):                                     # 任务书和评分项都是系统生成的（circuit/wiring.py、daq/tasks.py）
         return []
     md = task_md(s) or ''
     body = _re.split(r'#+\s*(?:评分|Scoring|Grading)', md)[0]

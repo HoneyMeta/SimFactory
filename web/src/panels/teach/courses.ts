@@ -3,9 +3,11 @@ import { $t } from '../../i18n';
 import { brandUrl } from '../../brand';
 import { session } from '../../api';
 
-export const KIND_CN: Record<string, string> = { cell: $t('common.plcLab'), wiring: $t('common.wiringLesson'), plant: $t('courseEditor.lineTask'), diagnose: $t('common.troubleshooting'), factory: $t('common.factoryDesign'), quiz: $t('common.quiz'), point: $t('courses.selectEquipment'), mes: $t('courseEditor.mesTask'), workorder: $t('workOrder.kind') };
-export const KIND_ICON: Record<string, string> = { cell: 'Cpu', wiring: 'Connection', plant: 'DataLine', diagnose: 'WarningFilled', factory: 'OfficeBuilding', quiz: 'EditPen', point: 'Aim', mes: 'Tickets', workorder: 'Tools' };
-const BY_ID: Record<string, string> = { machining: 'course-machining.png', foundry: 'course-foundry.png', plc_basics: 'course-plc.png', motor_circuits: 'course-motor.png' };
+export const KIND_CN: Record<string, string> = { cell: $t('common.plcLab'), wiring: $t('common.wiringLesson'), daq: $t('common.daqLesson'), plant: $t('courseEditor.lineTask'), diagnose: $t('common.troubleshooting'), factory: $t('common.factoryDesign'), quiz: $t('common.quiz'), point: $t('courses.selectEquipment'), mes: $t('courseEditor.mesTask'), workorder: $t('workOrder.kind') };
+export const KIND_ICON: Record<string, string> = { cell: 'Cpu', wiring: 'Connection', daq: 'Collection', plant: 'DataLine', diagnose: 'WarningFilled', factory: 'OfficeBuilding', quiz: 'EditPen', point: 'Aim', mes: 'Tickets', workorder: 'Tools' };
+const BY_ID: Record<string, string> = { machining: 'course-machining.png', foundry: 'course-foundry.png', plc_basics: 'course-plc.png', motor_circuits: 'course-motor.png', data_acquisition: 'course-daq.webp' };
+/** Lesson type to show: wiring and data acquisition lessons (no PLC) are of kind 'cell' like a PLC lab, the server marks them with `bench`. */
+export const lessonKind = (l: any): string => l?.bench || (l?.wiring ? 'wiring' : l?.kind || '');
 
 /** Course cover URL: explicit cover (/brand/… or assets/… from a course package or teacher upload) > built-in course cover > generic cover by lesson type. */
 export function courseCover(c: any): string {
@@ -17,7 +19,7 @@ export function courseCover(c: any): string {
   if (BY_ID[id]) { const u = brandUrl(BY_ID[id]); if (u) return u; }
   const kinds: string[] = c?.kinds || [];
   const pick = kinds.length === 1 && kinds[0] === 'quiz' ? 'course-custom-quiz.png' : kinds.length === 1 && kinds[0] === 'mes' ? 'course-custom-mes.png'
-    : kinds.every((k) => ['wiring', 'quiz'].includes(k)) && kinds.length ? 'course-motor.png' : kinds.every((k) => k === 'cell') && kinds.length ? 'course-plc.png' : kinds.every((k) => ['plant', 'point', 'diagnose'].includes(k)) && kinds.length ? 'course-custom-line.png' : 'course-custom-mixed.png';
+    : kinds.every((k) => ['daq', 'quiz'].includes(k)) && kinds.length ? 'course-daq.webp' : kinds.every((k) => ['wiring', 'quiz'].includes(k)) && kinds.length ? 'course-motor.png' : kinds.every((k) => k === 'cell') && kinds.length ? 'course-plc.png' : kinds.every((k) => ['plant', 'point', 'diagnose'].includes(k)) && kinds.length ? 'course-custom-line.png' : 'course-custom-mixed.png';
   return brandUrl(pick);
 }
 

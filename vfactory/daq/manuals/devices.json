@@ -1,0 +1,536 @@
+{
+ "compressor": {
+  "label": "空压机控制器",
+  "model": "compressor",
+  "notation": "dec0",
+  "delay_ms": 6,
+  "desc": "螺杆空压机。压力升到 0.75 MPa 卸载，降到 0.62 MPa 重新加载。",
+  "ranges": {
+   "HR": [
+    [
+     0,
+     31
+    ]
+   ],
+   "DI": [
+    [
+     0,
+     7
+    ]
+   ]
+  },
+  "regs": [
+   {
+    "key": "p",
+    "label": "排气压力",
+    "area": "HR",
+    "addr": 0,
+    "dtype": "uint16",
+    "scale": 0.001,
+    "unit": "MPa",
+    "dec": 3,
+    "note": "例如读到 712，就是 0.712 MPa"
+   },
+   {
+    "key": "t",
+    "label": "排气温度",
+    "area": "HR",
+    "addr": 1,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "kw",
+    "label": "电机功率",
+    "area": "HR",
+    "addr": 2,
+    "dtype": "uint16",
+    "scale": 0.1,
+    "unit": "kW",
+    "dec": 1
+   },
+   {
+    "key": "state",
+    "label": "运行状态",
+    "area": "HR",
+    "addr": 4,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0,
+    "enum": {
+     "0": "停机",
+     "1": "卸载",
+     "2": "加载"
+    }
+   },
+   {
+    "key": "hours",
+    "label": "累计运行时间",
+    "area": "HR",
+    "addr": 10,
+    "dtype": "uint32",
+    "order": "ABCD",
+    "scale": 0.1,
+    "unit": "h",
+    "dec": 1,
+    "note": "占 10、11 两个寄存器，高位在前"
+   },
+   {
+    "key": "run",
+    "label": "运行中",
+    "area": "DI",
+    "addr": 0,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "load",
+    "label": "加载中",
+    "area": "DI",
+    "addr": 1,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "alarm",
+    "label": "故障",
+    "area": "DI",
+    "addr": 2,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   }
+  ],
+  "panel": [
+   "p",
+   "t",
+   "kw",
+   "state",
+   "hours",
+   "run",
+   "load"
+  ],
+  "notes": [
+   "寄存器地址从 0 开始编号，和网关里填的地址一样。"
+  ]
+ },
+ "pump_drive": {
+  "label": "水泵变频器",
+  "model": "pump_drive",
+  "notation": "4x",
+  "delay_ms": 5,
+  "desc": "变频器带动水泵，给定频率每隔十几秒变一次。",
+  "ranges": {
+   "HR": [
+    [
+     0,
+     15
+    ]
+   ]
+  },
+  "regs": [
+   {
+    "key": "sw",
+    "label": "状态字",
+    "area": "HR",
+    "addr": 0,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0,
+    "note": "每一位的含义见下面",
+    "bits": {
+     "0": "run",
+     "1": "fwd",
+     "3": "fault",
+     "4": "at_speed"
+    },
+    "bit_labels": {
+     "0": "运行中",
+     "1": "正转",
+     "3": "故障",
+     "4": "频率到达"
+    }
+   },
+   {
+    "key": "f",
+    "label": "输出频率",
+    "area": "HR",
+    "addr": 1,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "Hz",
+    "dec": 2
+   },
+   {
+    "key": "fs",
+    "label": "给定频率",
+    "area": "HR",
+    "addr": 2,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "Hz",
+    "dec": 2
+   },
+   {
+    "key": "a",
+    "label": "输出电流",
+    "area": "HR",
+    "addr": 3,
+    "dtype": "uint16",
+    "scale": 0.1,
+    "unit": "A",
+    "dec": 1
+   },
+   {
+    "key": "rpm",
+    "label": "电机转速",
+    "area": "HR",
+    "addr": 4,
+    "dtype": "uint16",
+    "unit": "r/min",
+    "dec": 0
+   },
+   {
+    "key": "code",
+    "label": "故障代码",
+    "area": "HR",
+    "addr": 5,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   }
+  ],
+  "panel": [
+   "f",
+   "fs",
+   "a",
+   "rpm"
+  ],
+  "notes": [
+   "本手册用 40001 的写法：40001 是第 1 个保持寄存器。网关里的地址从 0 开始，所以 40001 填 0，40002 填 1。"
+  ]
+ },
+ "power_meter": {
+  "label": "三相电力仪表",
+  "model": "meter",
+  "notation": "hex",
+  "delay_ms": 12,
+  "desc": "电流经 100/5 A 互感器接入，仪表里的寄存器是互感器二次侧的值。",
+  "ranges": {
+   "IR": [
+    [
+     0,
+     63
+    ]
+   ]
+  },
+  "regs": [
+   {
+    "key": "ua",
+    "label": "A 相电压",
+    "area": "IR",
+    "addr": 0,
+    "dtype": "float32",
+    "order": "CDAB",
+    "unit": "V",
+    "dec": 1
+   },
+   {
+    "key": "ub",
+    "label": "B 相电压",
+    "area": "IR",
+    "addr": 2,
+    "dtype": "float32",
+    "order": "CDAB",
+    "unit": "V",
+    "dec": 1
+   },
+   {
+    "key": "uc",
+    "label": "C 相电压",
+    "area": "IR",
+    "addr": 4,
+    "dtype": "float32",
+    "order": "CDAB",
+    "unit": "V",
+    "dec": 1
+   },
+   {
+    "key": "ia",
+    "label": "A 相电流",
+    "area": "IR",
+    "addr": 6,
+    "dtype": "float32",
+    "order": "CDAB",
+    "scale": 20,
+    "unit": "A",
+    "dec": 1,
+    "note": "二次侧电流，乘互感器变比 20 才是实际电流"
+   },
+   {
+    "key": "kw",
+    "label": "有功功率",
+    "area": "IR",
+    "addr": 18,
+    "dtype": "float32",
+    "order": "CDAB",
+    "scale": 20,
+    "unit": "kW",
+    "dec": 2,
+    "note": "二次侧功率，乘变比 20"
+   },
+   {
+    "key": "kwh",
+    "label": "有功电能",
+    "area": "IR",
+    "addr": 32,
+    "dtype": "uint32",
+    "order": "CDAB",
+    "scale": 0.2,
+    "unit": "kWh",
+    "dec": 1,
+    "note": "整数，每个数代表 0.01 kWh；二次侧电能，还要乘变比 20"
+   },
+   {
+    "key": "hz",
+    "label": "频率",
+    "area": "IR",
+    "addr": 16,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "Hz",
+    "dec": 2
+   },
+   {
+    "key": "pf",
+    "label": "功率因数",
+    "area": "IR",
+    "addr": 17,
+    "dtype": "uint16",
+    "scale": 0.001,
+    "unit": "",
+    "dec": 3
+   }
+  ],
+  "panel": [
+   "ua",
+   "ia",
+   "kw",
+   "kwh",
+   "hz",
+   "pf"
+  ],
+  "notes": [
+   "地址用十六进制写：0x0012 就是十进制的 18。",
+   "32 位数占两个寄存器，低字在前、高字在后（CDAB）。",
+   "这块表只支持功能码 04（读输入寄存器）。"
+  ]
+ },
+ "cold_room": {
+  "label": "冷库温控仪",
+  "model": "cold_room",
+  "notation": "dec0",
+  "delay_ms": 15,
+  "desc": "控制一间 -18 ℃ 的冷库，温度高了开制冷，低了停。",
+  "ranges": {
+   "HR": [
+    [
+     0,
+     19
+    ]
+   ],
+   "CO": [
+    [
+     0,
+     3
+    ]
+   ],
+   "DI": [
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  "regs": [
+   {
+    "key": "t",
+    "label": "库温",
+    "area": "HR",
+    "addr": 0,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1,
+    "note": "有符号数，零下是负数"
+   },
+   {
+    "key": "te",
+    "label": "蒸发器温度",
+    "area": "HR",
+    "addr": 1,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1,
+    "note": "有符号数"
+   },
+   {
+    "key": "sp",
+    "label": "设定温度",
+    "area": "HR",
+    "addr": 2,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1,
+    "note": "有符号数"
+   },
+   {
+    "key": "hum",
+    "label": "湿度",
+    "area": "HR",
+    "addr": 3,
+    "dtype": "uint16",
+    "scale": 0.1,
+    "unit": "%",
+    "dec": 1
+   },
+   {
+    "key": "cool",
+    "label": "制冷输出",
+    "area": "CO",
+    "addr": 0,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "door",
+    "label": "库门打开",
+    "area": "DI",
+    "addr": 0,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   }
+  ],
+  "panel": [
+   "t",
+   "te",
+   "sp",
+   "hum",
+   "cool",
+   "door"
+  ],
+  "notes": [
+   "寄存器地址从 0 开始编号。",
+   "制冷输出是线圈（功能码 01），库门开关是离散输入（功能码 02）。"
+  ]
+ },
+ "flow_meter": {
+  "label": "电磁流量计",
+  "model": "flow",
+  "notation": "4x",
+  "delay_ms": 8,
+  "desc": "测量循环水的流量，并累计总量。",
+  "ranges": {
+   "HR": [
+    [
+     0,
+     31
+    ]
+   ]
+  },
+  "regs": [
+   {
+    "key": "q",
+    "label": "瞬时流量",
+    "area": "HR",
+    "addr": 0,
+    "dtype": "float32",
+    "order": "DCBA",
+    "unit": "m³/h",
+    "dec": 2,
+    "note": "字节顺序 DCBA：四个字节全部反过来"
+   },
+   {
+    "key": "total",
+    "label": "累计流量",
+    "area": "HR",
+    "addr": 4,
+    "dtype": "float64",
+    "order": "ABCD",
+    "unit": "m³",
+    "dec": 3,
+    "note": "64 位浮点数，占四个寄存器，字节顺序 ABCD"
+   },
+   {
+    "key": "tw",
+    "label": "水温",
+    "area": "HR",
+    "addr": 8,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   }
+  ],
+  "panel": [
+   "q",
+   "total",
+   "tw"
+  ],
+  "notes": [
+   "本手册用 40001 的写法，网关里的地址要减去 40001。"
+  ]
+ },
+ "climate": {
+  "label": "温湿度变送器",
+  "model": "climate",
+  "notation": "dec0",
+  "delay_ms": 20,
+  "desc": "装在车间墙上，测环境温度和湿度。",
+  "ranges": {
+   "IR": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  "regs": [
+   {
+    "key": "t",
+    "label": "温度",
+    "area": "IR",
+    "addr": 1,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "h",
+    "label": "湿度",
+    "area": "IR",
+    "addr": 2,
+    "dtype": "uint16",
+    "scale": 0.1,
+    "unit": "%",
+    "dec": 1
+   }
+  ],
+  "panel": [
+   "t",
+   "h"
+  ],
+  "notes": [
+   "只有 1 和 2 两个输入寄存器，读别的地址会返回异常码 02。"
+  ]
+ }
+}

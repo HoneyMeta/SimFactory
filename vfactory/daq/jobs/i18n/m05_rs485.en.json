@@ -1,0 +1,16 @@
+{
+ "一条 485 总线上的三块仪表": "Three instruments on one RS-485 bus",
+ "串口参数、站号和总线占用。": "Serial settings, station numbers and bus load.",
+ "三块仪表并联在网关的 COM1 上，靠站号区分，同一时刻只能有一块应答。同一条总线上，波特率、校验位和停止位必须全部一样，站号必须都不一样。\n\n总线一次只能传一个请求，点越多、波特率越低，一圈就越慢。注意看连接里的“总线占用”，超过 70% 就快忙不过来了。": "Three instruments share the COM1 port of the gateway. The station number tells them apart, and only one may answer at a time. On one bus the baud rate, parity and stop bits must all be the same, and every station number must be different.\n\nThe bus carries one request at a time. More points and a lower baud rate make each round slower. Watch the bus load of the connections: above 70% there is not much room left.",
+ "车间温湿度": "Shop-floor climate",
+ "2 号冷库温控仪": "Cold store 2 controller",
+ "照明电表": "Lighting meter",
+ "温度": "Temperature",
+ "湿度": "Humidity",
+ "库温": "Room temperature",
+ "库门打开": "Door open",
+ "有功功率": "Active power",
+ "有功电能": "Active energy",
+ "三个连接都选 COM1，波特率、校验位和停止位填成一样的，只有站号不同。": "Choose COM1 for all three connections, with the same baud rate, parity and stop bits. Only the station numbers differ.",
+ "温湿度变送器的地址从 1 开始，没有 0 号寄存器。": "The climate transmitter starts at address 1. There is no register 0."
+}

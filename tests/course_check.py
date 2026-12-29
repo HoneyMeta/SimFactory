@@ -202,10 +202,10 @@ ok('撤销课程发布', n_before - n_after == 15, (n_before, n_after))
 # ---------- 演示班 ----------
 d = call('POST', '/api/teach/demo', tok=T)
 n_demo = len(call('GET', f"/api/teach/assignments?class_id={d['class_id']}", tok=T))
-ok('一键创建演示班级（6 个学生、机加 + PLC + 电机接线共 38 课）', n_demo == 38 and len(d['students']) == 6, (d, n_demo))
+ok('一键创建演示班级（6 个学生、机加 + PLC + 电机接线 + 数据采集共 47 课）', n_demo == 47 and len(d['students']) == 6, (d, n_demo))
 ds = login('demo_s01', '123456')
 dm = call('GET', '/api/teach/my/courses', tok=ds)
-ok('演示学生看到机加、PLC 和电机接线三门课', {c['course'] for c in dm['courses']} >= {'machining', 'plc_basics', 'motor_circuits'}, [c['name'] for c in dm['courses']])
+ok('演示学生看到机加、PLC、电机接线和数据采集四门课', {c['course'] for c in dm['courses']} >= {'machining', 'plc_basics', 'motor_circuits', 'data_acquisition'}, [c['name'] for c in dm['courses']])
 d2 = call('POST', '/api/teach/demo', tok=T)
 ok('再点一次不会重复建', d2['class_id'] == d['class_id'] and d2['lessons'] == 0)
 

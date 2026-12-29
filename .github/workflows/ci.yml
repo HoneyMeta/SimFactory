@@ -95,6 +95,7 @@ jobs:
           python tests/course_check.py --offline
           python tests/course_dirs_check.py
           python tests/motor_course_check.py
+          python tests/daq_check.py
           python tests/courses_check.py --offline
           python tests/tutor_point_check.py
           python tests/teach_list_check.py   # list heads and batch queries give the same as the full versions

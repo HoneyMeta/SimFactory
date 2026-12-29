@@ -311,7 +311,7 @@ class Pool:
             scenes.forget_program(pid)
             from ..server import clear_editor_state
             clear_editor_state(pid)
-            if program is not None and getattr(task, 'wiring', False):     # 接线课：把接的线装回电路，没有程序
+            if program is not None and getattr(task, 'bench', ''):         # 接线课、采集课：把做好的装回去，没有程序
                 model, _ = scenes.review_cfg(task, '', program)
             if model is not None:
                 import copy

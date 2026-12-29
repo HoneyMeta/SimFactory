@@ -28,9 +28,9 @@
 > 原名 **HoneyFactory（蜂元虚拟工厂）**，现改名为 SimFactory（智能仿真工厂）；为兼容保留的标识见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!TIP]
-> **7.1 新增：**全新的界面；梯形图可以导出成西门子编程软件能导入的块文件；软 PLC 的 REAL 和真 CPU 一样按单精度计算。
-> 7.1.1 新增：老师可以把电机电路的接线任务布置给班级，由系统自动评分；7.1.2 新增：电机控制电路接线课程（11 个接线课、4 个测验）。
-> 7.0 起还有带操作面板的变频器、多画面 HMI、机器人和伺服场景、十个电机电路，以及公开服务器的免登录体验。
+> **7.2 新增：**数据采集实训。学生看设备手册，在虚拟采集网关里配 Modbus TCP 和串口连接、配点表，能逐个字节看收发的报文，
+> 由系统自动评分（[说明](docs/data-acquisition.md)，英文）。7.1 带来了全新的界面、能导入西门子编程软件的梯形图块文件，
+> 以及电机控制电路接线课程。
 > Windows 还可以用[免安装版](#windows-免安装版)，解压就能运行。详见[更新日志](CHANGELOG.md)（英文）。
 
 SimFactory 是开源的虚拟工厂。它用工艺模型仿真一座工厂（熔炼、造型、机加工、检测、输送线、机器人、AGV、人员），
@@ -138,6 +138,8 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 | 变频器：恒压供水（s17）水泵变频器的操作面板、监视值、端子和西门子风格参数表 | HMI：供水总览画面，显示压力、变频器频率和设定值，可切到趋势和报警画面 |
 | ![码垛机器人握手场景（3D）](docs/images/robot-handshake.webp) | ![传感器台：型号、安装间隙和输出类型](docs/images/sensor-bench.webp) |
 | 机器人握手（s18）：机械臂离开输送线危险区时才放行纸箱给码垛机器人 | 传感器台：按型号选传感器，设安装间隙、触点和 PNP/NPN 输出，一键打开接线图 |
+| ![数据采集网关：连接、点表和报文字节](docs/images/daq-gateway.webp) | ![空压站：采集网关柜和五台现场设备（3D）](docs/images/daq-station.webp) |
+| 数据采集：连接、带原始字节的点表、逐字节拆开的报文，右边是设备和它的手册 | 最后一个实训的空压站：采集网关柜、网络设备（蓝线）和串口仪表（橙线） |
 
 ## 🧩 功能
 
@@ -189,8 +191,11 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 ### 教学
 
 - 内置课程：工厂与设备入门、传感器与执行器（PLC 先修）、生产运营入门、PLC 控制基础（15 课）、
-  电机控制电路接线（11 个接线课、4 个测验）、生产线仿真与优化（机加工）、铸造厂运营、MES 入门。
-- 课的类型：PLC 实训、电路接线、按产量 / 预算 / 限值规则评分的产线任务、排故、测验、在图上点设备、MES 操作；老师可以在
+  电机控制电路接线（11 个接线课、4 个测验）、工业数据采集（6 个实训、3 个测验）、生产线仿真与优化（机加工）、
+  铸造厂运营、MES 入门。
+- 数据采集实训：虚拟采集网关，六种带手册和寄存器表的现场设备，Modbus TCP 和 RTU，报文逐字节拆开看。
+  详见 [docs/data-acquisition.md](docs/data-acquisition.md)（英文）。
+- 课的类型：PLC 实训、电路接线、数据采集、按产量 / 预算 / 限值规则评分的产线任务、排故、测验、在图上点设备、MES 操作；老师可以在
   课程编辑器里做自己的课。
 - 班级、名单导入、发布作业、每个学生一份沙箱（空闲自动休眠）、带防作弊检查的自动评分、老师复核、注入故障练排故、
   班级实时进度、成绩册导出。
@@ -264,7 +269,7 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
   块目录、模型、编辑命令、校验、表达式。
 - `vfactory/protocols/`、`vfactory/netmodel.py`、`vfactory/comm.py`：OPC UA、Modbus、MQTT 适配，网关和网络故障，通讯故障。
 - `vfactory/control/`、`vfactory/plc/`：控制层、实训场景、软 PLC（编译器、运行时、项目、规范检查、顺控、SCL 导出导入、
-  PLCopen、外接 PLC 驱动）；`vfactory/circuit/`：电路仿真和接线任务。
+  PLCopen、外接 PLC 驱动）；`vfactory/circuit/`：电路仿真和接线任务；`vfactory/daq/`：采集网关、现场设备和采集任务。
 - `vfactory/server.py`、`editor_api.py`、`runctl.py`、`analysis.py`、`experiment.py`、`report_export.py`、`delivery.py`：
   多工厂管理和 HTTP 接口、工作台、运行控制、分析、实验、报告、交付包。
 - `vfactory/teach/`、`vfactory/courses/`、`vfactory/tutor.py`：教学（班级、排故工单、班级看板和课堂控制）、课程、AI 助教；`vfactory/assistant.py`、`copilot.py`：

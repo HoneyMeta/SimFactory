@@ -39,7 +39,8 @@ for p in files:
     names = set()
     if p.endswith('.vue'):
         names |= set(re.findall(r'<el-icon[^>]*>\s*<([A-Z]\w+)', t))
-        names |= set(re.findall(r'<component :is="\'([A-Z]\w+)\'"', t))
+        for x in re.findall(r'<component :is="([^"]*)"', t):                    # also names inside an expression: ok ? 'Select' : 'Close'
+            names |= set(re.findall(r"(?<!= )'([A-Z]\w+)'", x))
     names |= set(re.findall(r'''\bicon["']?\s*[:=]\s*["']([A-Z]\w+)["']''', t))
     for m in re.finditer(r"import \{([^}]*)\} from '@element-plus/icons-vue'", t):
         names |= {x.split(' as ')[0].strip() for x in m.group(1).split(',') if x.strip()}

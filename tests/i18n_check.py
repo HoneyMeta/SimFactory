@@ -30,7 +30,7 @@ SKIP = re.compile(r'(^|/)i18n\.py$|(^|/)locale/|(^|/)static/|^vfactory/courses/b
                   r'|(^|/)license_keys\.py$')
 CONTENT_GLOBS = ['templates/*.yaml', 'templates/cells/*.yaml', 'plants/*.yaml', 'vfactory/courses/*.json', 'vfactory/courses/plants/*.yaml',
                  'vfactory/control/scenes/*.json', 'vfactory/teach/tours/*.json', 'vfactory/teach/workorders/*.json', 'vfactory/samples/*.json', 'vfactory/samples/*.yaml',
-                 'vfactory/circuit/examples/*.yaml']
+                 'vfactory/circuit/examples/*.yaml', 'vfactory/daq/manuals/*.json', 'vfactory/daq/jobs/*.json']
 
 
 def load(name):

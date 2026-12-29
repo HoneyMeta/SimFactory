@@ -1,0 +1,70 @@
+{
+ "id": "m03_meter",
+ "name": "采集三相电表",
+ "desc": "32 位数占两个寄存器，还要乘互感器变比。",
+ "level": 2,
+ "intro": "一个寄存器只有 16 位，最大只能存 65535。电压要带小数，电能的数很大，所以电表用两个寄存器拼成一个 32 位数。两个寄存器谁先谁后，各家不一样，手册会写明。顺序错了，读出来就是很大或者很小的怪数。\n\n电流经 100/5 A 互感器接入，仪表里是二次侧的值，乘变比 20 才是实际电流。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "power_meter",
+   "label": "空压站电表",
+   "net": {
+    "ip": "192.168.10.41",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "em_ua",
+   "name": "em_ua",
+   "dev": "D1",
+   "reg": "ua",
+   "label": "A 相电压",
+   "unit": "V",
+   "period_ms": 1000
+  },
+  {
+   "key": "em_ia",
+   "name": "em_ia",
+   "dev": "D1",
+   "reg": "ia",
+   "label": "A 相电流",
+   "unit": "A",
+   "period_ms": 1000
+  },
+  {
+   "key": "em_kw",
+   "name": "em_kw",
+   "dev": "D1",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "em_hz",
+   "name": "em_hz",
+   "dev": "D1",
+   "reg": "hz",
+   "label": "频率",
+   "unit": "Hz",
+   "period_ms": 1000
+  },
+  {
+   "key": "em_kwh",
+   "name": "em_kwh",
+   "dev": "D1",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "电能的倍率是两个数相乘：0.01 × 20 = 0.2。",
+  "0x0012 换成十进制是 18，0x0020 是 32。"
+ ]
+}

@@ -1,0 +1,324 @@
+"""Acquisition tasks: control scenes 'daq_<task>' without a PLC; the work handed in is the gateway configuration.
+
+A task file (jobs/<id>.json, English texts in jobs/i18n/) says which field devices there are and which points to collect:
+  {id, name, desc, level, intro, hints, run_s?, devices: [{id, type, label, net, init?}],
+   points: [{key, name, dev, reg, bit?, label, unit, period_ms}]}
+  points[].name is the point code the student has to use; reg / bit point into the register map of the device type (manuals/devices.json).
+
+    get_scene(sid)       the scene (cell with the gateway and the devices, task text, rules)
+    work(cell_def)       -> {'daq': configuration} (None: nothing configured yet)
+    install(cfg, x)      put a handed-in configuration into a sandbox model
+    full_work(scene)     the reference configuration (full marks)
+    score(scene, x)      run the configuration against the devices and grade it, same shape as control/scoring.py
+"""
+from __future__ import annotations
+
+import copy
+import glob
+import json
+import os
+
+from ..i18n import _tr, content
+from . import codec as C
+from . import engine as E
+from . import field as F
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TASK_DIR = os.path.join(HERE, 'jobs')
+PREFIX = 'daq_'
+RUN_S = 60                                # simulated seconds of one grading run
+WEIGHTS = {'conn': 20, 'value': 60, 'period': 10, 'clean': 10}
+_cache: dict = {}
+
+
+def task_ids():
+    return sorted(os.path.basename(p)[:-5] for p in glob.glob(os.path.join(TASK_DIR, '*.json')))
+
+
+def load(tid, translated=True):
+    p = os.path.join(TASK_DIR, os.path.basename(str(tid)) + '.json')
+    if not os.path.isfile(p):
+        return None
+    mt = os.path.getmtime(p)
+    c = _cache.get(p)
+    if not c or c[0] != mt:
+        with open(p, encoding='utf-8') as f:
+            c = _cache[p] = (mt, json.load(f))
+    return content(copy.deepcopy(c[1]), p) if translated else copy.deepcopy(c[1])
+
+
+def ref_reg(task, pt):
+    """Register map entry behind a required point."""
+    dev = next(d for d in task['devices'] if d['id'] == pt['dev'])
+    return dev, next(r for r in F.device_type(dev['type'])['regs'] if r['key'] == pt['reg'])
+
+
+# ---------------------------------------------------------------- the scene
+def _layout(task):
+    """The gateway cabinet at the back, the devices in a row in front of it."""
+    n = len(task['devices'])
+    L = max(4.0, n * 1.5 + 1.0)
+    comps = [{'id': 'GW1', 'type': 'daq_gateway', 'label': _tr('采集网关'), 'pos': [0, -1.1, 0], 'size': [0.8, 0.4], 'params': {'task': task['id'], 'work': {}}}]
+    for i, d in enumerate(task['devices']):
+        comps.append({'id': d['id'], 'type': 'field_device', 'label': d['label'], 'pos': [round((i - (n - 1) / 2) * 1.5, 2), 0.7, 0], 'size': [0.9, 0.7],
+                      'params': {'kind': F.device_type(d['type'])['model'], 'link': 'rs485' if 'com' in (d.get('net') or {}) else 'net'}})
+    return {'size': [L, 3.6], 'components': comps, 'io': []}
+
+
+def rules(task):
+    n, m = len(task['devices']), len(task['points'])
+    W = WEIGHTS
+    return [{'key': 'conn', 'label': _tr('设备都连上'), 'op': '>=', 'value': n, 'weight': W['conn'],
+             'goal': _tr('每台设备都有连接，而且在线（{n} 台）', n=n), 'how': _tr('看网关窗口左边"连接"里的状态')},
+            {'key': 'value', 'label': _tr('采到的值正确'), 'op': '>=', 'value': m, 'weight': W['value'],
+             'goal': _tr('每个点的数值和设备表头上显示的一样，按采对的点数给分（{n} 个点）', n=m), 'how': _tr('把"采集值"和设备表头上的读数对一对；点"检查"会说明哪里不对')},
+            {'key': 'period', 'label': _tr('采集周期达到要求'), 'op': '>=', 'value': m, 'weight': W['period'],
+             'goal': _tr('每个点实际多久采一次，不能慢于任务单上的周期'), 'how': _tr('看点表里的"实际周期"')},
+            {'key': 'clean', 'label': _tr('没有出错的连接和点'), 'op': '==', 'value': 1, 'weight': W['clean'],
+             'goal': _tr('点表里没有报错的点、没有重名的点，也没有连不上的连接'), 'how': _tr('不用的连接和点要删掉')}]
+
+
+def _net_text(net):
+    if 'com' in net:
+        return _tr('串口 {com}，站号 {unit}', com=net['com'], unit=net.get('unit', 1))
+    return _tr('网络 {ip}，端口 {port}，单元号 {unit}', ip=net.get('ip'), port=net.get('port', 502), unit=net.get('unit', 1))
+
+
+def task_text(name, intro, task):
+    """Task text: the introduction, the devices, the points to collect, how to do it."""
+    head = '| ' + ' | '.join((_tr('点名'), _tr('含义'), _tr('单位和周期'))) + ' |\n|---|---|---|\n'
+    parts = []
+    for d in task['devices']:                                                   # one short table per device: the side panel is narrow
+        rows = [f"| `{p['name']}` | {p['label']} | {' · '.join(x for x in (p.get('unit'), format(p['period_ms'] / 1000, 'g') + ' s') if x)} |" for p in task['points'] if p['dev'] == d['id']]
+        parts += [_tr('{a}：{b}', a=f"**{d['label']}**", b=_net_text(d.get('net') or {}))] + ([head + '\n'.join(rows)] if rows else [])
+    return '\n\n'.join([
+        '# ' + name, intro,
+        '## ' + _tr('设备和要采的点'), *parts,
+        _tr('点名要和任务单一样，数值要换算成表里的单位。'),
+        '## ' + _tr('怎么做'),
+        '\n'.join(f'{i}. {x}' for i, x in enumerate((
+            _tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。右边的设备手册写着每台设备的通信参数和寄存器表。'),
+            _tr('先建连接：按手册填地址和通信参数，状态变成"在线"就说明设备有应答。'),
+            _tr('再按任务单加点：填寄存器地址、数据类型、字节顺序和倍率。改完马上生效，不用另外保存。'),
+            _tr('把采集值和设备表头上的读数对一对，点"检查"看还有哪里不对。'),
+            _tr('都对了就回到本课点"提交评分"。没做完也可以交，按采对的点数给分。')), 1))])
+
+
+def get_scene(sid):
+    sid = str(sid or '')
+    if not sid.startswith(PREFIX):
+        return None
+    t = load(sid[len(PREFIX):])
+    if t is None:
+        return None
+    return {'id': sid, 'name': t['name'], 'level': t.get('level') or 1, 'desc': t.get('desc') or '', 'kind': 'daq', 'cell': _layout(t), 'io': [],
+            'plc': {'mode': 'none'}, 'test': {'duration': 30, 'steps': []}, 'scoring': {'rules': rules(t)}, 'daq_task': t,
+            'task_md': task_text(t['name'], t.get('intro') or t.get('desc') or '', t), 'hints': list(t.get('hints') or [])}
+
+
+def scene_ids():
+    return [PREFIX + t for t in task_ids()]
+
+
+# ---------------------------------------------------------------- the work handed in
+def is_daq(s):
+    return bool((s or {}).get('daq_task'))
+
+
+def is_work(x):
+    return isinstance(x, dict) and isinstance(x.get('daq'), dict)
+
+
+def _part(cell_def):
+    return next((c for c in (cell_def or {}).get('components') or [] if c.get('type') == 'daq_gateway'), None)
+
+
+def work(cell_def, scene=None):
+    c = _part(cell_def)
+    w = E.clean((c.get('params') or {}).get('work')) if c is not None else None
+    return {'daq': w} if w and (w['conns'] or w['points']) else None
+
+
+def set_work(cell_def, w):
+    """Put a configuration into the gateway of a cell definition, in place."""
+    c = _part(cell_def)
+    if c is None:
+        return False
+    c.setdefault('params', {})['work'] = E.clean(w)
+    return True
+
+
+def install(cfg, x, scene=None):
+    """Put a handed-in configuration into a sandbox model (plant config), in place."""
+    return is_work(x) and any(set_work((b.get('params') or {}).get('cell'), x['daq']) for b in cfg.get('blocks') or [])
+
+
+def full_work(scene):
+    """The reference: one connection per device, every required point as the manual says."""
+    t = scene['daq_task']
+    conns, points = [], []
+    for i, d in enumerate(t['devices']):
+        n = d.get('net') or {}
+        c = {'id': f'C{i + 1}', 'name': d['label'], 'unit': n.get('unit', 1), 'timeout_ms': 500}
+        if 'com' in n:
+            c.update(proto='modbus_rtu', com=n['com'], baud=n.get('baud', 9600), parity=n.get('parity', 'N'), stop=n.get('stop', 1))
+        else:
+            c.update(proto='modbus_tcp', host=n['ip'], port=n.get('port', 502))
+        conns.append(c)
+    cid = {d['id']: c['id'] for d, c in zip(t['devices'], conns)}
+    for i, p in enumerate(t['points']):
+        points.append({'id': f'P{i + 1}', 'conn': cid[p['dev']], 'name': p['name'], 'unit': p.get('unit') or '', 'period_ms': p['period_ms'], **ref_point(t, p)})
+    return {'daq': E.clean({'conns': conns, 'points': points})}
+
+
+def ref_point(t, p):
+    """Address, type, order, bit and scale of a required point as the manual gives them."""
+    _d, r = ref_reg(t, p)
+    bit = p.get('bit') is not None
+    return {'area': r['area'], 'addr': r['addr'], 'dtype': 'bool' if r['area'] in C.BIT_AREAS else 'bit' if bit else r['dtype'],
+            'order': r.get('order') or 'ABCD', 'bit': p.get('bit') or 0, 'scale': 1 if bit else r.get('scale') or 1, 'offset': r.get('offset') or 0}
+
+
+# ---------------------------------------------------------------- scoring
+def true_value(field, t, p):
+    dev = field.devs[p['dev']]
+    r = dev.regs[p['reg']]
+    return float(dev.model.v.get(r['bits'].get(str(p['bit']))) or 0) if p.get('bit') is not None else float(dev.true(p['reg']))
+
+
+def tolerance(t, p):
+    _d, r = ref_reg(t, p)
+    if p.get('bit') is not None or r['area'] in C.BIT_AREAS:
+        return 0.01
+    return abs(r.get('scale') or 1) * (0.51 if r['dtype'][0] in 'iu' else 1e-3)
+
+
+def run(t, w, seconds=None, seed=1):
+    """Run a configuration against the task's devices -> [{name, ok, why, n, gap, …} per required point], gateway."""
+    fld = F.Field(t['devices'], seed)
+    gw = E.Gateway(fld, w, log=False)
+    want = {}
+    dup = set()
+    names: dict = {}
+    for p in gw.points.values():
+        k = p.d['name'].strip().lower()
+        if k and k in names:
+            dup.add(p.d['name'])
+        names.setdefault(k, p)
+    res = []
+    for p in t['points']:
+        g = names.get(p['name'].strip().lower())
+        x = {'key': p['key'], 'name': p['name'], 'point': g, 'n': 0, 'good': 0, 'last': None, 'true': None}
+        res.append(x)
+        if g is not None:
+            want[id(g)] = (x, p, tolerance(t, p))
+
+    def sample(pt):
+        h = want.get(id(pt))
+        if h is None:
+            return
+        x, p, tol = h
+        tv = true_value(fld, t, p)
+        x['n'] += 1
+        x['last'], x['true'] = pt.value, tv
+        if pt.value is not None and abs(pt.value - tv) <= tol + 1e-9 + abs(tv) * 1e-6:
+            x['good'] += 1
+    gw.on_sample = sample
+    dt = 0.05
+    for _ in range(int((seconds or t.get('run_s') or RUN_S) / dt)):
+        fld.step(dt)
+        gw.step(dt)
+    return res, gw, fld, dup
+
+
+def conn_fits(c, dev):
+    """Does a connection reach this device (address and serial settings right)?"""
+    n = dev.net
+    if dev.serial != (c['proto'] == 'modbus_rtu') or int(n.get('unit', 1)) != c['unit']:
+        return False
+    if dev.serial:
+        return n.get('com') == c['com'] and (n.get('baud', 9600), n.get('parity', 'N'), n.get('stop', 1)) == (c['baud'], c['parity'], c['stop'])
+    return n.get('ip') == c['host'] and int(n.get('port') or 502) == c['port']
+
+
+def why_wrong(t, p, x, gw, fld):
+    """What is wrong with one required point, in one sentence. It names the setting to look at, not the right value."""
+    g = x['point']
+    if g is None:
+        return _tr('点表里还没有这个点')
+    c = gw.conns.get(g.d['conn'])
+    if c is None:
+        return _tr('这个点还没有选连接')
+    if g.err:
+        return E.err_text(g.err)
+    if not x['n']:
+        return E.err_text(c.err) or _tr('还没有采到数据')
+    dev = fld.devs[p['dev']]
+    if not conn_fits(c.d, dev):
+        return _tr('选错了连接：这个点应该从"{d}"采', d=dev.d['label'])
+    r = ref_point(t, p)
+    d = g.d
+    if d['area'] != r['area']:
+        return _tr('寄存器区不对：看手册写的是线圈、离散输入、保持寄存器还是输入寄存器')
+    if d['addr'] != r['addr']:
+        return _tr('读到的是相邻的寄存器：手册的地址可能从 1 开始编号，网关里从 0 开始') if abs(d['addr'] - r['addr']) == 1 else _tr('寄存器地址不对，对照手册再看一遍')
+    if (d['dtype'] == 'bit') != (r['dtype'] == 'bit'):
+        return _tr('要的是状态字里的一位，数据类型要选"位"') if r['dtype'] == 'bit' else _tr('要的是整个寄存器的值，不是其中一位')
+    if r['dtype'] == 'bit' and d['bit'] != r['bit']:
+        return _tr('位号不对：手册写着每一位的含义，最低位是第 0 位')
+    if d['dtype'] != r['dtype']:
+        if C.regs_of(d['dtype']) == C.regs_of(r['dtype']):
+            return _tr('数据类型不对：看清是有符号还是无符号，是整数还是浮点数')
+        return _tr('数据类型不对：看手册写的是多少位，占几个寄存器')
+    if C.regs_of(r['dtype']) > 1 and d['order'] != r['order']:
+        return _tr('字节顺序不对：这个数占几个寄存器，先后顺序要按手册')
+    if x['true'] and x['last'] and abs(d['offset'] - r['offset']) < 1e-9:
+        return _tr('倍率不对：采集值是表头读数的 {k} 倍', k='{:.4g}'.format(x['last'] / x['true']))
+    return _tr('倍率或偏移量不对，和表头读数对一对')
+
+
+def score(scene, x):
+    """Grade a configuration -> the same shape as control/scoring.py score_scene, plus 'points': what is right and wrong per point."""
+    t = scene['daq_task']
+    w = E.clean(x.get('daq') if is_work(x) else None)
+    res, gw, fld, dup = run(t, w)
+    used = {p.d['conn'] for p in gw.points.values()}
+    rows = []
+    n_val = n_per = 0
+    for p, r in zip(t['points'], res):
+        ok = r['n'] >= 3 and r['good'] >= r['n'] * 0.95 and not (r['point'].err if r['point'] else True)
+        gap = r['point'].gap if r['point'] else None
+        per = ok and gap is not None and gap <= p['period_ms'] / 1000 * 1.2 + 0.05
+        n_val += ok
+        n_per += per
+        why = '' if ok and per else why_wrong(t, p, r, gw, fld) if not ok else _tr('采得太慢：平均 {a} s 一次，要求 {b} s', a=round(gap, 1), b=f"{p['period_ms'] / 1000:g}")
+        rows.append({'key': p['key'], 'name': p['name'], 'ok': bool(ok), 'period_ok': bool(per), 'why': why})
+    n_conn = sum(any(conn_fits(c.d, dev) and c.state == 'online' for c in gw.conns.values()) for dev in fld.devs.values())
+    idle = [c.d['name'] or c.d['id'] for c in gw.conns.values() if c.state != 'online' or c.d['id'] not in used]
+    bad = [p.d['name'] or p.d['id'] for p in gw.points.values() if p.err or p.n == 0]
+    clean = 1 if n_val and not idle and not bad and not dup else 0
+    total = {'conn': len(t['devices']), 'value': len(t['points']), 'period': len(t['points']), 'clean': 1}
+    got = {'conn': n_conn, 'value': n_val, 'period': n_per, 'clean': clean}
+    wrong = [r for r in rows if not r['ok']]
+    sep = _tr('；')
+    why = {'conn': _tr('还有 {n} 台设备没连上', n=total['conn'] - n_conn) if n_conn < total['conn'] else '',
+           'value': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in wrong[:4]) + (_tr('，等 {n} 个点', n=len(wrong)) if len(wrong) > 4 else ''),
+           'period': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in rows if r['ok'] and not r['period_ok'])[:300],
+           'clean': '' if clean else _tr('重名的点：{x}', x=_tr('、').join(sorted(dup))) if dup else _tr('连不上或者没有用到的连接：{x}', x=_tr('、').join(idle)) if idle
+           else _tr('出错的点：{x}', x=_tr('、').join(bad)) if bad else _tr('还没有采对的点')}
+    det, tot, mx = [], 0.0, 0.0
+    for rule in (scene.get('scoring') or {}).get('rules') or []:
+        k, wt = rule.get('key'), float(rule.get('weight') or 0)
+        if k not in got:
+            continue
+        full, v = total[k], got[k]
+        pt = round(wt * v / full, 2)
+        mx += wt
+        tot += pt
+        good = v >= full
+        txt = (_tr('{a} / {b} 台', a=v, b=full) if k == 'conn' else _tr('{a} / {b} 个点', a=v, b=full) if k != 'clean' else _tr('通过') if good else _tr('没通过'))
+        det.append({'key': k, 'label': rule.get('label') or k, 'op': rule.get('op'), 'target': full, 'value': v, 'weight': wt, 'score': pt, 'ok': good,
+                    'goal': rule.get('goal') or '', 'value_text': txt, 'desc': why[k], 'text': _tr('{a}：{b}', a=rule.get('label') or k, b=txt)})
+    msg = _tr('全部采对了') if n_val == len(rows) and clean and n_per == len(rows) else _tr('采对 {a} / {b} 个点', a=n_val, b=len(rows))
+    return {'ok': True, 'score': round(tot, 2), 'max': round(mx, 2) or 100, 'details': det, 'points': rows,
+            'stats': {'conn': n_conn, 'value': n_val, 'total': len(rows)}, 'checks': {}, 'log': [{'t': 0, 'msg': msg}]}
