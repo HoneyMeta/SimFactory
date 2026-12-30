@@ -9,11 +9,12 @@
       <div class="ls">
         <button v-for="f in list" :key="f.n" class="fr mono" :class="[f.dir, { on: sel?.n === f.n }]" :data-frame="f.dir" @click="pick(f)">
           <span class="tm">{{ f.t.toFixed(2) }}</span><span class="dr">{{ f.dir === 'tx' ? $t('daq.tx') : f.dir === 'rx' ? $t('daq.rx') : '!' }}</span>
-          <span v-if="f.dir === 'err'" class="er">{{ f.text }}</span><span v-else class="by">{{ f.hex }}</span><span v-if="f.ms != null && f.dir === 'rx'" class="ms">{{ f.ms }} ms</span></button>
+          <span v-if="f.dir === 'err'" class="er">{{ f.text }}</span><span v-else-if="f.op" class="by"><b>{{ f.op }}</b> {{ f.sum }}</span><span v-else class="by">{{ f.hex }}</span><span v-if="f.ms != null && f.dir === 'rx'" class="ms">{{ f.ms }} ms</span></button>
         <div v-if="!list.length" class="muted emp">{{ $t('daq.noFrames') }}</div>
       </div>
       <!-- the bytes of the chosen message, part by part -->
-      <div v-if="sel" class="dt" data-k="daq-parts">
+      <div v-if="sel?.op" class="dt" data-k="daq-body"><b class="mono">{{ sel.op }}</b> <span class="mono sm">{{ sel.sum }}</span><pre v-if="sel.body" class="mono">{{ body }}</pre></div>
+      <div v-else-if="sel" class="dt" data-k="daq-parts">
         <div v-for="(p, i) in parts" :key="i" class="pt"><b class="mono" :class="'c' + p.c">{{ p.hex }}</b><span>{{ p.label }}</span><em class="mono">{{ p.val }}</em></div>
       </div>
     </div>
@@ -21,7 +22,8 @@
 </template>
 
 <script setup lang="ts">
-// Messages between the gateway and the devices: requests and answers as bytes; click one to see what each byte means.
+// Messages between the gateway and the devices: Modbus requests and answers as bytes, OPC UA services and MQTT packets by name; click one
+// to see what each byte means or what is in it.
 import { $t } from '../../i18n';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { dq } from './state';
@@ -30,6 +32,7 @@ const conn = ref(''), hold = ref(false), sel = shallowRef<any>(null), kept = sha
 const list = computed(() => (hold.value ? kept.value : dq.frames).filter((f: any) => !conn.value || f.conn === conn.value).slice(-80).reverse());
 watch(hold, (on) => { if (on) kept.value = dq.frames.slice(); }, { flush: 'sync' });
 function pick(f: any) { sel.value = f; hold.value = true; }     // choosing a message stops the list, or it would run away
+const body = computed(() => { try { return JSON.stringify(JSON.parse(sel.value.body), null, 2); } catch { return sel.value.body; } });
 const parts = computed(() => {
   const f = sel.value;
   if (!f?.hex) return f?.text ? [{ c: 0, hex: '', label: f.text, val: '' }] : [];
@@ -60,6 +63,7 @@ const parts = computed(() => {
 .tm { color: var(--ld-mu); min-width: 50px; text-align: right; } .dr { min-width: 26px; font-weight: 600; font-family: var(--hm-font); } .tx .dr { color: var(--hm-setup-ink); } .rx .dr { color: var(--hm-run-ink); } .err .dr, .er { color: var(--hm-fault-ink); } .er { font-family: var(--hm-font); }
 .by { flex: 1; min-width: 0; overflow-wrap: anywhere; } .ms { color: var(--ld-mu); white-space: nowrap; }
 .dt { flex: 0 0 min(330px, 48%); overflow: auto; border-left: 1px solid var(--ld-ln); padding: 7px 12px; font-size: 12px; }
+pre { margin: 6px 0 0; font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; } .sm { color: var(--hm-text-2); overflow-wrap: anywhere; }
 .pt { display: grid; grid-template-columns: minmax(62px, auto) 1fr auto; gap: 9px; align-items: baseline; padding: 2px 0; } .pt span { color: var(--hm-text-2); } .pt em { font-style: normal; }
 .pt b { font-weight: 600; font-size: 11.5px; padding: 0 5px; border-radius: 4px; max-width: 130px; overflow-wrap: anywhere; justify-self: start; }
 .c0 { display: none; } .c1 { background: var(--hm-surface-3); color: var(--hm-text-2); } .c2 { background: var(--hm-amber-soft); color: var(--hm-amber-ink); } .c3 { background: var(--hm-setup-soft); color: var(--hm-setup-ink); } .c4 { background: var(--hm-idle-soft); color: var(--hm-idle-ink); } .c5 { background: var(--hm-run-soft); color: var(--hm-run-ink); }

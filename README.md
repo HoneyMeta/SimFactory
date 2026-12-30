@@ -28,8 +28,8 @@
 > Formerly **HoneyFactory**: renamed to SimFactory; see [CHANGELOG.md](CHANGELOG.md) for what was kept for compatibility.
 
 > [!TIP]
-> **New in 7.2:** data acquisition training. Students read device manuals, set up Modbus TCP and serial connections and a
-> point list in a virtual gateway, see every message byte by byte, and are graded automatically
+> **New in 7.2:** data acquisition training. Students read device manuals, set up Modbus, OPC UA and MQTT connections and a
+> point list in a virtual gateway, see every message on the wire, and are graded automatically
 > ([details](docs/data-acquisition.md)). 7.1 brought a new look for every page, ladder programs as block files for the
 > Siemens programming software, and a course on wiring motor control circuits.
 > On Windows you can also run the [portable zip](#windows-portable-no-installation) without installing anything. See the
@@ -147,7 +147,9 @@ Demo plant: a fictional ductile-iron foundry with machining.
 | ![Palletizing robot handshake scene in 3D](docs/images/robot-handshake.webp) | ![Sensor bench with part numbers, mounting gap and output type](docs/images/sensor-bench.webp) |
 | Robot handshake (s18): boxes go on to the palletizing robot only while its arm is clear of the conveyor | Sensor bench: sensors chosen by part number, mounting gap, contact and PNP/NPN output; the wiring diagram is one click away |
 | ![Data acquisition gateway with connections, point list and message bytes](docs/images/daq-gateway.webp) | ![Compressor station with a gateway cabinet and five field devices in 3D](docs/images/daq-station.webp) |
-| Data acquisition: connections, point list with raw bytes, the messages taken apart, and the device with its manual | The compressor station of the last lab: gateway cabinet, network devices (blue) and serial instruments (orange) |
+| Data acquisition: connections, point list with raw bytes, the messages taken apart, and the device with its manual | The compressor station of the third chapter: gateway cabinet, network devices (blue) and serial instruments (orange) |
+| ![OPC UA connection with the address space of a filling machine](docs/images/daq-opcua.webp) | ![MQTT messages of two wireless sensors with topics and JSON fields](docs/images/daq-mqtt.webp) |
+| OPC UA: browse the address space of a machine and click the variable for a point | MQTT: topics and messages on the server; a click on a value fills in topic and field |
 
 ## 🧩 Features
 
@@ -212,10 +214,10 @@ Demo plant: a fictional ductile-iron foundry with machining.
 ### Teaching
 
 - Built-in courses: Factory and Equipment Basics, Sensors and Actuators, Production Operations Basics, PLC Control
-  Basics (15 lessons), Motor Control Circuits (11 wiring lessons, 4 quizzes), Industrial Data Acquisition (6 labs, 3
+  Basics (15 lessons), Motor Control Circuits (11 wiring lessons, 4 quizzes), Industrial Data Acquisition (9 labs, 5
   quizzes), Production Line Simulation and Optimization (machining), Foundry Operations, MES Basics.
-- Data acquisition labs: a virtual gateway, six field devices with manuals and register maps, Modbus TCP and RTU, every
-  message taken apart byte by byte. Details in [docs/data-acquisition.md](docs/data-acquisition.md).
+- Data acquisition labs: a virtual gateway and ten field devices with manuals; Modbus TCP and RTU with every message taken
+  apart byte by byte, OPC UA with a browsable address space, MQTT with topics and JSON messages. Details in [docs/data-acquisition.md](docs/data-acquisition.md).
 - Lesson types: PLC exercise, circuit wiring, data acquisition, production-line task graded by KPI, budget and limit rules, fault
   diagnosis, quiz, "point at the device" and MES tasks; teachers build their own courses in a course editor.
 - Classes, roster import, assignments, one sandbox per student (sleeps when idle), automatic grading with anti-cheat

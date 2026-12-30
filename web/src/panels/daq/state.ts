@@ -89,21 +89,40 @@ async function save() {
 const freeId = (list: any[], ch: string) => { let i = 1; while (list.some((x) => x.id === ch + i)) i++; return ch + i; };
 export const device = (id: string) => dq.data?.devices.find((d: any) => d.id === id);
 export const connOf = (id: string) => dq.work.conns.find((c: any) => c.id === id);
-/** A connection for a device: the name and the kind of line are filled in; address and settings are the student's work. */
+/** The settings a protocol needs, with its usual port; what the connection already has stays. */
+const START: Record<string, any> = {
+  modbus_tcp: { host: '', port: 502 }, modbus_rtu: { com: 'COM1', baud: 9600, parity: 'N', stop: 1 },
+  opcua: { host: '', port: 4840, user: '', password: '', mode: 'sub' }, mqtt: { host: '', port: 1883, user: '', password: '', client: 'gateway-01' },
+};
+export const PROTOS = Object.keys(START);
+export const protoName = (v: string) => ({ modbus_tcp: $t('daq.tcp'), modbus_rtu: $t('daq.rtu'), opcua: 'OPC UA', mqtt: 'MQTT' } as Record<string, string>)[v] || v;
+export function setProto(c: any, v: string) {
+  const usual = PROTOS.some((k) => START[k].port === c.port);           // a port nobody changed follows the protocol
+  c.proto = v;
+  for (const [k, x] of Object.entries(START[v])) if (c[k] === undefined || (k === 'port' && usual)) c[k] = x;
+}
+/** The connection of a device: the one with its name, else (renamed) the one with its address; MQTT devices share the connection to their server. */
+export const connFor = (d: any) => {
+  const cs_ = dq.work.conns, low = (x: any) => String(x || '').trim().toLowerCase(), n = d?.net || {};
+  if (!d) return undefined;
+  if (d.proto === 'mqtt') return cs_.find((c: any) => c.proto === 'mqtt');
+  return cs_.find((c: any) => low(c.name) === low(d.label)) || cs_.find((c: any) => c.proto === d.proto && c.proto !== 'modbus_rtu' && c.host === n.ip && c.port === n.port);
+};
+/** A connection for a device: the name and the protocol are filled in; address and settings are the student's work. */
 export function addConn(d?: any) {
-  const id = freeId(dq.work.conns, 'C');
-  const c: any = { id, name: d?.label || '', proto: d?.net?.com ? 'modbus_rtu' : 'modbus_tcp', unit: 1, timeout_ms: 1000 };
-  if (c.proto === 'modbus_rtu') Object.assign(c, { com: 'COM1', baud: 9600, parity: 'N', stop: 1 }); else Object.assign(c, { host: '', port: 502 });
+  const id = freeId(dq.work.conns, 'C'), proto = d?.proto || 'modbus_tcp';
+  const c: any = { id, name: proto === 'mqtt' ? $t('daq.mqttServer') : d?.label || '', unit: 1, timeout_ms: 1000 };
+  setProto(c, proto);
   dq.work.conns.push(c);
   dq.sel = id;
   touch(c);
 }
-/** A point: name, unit and interval come from the task list, the register is the student's work. */
+/** A point: name, unit and interval come from the task list, where its value comes from is the student's work. */
 export function addPoint(t?: any) {
   const id = freeId(dq.work.points, 'P');
-  const cs_ = dq.work.conns, near = t && cs_.find((c: any) => c.name === t.dev_label);
+  const cs_ = dq.work.conns, d = t && device(t.dev), near = connFor(d);
   const p = { id, conn: near?.id || (cs_.length === 1 ? cs_[0].id : ''), name: t?.name || '', area: 'HR', addr: 0, dtype: 'uint16', order: 'ABCD', bit: 0, scale: 1, offset: 0,
-    unit: t?.unit || '', period_ms: 1000 };
+    unit: t?.unit || '', period_ms: d?.proto === 'mqtt' ? t.period_ms : 1000, node: '', topic: '', path: '' };      // an MQTT device sends when it wants to
   dq.work.points.push(p);
   dq.sel = id;
   if (t?.dev) dq.dev = t.dev;
@@ -122,6 +141,11 @@ export async function check() {
   } catch { /* already notified */ } finally { dq.checking = false; }
 }
 export async function operate(dev: string, op: string) { try { takeState(await post(base() + '/operate', { dev, op })); } catch { /* already notified */ } }
+
+/** The point whose settings are open, if its data has names (OPC UA, MQTT): a click in the address space or in a message fills it in. */
+export const target = computed(() => { const p = dq.work.points.find((x: any) => x.id === dq.sel); return p && !readOnly.value ? { p, proto: connOf(p.conn)?.proto } : null; });
+export function fill(x: any) { if (target.value) { Object.assign(target.value.p, x); touch(target.value.p); } }
+export const pathKey = (s: any) => String(s ?? '').trim().replace(/^\$\.?/, '').split(/[.[\]]+/).filter(Boolean).join('.');
 
 // ---------------- registers and numbers ----------------
 export const AREAS = [{ v: 'CO', fc: '01' }, { v: 'DI', fc: '02' }, { v: 'HR', fc: '03' }, { v: 'IR', fc: '04' }];

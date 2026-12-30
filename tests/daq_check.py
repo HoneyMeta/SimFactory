@@ -1,8 +1,9 @@
-"""7.2.0: the virtual data acquisition gateway (vfactory/daq), its tasks and the built-in course "Industrial Data Acquisition". Offline.
+"""7.2: the virtual data acquisition gateway (vfactory/daq), its tasks and the built-in course "Industrial Data Acquisition". Offline.
 
     python tests/daq_check.py
 """
 import copy
+import json
 import os
 import struct
 import sys
@@ -16,7 +17,7 @@ from vfactory import courses, i18n  # noqa: E402
 from vfactory.control import catalog  # noqa: E402
 from vfactory.control.sim import CellSim  # noqa: E402
 from vfactory.courses import verify  # noqa: E402
-from vfactory.daq import api, codec as C, engine as E, field as F, tasks as T  # noqa: E402
+from vfactory.daq import api, codec as C, engine as E, field as F, sessions as N, tasks as T  # noqa: E402
 from vfactory.teach import package, scenes, tasks as teach_tasks  # noqa: E402
 
 bad = []
@@ -45,6 +46,25 @@ cl = f5.devs['D1']
 ok('no such address: exception 2; no such function: exception 1; too many registers: exception 3', cl.read(4, 0, 1) == ('exc', 2) and cl.read(3, 1, 1) == ('exc', 1) and cl.read(4, 1, 126) == ('exc', 3))
 cl.power = False
 ok('a device without power does not answer', cl.read(4, 1, 1) is None)
+
+def readable(tid):
+    """Every entry of a device type's register map, address space or message has a value behind it."""
+    net = {'proto': 'opcua', 'ip': 'a', 'port': 4840} if F.device_type(tid)['regs'][0]['area'] == 'UA' else {'proto': 'mqtt', 'ip': 'a', 'port': 1883, 'topic': 't'} if F.device_type(tid).get('payload') else {'ip': 'a'}
+    d_ = F.Device({'id': 'D', 'type': tid, 'label': 'x', 'net': net})
+    d_.model.step(.1)
+    try:
+        for r_ in d_.typ['regs']:
+            d_._word_bits(r_) if r_.get('bits') else r_['text'] if 'text' in r_ else d_.true(r_['key'])
+            if d_.proto == 'opcua':
+                assert d_.node(r_['node'])[0] == 'ok'
+        if d_.proto == 'mqtt':
+            assert all(N.dig(json.loads(d_.message(1)), r_['path'])[0] == 'ok' for r_ in d_.typ['regs'])
+        return ''
+    except Exception as e:                               # noqa: BLE001
+        return f'{tid}: {e!r}'
+
+
+ok('every entry of every manual has a value behind it', len(F.device_types()) == 10 and not any(readable(t_) for t_ in F.device_types()), [readable(t_) for t_ in F.device_types()])
 
 # ---------------------------------------------------------------- tasks: nothing set up 0, as the manual says 100, in both languages
 for lang in ('zh-CN', 'en'):
@@ -88,6 +108,71 @@ with i18n.use('en'):
     r = T.score(s3, x)
     ok('a name twice costs the last item', not next(d for d in r['details'] if d['key'] == 'clean')['ok'] and r['score'] == 90, r['score'])
 
+# ---------------------------------------------------------------- OPC UA and MQTT: login, names, messages
+def wrong(sid, kind, i, **kw):
+    s_ = T.get_scene(sid)
+    x_ = T.full_work(s_)
+    x_['daq'][kind][i].update(kw)
+    return T.score(s_, x_)
+
+
+with i18n.use('en'):
+    for kw, word in (({'node': 'ns=2;s=Filler.Setpoints.SpeedSet'}, 'another variable'), ({'node': 'ns=2;s=Filler.Status.Speedact'}, 'no such node'), ({'node': ''}, 'no node id'),
+                     ({'node': 'ns=2;s=Filler.Production.RecipeName'}, 'is text'), ({'scale': 10}, 'scale'), ({'conn': ''}, 'connection')):
+        r = wrong('daq_m07_opcua', 'points', 1, **kw)
+        ok(f'OPC UA, wrong {kw}: 5 of 6 points, reason names it', r['stats']['value'] == 5 and word in r['points'][1]['why'].lower(), (r['stats'], r['points'][1]))
+    for kw, word in (({'user': '', 'password': ''}, 'anonymous'), ({'password': 'x'}, 'password'), ({'port': 502}, 'port 502'), ({'host': '192.168.30.41', 'port': 502}, 'protocol')):
+        r = wrong('daq_m09_moulding', 'conns', 0, **kw)
+        ok(f'OPC UA login, wrong {kw}: 5 of 10 points, 2 devices, reason names it', r['stats'] == {'conn': 2, 'value': 5, 'total': 10} and word in r['points'][0]['why'].lower(), (r['stats'], r['points'][0]))
+    for kw, word in (({'topic': 'plant1/Pump2/vibration'}, 'spelling'), ({'topic': ''}, 'no topic'), ({'topic': 'plant1/pump1/vibration'}, 'another device'), ({'topic': 'plant1/+/vibration'}, 'wildcard'),
+                     ({'path': 'd.vib.peak'}, 'another field'), ({'path': 'rms'}, 'no field'), ({'path': 'd.vib'}, 'a number'), ({'scale': .1}, 'scale')):
+        r = wrong('daq_m08_mqtt', 'points', 3, **kw)
+        ok(f'MQTT, wrong {kw}: 4 of 5 points, reason names it', r['stats']['value'] == 4 and word in r['points'][3]['why'].lower(), (r['stats'], r['points'][3]))
+    r = wrong('daq_m08_mqtt', 'conns', 0, password='x')
+    ok('MQTT, wrong password: nothing arrives, reason names it', r['stats']['value'] == r['stats']['conn'] == 0 and 'password' in r['points'][0]['why'], r['points'][0])
+    r = wrong('daq_m08_mqtt', 'points', 3, topic='plant1/+/vibration', name='x')
+    r2 = wrong('daq_m09_moulding', 'points', 5, path='$.values[0].v')
+    ok('other ways to write the same field and a wildcard with one match count', r2['score'] == 100, r2['points'][5])
+ok('topics: + one level, # the rest', [N.matches(f, 'plant1/pump1/vibration') for f in ('plant1/+/vibration', 'plant1/#', '#', 'plant1/+', '+/vibration', 'plant1/pump1/vibration/x', 'Plant1/pump1/vibration')] == [True] * 3 + [False] * 4)
+
+
+def gate(sid, secs, edit=lambda w_: None):
+    w_ = T.full_work(T.get_scene(sid))['daq']
+    edit(w_)
+    g_ = E.Gateway(F.Field(T.load(sid[4:])['devices']), w_)
+    for _ in range(int(secs / .05)):
+        g_.field.step(.05)
+        g_.step(.05)
+    return g_
+
+
+g = gate('daq_m07_opcua', 12)
+ops = [f.get('op') for f in g.frames]
+ok('OPC UA subscription: session, subscription, then only changes', ops[:4] == ['CreateSession', 'ActivateSession', 'CreateSubscription', 'CreateSubscription'] or ops[:3] == ['CreateSession', 'ActivateSession', 'CreateSubscription'], ops[:6])
+pub_ = [f for f in g.frames if f.get('op') == 'Publish']
+ok('a value that did not change is not sent again', pub_ and sum('Status.State' in f['body'] for f in pub_) == 1 and sum('SpeedAct' in f['body'] for f in pub_) > 8, [f['body'] for f in pub_][:3])
+g = gate('daq_m07_opcua', 5, lambda w_: w_['conns'][0].update(mode='poll'))
+rd = [f for f in g.frames if f.get('op') == 'Read']
+ok('OPC UA polling: every period a request and an answer', len(rd) >= 8 and all(p.q == 'good' for p in g.points.values()) and not any(f.get('op') == 'Publish' for f in g.frames), len(rd))
+g = gate('daq_m07_opcua', 2, lambda w_: w_.update(points=[]))
+ok('OPC UA without points: online, so that its variables can be browsed', g.conns['C1'].state == 'online' and len(g.frames) == 2, (g.conns['C1'].state, len(g.frames)))
+g = gate('daq_m08_mqtt', 5, lambda w_: w_.update(points=[]))
+seen = g.view()['conns']['C1']['seen']
+ok('integers in a message have no decimals', '.0' not in g.view()['conns']['C1']['seen']['plant1/pump1/vibration'], g.view()['conns']['C1']['seen'])
+ok('MQTT without points: online, the topics on the server are listed', g.conns['C1'].state == 'online' and sorted(seen) == ['plant1/pump1/vibration', 'plant1/pump2/vibration'] and json.loads(seen['plant1/pump1/vibration'])['d']['temp'] > 300, seen)
+g = gate('daq_m09_moulding', 3)
+p6 = next(p for p in g.points.values() if p.d['name'] == 'water_flow')
+n0 = p6.n
+w = copy.deepcopy(g.work)
+w['points'].append(dict(w['points'][5], id='P99', name='again', topic='plant1/#'))
+g.load(w)
+g.step(.05)
+ok('a new subscription gets the message the server kept right away', g.points['P99'].n == 1 and p6.n == n0, (g.points['P99'].n, p6.n, n0))
+ok('it is as old as it is', g.view()['points']['P99']['age'] > 1, g.view()['points']['P99'])
+c = E.clean({'conns': [{'proto': 'mqtt'}, {'proto': 'opcua', 'mode': 'x', 'user': 'u' * 99}, {'proto': 'ftp'}], 'points': [{'node': 'n' * 999, 'topic': 5}]})
+ok('settings of the new protocols are checked', (c['conns'][0]['port'], c['conns'][0]['client'], c['conns'][1]['port'], c['conns'][1]['mode'], len(c['conns'][1]['user']), c['conns'][2]['proto']) == (1883, 'gateway-01', 4840, 'sub', 40, 'modbus_tcp')
+   and len(c['points'][0]['node']) == 160 and c['points'][0]['topic'] == '5', c)
+
 # ---------------------------------------------------------------- the gateway
 g = E.Gateway(F.Field(t5['devices']), T.full_work(T.get_scene('daq_m05_rs485'))['daq'])
 for _ in range(400):
@@ -95,6 +180,7 @@ for _ in range(400):
     g.step(.05)
 v = g.view()
 ok('serial line: all online, 30-60 ms per request, bus load shown', all(c['state'] == 'online' and 25 < c['ms'] < 80 and c['load'] > 3 for c in v['conns'].values()), v['conns'])
+ok('devices on a serial line count as online', all(g.lookup(lambda s, d=d: T.conn_fits(s, d)) for d in g.field.devs.values()))
 tx = [f for f in v['frames'] if f['dir'] == 'tx']
 ok('neighbouring registers are read with one request', any(f['qty'] >= 2 for f in tx), tx[-3:])
 ok('frames only after the number asked for', len(g.view(v['seq'])['frames']) == 0 and len(g.view(v['seq'] - 2)['frames']) == 2)
@@ -131,9 +217,9 @@ ok('through an assignment package and back', package.artifact(pkg, t) == T.work(
 # ---------------------------------------------------------------- the course
 C_ = courses.get_course('data_acquisition')
 LS = [l for _ch, l in courses.lessons(C_)]
-ok('the course is built in: 3 chapters, 6 labs, 3 quizzes', len(C_['chapters']) == 3 and sum(courses.bench_of(l) == 'daq' for l in LS) == 6 and sum(l['kind'] == 'quiz' for l in LS) == 3)
+ok('the course is built in: 4 chapters, 9 labs, 5 quizzes', len(C_['chapters']) == 4 and sum(courses.bench_of(l) == 'daq' for l in LS) == 9 and sum(l['kind'] == 'quiz' for l in LS) == 5)
 rows = verify.verify(['data_acquisition'], quiet=True)
-ok('every lesson: untouched 0, reference full marks', len(rows) == 9 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
+ok('every lesson: untouched 0, reference full marks', len(rows) == 14 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
 ok('course card: data acquisition and quiz', courses.course_card(C_)['kinds'] == ['daq', 'quiz'])
 b = verify._baseline(next(l for l in LS if l['id'] == 'd03'))
 ok('trial run in the course editor: 0 and 100', b['start']['pct'] == 0 and b['ref']['pct'] == 100 and b['ref_source'] == 'daq', b)

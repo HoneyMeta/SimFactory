@@ -1,0 +1,141 @@
+{
+ "id": "m09_moulding",
+ "name": "综合：注塑车间数据采集",
+ "desc": "Modbus、OPC UA 和 MQTT 三种协议，3 台设备 10 个点。",
+ "level": 3,
+ "intro": "注塑车间有三种接口：注塑机是 OPC UA，水表通过 MQTT 上报，电表走 Modbus TCP。生产看板要 10 个点。\n\n三个连接各用各的协议。注塑机要登录，周期的单位要换算；水表的数在一个列表里。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "moulding",
+   "label": "1 号注塑机",
+   "net": {
+    "proto": "opcua",
+    "ip": "192.168.30.31",
+    "port": 4840,
+    "user": "collector",
+    "password": "Imm-2027"
+   }
+  },
+  {
+   "id": "D2",
+   "type": "water_meter",
+   "label": "冷却水表",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.30.20",
+    "port": 1883,
+    "topic": "plant1/moulding/water",
+    "user": "gateway",
+    "password": "collect-01"
+   }
+  },
+  {
+   "id": "D3",
+   "type": "power_meter",
+   "label": "注塑车间电表",
+   "net": {
+    "ip": "192.168.30.41",
+    "port": 502,
+    "unit": 3
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "imm_state",
+   "name": "imm_state",
+   "dev": "D1",
+   "reg": "state",
+   "label": "运行状态",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "imm_shots",
+   "name": "imm_shots",
+   "dev": "D1",
+   "reg": "shots",
+   "label": "累计模次",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "imm_cycle",
+   "name": "imm_cycle",
+   "dev": "D1",
+   "reg": "cycle",
+   "label": "上一模周期",
+   "unit": "s",
+   "period_ms": 2000
+  },
+  {
+   "key": "imm_temp1",
+   "name": "imm_temp1",
+   "dev": "D1",
+   "reg": "z1",
+   "label": "一段料温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "imm_temp2",
+   "name": "imm_temp2",
+   "dev": "D1",
+   "reg": "z2",
+   "label": "二段料温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "water_flow",
+   "name": "water_flow",
+   "dev": "D2",
+   "reg": "q",
+   "label": "瞬时流量",
+   "unit": "m³/h",
+   "period_ms": 5000
+  },
+  {
+   "key": "water_total",
+   "name": "water_total",
+   "dev": "D2",
+   "reg": "total",
+   "label": "累计流量",
+   "unit": "m³",
+   "period_ms": 5000
+  },
+  {
+   "key": "water_press",
+   "name": "water_press",
+   "dev": "D2",
+   "reg": "press",
+   "label": "水压",
+   "unit": "MPa",
+   "period_ms": 5000
+  },
+  {
+   "key": "shop_kw",
+   "name": "shop_kw",
+   "dev": "D3",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "shop_kwh",
+   "name": "shop_kwh",
+   "dev": "D3",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "周期在服务器里是毫秒，14200 就是 14.2 s，倍率填 0.001。",
+  "电表的单元号是 3，不是 1。"
+ ],
+ "run_s": 70
+}

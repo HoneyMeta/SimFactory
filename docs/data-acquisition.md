@@ -3,8 +3,8 @@
 Since 7.2 SimFactory has a virtual collection gateway and virtual field devices (`vfactory/daq`) for practising the work
 of an industrial data engineer without hardware: read the manual of a device, set up the connection, enter the point
 list, and check that the collected values are the ones on the device's own display. The built-in course **Industrial Data
-Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: three chapters with six labs and three
-quizzes.
+Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: four chapters with nine labs and five
+quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1.
 
 This is a training model inside the simulation. The gateway reads the virtual devices of the task; it does not open
 network connections. To connect SimFactory to real equipment see [device-access.md](device-access.md); to read a running
@@ -13,19 +13,23 @@ virtual factory over real OPC UA, Modbus TCP and MQTT see [protocols.md](protoco
 ## What a student does
 
 1. **Read the manual.** Every device has a page with its communication settings and register map, written the way real
-   manuals are: some count addresses from 0, some from 1, some in hexadecimal or with the 4xxxx notation.
+   manuals are: some count addresses from 0, some from 1, some in hexadecimal or with the 4xxxx notation. An OPC UA
+   machine has an address space instead of a register map, an MQTT device a topic and the fields of its message.
 2. **Add the connections.** Modbus TCP: address, port, unit ID. Modbus RTU: serial port, baud rate, parity, stop bits,
-   station. All serial connections on one port share one bus.
+   station. All serial connections on one port share one bus. OPC UA: address, port, login, subscription or polling.
+   MQTT: address and login of the server; all MQTT devices share this one connection.
 3. **Add the points.** Register area, address, data type (16 to 64 bit integers, floating point, single bits), byte order
-   (ABCD, CDAB, BADC, DCBA), scale, offset, unit and interval. Changes take effect at once. The window shows the raw
-   bytes and how the value was calculated from them.
+   (ABCD, CDAB, BADC, DCBA), scale, offset, unit and interval. For OPC UA a node ID, for MQTT a topic and a field such as
+   `d.vib.rms` or `values.0.v`; both can be clicked in the address space or in a message once the connection is online.
+   Changes take effect at once. The window shows the raw data and how the value was calculated from it.
 4. **Compare and check.** The displays of the devices show the true values. *Check* says for every point what is wrong:
-   neighbouring register, wrong byte order, signed or unsigned, wrong scale, too slow.
+   neighbouring register, wrong byte order, signed or unsigned, a similar variable in another folder, a typo in the
+   topic, wrong scale, too slow.
 5. **Submit.** The configuration is run against the devices for 60 simulated seconds and graded: devices online 20,
    correct values 60 (per point), intervals 10, no faulty connections or points 10.
 
 The message list shows every request and answer; clicking one takes it apart byte by byte, with the transaction number,
-function code, addresses, data and checksum.
+function code, addresses, data and checksum. OPC UA services and MQTT packets are listed by name with their content.
 
 ## The gateway
 
@@ -35,13 +39,19 @@ function code, addresses, data and checksum.
 - A device that does not answer costs one timeout. After three timeouts in a row the connection counts as offline and is
   tried again every 5 s.
 - A device answers with Modbus exception codes for a wrong function, address or quantity.
+- OPC UA: a login the server refuses, an unknown node and a folder are reported as such. With a subscription the server
+  sends a value only when it has changed; with polling every value is read at every interval.
+- MQTT: devices publish at their own interval; the gateway cannot ask for more. The server keeps the last message of a
+  topic and sends it to a new subscriber at once. A topic without messages is not an error, so a typo shows up only as
+  missing data.
 - Everything runs on simulation time and gives the same result every time.
 
 ## Devices and tasks
 
-Six devices: compressor controller, pump drive, three-phase power meter, cold store controller, flow meter, and a
-temperature and humidity transmitter. Each has a small process model, so values move: the compressor loads and unloads,
-the cold store warms up when its door is opened from the window.
+Ten devices: compressor controller, pump drive, three-phase power meter, cold store controller, flow meter, and a
+temperature and humidity transmitter with Modbus; filling machine and injection moulding machine with OPC UA; wireless
+vibration sensor and water meter with MQTT. Each has a small process model, so values move: the compressor loads and
+unloads, the filling machine counts bottles, the cold store warms up when its door is opened from the window.
 
 | Task | Practises |
 |---|---|
@@ -51,13 +61,17 @@ the cold store warms up when its door is opened from the window.
 | `daq_m04_cold_flow` | Negative temperatures, totals, two devices |
 | `daq_m05_rs485` | Three instruments on one serial bus |
 | `daq_m06_station` | A compressor station: five devices, twelve points, TCP and serial |
+| `daq_m07_opcua` | OPC UA: browse the address space of a filling machine, tell similar variables apart |
+| `daq_m08_mqtt` | MQTT: two wireless sensors on one server, topics, fields in a JSON message |
+| `daq_m09_moulding` | A moulding shop: OPC UA with login, MQTT and Modbus TCP together, ten points |
 
 A teacher can assign each task from the publish wizard, or put it into a course of their own: the lesson type *Data
 acquisition* in the course editor takes one of the tasks, with the teacher's own introduction and hints.
 
 ## Files and API
 
-`vfactory/daq/`: `codec.py` (values, registers, messages), `field.py` (device models), `engine.py` (gateway), `tasks.py`
+`vfactory/daq/`: `codec.py` (values, registers, messages), `field.py` (device models), `engine.py` (gateway), `sessions.py` (OPC UA and
+MQTT connections), `tasks.py`
 (scenes and grading), `parts.py` (cell components), `api.py`; `manuals/devices.json` (register maps) and `jobs/*.json`
 (tasks), with English texts in `i18n/` next to them.
 
@@ -68,4 +82,5 @@ states, messages), `PUT /work` (the configuration), `POST /check`, `POST /operat
 
 `tests/daq_check.py` (offline: byte orders, messages, bus timing, devices, grading, every task empty and with the
 reference configuration); `daq_course_ui.js` (browser: the first lab from the empty window to 100 points, the serial
-station, the narrow sidebar, Chinese and English).
+station, the narrow sidebar, Chinese and English) and `daq_names_ui.js` (OPC UA and MQTT: browsing, clicking values, the
+mistakes *Check* names, three protocols together).

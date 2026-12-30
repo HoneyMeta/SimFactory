@@ -1,0 +1,12 @@
+{
+ "用 MQTT 采集无线传感器": "Collect data from wireless sensors with MQTT",
+ "两只传感器共用一个 MQTT 服务器，从 JSON 消息里取值，5 个点。": "Two sensors share one MQTT server; the values come out of JSON messages, five points.",
+ "无线传感器大多用电池，不能一直等着被问。它们自己把消息发到 **MQTT 服务器**，谁需要谁去订阅。所以网关只要建**一个连接**，连到 MQTT 服务器，两只传感器的数据都从这里来。\n\n每条消息有一个**主题**，像邮件地址，用斜杠分级；内容是一段 JSON 文本。一个点要填两样东西：订阅哪个主题，取消息里的哪个字段。字段在里层时用点号连起来，例如 d.vib.rms。\n\n连上以后，右边会列出服务器上的主题和最新消息，点消息里的数就能填给左边的点。": "Most wireless sensors run on batteries and cannot wait to be asked. They send their messages to an **MQTT server** by themselves, and whoever needs them subscribes there. So the gateway needs only **one connection**, to the MQTT server, and the data of both sensors comes from it.\n\nEvery message has a **topic**, a kind of address with levels separated by slashes; its content is JSON text. A point needs two things: the topic to subscribe to and the field to take from the message. Fields inside other fields are joined with dots, for example d.vib.rms.\n\nOnce connected, the topics on the server and their latest messages are listed on the right. Click a number in a message to fill it into the point on the left.",
+ "1 号泵传感器": "Pump 1 sensor",
+ "2 号泵传感器": "Pump 2 sensor",
+ "轴承温度": "Bearing temperature",
+ "振动有效值": "Vibration RMS",
+ "电量": "Battery",
+ "连接在线，点却一直没有数据：多半是主题写错了。订阅一个不存在的主题，MQTT 服务器不会报错。": "Connected but a point gets no data: most likely the topic is wrong. The MQTT server does not complain about a topic that does not exist.",
+ "消息里的温度是整数 412，代表 41.2 ℃，倍率填 0.1。": "The temperature in the message is the integer 412 and means 41.2 °C: set the scale to 0.1."
+}

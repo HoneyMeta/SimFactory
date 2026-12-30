@@ -940,12 +940,24 @@ function mkGateway(d: any): CV {
   return { g, d, up: (v: any) => { const on = num(v?.on, 0), n = num(v?.n, 0); leds.forEach((l, i) => setLed(l, i < n, i < on ? 0x22c55e : 0xef4444)); } };
 }
 
+const PET = M(0x8ecbe8, { transparent: true, opacity: 0.75, roughness: 0.2 });
+/** Antenna with rings running outwards (devices without a cable). */
+function radio(x: number, y: number, z: number) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const mast = cylY(0.005, 0.12, MAT.black, 8); mast.position.y = 0.05; g.add(mast);
+  for (let i = 0; i < 3; i++) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.004, 8, 40), new THREE.MeshBasicMaterial({ color: 0x2f7dc4, transparent: true, opacity: 0.3, depthWrite: false }));
+    r.rotation.x = Math.PI / 2; r.position.y = 0.11; r.userData.ring = true; g.add(r);
+  }
+  return g;
+}
+
 function mkFieldDevice(d: any): CV {
   const g = new THREE.Group();
   const kind = P(d, 'kind', 'meter'), wire = P(d, 'link', 'net') === 'rs485' ? BUS : NET;
   const [px, py] = d.pos || [0, 0.7];
   const run = led(0.014);
-  let spin: THREE.Object3D | null = null;
+  let spin: THREE.Object3D | null = null, turn: THREE.Object3D | null = null, slide: THREE.Object3D | null = null, waves: THREE.Object3D | null = null;
   if (kind === 'compressor') {
     const body = box(0.78, 0.86, 0.52, M(0x3c78b5, { metalness: 0.25, roughness: 0.45 })); body.position.set(-0.03, 0.49, -0.05); g.add(body);
     const front = box(0.7, 0.5, 0.012, CASE); front.position.set(-0.03, 0.4, 0.216); g.add(front);
@@ -976,6 +988,57 @@ function mkFieldDevice(d: any): CV {
     const neck = cylY(0.035, 0.12, MAT.blue); neck.position.set(0, 0.71, 0); g.add(neck);
     const head = cylZ(0.105, 0.13, MAT.blue, 28); head.position.set(0, 0.85, 0); g.add(head);
     const face = cylZ(0.085, 0.01, MAT.glass, 28); face.position.set(0, 0.85, 0.068); g.add(face); run.position.set(0, 0.8, 0.076);
+  } else if (kind === 'filler') {            // rotary filler: guarded carousel with bottles, tank on top, operator panel
+    const base = box(1.0, 0.5, 0.6, MAT.alu); base.position.set(0, 0.27, -0.03); g.add(base);
+    const belt = box(1.24, 0.05, 0.12, MAT.black); belt.position.set(0, 0.5, 0.23); g.add(belt);
+    for (const x of [-0.54, -0.42, 0.42, 0.54]) { const b = cylY(0.026, 0.13, PET, 12); b.position.set(x, 0.59, 0.23); g.add(b); }
+    turn = new THREE.Group(); turn.position.set(0, 0.54, -0.05); g.add(turn);
+    const plate = cylY(0.26, 0.03, MAT.chrome, 28); turn.add(plate);
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5, x = Math.cos(a) * 0.21, z = Math.sin(a) * 0.21;
+      const b = cylY(0.026, 0.13, PET, 12); b.position.set(x, 0.08, z); turn.add(b);
+      const v = cylY(0.013, 0.09, MAT.chrome, 10); v.position.set(x, 0.2, z); turn.add(v);
+    }
+    const tank = cylY(0.27, 0.17, MAT.chrome, 28); tank.position.set(0, 0.87, -0.05); g.add(tank);
+    const pipe = cylY(0.022, 0.26, MAT.chrome); pipe.position.set(0, 1.08, -0.05); g.add(pipe);
+    for (const [x, z] of [[-0.47, -0.3], [0.47, -0.3], [-0.47, 0.13], [0.47, 0.13]]) { const p = box(0.025, 0.72, 0.025, MAT.chrome); p.position.set(x, 0.88, z); g.add(p); }
+    const roof = box(0.98, 0.03, 0.47, CASE); roof.position.set(0, 1.25, -0.085); g.add(roof);
+    const post = box(0.03, 0.62, 0.03, MAT.leg); post.position.set(0.6, 0.72, 0.06); g.add(post);
+    const hmi = box(0.18, 0.14, 0.03, DARK); hmi.position.set(0.6, 1.05, 0.08); g.add(hmi); run.position.set(0.66, 1.1, 0.1);
+  } else if (kind === 'moulding') {          // injection moulding machine: bed, clamping side with guard door, barrel with hopper
+    const bed = box(1.3, 0.38, 0.5, M(0x46525f, { metalness: 0.3, roughness: 0.5 })); bed.position.set(0, 0.21, -0.03); g.add(bed);
+    const clamp = box(0.6, 0.48, 0.44, CASE); clamp.position.set(-0.33, 0.64, -0.03); g.add(clamp);
+    const door = box(0.3, 0.32, 0.012, MAT.glass); door.position.set(-0.24, 0.64, 0.196); g.add(door);
+    const bar = box(0.018, 0.2, 0.025, MAT.chrome); bar.position.set(-0.11, 0.64, 0.21); g.add(bar);
+    for (const y of [0.52, 0.76]) { const t = cylX(0.017, 0.26, MAT.chrome); t.position.set(-0.24, y, 0.06); g.add(t); }
+    slide = box(0.07, 0.34, 0.3, M(0x2c66ad, { metalness: 0.35, roughness: 0.4 })); slide.position.set(-0.28, 0.64, 0.02); g.add(slide);
+    const barrel = cylX(0.065, 0.5, MAT.chrome, 24); barrel.position.set(0.2, 0.66, -0.03); g.add(barrel);
+    for (let i = 0; i < 4; i++) { const h = cylX(0.082, 0.07, MAT.aluDark, 24); h.position.set(0.04 + i * 0.1, 0.66, -0.03); g.add(h); }
+    const drive = box(0.24, 0.32, 0.36, CASE); drive.position.set(0.52, 0.56, -0.03); g.add(drive);
+    const neck = cylY(0.035, 0.12, MAT.chrome); neck.position.set(0.4, 0.78, -0.03); g.add(neck);
+    const hop = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.035, 0.24, 24), M(0x9fb4c8, { metalness: 0.4, roughness: 0.35 })); hop.castShadow = true; hop.position.set(0.4, 0.96, -0.03); g.add(hop);
+    const hmi = box(0.16, 0.2, 0.03, DARK); hmi.position.set(0.05, 0.98, 0.16); g.add(hmi);
+    const arm = box(0.025, 0.22, 0.025, MAT.leg); arm.position.set(0.05, 0.79, 0.14); g.add(arm); run.position.set(0.1, 1.05, 0.18);
+  } else if (kind === 'vibration') {         // pump and motor on a frame, the wireless sensor sits on the bearing housing
+    const base = box(0.86, 0.06, 0.34, MAT.aluDark); base.position.set(0, 0.05, 0); g.add(base);
+    const motor = cylX(0.15, 0.36, MAT.motor, 28); motor.position.set(-0.22, 0.27, 0); g.add(motor);
+    const fan = cylX(0.155, 0.05, DARK, 28); fan.position.set(-0.42, 0.27, 0); g.add(fan);
+    const house = cylX(0.085, 0.24, M(0x2c66ad, { metalness: 0.35, roughness: 0.4 }), 24); house.position.set(0.1, 0.27, 0); g.add(house);
+    const vol = cylX(0.17, 0.11, M(0x2c66ad, { metalness: 0.35, roughness: 0.4 }), 32); vol.position.set(0.28, 0.27, 0); g.add(vol);
+    const pipe = cylY(0.045, 0.4, MAT.chrome); pipe.position.set(0.28, 0.6, 0); g.add(pipe);
+    const flange = cylY(0.07, 0.025, MAT.chrome); flange.position.set(0.28, 0.8, 0); g.add(flange);
+    const s = cylY(0.032, 0.085, M(0xf5b301, { roughness: 0.45 }), 20); s.position.set(0.1, 0.395, 0); g.add(s);
+    const cap = cylY(0.028, 0.02, MAT.black, 20); cap.position.set(0.1, 0.447, 0); g.add(cap);
+    waves = radio(0.1, 0.47, 0); g.add(waves); run.position.set(0.1, 0.4, 0.034);
+  } else if (kind === 'water') {             // water meter in a pipe, with a radio module
+    const pipe = cylX(0.06, 0.9, M(0x3f7f5f, { metalness: 0.3, roughness: 0.5 }), 24); pipe.position.set(0, 0.62, 0); g.add(pipe);
+    for (const x of [-0.32, 0.32]) { const leg = box(0.05, 0.56, 0.05, MAT.leg); leg.position.set(x, 0.29, 0); g.add(leg); const fl = cylX(0.095, 0.028, MAT.chrome, 28); fl.position.set(x * 0.62, 0.62, 0); g.add(fl); }
+    const body = cylY(0.11, 0.15, M(0x2f7dc4, { metalness: 0.3, roughness: 0.45 }), 32); body.position.set(0, 0.66, 0); g.add(body);
+    const rim = cylY(0.118, 0.03, MAT.chrome, 32); rim.position.set(0, 0.75, 0); g.add(rim);
+    const face = cylY(0.095, 0.012, M(0xf6f8fa), 32); face.position.set(0, 0.768, 0); g.add(face);
+    const lid = box(0.09, 0.012, 0.035, MAT.black, false); lid.position.set(0, 0.778, 0.02); g.add(lid);
+    const mod = box(0.09, 0.07, 0.06, CASE); mod.position.set(0.12, 0.8, -0.05); g.add(mod);
+    waves = radio(0.12, 0.85, -0.05); g.add(waves); run.position.set(0.12, 0.8, -0.016);
   } else {                                   // meter, transmitter: a small box on a post
     const small = kind === 'climate';
     const post = box(0.05, 0.95, 0.05, MAT.leg); post.position.set(0, 0.48, -0.06); g.add(post);
@@ -986,10 +1049,21 @@ function mkFieldDevice(d: any): CV {
     run.position.set(0, small ? 0.96 : 0.9, 0.066);
   }
   g.add(run);
+  if (P(d, 'link', 'net') === 'air') {         // no cable: rings run out from the antenna instead
+    return { g, d, up: (v: any, c) => {
+      setLed(run, !!v?.on, v?.run ? 0x22c55e : 0xf5c518);
+      if (waves) { waves.visible = !!v?.on; waves.children.forEach((w, i) => { if (w.userData.ring) { const k = ((c?.t || 0) * 0.45 + i / 3) % 1; w.scale.setScalar(0.4 + k); ((w as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - k); } }); }
+    } };
+  }
   const back = GATEWAY_Y - py, a = box(0.05, 0.03, Math.abs(back), wire, false), b = box(Math.max(0.05, Math.abs(px)), 0.03, 0.05, wire, false);
   a.position.set(0, 0.028, back / 2); b.position.set(-px / 2, 0.028, back); g.add(a); if (px) g.add(b);
   let ang = 0;
-  return { g, d, up: (v: any, c) => { setLed(run, !!v?.on, v?.run ? 0x22c55e : 0xf5c518); if (spin && v?.run) { ang += (c?.dt || 0.016) * 14; spin.rotation.z = ang; } } };
+  return { g, d, up: (v: any, c) => { setLed(run, !!v?.on, v?.run ? 0x22c55e : 0xf5c518); if (!v?.run) return;
+    ang += c?.dt || 0.016;
+    if (spin) spin.rotation.z = ang * 14;
+    if (turn) turn.rotation.y = ang * 0.9;
+    if (slide) slide.position.x = -0.28 + 0.07 * Math.max(-1, Math.min(1, Math.sin(ang * 0.45) * 3));
+  } };
 }
 
 const MAKERS: Record<string, (d: any) => CV> = {

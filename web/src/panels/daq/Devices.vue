@@ -7,15 +7,17 @@
       <!-- the instrument itself: its own display is the reference for the collected values -->
       <div class="face" :class="{ off: !live?.power }" data-k="daq-face">
         <div class="fh"><b>{{ d.label }}</b><span>{{ d.type }}</span></div>
-        <div class="lcd"><div v-for="x in d.panel" :key="x.key" class="ln" :data-reading="x.key"><span>{{ x.label }}</span><b class="mono">{{ show(x) }}</b><em>{{ x.unit }}</em></div></div>
+        <div class="lcd" :style="{ '--u': unitW }"><div v-for="x in d.panel" :key="x.key" class="ln" :data-reading="x.key"><span>{{ x.label }}</span><b class="mono">{{ show(x) }}</b><em>{{ x.unit }}</em></div></div>
         <div v-if="d.ops.length" class="ops"><button v-for="o in d.ops" :key="o.op" :disabled="readOnly" :data-op="o.op" @click="operate(d.id, o.op)">{{ o.label }}</button></div>
       </div>
       <p class="desc">{{ d.desc }}</p>
       <h4>{{ $t('daq.comm') }}</h4>
       <dl class="net" data-k="daq-net"><template v-for="[k, v] in net" :key="k"><dt>{{ k }}</dt><dd class="mono">{{ v }}</dd></template></dl>
-      <h4>{{ $t('daq.regMap') }}</h4>
+      <h4>{{ $t(d.space ? 'daq.space' : d.fields ? 'daq.messages' : 'daq.regMap') }}</h4>
       <p v-for="(n, i) in d.notes" :key="i" class="note">{{ n }}</p>
-      <table class="regs">
+      <NodeTree v-if="d.space" :space="d.space" :live="live?.nodes" />
+      <TopicView v-else-if="d.fields" :d="d" />
+      <table v-else class="regs">
         <thead><tr><th>{{ $t('daq.fc') }}</th><th>{{ $t('daq.addr') }}</th><th>{{ $t('daq.content') }}</th><th>{{ $t('daq.format') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in d.regs" :key="r.key" :data-reg="r.key">
@@ -32,13 +34,17 @@
 </template>
 
 <script setup lang="ts">
-// Field devices of the task: the display on the instrument, how to reach it, its register map as printed in the manual.
+// Field devices of the task: the display on the instrument, how to reach it, and what it offers: the register map as printed in the
+// manual, the address space of an OPC UA server, the messages of an MQTT device.
 import { $t } from '../../i18n';
 import { computed } from 'vue';
-import { areaName, device, dq, operate, readOnly } from './state';
+import NodeTree from './NodeTree.vue';
+import TopicView from './TopicView.vue';
+import { areaName, device, dq, operate, protoName, readOnly } from './state';
 
 const d = computed(() => device(dq.dev));
 const live = computed(() => dq.st?.devices?.[dq.dev]);
+const unitW = computed(() => Math.max(42, ...(d.value?.panel || []).map((x: any) => 6 + 5.6 * String(x.unit || '').length)) + 'px');      // room for the longest unit, the same in every line
 const pairs = (e: any) => Object.entries(e).map(([k, v]) => `${k} ${v}`).join(' · ');
 function show(x: any) {
   const v = live.value?.panel?.[x.key];
@@ -47,7 +53,10 @@ function show(x: any) {
   return x.bool ? (v ? $t('daq.yes') : $t('daq.no')) : Number(v).toFixed(x.dec);
 }
 const net = computed(() => {
-  const n = d.value?.net || {};
+  const n = d.value?.net || {}, pr = d.value?.proto;
+  const login = n.user ? [[$t('daq.user'), n.user], [$t('daq.password'), n.password]] : [[$t('daq.login'), $t('daq.anonymousOk')]];
+  if (pr === 'opcua') return [[$t('daq.protocol'), protoName(pr)], [$t('daq.host'), n.ip], [$t('daq.port'), n.port], ...login];
+  if (pr === 'mqtt') return [[$t('daq.protocol'), protoName(pr)], [$t('daq.broker'), n.ip], [$t('daq.port'), n.port], ...login, [$t('daq.topic'), n.topic], [$t('daq.sends'), $t('daq.everyNs', [d.value.every_s])]];
   return n.com ? [[$t('daq.com'), n.com], [$t('daq.station'), n.unit ?? 1], [$t('daq.baud'), n.baud ?? 9600], [$t('daq.parity'), $t('daq.parity' + (n.parity || 'N'))], [$t('daq.bits'), '8'], [$t('daq.stop'), n.stop ?? 1], [$t('daq.protocol'), $t('daq.rtu')]]
     : [[$t('daq.host'), n.ip], [$t('daq.port'), n.port ?? 502], [$t('daq.unitId'), n.unit ?? 1], [$t('daq.protocol'), $t('daq.tcp')]];
 });
@@ -62,13 +71,14 @@ const net = computed(() => {
 .face { border-radius: 10px; padding: 10px 11px 11px; background: linear-gradient(#e9edf2, #d9dfe7); box-shadow: inset 0 0 0 1px #c3ccd7, inset 0 1px 0 1px #fff; }
 .fh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: 12px; color: #2c3a4d; } .fh span { font-size: 11px; color: #56657a; }
 .lcd { background: var(--hmi-lcd); border-radius: 6px; padding: 7px 11px; box-shadow: inset 0 2px 5px rgba(0, 0, 0, .5); }
-.ln { display: grid; grid-template-columns: 1fr auto 42px; align-items: baseline; gap: 7px; padding: 2.5px 0; } .ln + .ln { border-top: 1px solid rgba(255, 255, 255, .07); }
-.ln span { font-size: 11.5px; color: var(--hmi-lcd-mu); } .ln b { font-size: 16px; font-weight: 600; letter-spacing: .02em; color: var(--hmi-lcd-tx); font-variant-numeric: tabular-nums; min-height: 21px; } .ln em { font-style: normal; font-size: 11px; color: var(--hmi-lcd-mu); }
+.ln { display: grid; grid-template-columns: minmax(48px, 1fr) auto var(--u); align-items: baseline; gap: 7px; padding: 2.5px 0; } .ln + .ln { border-top: 1px solid rgba(255, 255, 255, .07); }
+.ln span { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; color: var(--hmi-lcd-mu); } .ln b { font-size: 16px; font-weight: 600; letter-spacing: .02em; color: var(--hmi-lcd-tx); font-variant-numeric: tabular-nums; min-height: 21px; } .ln em { font-style: normal; font-size: 11px; color: var(--hmi-lcd-mu); }
+.dq:not(.wide) .ln { gap: 4px; grid-template-columns: minmax(40px, 1fr) auto var(--u); } .dq:not(.wide) .ln b { font-size: 13px; letter-spacing: 0; } .dq:not(.wide) .lcd { padding: 6px 8px; }
 .face.off .lcd { filter: brightness(.6); }
 .ops { display: flex; gap: 7px; margin-top: 9px; } .ops button { flex: 1; border: 1px solid #b4bfcc; border-radius: 6px; background: linear-gradient(#fff, #edf1f5); padding: 5px 8px; font: inherit; font-size: 12px; cursor: pointer; color: #2c3a4d; } .ops button:active:not(:disabled) { background: #dde4ec; } .ops button:disabled { opacity: .5; cursor: default; }
 .desc { margin: 9px 0 0; font-size: 12px; line-height: 1.6; color: var(--hm-text-2); }
 h4 { margin: 15px 0 6px; font-size: 12.5px; }
-.net { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 12px; } dt { color: var(--hm-text-2); } dd { margin: 0; user-select: text; }
+.net { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 12px; } dt { color: var(--hm-text-2); } dd { margin: 0; user-select: text; overflow-wrap: anywhere; }
 .note { margin: 0 0 5px; font-size: 12px; line-height: 1.6; color: var(--hm-amber-ink); background: var(--hm-amber-soft); border-radius: 6px; padding: 5px 9px; }
 .regs { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; } .regs th { text-align: left; font-weight: 500; font-size: 11px; color: var(--hm-text-2); padding: 4px 6px; border-bottom: 1px solid var(--ld-ln2); white-space: nowrap; }
 .regs td { padding: 5px 6px; border-bottom: 1px solid var(--hm-surface-3); vertical-align: top; user-select: text; } .regs small { display: block; font-size: 11px; line-height: 1.5; color: var(--hm-text-2); }

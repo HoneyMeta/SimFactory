@@ -19,6 +19,7 @@ from ..i18n import _tr
 from . import codec as C
 from . import engine as E
 from . import field as F
+from . import sessions as N
 from . import tasks as T
 
 OPS = {'start': '启动', 'stop': '停止', 'door_open': '开库门', 'door_close': '关库门'}
@@ -52,13 +53,20 @@ def manual(d):
     """A device of a task (translated) with the manual of its type: how to reach it and its register map."""
     t = F.device_type(d['type'], translated=True)
     note = t.get('notation') or 'dec0'
-    regs = [{**{k: r.get(k) for k in ('key', 'label', 'area', 'dtype', 'unit', 'note')}, 'fc': C.AREAS[r['area']], 'addr': addr_text(note, r['area'], r['addr']),
+    pr = T.proto_of(d)
+    more = {}
+    if pr == 'opcua':                                            # the address space as the gateway finds it when it browses
+        more['space'] = [{'node': r['node'], 'path': r['path'].split('/'), 'dtype': r['dtype'], **{k: r.get(k) for k in ('label', 'unit', 'note', 'enum')}} for r in t['regs']]
+    elif pr == 'mqtt':
+        more.update(topic=d['net']['topic'], every_s=t.get('every_s') or 2,
+                    fields=[{k: r.get(k) for k in ('key', 'path', 'label', 'unit', 'scale', 'note')} for r in t['regs']])
+    regs = [] if more else [{**{k: r.get(k) for k in ('key', 'label', 'area', 'dtype', 'unit', 'note')}, 'fc': C.AREAS[r['area']], 'addr': addr_text(note, r['area'], r['addr']),
              'n': C.regs_of(r['dtype']), 'order': r.get('order') or 'ABCD', 'scale': r.get('scale') or 1, 'offset': r.get('offset') or 0,
              'enum': r.get('enum'), 'bits': r.get('bit_labels')} for r in t['regs']]
     by = {r['key']: r for r in t['regs']}
-    return {'id': d['id'], 'label': d['label'], 'type': t['label'], 'desc': t.get('desc') or '', 'notes': t.get('notes') or [], 'net': d.get('net') or {},
+    return {**more, 'proto': pr, 'id': d['id'], 'label': d['label'], 'type': t['label'], 'desc': t.get('desc') or '', 'notes': t.get('notes') or [], 'net': d.get('net') or {},
             'regs': regs, 'panel': [{'key': k, 'label': by[k]['label'], 'unit': by[k].get('unit') or '', 'dec': by[k].get('dec') or 0, 'enum': by[k].get('enum'),
-                                     'bool': by[k]['area'] in C.BIT_AREAS} for k in t.get('panel') or []],
+                                     'bool': by[k]['area'] in C.BIT_AREAS or by[k]['dtype'] == 'Boolean'} for k in t.get('panel') or []],
             'ops': [{'op': o, 'label': _tr(OPS[o])} for o in F.MODELS[t['model']].ops]}
 
 
@@ -67,7 +75,12 @@ def state(g, since=0):
     if getattr(g, 'rev_of', None) is not g.gw.work:              # changes when somebody else (a teacher who took over) edited it
         g.rev_of, g.rev = g.gw.work, zlib.crc32(json.dumps(g.gw.work, sort_keys=True).encode())
     out['rev'] = g.rev
-    out['devices'] = {d.id: {'power': d.power, 'panel': {x['key']: x['value'] for x in g.field.panel(d)}} for d in g.field.devs.values()}
+    out['devices'] = {}
+    for d in g.field.devs.values():
+        c = g.gw.lookup(lambda s, d=d: T.conn_fits(s, d))
+        out['devices'][d.id] = x = {'power': d.power, 'online': c is not None, 'panel': {x['key']: x['value'] for x in g.field.panel(d)}}
+        if c is not None and d.proto == 'opcua':
+            x['nodes'] = {n: N.show(d.plain(r)) for n, r in d.nodes.items()}      # what browsing the address space shows, only with a session
     return out
 
 

@@ -1,8 +1,9 @@
 """The virtual collection gateway: reads the field devices the way a real gateway does.
 
 Configuration (the student's work), kept as plain data:
-  conns   [{id, name, proto: modbus_tcp, host, port, unit, timeout_ms} | {id, name, proto: modbus_rtu, com, baud, parity, stop, unit, timeout_ms}]
-  points  [{id, conn, name, area: CO|DI|HR|IR, addr, dtype, order, bit, scale, offset, unit, period_ms}]
+  conns   [{id, name, proto: modbus_tcp, host, port, unit, timeout_ms} | {id, name, proto: modbus_rtu, com, baud, parity, stop, unit, timeout_ms}
+          | {id, name, proto: opcua, host, port, user, password, mode: sub|poll, timeout_ms} | {id, name, proto: mqtt, host, port, user, password, client}]
+  points  [{id, conn, name, area: CO|DI|HR|IR, addr, dtype, order, bit, scale, offset, unit, period_ms, node? (OPC UA), topic? + path? (MQTT)}]
 How it works: points of one connection with the same area and period whose addresses touch are read with one request (a block). A TCP
 connection has its own line; all connections on one serial port share the bus, one request at a time, and every request takes the time
 its bytes need at the baud rate. A device that does not answer costs a timeout, during which nothing else on that bus is read.
@@ -14,8 +15,10 @@ from collections import deque
 
 from ..i18n import _tr
 from . import codec as C
+from . import sessions as N
 
-PROTOS = ('modbus_tcp', 'modbus_rtu')
+PROTOS = ('modbus_tcp', 'modbus_rtu', 'opcua', 'mqtt')
+PORTS = {'modbus_tcp': 502, 'opcua': 4840, 'mqtt': 1883}
 BAUDS = (1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
 MAX_CONNS, MAX_POINTS = 16, 200
 PERIODS = (100, 60000)                    # ms
@@ -53,11 +56,17 @@ def clean(work):
         ids.add(cid)
         proto = c.get('proto') if c.get('proto') in PROTOS else PROTOS[0]
         o = {'id': cid, 'name': _s(c.get('name'), 40), 'proto': proto, 'unit': _i(c.get('unit'), 1, 0, 255), 'timeout_ms': _i(c.get('timeout_ms'), 1000, 50, 10000)}
+        if proto in ('opcua', 'mqtt'):
+            o.update(user=_s(c.get('user'), 40), password=_s(c.get('password'), 60))
+        if proto == 'opcua':
+            o['mode'] = 'poll' if c.get('mode') == 'poll' else 'sub'
+        elif proto == 'mqtt':
+            o['client'] = _s(c.get('client'), 40) or 'gateway-01'
         if proto == 'modbus_rtu':
             o.update(com=_s(c.get('com'), 12) or 'COM1', baud=_i(c.get('baud'), 9600, 300, 921600), stop=_i(c.get('stop'), 1, 1, 2),
                      parity=c.get('parity') if c.get('parity') in ('N', 'E', 'O') else 'N')
         else:
-            o.update(host=_s(c.get('host'), 60), port=_i(c.get('port'), 502, 1, 65535))
+            o.update(host=_s(c.get('host'), 60), port=_i(c.get('port'), PORTS[proto], 1, 65535))
         conns.append(o)
     pids = set()
     for i, p in enumerate([x for x in w.get('points') or [] if isinstance(x, dict)][:MAX_POINTS]):
@@ -74,20 +83,23 @@ def clean(work):
         points.append({'id': pid, 'conn': _s(p.get('conn'), 12), 'name': _s(p.get('name')), 'area': area, 'addr': _i(p.get('addr'), 0, 0, 65535),
                        'dtype': dt, 'order': p.get('order') if p.get('order') in C.ORDERS else 'ABCD', 'bit': _i(p.get('bit'), 0, 0, 15),
                        'scale': _f(p.get('scale'), 1.0), 'offset': _f(p.get('offset'), 0.0), 'unit': _s(p.get('unit'), 16),
-                       'period_ms': _i(p.get('period_ms'), 1000, *PERIODS)})
+                       'period_ms': _i(p.get('period_ms'), 1000, *PERIODS), **{k: _s(p[k], 160) for k in ('node', 'topic', 'path') if p.get(k)}})
     return {'conns': conns, 'points': points}
 
 
 ERR = {'unreachable': '连不上：网络里没有 {host} 这个地址', 'refused': '{host} 能连上，但端口 {port} 没有打开', 'timeout': '设备没有应答（等了 {ms} ms）',
        'exc1': '设备回答：不支持这个功能码（异常码 01）', 'exc2': '设备回答：没有这个地址（异常码 02）', 'exc3': '设备回答：读取数量不对（异常码 03）',
-       'crc': '收到的数据校验不对，应答是乱的', 'port_cfg': '{com} 已经按 {cfg} 打开，这个连接的串口参数和它不一样', 'nan': '这几个字节不是一个有效的数'}
+       'crc': '收到的数据校验不对，应答是乱的', 'port_cfg': '{com} 已经按 {cfg} 打开，这个连接的串口参数和它不一样', 'nan': '这几个字节不是一个有效的数',
+       'protocol': '{host}:{port} 上有设备，但它不用这种协议', 'ua_anon': '服务器不允许匿名登录，要填用户名和密码', 'ua_login': '服务器拒绝登录：用户名或密码不对',
+       'ua_none': '还没有填节点标识', 'ua_node': '服务器上没有这个节点：{node}', 'ua_folder': '{node} 是文件夹，没有值，要选它下面的变量', 'ua_text': '这个节点的值是文字，不是数',
+       'mq_login': 'MQTT 服务器拒绝登录：用户名或密码不对', 'mq_path': '消息里没有 {path} 这个字段', 'mq_notnum': '{path} 的内容不是数'}
 
 
 def err_text(e):
     """An error {code, …} as text in the current language."""
     if not e:
         return ''
-    return _tr(ERR.get(e['code'], '{code}'), **{**{'host': '', 'port': '', 'ms': '', 'com': '', 'cfg': ''}, **e})
+    return _tr(ERR.get(e['code'], '{code}'), **{**{'host': '', 'port': '', 'ms': '', 'com': '', 'cfg': '', 'node': '', 'path': ''}, **e})
 
 
 class Point:
@@ -98,8 +110,12 @@ class Point:
 
     def put(self, data, now):
         d = self.d
-        v = C.decode(data, d['dtype'], d['order'], d['bit'])
-        self.raw, self.x = data, v                   # x: the number before scale and offset
+        self.take(C.decode(data, d['dtype'], d['order'], d['bit']), data, now)
+
+    def take(self, v, raw, now):
+        """A new number (None: not a number) and what it was made from: register bytes or a text."""
+        d = self.d
+        self.raw, self.x = raw, v                    # x: the number before scale and offset
         if self.ts is not None:
             g = now - self.ts
             self.gap = g if self.gap is None else self.gap + (g - self.gap) * 0.3
@@ -113,7 +129,7 @@ class Point:
         self.q, self.err = 'bad', err
 
     def quality(self, now):
-        if self.q == 'good' and now - self.ts > max(3 * self.d['period_ms'] / 1000, 2.0):
+        if self.q == 'good' and now - self.ts > max(3 * self.d['period_ms'] / 1000, 3 * (self.gap or 0), 2.0):
             return 'stale'
         return self.q
 
@@ -123,7 +139,7 @@ class Block:
 
     def __init__(self, conn, area, addr, qty, period, points, due):
         self.conn, self.area, self.addr, self.qty, self.period, self.points, self.due = conn, area, addr, qty, period, points, due
-        self.fc = C.AREAS[area]
+        self.fc = C.AREAS.get(area)
 
 
 class Conn:
@@ -135,6 +151,12 @@ class Conn:
         self.fails = self.polls = self.errs = 0
         self.ms = None
         self.blocks: list = []
+        self.sent: dict = {}                # OPC UA subscription: the last value of every point
+        self.subs, self.msg = set(), 0      # MQTT: subscribed topics, number of the last message taken in
+
+    @property
+    def proto(self):
+        return self.d['proto']
 
     @property
     def rtu(self):
@@ -188,7 +210,7 @@ class Gateway:
         for c in self.conns.values():
             if c.rtu:
                 ports.setdefault(c.d['com'], []).append(c)
-            else:
+            elif c.proto != 'mqtt':
                 self.lines.append(Line([c]))
         self.lines += [Line(cs) for cs in ports.values()]
         for ln in self.lines:
@@ -206,6 +228,12 @@ class Gateway:
             if p.d['conn'] == c.d['id']:
                 groups.setdefault((p.d['area'], p.d['period_ms']), []).append(p)
         c.blocks = []
+        if c.proto in ('opcua', 'mqtt'):                                        # named data: one request (or none) for all points of a period
+            by: dict = {} if groups else {1000 if c.proto == 'opcua' else 0: []}      # without points it connects too: to browse what is there
+            for (_a, ms), ps in groups.items():
+                by.setdefault(ms if c.proto == 'opcua' else 0, []).extend(ps)
+            c.blocks = [Block(c, None, 0, len(ps), ms / 1000, ps, self.t) for ms, ps in sorted(by.items())]
+            groups = {}
         for (area, period), ps in sorted(groups.items()):
             cap = 2000 if area in C.BIT_AREAS else 125
             ps.sort(key=lambda p: (p.d['addr'], C.regs_of(p.d['dtype'])))
@@ -227,6 +255,9 @@ class Gateway:
     def step(self, dt):
         """dt seconds later (the field has been stepped before)."""
         self.t = t = self.t + dt
+        for c in self.conns.values():
+            if c.proto == 'mqtt':
+                N.step_mqtt(self, c)
         for ln in self.lines:
             ln.busy *= max(0.0, 1 - dt / 10)
             for _ in range(200):
@@ -246,6 +277,10 @@ class Gateway:
             self.seq += 1
             self.frames.append({'n': self.seq, 't': round(self.t, 2), 'conn': c.d['id'], 'dir': direction, 'hex': C.hexs(data), **info})
 
+    def lookup(self, ok):
+        """The first open connection that fits (fn(settings) -> bool)."""
+        return next((c for c in self.conns.values() if (c.open or c.rtu) and c.state == 'online' and ok(c.d)), None)
+
     def _fail(self, c, err, b=None, hold=None):
         c.err = err
         c.errs += 1
@@ -264,6 +299,8 @@ class Gateway:
         """One request with its answer; -> how long the line was busy (s)."""
         c = b.conn
         d = c.d
+        if c.proto == 'opcua':
+            return N.read_ua(self, c, b)
         pdu = C.request_pdu(b.fc, b.addr, b.qty)
         tmo = d['timeout_ms'] / 1000
         if c.rtu:
@@ -295,7 +332,7 @@ class Gateway:
             self._frame(c, 'tx', C.tcp_adu(self.tid, d['unit'], pdu), fc=b.fc, addr=b.addr, qty=b.qty)
             sent, char = 0.0005, 0
             delay = dev.delay if dev is not None else 0
-            if dev is not None and int(dev.net.get('unit', 1)) != d['unit']:
+            if dev is not None and (dev.proto != 'modbus_tcp' or int(dev.net.get('unit', 1)) != d['unit']):
                 dev = None
         c.polls += 1
         ans = dev.read(b.fc, b.addr, b.qty) if dev is not None else None
@@ -339,9 +376,11 @@ class Gateway:
             ln = next((x for x in self.lines if c in x.conns), None)
             cs[c.d['id']] = {'state': c.state, 'err': err_text(c.err), 'polls': c.polls, 'errs': c.errs, 'ms': None if c.ms is None else round(c.ms, 1),
                              'load': round(min(1.0, ln.busy) * 100) if ln and c.rtu else None}
+            if c.proto == 'mqtt':                                              # what is on the broker, as a client subscribed to # would see it
+                cs[c.d['id']]['seen'] = {m['topic']: m['payload'] for m in self.field.last.get((c.d['host'], c.d['port']), {}).values()} if c.open else {}
         ps = {}
         for p in self.points.values():
-            ps[p.d['id']] = {'v': p.value, 'x': p.x, 'q': p.quality(self.t), 'raw': C.hexs(p.raw), 'age': None if p.ts is None else round(self.t - p.ts, 1),
+            ps[p.d['id']] = {'v': p.value, 'x': p.x, 'q': p.quality(self.t), 'raw': p.raw if isinstance(p.raw, str) else C.hexs(p.raw), 'age': None if p.ts is None else round(self.t - p.ts, 1),
                              'gap': None if p.gap is None else round(p.gap, 2), 'err': err_text(p.err), 'n': p.n}
         fr = []
         for f in self.frames:

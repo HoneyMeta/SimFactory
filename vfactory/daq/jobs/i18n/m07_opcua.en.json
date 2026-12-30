@@ -1,0 +1,16 @@
+{
+ "用 OPC UA 采集灌装机": "Collect data from a filling machine with OPC UA",
+ "没有寄存器表：在服务器的地址空间里找到变量，6 个点。": "No register map: find the variables in the address space of the server, six points.",
+ "这台灌装机的控制器自带 OPC UA 服务器。每个变量都有名字和数据类型，不用再管寄存器地址、字节顺序和倍率。\n\n先建连接，协议选 OPC UA，端口一般是 4840。在线以后，右边会出现这台机器的**地址空间**，像文件夹一样逐层打开，点一个变量就能看到它的节点标识和当前值，也可以直接填给左边正在配置的点。\n\n名字相近的变量要看清：SpeedAct 是实际速度，SpeedSet 是设定速度。": "The controller of this filling machine has a built-in OPC UA server. Every variable has a name and a data type, so there are no register addresses, byte orders or scales to deal with.\n\nSet up the connection first: protocol OPC UA, normally on port 4840. Once it is online, the **address space** of the machine appears on the right. Open it level by level like folders. Click a variable to see its node ID and current value, or to fill it into the point you are editing on the left.\n\nLook closely at similar names: SpeedAct is the actual speed, SpeedSet the set speed.",
+ "1 号灌装机": "Filling machine 1",
+ "运行状态": "Operating state",
+ "实际速度": "Actual speed",
+ "瓶/min": "bottles/min",
+ "合格数": "Good count",
+ "瓶": "bottles",
+ "剔除数": "Reject count",
+ "料液温度": "Product temperature",
+ "料缸液位": "Tank level",
+ "速度一直是 120 不动？那是设定值，要找实际值。": "Does the speed stay at exactly 120? That is the set value; look for the actual one.",
+ "节点标识区分大小写，点右边的变量填进来最稳妥。": "Node IDs are case-sensitive. Filling them in from the tree on the right is the safest way."
+}

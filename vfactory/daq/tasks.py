@@ -22,6 +22,7 @@ from ..i18n import _tr, content
 from . import codec as C
 from . import engine as E
 from . import field as F
+from . import sessions as N
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TASK_DIR = os.path.join(HERE, 'jobs')
@@ -53,6 +54,11 @@ def ref_reg(task, pt):
     return dev, next(r for r in F.device_type(dev['type'])['regs'] if r['key'] == pt['reg'])
 
 
+def proto_of(d):
+    n = d.get('net') or {}
+    return 'modbus_rtu' if 'com' in n else n.get('proto') or 'modbus_tcp'
+
+
 # ---------------------------------------------------------------- the scene
 def _layout(task):
     """The gateway cabinet at the back, the devices in a row in front of it."""
@@ -61,7 +67,7 @@ def _layout(task):
     comps = [{'id': 'GW1', 'type': 'daq_gateway', 'label': _tr('采集网关'), 'pos': [0, -1.1, 0], 'size': [0.8, 0.4], 'params': {'task': task['id'], 'work': {}}}]
     for i, d in enumerate(task['devices']):
         comps.append({'id': d['id'], 'type': 'field_device', 'label': d['label'], 'pos': [round((i - (n - 1) / 2) * 1.5, 2), 0.7, 0], 'size': [0.9, 0.7],
-                      'params': {'kind': F.device_type(d['type'])['model'], 'link': 'rs485' if 'com' in (d.get('net') or {}) else 'net'}})
+                      'params': {'kind': F.device_type(d['type'])['model'], 'link': 'rs485' if 'com' in (d.get('net') or {}) else 'air' if proto_of(d) == 'mqtt' else 'net'}})
     return {'size': [L, 3.6], 'components': comps, 'io': []}
 
 
@@ -79,9 +85,31 @@ def rules(task):
 
 
 def _net_text(net):
+    if net.get('proto') == 'opcua':
+        return _tr('OPC UA，{ip}，端口 {port}', ip=net['ip'], port=net['port'])
+    if net.get('proto') == 'mqtt':
+        return _tr('MQTT 服务器 {ip}，端口 {port}，主题 `{topic}`', ip=net['ip'], port=net['port'], topic=net['topic'])
     if 'com' in net:
         return _tr('串口 {com}，站号 {unit}', com=net['com'], unit=net.get('unit', 1))
     return _tr('网络 {ip}，端口 {port}，单元号 {unit}', ip=net.get('ip'), port=net.get('port', 502), unit=net.get('unit', 1))
+
+
+def _steps(task):
+    kinds = {proto_of(d) for d in task['devices']}
+    modbus = kinds & {'modbus_tcp', 'modbus_rtu'}
+    if kinds == modbus:
+        how = _tr('再按任务单加点：填寄存器地址、数据类型、字节顺序和倍率。改完马上生效，不用另外保存。')
+    elif kinds == {'opcua'}:
+        how = _tr('再按任务单加点：打开一个点，在右边的地址空间里点变量，节点标识就填好了。改完马上生效，不用另外保存。')
+    elif kinds == {'mqtt'}:
+        how = _tr('再按任务单加点：打开一个点，在右边的消息里点要取的数，主题和字段就填好了。改完马上生效，不用另外保存。')
+    else:
+        how = _tr('再按任务单加点：Modbus 的点填寄存器地址、数据类型、字节顺序和倍率；OPC UA 的点选变量，MQTT 的点选消息里的字段。改完马上生效，不用另外保存。')
+    return (_tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。右边的设备手册写着每台设备的通信参数和寄存器表。') if kinds == modbus
+            else _tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。右边的设备手册写着每台设备的通信参数。'),
+            _tr('先建连接：按手册填地址和通信参数，状态变成"在线"就说明设备有应答。'), how,
+            _tr('把采集值和设备表头上的读数对一对，点"检查"看还有哪里不对。'),
+            _tr('都对了就回到本课点"提交评分"。没做完也可以交，按采对的点数给分。'))
 
 
 def task_text(name, intro, task):
@@ -96,12 +124,7 @@ def task_text(name, intro, task):
         '## ' + _tr('设备和要采的点'), *parts,
         _tr('点名要和任务单一样，数值要换算成表里的单位。'),
         '## ' + _tr('怎么做'),
-        '\n'.join(f'{i}. {x}' for i, x in enumerate((
-            _tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。右边的设备手册写着每台设备的通信参数和寄存器表。'),
-            _tr('先建连接：按手册填地址和通信参数，状态变成"在线"就说明设备有应答。'),
-            _tr('再按任务单加点：填寄存器地址、数据类型、字节顺序和倍率。改完马上生效，不用另外保存。'),
-            _tr('把采集值和设备表头上的读数对一对，点"检查"看还有哪里不对。'),
-            _tr('都对了就回到本课点"提交评分"。没做完也可以交，按采对的点数给分。')), 1))])
+        '\n'.join(f'{i}. {x}' for i, x in enumerate(_steps(task), 1))])
 
 
 def get_scene(sid):
@@ -154,26 +177,39 @@ def install(cfg, x, scene=None):
 
 
 def full_work(scene):
-    """The reference: one connection per device, every required point as the manual says."""
+    """The reference: one connection per device (one for all devices of an MQTT broker), every required point as the manual says."""
     t = scene['daq_task']
-    conns, points = [], []
-    for i, d in enumerate(t['devices']):
-        n = d.get('net') or {}
-        c = {'id': f'C{i + 1}', 'name': d['label'], 'unit': n.get('unit', 1), 'timeout_ms': 500}
+    conns, points, cid = [], [], {}
+    for d in t['devices']:
+        n, pr = d.get('net') or {}, proto_of(d)
+        c = {'id': f'C{len(conns) + 1}', 'name': d['label'], 'unit': n.get('unit', 1), 'timeout_ms': 500}
+        if pr in ('opcua', 'mqtt'):
+            c.update(proto=pr, host=n['ip'], port=n['port'], user=n.get('user') or '', password=n.get('password') or '')
+            if pr == 'mqtt':
+                c['name'] = _tr('MQTT 服务器')
+                old = next((x for x in conns if x['proto'] == 'mqtt' and (x['host'], x['port']) == (c['host'], c['port'])), None)
+                if old:
+                    cid[d['id']] = old['id']
+                    continue
+            conns.append(c)
+            cid[d['id']] = c['id']
+            continue
         if 'com' in n:
             c.update(proto='modbus_rtu', com=n['com'], baud=n.get('baud', 9600), parity=n.get('parity', 'N'), stop=n.get('stop', 1))
         else:
             c.update(proto='modbus_tcp', host=n['ip'], port=n.get('port', 502))
         conns.append(c)
-    cid = {d['id']: c['id'] for d, c in zip(t['devices'], conns)}
+        cid[d['id']] = c['id']
     for i, p in enumerate(t['points']):
         points.append({'id': f'P{i + 1}', 'conn': cid[p['dev']], 'name': p['name'], 'unit': p.get('unit') or '', 'period_ms': p['period_ms'], **ref_point(t, p)})
     return {'daq': E.clean({'conns': conns, 'points': points})}
 
 
 def ref_point(t, p):
-    """Address, type, order, bit and scale of a required point as the manual gives them."""
-    _d, r = ref_reg(t, p)
+    """Address, type, order, bit and scale (or node, or topic and field) of a required point as the manual gives them."""
+    dev, r = ref_reg(t, p)
+    if r['area'] in ('UA', 'MQ'):
+        return {**({'node': r['node']} if r['area'] == 'UA' else {'topic': dev['net']['topic'], 'path': r['path']}), 'scale': r.get('scale') or 1, 'offset': r.get('offset') or 0}
     bit = p.get('bit') is not None
     return {'area': r['area'], 'addr': r['addr'], 'dtype': 'bool' if r['area'] in C.BIT_AREAS else 'bit' if bit else r['dtype'],
             'order': r.get('order') or 'ABCD', 'bit': p.get('bit') or 0, 'scale': 1 if bit else r.get('scale') or 1, 'offset': r.get('offset') or 0}
@@ -190,7 +226,9 @@ def tolerance(t, p):
     _d, r = ref_reg(t, p)
     if p.get('bit') is not None or r['area'] in C.BIT_AREAS:
         return 0.01
-    return abs(r.get('scale') or 1) * (0.51 if r['dtype'][0] in 'iu' else 1e-3)
+    if r['area'] == 'MQ':
+        return abs(r.get('scale') or 1) * 0.51 * 10 ** -int(r.get('digits') or 0)
+    return abs(r.get('scale') or 1) * (0.51 if r['dtype'][0].lower() in 'iu' else 1e-3)
 
 
 def run(t, w, seconds=None, seed=1):
@@ -234,7 +272,11 @@ def run(t, w, seconds=None, seed=1):
 def conn_fits(c, dev):
     """Does a connection reach this device (address and serial settings right)?"""
     n = dev.net
-    if dev.serial != (c['proto'] == 'modbus_rtu') or int(n.get('unit', 1)) != c['unit']:
+    if c['proto'] != dev.proto:
+        return False
+    if dev.proto in ('opcua', 'mqtt'):
+        return n['ip'] == c['host'] and int(n['port']) == c['port']
+    if int(n.get('unit', 1)) != c['unit']:
         return False
     if dev.serial:
         return n.get('com') == c['com'] and (n.get('baud', 9600), n.get('parity', 'N'), n.get('stop', 1)) == (c['baud'], c['parity'], c['stop'])
@@ -251,13 +293,22 @@ def why_wrong(t, p, x, gw, fld):
         return _tr('这个点还没有选连接')
     if g.err:
         return E.err_text(g.err)
+    d, dev = g.d, fld.devs[p['dev']]
     if not x['n']:
+        if c.proto == 'mqtt' and c.open:
+            return _tr('还没有填主题') if not d.get('topic') else _tr('这个主题上没有消息：检查主题有没有写错，要分清大小写')
         return E.err_text(c.err) or _tr('还没有采到数据')
-    dev = fld.devs[p['dev']]
     if not conn_fits(c.d, dev):
         return _tr('选错了连接：这个点应该从"{d}"采', d=dev.d['label'])
     r = ref_point(t, p)
-    d = g.d
+    if dev.proto == 'opcua' and d.get('node') != r['node']:
+        return _tr('采的是另一个变量（{x}），看清名字和所在的文件夹', x=d.get('node'))
+    if dev.proto == 'mqtt' and d.get('topic') != r['topic']:
+        return _tr('主题里有通配符，会收到好几台设备的消息，要写完整的主题') if N.matches(d.get('topic'), r['topic']) else _tr('订阅的是另一台设备的主题')
+    if dev.proto == 'mqtt' and N.keys(d.get('path')) != N.keys(r['path']):
+        return _tr('取的是另一个字段（{x}），对照消息的内容再看一遍', x=d.get('path'))
+    if dev.proto in ('opcua', 'mqtt'):
+        return _scale_text(x, d, r)
     if d['area'] != r['area']:
         return _tr('寄存器区不对：看手册写的是线圈、离散输入、保持寄存器还是输入寄存器')
     if d['addr'] != r['addr']:
@@ -272,6 +323,10 @@ def why_wrong(t, p, x, gw, fld):
         return _tr('数据类型不对：看手册写的是多少位，占几个寄存器')
     if C.regs_of(r['dtype']) > 1 and d['order'] != r['order']:
         return _tr('字节顺序不对：这个数占几个寄存器，先后顺序要按手册')
+    return _scale_text(x, d, r)
+
+
+def _scale_text(x, d, r):
     if x['true'] and x['last'] and abs(d['offset'] - r['offset']) < 1e-9:
         return _tr('倍率不对：采集值是表头读数的 {k} 倍', k='{:.4g}'.format(x['last'] / x['true']))
     return _tr('倍率或偏移量不对，和表头读数对一对')

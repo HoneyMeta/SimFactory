@@ -1,0 +1,79 @@
+{
+ "id": "m07_opcua",
+ "name": "用 OPC UA 采集灌装机",
+ "desc": "没有寄存器表：在服务器的地址空间里找到变量，6 个点。",
+ "level": 2,
+ "intro": "这台灌装机的控制器自带 OPC UA 服务器。每个变量都有名字和数据类型，不用再管寄存器地址、字节顺序和倍率。\n\n先建连接，协议选 OPC UA，端口一般是 4840。在线以后，右边会出现这台机器的**地址空间**，像文件夹一样逐层打开，点一个变量就能看到它的节点标识和当前值，也可以直接填给左边正在配置的点。\n\n名字相近的变量要看清：SpeedAct 是实际速度，SpeedSet 是设定速度。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "filler",
+   "label": "1 号灌装机",
+   "net": {
+    "proto": "opcua",
+    "ip": "192.168.30.11",
+    "port": 4840
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "fill_state",
+   "name": "fill_state",
+   "dev": "D1",
+   "reg": "state",
+   "label": "运行状态",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "fill_speed",
+   "name": "fill_speed",
+   "dev": "D1",
+   "reg": "speed",
+   "label": "实际速度",
+   "unit": "瓶/min",
+   "period_ms": 1000
+  },
+  {
+   "key": "fill_good",
+   "name": "fill_good",
+   "dev": "D1",
+   "reg": "good",
+   "label": "合格数",
+   "unit": "瓶",
+   "period_ms": 1000
+  },
+  {
+   "key": "fill_reject",
+   "name": "fill_reject",
+   "dev": "D1",
+   "reg": "reject",
+   "label": "剔除数",
+   "unit": "瓶",
+   "period_ms": 1000
+  },
+  {
+   "key": "fill_temp",
+   "name": "fill_temp",
+   "dev": "D1",
+   "reg": "temp",
+   "label": "料液温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "fill_level",
+   "name": "fill_level",
+   "dev": "D1",
+   "reg": "level",
+   "label": "料缸液位",
+   "unit": "%",
+   "period_ms": 2000
+  }
+ ],
+ "hints": [
+  "速度一直是 120 不动？那是设定值，要找实际值。",
+  "节点标识区分大小写，点右边的变量填进来最稳妥。"
+ ]
+}

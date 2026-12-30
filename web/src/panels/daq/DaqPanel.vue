@@ -28,20 +28,20 @@
         <div v-if="wide || tab !== 'devices'" class="left">
           <div v-if="wide || tab === 'setup'" class="setup">
             <!-- connections -->
-            <div class="sec"><h4>{{ $t('daq.connections') }}</h4><span class="muted">{{ $t('daq.connectionsHint') }}</span></div>
+            <div class="sec"><h4>{{ $t('daq.connections') }}</h4><span class="muted">{{ dq.data.devices.some((d: any) => d.proto === 'mqtt') ? $t('daq.connectionsHintMqtt') : $t('daq.connectionsHint') }}</span></div>
             <div class="conns">
               <button v-for="c in dq.work.conns" :key="c.id" class="conn" :class="[cst(c).state, { on: dq.sel === c.id }]" :data-conn="c.id" :aria-expanded="dq.sel === c.id" @click="toggle(c.id)">
                 <i class="dot" /><span class="cn"><b>{{ c.name || c.id }}</b><small class="mono">{{ where(c) }}</small></span>
-                <span class="cstat"><b>{{ $t(`daq.s_${cst(c).state}`) }}</b><small v-if="cst(c).ms != null" class="mono">{{ cst(c).ms }} ms</small></span>
+                <span class="cstat"><b>{{ $t(`daq.s_${cst(c).state}`) }}</b><small>{{ SHORT[c.proto] }}</small></span>
               </button>
               <button v-if="!readOnly" class="conn add" data-k="daq-add-conn" @click="addConn(nextDev)"><el-icon><Plus /></el-icon>{{ $t('daq.addConn') }}</button>
             </div>
             <div v-if="selConn" class="form" :data-form="selConn.id">
               <div v-if="cst(selConn).err" class="ferr">{{ cst(selConn).err }}</div>
               <label class="w2"><span>{{ $t('daq.name') }}</span><el-input v-model="selConn.name" size="small" maxlength="40" :disabled="readOnly" data-f="name" @input="touch(selConn)" /></label>
-              <label class="w2"><span>{{ $t('daq.protocol') }}</span><el-select :model-value="selConn.proto" size="small" :disabled="readOnly" data-f="proto" @change="setProto">
-                <el-option value="modbus_tcp" :label="$t('daq.tcp')" /><el-option value="modbus_rtu" :label="$t('daq.rtu')" /></el-select></label>
-              <template v-if="selConn.proto === 'modbus_tcp'">
+              <label class="w2"><span>{{ $t('daq.protocol') }}</span><el-select :model-value="selConn.proto" size="small" :disabled="readOnly" data-f="proto" @change="(v: string) => { setProto(selConn, v); touch(selConn); }">
+                <el-option v-for="x in PROTOS" :key="x" :value="x" :label="protoName(x)" /></el-select></label>
+              <template v-if="selConn.proto !== 'modbus_rtu'">
                 <label class="w2"><span>{{ $t('daq.host') }}</span><el-input v-model.trim="selConn.host" size="small" class="mono" placeholder="192.168.…" :disabled="readOnly" data-f="host" @input="touch(selConn)" /></label>
                 <label><span>{{ $t('daq.port') }}</span><el-input-number v-model="selConn.port" size="small" :min="1" :max="65535" :controls="false" :disabled="readOnly" data-f="port" @change="touch(selConn)" /></label>
               </template>
@@ -51,9 +51,15 @@
                 <label><span>{{ $t('daq.parity') }}</span><el-select v-model="selConn.parity" size="small" :disabled="readOnly" data-f="parity" @change="touch(selConn)"><el-option v-for="x in ['N', 'E', 'O']" :key="x" :value="x" :label="$t('daq.parity' + x)" /></el-select></label>
                 <label><span>{{ $t('daq.stop') }}</span><el-select v-model="selConn.stop" size="small" :disabled="readOnly" data-f="stop" @change="touch(selConn)"><el-option v-for="x in [1, 2]" :key="x" :value="x" /></el-select></label>
               </template>
-              <label><span>{{ selConn.proto === 'modbus_tcp' ? $t('daq.unitId') : $t('daq.station') }}</span><el-input-number v-model="selConn.unit" size="small" :min="0" :max="255" :controls="false" :disabled="readOnly" data-f="unit" @change="touch(selConn)" /></label>
-              <label><span>{{ $t('daq.timeout') }}</span><el-input-number v-model="selConn.timeout_ms" size="small" :min="50" :max="10000" :step="100" :controls="false" :disabled="readOnly" data-f="timeout" @change="touch(selConn)" /></label>
-              <div class="fend"><span class="muted">{{ $t('daq.connStat', [cst(selConn).polls ?? 0, cst(selConn).errs ?? 0]) }}<template v-if="cst(selConn).load != null"> · {{ $t('daq.busLoad', [cst(selConn).load]) }}</template></span>
+              <template v-if="selConn.proto === 'opcua' || selConn.proto === 'mqtt'">
+                <label class="w2"><span>{{ $t('daq.user') }}</span><el-input v-model.trim="selConn.user" size="small" maxlength="40" autocomplete="off" :placeholder="$t('daq.anonymous')" :disabled="readOnly" data-f="user" @input="touch(selConn)" /></label>
+                <label class="w2"><span>{{ $t('daq.password') }}</span><el-input v-model.trim="selConn.password" size="small" maxlength="60" autocomplete="off" :disabled="readOnly" data-f="password" @input="touch(selConn)" /></label>
+                <label v-if="selConn.proto === 'opcua'" class="w2"><span>{{ $t('daq.mode') }}</span><el-select v-model="selConn.mode" size="small" :disabled="readOnly" data-f="mode" @change="touch(selConn)"><el-option value="sub" :label="$t('daq.modeSub')" /><el-option value="poll" :label="$t('daq.modePoll')" /></el-select></label>
+                <label v-else class="w2"><span>{{ $t('daq.client') }}</span><el-input v-model.trim="selConn.client" size="small" class="mono" maxlength="40" :disabled="readOnly" data-f="client" @input="touch(selConn)" /></label>
+              </template>
+              <label v-else><span>{{ selConn.proto === 'modbus_tcp' ? $t('daq.unitId') : $t('daq.station') }}</span><el-input-number v-model="selConn.unit" size="small" :min="0" :max="255" :controls="false" :disabled="readOnly" data-f="unit" @change="touch(selConn)" /></label>
+              <label v-if="selConn.proto !== 'mqtt'"><span>{{ $t('daq.timeout') }}</span><el-input-number v-model="selConn.timeout_ms" size="small" :min="50" :max="10000" :step="100" :controls="false" :disabled="readOnly" data-f="timeout" @change="touch(selConn)" /></label>
+              <div class="fend"><span class="muted">{{ $t(selConn.proto === 'mqtt' ? 'daq.msgStat' : 'daq.connStat', [cst(selConn).polls ?? 0, cst(selConn).errs ?? 0]) }}<template v-if="cst(selConn).ms != null"> · {{ cst(selConn).ms }} ms</template><template v-if="cst(selConn).load != null"> · {{ $t('daq.busLoad', [cst(selConn).load]) }}</template></span>
                 <button v-if="!readOnly" class="plc-btn st" data-k="daq-del" @click="remove('conns', selConn.id)"><el-icon><Delete /></el-icon>{{ $t('daq.delConn') }}</button></div>
             </div>
             <!-- points: the task list first (set up or not), then the student's other points -->
@@ -67,12 +73,12 @@
                       <button class="nm mono" :aria-expanded="!!r.p && dq.sel === r.p.id" :disabled="!r.p && readOnly">{{ r.name || $t('daq.unnamed') }}</button></span>
                       <small v-if="r.t" class="muted">{{ r.t.label }}<template v-if="multi"> · {{ r.t.dev_label }}</template></small><small v-else class="muted">{{ $t('daq.extra') }}</small></td>
                     <template v-if="r.p">
-                      <td><span class="src">{{ r.src }}</span><small class="muted">{{ connOf(r.p.conn)?.name || (r.p.conn ? r.p.conn : $t('daq.noConn')) }}</small></td>
+                      <td :title="r.src[2]"><span class="src" :class="{ mono: r.src[2] }">{{ r.src[0] }}</span><small class="muted">{{ r.src[1] }}</small></td>
                       <td class="r mono hx raw">{{ r.s?.raw || '—' }}</td>
                       <td class="r val"><template v-if="r.s?.q !== 'bad'"><b class="mono">{{ num(r.s?.v) }}</b> <small>{{ r.p.unit }}</small></template><span v-else class="bad" :title="r.s.err">{{ $t('daq.noValue') }}</span></td>
                       <td class="r mono muted">{{ r.s?.gap ? r.s.gap.toFixed(1) + ' s' : '—' }}</td>
                     </template>
-                    <td v-else colspan="4" class="set"><span class="muted">{{ $t('daq.everyS', [r.t.unit || '—', r.t.period_ms / 1000]) }}</span>
+                    <td v-else colspan="4" class="set"><span class="muted">{{ r.t.unit ? $t('daq.everyS', [r.t.unit, r.t.period_ms / 1000]) : $t('daq.everyOnly', [r.t.period_ms / 1000]) }}</span>
                       <button v-if="!readOnly" class="plc-btn" :data-add="r.name"><el-icon><Plus /></el-icon>{{ $t('daq.setUp') }}</button></td>
                   </tr>
                   <tr v-if="r.p && (r.s?.err || r.c)" class="msg" :class="{ on: dq.sel === r.p.id }"><td colspan="5">
@@ -107,7 +113,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import Devices from './Devices.vue';
 import FrameLog from './FrameLog.vue';
 import PointForm from './PointForm.vue';
-import { addConn, addPoint, attach, check, connOf, daqCells, detach, dq, isBits, load, num, readOnly, remove, touch } from './state';
+import { addConn, addPoint, attach, check, connFor, connOf, daqCells, detach, dq, isBits, load, num, protoName, PROTOS, readOnly, remove, setProto, touch } from './state';
 
 const props = defineProps<{ pid: string }>();
 const root = ref<HTMLElement | null>(null);
@@ -128,15 +134,25 @@ const opt = computed(() => dq.data.options);
 const tasks = computed<any[]>(() => dq.data?.task.points || []);
 const multi = computed(() => dq.data.devices.length > 1);
 const cst = (c: any) => dq.st?.conns?.[c.id] || { state: 'idle' };
-const online = computed(() => new Set(dq.work.conns.filter((c: any) => cst(c).state === 'online').map((c: any) => where(c))).size);
+const online = computed(() => dq.data.devices.filter((d: any) => dq.st?.devices?.[d.id]?.online).length);
 const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const good = computed(() => tasks.value.filter((t) => dq.work.points.some((p: any) => same(p.name, t.name) && dq.st?.points?.[p.id]?.q === 'good')).length);
 const selConn = computed(() => connOf(dq.sel));
-/** The first device without a connection of its name: "Add connection" takes its name over. */
-const nextDev = computed(() => dq.data.devices.find((d: any) => !dq.work.conns.some((c: any) => same(c.name, d.label))));
+/** The first device without a connection: "Add connection" takes its name and protocol over. */
+const nextDev = computed(() => dq.data.devices.find((d: any) => !connFor(d)));
 const cleanWhy = computed(() => dq.check?.details.find((d: any) => d.key === 'clean' && !d.ok)?.desc || '');
-function where(c: any) { return c.proto === 'modbus_rtu' ? `${c.com} · ${c.baud} · #${c.unit}` : `${c.host || '—'}:${c.port} · #${c.unit}`; }
-const srcOf = (p: any) => `${$t(`daq.short${p.area}`)} ${p.addr}` + (isBits(p.area) ? '' : ` · ${p.dtype === 'bit' ? $t('daq.bitN', [p.bit]) : p.dtype}`);
+const SHORT: Record<string, string> = { modbus_tcp: 'Modbus TCP', modbus_rtu: 'Modbus RTU', opcua: 'OPC UA', mqtt: 'MQTT' };
+function where(c: any) {
+  if (c.proto === 'modbus_rtu') return `${c.com} · ${c.baud} · #${c.unit}`;
+  return `${c.host || '—'}:${c.port}` + (c.proto === 'modbus_tcp' ? ` · #${c.unit}` : '');
+}
+/** Where a point comes from: [short, second line, all of it]. */
+function srcOf(p: any): string[] {
+  const c = connOf(p.conn), line = c?.name || (p.conn ? p.conn : $t('daq.noConn'));
+  if (c?.proto === 'opcua') return [String(p.node || '').split(/[./=]/).pop() || '—', line, p.node || '—'];
+  if (c?.proto === 'mqtt') return [p.path || '—', p.topic || '—', `${p.topic || '—'}  ${p.path || '—'}`];
+  return [`${$t(`daq.short${p.area}`)} ${p.addr}` + (isBits(p.area) ? '' : ` · ${p.dtype === 'bit' ? $t('daq.bitN', [p.bit]) : p.dtype}`), line, ''];
+}
 const rows = computed(() => {
   const left = [...dq.work.points], out: any[] = [];
   const row = (p: any, t: any) => ({ id: p?.id || 't-' + t.key, name: p?.name ?? t.name, t, p, s: p && dq.st?.points?.[p.id], src: p && srcOf(p), c: p && dq.check?.points.find((x: any) => same(x.name, p.name)) });
@@ -150,15 +166,8 @@ function toggle(id: string) {
   dq.sel = dq.sel === id ? '' : id;
   const p = dq.work.points.find((x: any) => x.id === dq.sel), c = connOf(p ? p.conn : dq.sel);
   const t = p && tasks.value.find((x) => same(x.name, p.name));
-  const d = t?.dev || dq.data.devices.find((x: any) => same(x.label, c?.name))?.id;
+  const d = t?.dev || dq.data.devices.find((x: any) => connFor(x) === c)?.id;
   if (dq.sel && d) dq.dev = d;                            // show the manual that belongs to it
-}
-function setProto(v: string) {
-  const c = selConn.value;
-  if (!c) return;
-  c.proto = v;
-  if (v === 'modbus_rtu') Object.assign(c, { com: c.com || 'COM1', baud: c.baud || 9600, parity: c.parity || 'N', stop: c.stop || 1 }); else Object.assign(c, { host: c.host || '', port: c.port || 502 });
-  touch(c);
 }
 function pick(id: string) { dq.bid = id; dq.data = null; dq.check = null; dq.sel = ''; load(); }
 </script>
@@ -209,7 +218,7 @@ function pick(id: string) { dq.bid = id; dq.data = null; dq.check = null; dq.sel
 .pn { display: flex; align-items: center; gap: 7px; } .nm { border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--ld-tx); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .pts small { display: block; font-size: 11px; line-height: 1.45; } .pn + small { padding-left: 15px; } .val small { display: inline; color: var(--hm-text-2); }
 .q { width: 8px; height: 8px; border-radius: 50%; background: var(--hm-text-3); flex: none; } .q.good { background: var(--hm-run); } .q.bad { background: var(--hm-fault); } .q.stale, .q.wait { background: var(--hm-idle); } .q.none { background: none; box-shadow: inset 0 0 0 1.5px var(--hm-text-3); }
-.src { white-space: nowrap; } .raw { font-size: 11.5px; color: var(--hm-text-2); white-space: nowrap; } .val { white-space: nowrap; } .val b { font-size: 14px; } .bad { color: var(--hm-fault-ink); }
+.src { white-space: nowrap; } .src.mono { font-size: 12px; } .pts td small { overflow-wrap: anywhere; } .raw { font-size: 11.5px; color: var(--hm-text-2); white-space: nowrap; } .val { white-space: nowrap; } .val b { font-size: 14px; } .bad { color: var(--hm-fault-ink); }
 .todo .nm { color: var(--hm-text-2); font-weight: 500; } .set { text-align: right; white-space: nowrap; } .set .muted { margin-right: 10px; font-size: 11.5px; } .set .plc-btn { height: 26px; }
 .msg td { border-top: 0; padding: 0 9px 7px 24px; } .ck { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 12px; line-height: 1.5; } .ck .el-icon { margin-top: 3px; flex: none; } .ck.n { color: var(--hm-fault-ink); } .ck.y { color: var(--hm-run-ink); } .ck.old { color: var(--ld-mu); } .ck.old .el-icon { color: var(--ld-mu); } .ck em { font-style: normal; color: var(--ld-mu); margin-left: 4px; }
 .edit td { padding: 0; border-top: 0; background: var(--ld-selbg); }

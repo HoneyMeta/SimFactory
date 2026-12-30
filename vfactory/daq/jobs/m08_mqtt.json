@@ -1,0 +1,91 @@
+{
+ "id": "m08_mqtt",
+ "name": "用 MQTT 采集无线传感器",
+ "desc": "两只传感器共用一个 MQTT 服务器，从 JSON 消息里取值，5 个点。",
+ "level": 2,
+ "intro": "无线传感器大多用电池，不能一直等着被问。它们自己把消息发到 **MQTT 服务器**，谁需要谁去订阅。所以网关只要建**一个连接**，连到 MQTT 服务器，两只传感器的数据都从这里来。\n\n每条消息有一个**主题**，像邮件地址，用斜杠分级；内容是一段 JSON 文本。一个点要填两样东西：订阅哪个主题，取消息里的哪个字段。字段在里层时用点号连起来，例如 d.vib.rms。\n\n连上以后，右边会列出服务器上的主题和最新消息，点消息里的数就能填给左边的点。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "vib_sensor",
+   "label": "1 号泵传感器",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.30.20",
+    "port": 1883,
+    "topic": "plant1/pump1/vibration",
+    "user": "gateway",
+    "password": "collect-01"
+   }
+  },
+  {
+   "id": "D2",
+   "type": "vib_sensor",
+   "label": "2 号泵传感器",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.30.20",
+    "port": 1883,
+    "topic": "plant1/pump2/vibration",
+    "user": "gateway",
+    "password": "collect-01"
+   },
+   "init": {
+    "t": 53.5,
+    "rms": 4.6,
+    "bat": 34.0
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "p1_temp",
+   "name": "p1_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "轴承温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "p1_vib",
+   "name": "p1_vib",
+   "dev": "D1",
+   "reg": "rms",
+   "label": "振动有效值",
+   "unit": "mm/s",
+   "period_ms": 2000
+  },
+  {
+   "key": "p2_temp",
+   "name": "p2_temp",
+   "dev": "D2",
+   "reg": "t",
+   "label": "轴承温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "p2_vib",
+   "name": "p2_vib",
+   "dev": "D2",
+   "reg": "rms",
+   "label": "振动有效值",
+   "unit": "mm/s",
+   "period_ms": 2000
+  },
+  {
+   "key": "p2_battery",
+   "name": "p2_battery",
+   "dev": "D2",
+   "reg": "bat",
+   "label": "电量",
+   "unit": "%",
+   "period_ms": 10000
+  }
+ ],
+ "hints": [
+  "连接在线，点却一直没有数据：多半是主题写错了。订阅一个不存在的主题，MQTT 服务器不会报错。",
+  "消息里的温度是整数 412，代表 41.2 ℃，倍率填 0.1。"
+ ]
+}

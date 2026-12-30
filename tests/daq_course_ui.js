@@ -1,4 +1,4 @@
-// 7.2.0: the built-in course "Industrial Data Acquisition" and the gateway window, in the browser (zh-CN and en).
+// 7.2: the built-in course "Industrial Data Acquisition" and the gateway window, in the browser (zh-CN and en).
 //   VF_URL=http://127.0.0.1:<port> node tests/daq_course_ui.js      (a temporary server with VF_DEMO=1, never the live 8800 / 8900)
 const path = require('path');
 const { chromium } = require(path.join(process.env.APPDATA || '', 'npm/node_modules/playwright'));
@@ -42,7 +42,7 @@ const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const 
     ok(`${lang}: course card: data acquisition and quiz, its own cover`, (zh ? /数据采集/ : /Data acquisition/).test(kinds) && !/PLC/.test(kinds) && (await card.locator('.cc-cover img').evaluate((e) => e.naturalWidth > 100 && /course-daq/.test(e.currentSrc))), kinds);
     await shot('1_card');
     const les = (await api('GET', '/api/teach/my/courses', null, P, lang)).courses.find((c) => c.course === 'data_acquisition').chapters.flatMap((c) => c.lessons);
-    ok(`${lang}: 9 lessons, 6 of them labs`, les.length === 9 && les.filter((l) => l.bench === 'daq').length === 6, les.map((l) => l.id + ':' + (l.bench || l.kind)).join(' '));
+    ok(`${lang}: 14 lessons, 9 of them labs`, les.length === 14 && les.filter((l) => l.bench === 'daq').length === 9, les.map((l) => l.id + ':' + (l.bench || l.kind)).join(' '));
     await card.locator('.cc-more').click(); await p.waitForTimeout(1200);
     await shot('2_course');
     // ---- lesson d01: one compressor, everything through the window
@@ -120,6 +120,7 @@ const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const 
     await api('PUT', s6 + '/work', { conns: w6.devices.map((d, i) => ({ id: 'C' + (i + 1), name: d.label, proto: d.net.com ? 'modbus_rtu' : 'modbus_tcp', host: d.net.ip || '', port: 502, com: d.net.com || '', baud: d.net.baud || 9600, parity: d.net.parity || 'N', stop: d.net.stop || 1, unit: d.net.unit || 1, timeout_ms: 1000 })),
       points: w6.task.points.map((t, i) => { const k = w6.devices.findIndex((d) => d.id === t.dev), r = w6.devices[k].regs[0]; return { id: 'P' + (i + 1), name: t.name, conn: 'C' + (k + 1), area: r.area, addr: 0, dtype: 'uint16', order: 'ABCD', bit: 0, scale: 1, offset: 0, unit: t.unit, period_ms: t.period_ms }; }) }, P, lang);
     ok(`${lang}: all five devices answer`, await until(async () => (await W.locator('.conn.online').count()) === 5, 20000), await W.locator('.conns').innerText());
+    ok(`${lang}: the counter at the top says the same`, await until(async () => /5\D+5/.test(await W.locator('[data-k=daq-online]').innerText())), await W.locator('[data-k=daq-online]').innerText());
     await W.locator('.conn[data-conn=C3]').click(); await p.waitForTimeout(500);
     ok(`${lang}: serial form: port, baud rate, parity, station`, (await W.locator('[data-form=C3] [data-f]').count()) === 8 && rs.length === 3);
     await W.locator('[data-k=daq-check]').click(); await W.locator('[data-k=daq-result]').waitFor({ timeout: 15000 });

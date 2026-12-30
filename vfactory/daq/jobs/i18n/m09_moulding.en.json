@@ -1,0 +1,20 @@
+{
+ "综合：注塑车间数据采集": "Final task: data collection in an injection moulding shop",
+ "Modbus、OPC UA 和 MQTT 三种协议，3 台设备 10 个点。": "Modbus, OPC UA and MQTT together: three devices, ten points.",
+ "注塑车间有三种接口：注塑机是 OPC UA，水表通过 MQTT 上报，电表走 Modbus TCP。生产看板要 10 个点。\n\n三个连接各用各的协议。注塑机要登录，周期的单位要换算；水表的数在一个列表里。": "The moulding shop has three kinds of interfaces: the moulding machine speaks OPC UA, the water meter reports over MQTT, and the power meter uses Modbus TCP. The production board needs ten points.\n\nEach of the three connections has its own protocol. The moulding machine asks for a login, and its cycle time has to be converted; the values of the water meter are in a list.",
+ "1 号注塑机": "Moulding machine 1",
+ "冷却水表": "Cooling water meter",
+ "注塑车间电表": "Moulding shop meter",
+ "运行状态": "Operating state",
+ "累计模次": "Shot count",
+ "上一模周期": "Last cycle time",
+ "一段料温": "Barrel zone 1",
+ "二段料温": "Barrel zone 2",
+ "瞬时流量": "Flow rate",
+ "累计流量": "Total volume",
+ "水压": "Water pressure",
+ "有功功率": "Active power",
+ "有功电能": "Active energy",
+ "周期在服务器里是毫秒，14200 就是 14.2 s，倍率填 0.001。": "The server gives the cycle time in milliseconds: 14200 is 14.2 s, so the scale is 0.001.",
+ "电表的单元号是 3，不是 1。": "The unit ID of the power meter is 3, not 1."
+}

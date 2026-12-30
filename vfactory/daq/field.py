@@ -10,6 +10,7 @@ import json
 import math
 import os
 import random
+from collections import deque
 
 from ..i18n import content
 from . import codec as C
@@ -195,18 +196,119 @@ class ClimateSensor(Model):
         self.noise('h', 51 + 5 * math.sin(self.t / 55), 15, 0.12, dt)
 
 
-MODELS = {'compressor': Compressor, 'meter': Meter, 'cold_room': ColdRoom, 'pump_drive': PumpDrive, 'flow': FlowMeter, 'climate': ClimateSensor}
+class Filler(Model):
+    """Rotary filling machine: ramps to the set speed, counts bottles, rejects one now and then; the tank is refilled when it runs low."""
+    ops = ('start', 'stop')
+
+    def start(self):
+        self.v = {'speed': 118.0, 'speed_set': 120.0, 'state': 2, 'good': 48210, 'reject': 37, 'temp': 8.4, 'level': 71.0, 'level_low': 55.0, 'feed': 1}
+        self.acc, self.bad = 0.0, 23.0
+
+    def step(self, dt):
+        super().step(dt)
+        v = self.v
+        tgt = v['speed_set'] if self.on else 0.0
+        v['speed'] += max(-25 * dt, min(12 * dt, tgt - v['speed']))
+        if self.on:
+            v['speed'] += self.r.gauss(0, 0.6) * math.sqrt(dt)
+        v['speed'] = max(0.0, v['speed'])
+        v['state'] = 0 if v['speed'] < 0.5 else 2 if abs(v['speed'] - tgt) < 6 else 1
+        self.acc += v['speed'] / 60 * dt
+        while self.acc >= 1:
+            self.acc -= 1
+            self.bad -= 1
+            if self.bad <= 0:
+                v['reject'] += 1
+                self.bad = self.r.uniform(15, 40)
+            else:
+                v['good'] += 1
+        v['feed'] = 1 if v['level'] < v['level_low'] or (v['feed'] and v['level'] < 88) else 0
+        v['level'] = max(0.0, min(100.0, v['level'] + dt * (0.9 * v['feed'] - 0.35 * v['speed'] / 120)))
+        self.noise('temp', 8.4 + 0.8 * math.sin(self.t / 25), 10, 0.03, dt)
+
+    def operate(self, op, value=None):
+        self.on = op == 'start'
+        return True
+
+
+class Vibration(Model):
+    """Battery-powered vibration and temperature sensor on a bearing."""
+
+    def start(self):
+        self.v = {'t': 41.2, 'rms': 2.1, 'peak': 6.4, 'bat': 87.0, 'rssi': -67}
+
+    def step(self, dt):
+        super().step(dt)
+        base = getattr(self, 'base', None)
+        if base is None:
+            base = self.base = (self.v['t'], self.v['rms'])
+        self.noise('t', base[0] + 2.2 * math.sin(self.t / 30), 12, 0.05, dt)
+        self.noise('rms', base[1] + 0.35 * math.sin(self.t / 8), 2, 0.05, dt)
+        self.v['rms'] = max(0.1, self.v['rms'])
+        self.v['peak'] = self.v['rms'] * 3.05
+        self.v['bat'] = max(0.0, self.v['bat'] - dt / 36000)
+        self.v['rssi'] = -67 + round(3 * math.sin(self.t / 13))
+
+
+class Moulding(Model):
+    """Injection moulding machine: a cycle of about 14 s, one shot per cycle."""
+    ops = ('start', 'stop')
+
+    def start(self):
+        self.v = {'cycle': 14.2, 'shots': 90417, 'z1': 221.0, 'z2': 228.0, 'clamp': 0.0, 'clamp_max': 1250.0, 'state': 2, 'set1': 220.0, 'mould': 1}
+        self.x, self.len = 0.0, 14.2
+
+    def step(self, dt):
+        super().step(dt)
+        v = self.v
+        if self.on:
+            self.x += dt
+            if self.x >= self.len:
+                v['cycle'], v['shots'] = self.len, v['shots'] + 1
+                self.x, self.len = 0.0, self.r.uniform(13.6, 14.9)
+        else:
+            self.x = 0.0
+        shut = self.on and 1.5 < self.x < 11
+        v['mould'] = 0 if shut else 1
+        v['clamp'] += ((v['clamp_max'] if shut else 0.0) - v['clamp']) * min(1.0, dt / 0.4)
+        v['state'] = 2 if self.on else 0
+        self.noise('z1', 221 + 2 * math.sin(self.t / 21), 8, 0.08, dt)
+        self.noise('z2', 228 + 2 * math.sin(self.t / 27), 8, 0.08, dt)
+
+    def operate(self, op, value=None):
+        self.on = op == 'start'
+        return True
+
+
+class WaterMeter(Model):
+    """Smart water meter in the cooling circuit."""
+
+    def start(self):
+        self.v = {'q': 6.2, 'total': 20571.38, 'press': 0.42}
+
+    def step(self, dt):
+        super().step(dt)
+        self.noise('q', 6.2 + 1.4 * math.sin(self.t / 17), 3, 0.08, dt)
+        self.v['q'] = max(0.0, self.v['q'])
+        self.v['total'] += self.v['q'] * dt / 3600
+        self.noise('press', 0.42, 10, 0.002, dt)
+
+
+MODELS = {'filler': Filler, 'vibration': Vibration, 'moulding': Moulding, 'water': WaterMeter, 'compressor': Compressor, 'meter': Meter, 'cold_room': ColdRoom, 'pump_drive': PumpDrive, 'flow': FlowMeter, 'climate': ClimateSensor}
 
 
 # ---------------------------------------------------------------- devices
 class Device:
-    """One device of a task: d = {id, type, label, net: {ip, port, unit} | {com, unit, baud, parity, stop}, init?}."""
+    """One device of a task: d = {id, type, label, net, init?}, net = {ip, port, unit} | {com, unit, baud, parity, stop} |
+    {proto: opcua, ip, port, user?, password?} | {proto: mqtt, ip, port (the broker), topic, user?, password?}."""
 
     def __init__(self, d, seed=1):
         self.d, self.id, self.net = d, str(d['id']), dict(d.get('net') or {})
         self.typ = device_type(d['type'])
         self.model = MODELS[self.typ['model']](seed, d.get('init'))
         self.regs = {r['key']: r for r in self.typ['regs']}
+        self.proto = 'modbus_rtu' if 'com' in self.net else self.net.get('proto') or 'modbus_tcp'
+        self.nodes = {r['node']: r for r in self.typ['regs'] if r.get('node')}
         self.power = True
         self.delay = float(self.typ.get('delay_ms') or 6) / 1000
 
@@ -223,6 +325,39 @@ class Device:
     def raw(self, r) -> bytes:
         v = (float(self.model.v[r.get('src') or r['key']]) - float(r.get('offset') or 0)) / float(r.get('scale') or 1)
         return C.encode(v, r['dtype'], r.get('order') or 'ABCD')
+
+    def plain(self, r):
+        """The value as an OPC UA node or a field of a message holds it (number, truth value or text)."""
+        if 'text' in r:
+            return r['text']
+        v = (float(self.model.v[r.get('src') or r['key']]) - float(r.get('offset') or 0)) / float(r.get('scale') or 1)
+        t = r['dtype'].lower()
+        if t == 'boolean':
+            return bool(v)
+        if t[0] in 'iu':
+            return int(math.floor(v + 0.5))
+        if r.get('digits') is not None:
+            return round(v, int(r['digits'])) if int(r['digits']) else int(math.floor(v + 0.5))
+        return v
+
+    def node(self, nid):
+        """Read one OPC UA node: ('ok', value, type) | ('bad', status code)."""
+        r = self.nodes.get(str(nid or '').strip())
+        if r is None:
+            return 'bad', 'BadNodeIdUnknown'
+        return ('bad', 'BadAttributeIdInvalid') if r['dtype'] == 'Folder' else ('ok', self.plain(r), r['dtype'])
+
+    def message(self, now):
+        """The JSON message an MQTT device publishes: the template of its type with '@key' replaced by values."""
+        def fill(x):
+            if isinstance(x, dict):
+                return {k: fill(v) for k, v in x.items()}
+            if isinstance(x, list):
+                return [fill(v) for v in x]
+            if isinstance(x, str) and x.startswith('@'):
+                return int(1793606400 + now) if x == '@ts' else self.d.get('serial') or self.id if x == '@id' else self.plain(self.regs[x[1:]])
+            return x
+        return json.dumps(fill(self.typ['payload']), ensure_ascii=False, separators=(',', ':'))
 
     def _word_bits(self, r):
         """A status word: its bits come from the values named in r['bits'] = {bit: value key}."""
@@ -263,16 +398,34 @@ class Field:
     def __init__(self, devices, seed=1):
         self.devs = {str(d['id']): Device(d, seed + 17 * i) for i, d in enumerate(devices)}
         self.t = 0.0
+        # MQTT: recent messages, the last one of every topic, the ones the broker keeps (retained)
+        self.mq: deque = deque(maxlen=300)
+        self.mseq = 0
+        self.last: dict = {}
+        self.retained: dict = {}
+        self.pub = {k: 0.3 + 0.45 * i for i, (k, d) in enumerate(self.devs.items()) if d.proto == 'mqtt'}
 
     def step(self, dt):
         self.t += dt
         for d in self.devs.values():
             if d.power:
                 d.model.step(dt)
+                if d.id in self.pub and self.t >= self.pub[d.id]:
+                    self.pub[d.id] += float(d.typ.get('every_s') or 2)
+                    self.publish(d)
+
+    def publish(self, d):
+        self.mseq += 1
+        at = (d.net.get('ip'), int(d.net.get('port') or 1883))
+        m = {'n': self.mseq, 'at': at, 't': self.t, 'topic': d.net['topic'], 'payload': d.message(self.t)}
+        self.mq.append(m)
+        self.last.setdefault(at, {})[m['topic']] = m
+        if d.typ.get('retain'):
+            self.retained.setdefault(at, {})[m['topic']] = m
 
     def tcp(self, host, port):
         """Devices behind an IP address: (reachable, device listening on the port)."""
-        at = [d for d in self.devs.values() if not d.serial and d.net.get('ip') == host and d.power]
+        at = [d for d in self.devs.values() if not d.serial and d.net.get('ip') == host and (d.power or d.proto == 'mqtt')]      # the address of an MQTT device is its broker
         return bool(at), next((d for d in at if int(d.net.get('port') or 502) == port), None)
 
     def on_bus(self, com):

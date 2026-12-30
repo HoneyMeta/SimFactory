@@ -148,7 +148,9 @@ const login = async (u, p) => (await api(B, '', 'POST', '/api/login', { username
       const d = [...document.querySelectorAll('.el-dialog')].filter((x) => x.getClientRects().length && getComputedStyle(x).display !== 'none').pop();
       if (!d) return { found: false };
       const r = d.getBoundingClientRect();
-      const out = [...d.querySelectorAll('.el-dialog__body *')].filter((e) => e.getClientRects().length && getComputedStyle(e).position !== 'fixed').map((e) => [e, e.getBoundingClientRect()])
+      // 滚动区里滚到外面的部分看不见，不算溢出
+      const seen = (e) => { let q = e.getBoundingClientRect(), t = q.top, b = q.bottom; for (let a = e.parentElement; a && a !== d; a = a.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(a).overflowY)) { const c = a.getBoundingClientRect(); t = Math.max(t, c.top); b = Math.min(b, c.bottom); } return { left: q.left, right: q.right, top: t, bottom: b, width: q.width, height: b - t }; };
+      const out = [...d.querySelectorAll('.el-dialog__body *')].filter((e) => e.getClientRects().length && getComputedStyle(e).position !== 'fixed').map((e) => [e, seen(e)])
         .filter(([, q]) => q.width > 1 && q.height > 1 && (q.right > r.right + 1 || q.left < r.left - 1 || q.bottom > r.bottom + 1))
         .map(([e, q]) => `${String(e.className).split(' ')[0] || e.tagName} [${Math.round(q.left)},${Math.round(q.top)},${Math.round(q.right)},${Math.round(q.bottom)}]`);
       const btns = [...d.querySelectorAll('button')].filter((b) => /发布课程|下一步|发布/.test(b.innerText) && b.getClientRects().length);
@@ -223,4 +225,5 @@ const login = async (u, p) => (await api(B, '', 'POST', '/api/login', { username
   console.log(`\n${res.length - badr.length}/${res.length} 通过` + (badr.length ? '；失败：' + badr.join('、') : ''));
   console.log('截图：', OUT);
   await b.close();
+  process.exit(badr.length ? 1 : 0);
 })();

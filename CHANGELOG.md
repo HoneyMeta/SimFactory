@@ -1,5 +1,29 @@
 # Changelog
 
+## 7.2.1 (2026-12-30)
+
+OPC UA and MQTT in the data acquisition training: five more lessons and four new devices.
+
+### New
+
+- **Chapter "OPC UA and MQTT"** in the course "Industrial Data Acquisition": a filling machine with OPC UA, two wireless
+  vibration sensors with MQTT, a moulding shop that needs OPC UA, MQTT and Modbus at the same time, and two quizzes. The
+  course now has four chapters with nine labs and five quizzes.
+- **OPC UA in the gateway**: login (anonymous or with a user name), subscription or polling, and the address space of the
+  server to browse once the connection is online. A click on a variable fills its node ID into the open point.
+- **MQTT in the gateway**: one connection to the server for all devices, topics with their latest messages, wildcards. A
+  click on a value in a JSON message fills topic and field into the open point.
+- *Check* knows the new mistakes too: a similar variable in another folder, a folder instead of a variable, a wrong
+  login, a typo in the topic (the server does not complain about one), a wildcard that mixes two devices, a wrong field.
+- The message list shows OPC UA services and MQTT packets by name with their content.
+- Four devices with 3D shapes: filling machine, injection moulding machine, wireless vibration sensor, water meter.
+
+### Changed
+
+- "Devices online" in the gateway window counts devices, not connections: several MQTT devices share one connection.
+- The course has five more lessons, so the demo class now has 52.
+- Tests: `tests/daq_names_ui.js`; `tests/daq_check.py` covers login, browsing, subscriptions, topics and fields.
+
 ## 7.2.0 (2026-12-30)
 
 Data acquisition training: a virtual collection gateway, six field devices with manuals, and a course.

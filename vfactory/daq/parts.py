@@ -52,7 +52,8 @@ class FieldDeviceComp(S.Comp):
         d = self.dev()
         if d is None:
             return {}
-        return {'run': int(bool(d.model.v.get('run', 1))) if d.power else 0, 'on': int(d.power)}
+        v = d.model.v
+        return {'run': int(bool(v.get('run', v.get('state', 1)))) if d.power else 0, 'on': int(d.power)}
 
 
 CLASSES = {'daq_gateway': GatewayComp, 'field_device': FieldDeviceComp}

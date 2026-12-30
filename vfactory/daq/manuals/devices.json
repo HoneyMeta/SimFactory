@@ -532,5 +532,401 @@
   "notes": [
    "只有 1 和 2 两个输入寄存器，读别的地址会返回异常码 02。"
   ]
+ },
+ "filler": {
+  "label": "灌装机",
+  "model": "filler",
+  "delay_ms": 3,
+  "desc": "旋转式灌装机，控制器自带 OPC UA 服务器。",
+  "regs": [
+   {
+    "key": "state",
+    "label": "运行状态",
+    "area": "UA",
+    "path": "Filler/Status/State",
+    "node": "ns=2;s=Filler.Status.State",
+    "dtype": "Int32",
+    "unit": "",
+    "dec": 0,
+    "enum": {
+     "0": "停机",
+     "1": "变速中",
+     "2": "生产中"
+    }
+   },
+   {
+    "key": "speed",
+    "label": "实际速度",
+    "area": "UA",
+    "path": "Filler/Status/SpeedAct",
+    "node": "ns=2;s=Filler.Status.SpeedAct",
+    "dtype": "Double",
+    "unit": "瓶/min",
+    "dec": 1
+   },
+   {
+    "key": "good",
+    "label": "合格数",
+    "area": "UA",
+    "path": "Filler/Production/GoodCount",
+    "node": "ns=2;s=Filler.Production.GoodCount",
+    "dtype": "UInt32",
+    "unit": "瓶",
+    "dec": 0
+   },
+   {
+    "key": "reject",
+    "label": "剔除数",
+    "area": "UA",
+    "path": "Filler/Production/RejectCount",
+    "node": "ns=2;s=Filler.Production.RejectCount",
+    "dtype": "UInt32",
+    "unit": "瓶",
+    "dec": 0
+   },
+   {
+    "key": "recipe",
+    "label": "配方名称",
+    "area": "UA",
+    "path": "Filler/Production/RecipeName",
+    "node": "ns=2;s=Filler.Production.RecipeName",
+    "dtype": "String",
+    "unit": "",
+    "dec": 0,
+    "text": "Water 550 ml"
+   },
+   {
+    "key": "temp",
+    "label": "料液温度",
+    "area": "UA",
+    "path": "Filler/Tank/ProductTemp",
+    "node": "ns=2;s=Filler.Tank.ProductTemp",
+    "dtype": "Float",
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "level",
+    "label": "料缸液位",
+    "area": "UA",
+    "path": "Filler/Tank/Level",
+    "node": "ns=2;s=Filler.Tank.Level",
+    "dtype": "Float",
+    "unit": "%",
+    "dec": 1
+   },
+   {
+    "key": "feed",
+    "label": "补料阀",
+    "area": "UA",
+    "path": "Filler/Tank/RefillValve",
+    "node": "ns=2;s=Filler.Tank.RefillValve",
+    "dtype": "Boolean",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "speed_set",
+    "label": "设定速度",
+    "area": "UA",
+    "path": "Filler/Setpoints/SpeedSet",
+    "node": "ns=2;s=Filler.Setpoints.SpeedSet",
+    "dtype": "Double",
+    "unit": "瓶/min",
+    "dec": 1
+   },
+   {
+    "key": "level_set",
+    "label": "补料液位",
+    "area": "UA",
+    "path": "Filler/Setpoints/LevelSet",
+    "node": "ns=2;s=Filler.Setpoints.LevelSet",
+    "dtype": "Float",
+    "unit": "%",
+    "dec": 1,
+    "src": "level_low"
+   }
+  ],
+  "panel": [
+   "state",
+   "speed",
+   "speed_set",
+   "good",
+   "reject",
+   "temp",
+   "level",
+   "feed"
+  ],
+  "notes": [
+   "没有寄存器表。连上以后在下面的\"地址空间\"里逐层打开，每个变量有自己的节点标识（NodeId）和数据类型。"
+  ]
+ },
+ "moulding": {
+  "label": "注塑机",
+  "model": "moulding",
+  "delay_ms": 4,
+  "desc": "一模约 14 s，机器自带 OPC UA 服务器，要用户名和密码。",
+  "regs": [
+   {
+    "key": "state",
+    "label": "运行状态",
+    "area": "UA",
+    "path": "IMM1/Machine/State",
+    "node": "ns=2;s=IMM1.Machine.State",
+    "dtype": "Int32",
+    "unit": "",
+    "dec": 0,
+    "enum": {
+     "0": "停机",
+     "2": "生产中"
+    }
+   },
+   {
+    "key": "mould",
+    "label": "模具打开",
+    "area": "UA",
+    "path": "IMM1/Machine/MouldOpen",
+    "node": "ns=2;s=IMM1.Machine.MouldOpen",
+    "dtype": "Boolean",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "clamp",
+    "label": "锁模力",
+    "area": "UA",
+    "path": "IMM1/Machine/ClampForce",
+    "node": "ns=2;s=IMM1.Machine.ClampForce",
+    "dtype": "Double",
+    "unit": "kN",
+    "dec": 0
+   },
+   {
+    "key": "clamp_max",
+    "label": "额定锁模力",
+    "area": "UA",
+    "path": "IMM1/Machine/ClampForceRated",
+    "node": "ns=2;s=IMM1.Machine.ClampForceRated",
+    "dtype": "Double",
+    "unit": "kN",
+    "dec": 0
+   },
+   {
+    "key": "shots",
+    "label": "累计模次",
+    "area": "UA",
+    "path": "IMM1/Job/ShotCount",
+    "node": "ns=2;s=IMM1.Job.ShotCount",
+    "dtype": "UInt32",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "cycle",
+    "label": "上一模周期",
+    "area": "UA",
+    "path": "IMM1/Job/LastCycleTime",
+    "node": "ns=2;s=IMM1.Job.LastCycleTime",
+    "dtype": "Double",
+    "scale": 0.001,
+    "unit": "s",
+    "dec": 2,
+    "note": "服务器里的单位是毫秒"
+   },
+   {
+    "key": "z1",
+    "label": "一段料温",
+    "area": "UA",
+    "path": "IMM1/Barrel/Zone1/TempAct",
+    "node": "ns=2;s=IMM1.Barrel.Zone1.TempAct",
+    "dtype": "Float",
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "set1",
+    "label": "一段设定",
+    "area": "UA",
+    "path": "IMM1/Barrel/Zone1/TempSet",
+    "node": "ns=2;s=IMM1.Barrel.Zone1.TempSet",
+    "dtype": "Float",
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "z2",
+    "label": "二段料温",
+    "area": "UA",
+    "path": "IMM1/Barrel/Zone2/TempAct",
+    "node": "ns=2;s=IMM1.Barrel.Zone2.TempAct",
+    "dtype": "Float",
+    "unit": "℃",
+    "dec": 1
+   }
+  ],
+  "panel": [
+   "state",
+   "shots",
+   "cycle",
+   "clamp",
+   "z1",
+   "z2",
+   "mould"
+  ],
+  "notes": [
+   "不允许匿名登录，用户名和密码见通信参数。",
+   "同名的变量在不同文件夹里有好几个，看清是哪一段、是实际值还是设定值。"
+  ]
+ },
+ "vib_sensor": {
+  "label": "无线振动传感器",
+  "model": "vibration",
+  "every_s": 2,
+  "retain": 1,
+  "desc": "电池供电，贴在轴承座上，每 2 s 发一条消息。",
+  "payload": {
+   "dev": "@id",
+   "ts": "@ts",
+   "d": {
+    "temp": "@t",
+    "vib": {
+     "rms": "@rms",
+     "peak": "@peak"
+    }
+   },
+   "bat": "@bat",
+   "rssi": "@rssi"
+  },
+  "regs": [
+   {
+    "key": "t",
+    "label": "轴承温度",
+    "area": "MQ",
+    "path": "d.temp",
+    "dtype": "number",
+    "digits": 0,
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1,
+    "note": "整数，每个数代表 0.1 ℃"
+   },
+   {
+    "key": "rms",
+    "label": "振动有效值",
+    "area": "MQ",
+    "path": "d.vib.rms",
+    "dtype": "number",
+    "digits": 2,
+    "unit": "mm/s",
+    "dec": 2
+   },
+   {
+    "key": "peak",
+    "label": "振动峰值",
+    "area": "MQ",
+    "path": "d.vib.peak",
+    "dtype": "number",
+    "digits": 2,
+    "unit": "mm/s",
+    "dec": 2
+   },
+   {
+    "key": "bat",
+    "label": "电量",
+    "area": "MQ",
+    "path": "bat",
+    "dtype": "number",
+    "digits": 0,
+    "unit": "%",
+    "dec": 0
+   },
+   {
+    "key": "rssi",
+    "label": "信号强度",
+    "area": "MQ",
+    "path": "rssi",
+    "dtype": "number",
+    "digits": 0,
+    "unit": "dBm",
+    "dec": 0
+   }
+  ],
+  "panel": [
+   "t",
+   "rms",
+   "peak",
+   "bat",
+   "rssi"
+  ],
+  "notes": [
+   "传感器自己把消息发到 MQTT 服务器，网关去订阅，不用知道传感器的地址。"
+  ]
+ },
+ "water_meter": {
+  "label": "智能水表",
+  "model": "water",
+  "every_s": 5,
+  "retain": 1,
+  "desc": "装在冷却水总管上，每 5 s 发一条消息。",
+  "payload": {
+   "sn": "@id",
+   "ts": "@ts",
+   "values": [
+    {
+     "k": "flow",
+     "v": "@q"
+    },
+    {
+     "k": "total",
+     "v": "@total"
+    },
+    {
+     "k": "press",
+     "v": "@press"
+    }
+   ]
+  },
+  "regs": [
+   {
+    "key": "q",
+    "label": "瞬时流量",
+    "area": "MQ",
+    "path": "values.0.v",
+    "dtype": "number",
+    "digits": 2,
+    "unit": "m³/h",
+    "dec": 2
+   },
+   {
+    "key": "total",
+    "label": "累计流量",
+    "area": "MQ",
+    "path": "values.1.v",
+    "dtype": "number",
+    "digits": 2,
+    "unit": "m³",
+    "dec": 2
+   },
+   {
+    "key": "press",
+    "label": "水压",
+    "area": "MQ",
+    "path": "values.2.v",
+    "dtype": "number",
+    "digits": 0,
+    "scale": 0.001,
+    "unit": "MPa",
+    "dec": 3,
+    "note": "整数，单位 kPa"
+   }
+  ],
+  "panel": [
+   "q",
+   "total",
+   "press"
+  ],
+  "notes": [
+   "values 是一个列表，第一项的序号是 0。"
+  ]
  }
 }
