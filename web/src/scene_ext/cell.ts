@@ -940,6 +940,7 @@ function mkGateway(d: any): CV {
   return { g, d, up: (v: any) => { const on = num(v?.on, 0), n = num(v?.n, 0); leds.forEach((l, i) => setLed(l, i < n, i < on ? 0x22c55e : 0xef4444)); } };
 }
 
+const STEEL = M(0xd3d9de, { metalness: 0.35, roughness: 0.38 });
 const PET = M(0x8ecbe8, { transparent: true, opacity: 0.75, roughness: 0.2 });
 /** Antenna with rings running outwards (devices without a cable). */
 function radio(x: number, y: number, z: number) {
@@ -957,6 +958,7 @@ function mkFieldDevice(d: any): CV {
   const kind = P(d, 'kind', 'meter'), wire = P(d, 'link', 'net') === 'rs485' ? BUS : NET;
   const [px, py] = d.pos || [0, 0.7];
   const run = led(0.014);
+  let level: THREE.Mesh | null = null, flow: THREE.Object3D | null = null, fans: THREE.Object3D[] = [];
   let spin: THREE.Object3D | null = null, turn: THREE.Object3D | null = null, slide: THREE.Object3D | null = null, waves: THREE.Object3D | null = null;
   if (kind === 'compressor') {
     const body = box(0.78, 0.86, 0.52, M(0x3c78b5, { metalness: 0.25, roughness: 0.45 })); body.position.set(-0.03, 0.49, -0.05); g.add(body);
@@ -1039,6 +1041,44 @@ function mkFieldDevice(d: any): CV {
     const lid = box(0.09, 0.012, 0.035, MAT.black, false); lid.position.set(0, 0.778, 0.02); g.add(lid);
     const mod = box(0.09, 0.07, 0.06, CASE); mod.position.set(0.12, 0.8, -0.05); g.add(mod);
     waves = radio(0.12, 0.85, -0.05); g.add(waves); run.position.set(0.12, 0.8, -0.016);
+  } else if (kind === 'hot_water') {         // hot water station: insulated tank with a burner, circulation pump in the return pipe
+    const feet = cylY(0.27, 0.06, MAT.leg, 28); feet.position.set(-0.14, 0.04, -0.06); g.add(feet);
+    const tank = cylY(0.3, 0.86, CASE, 36); tank.position.set(-0.14, 0.5, -0.06); g.add(tank);
+    for (const y of [0.2, 0.8]) { const r = cylY(0.304, 0.018, MAT.chrome, 36); r.position.set(-0.14, y, -0.06); g.add(r); }
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2), CASE); dome.scale.y = 0.3; dome.castShadow = true; dome.position.set(-0.14, 0.93, -0.06); g.add(dome);
+    const burner = cylZ(0.085, 0.16, M(0xc2542c, { roughness: 0.45 }), 24); burner.position.set(-0.14, 0.26, 0.3); g.add(burner);
+    const fan = box(0.13, 0.13, 0.05, DARK); fan.position.set(-0.14, 0.26, 0.4); g.add(fan);
+    const HOT = M(0xb5462f, { metalness: 0.35, roughness: 0.45 }), COLD = M(0x2f6da8, { metalness: 0.35, roughness: 0.45 });
+    const out = cylX(0.03, 0.22, HOT); out.position.set(0.22, 0.78, -0.06); g.add(out); const up_ = cylY(0.03, 0.4, HOT); up_.position.set(0.31, 0.95, -0.06); g.add(up_);
+    const back_ = cylX(0.03, 0.44, COLD); back_.position.set(0.28, 0.22, -0.06); g.add(back_); const down = cylY(0.03, 0.96, COLD); down.position.set(0.48, 0.67, -0.06); g.add(down);
+    const pump = cylX(0.075, 0.12, MAT.blue, 24); pump.position.set(0.3, 0.22, -0.06); g.add(pump); const pm = cylZ(0.05, 0.16, MAT.motor, 20); pm.position.set(0.3, 0.22, 0.07); g.add(pm);
+    const gauge = cylZ(0.045, 0.02, M(0xf6f8fa), 24); gauge.position.set(0.31, 0.92, -0.02); g.add(gauge);
+    const ctl = box(0.22, 0.26, 0.05, DARK); ctl.position.set(-0.14, 0.66, 0.25); g.add(ctl); const scr = box(0.15, 0.08, 0.006, MAT.glass); scr.position.set(-0.14, 0.72, 0.278); g.add(scr); run.position.set(-0.08, 0.59, 0.28);
+  } else if (kind === 'mixer') {             // mixing tank on load cells: sight glass, inlet valve, motor with a shaft on top
+    for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * Math.PI * 2 / 3, x = Math.cos(a) * 0.27, z = Math.sin(a) * 0.27;
+      const leg = box(0.045, 0.4, 0.045, MAT.aluDark); leg.position.set(x, 0.24, z - 0.04); g.add(leg); const cell = box(0.085, 0.035, 0.085, M(0xf2b01e, { metalness: 0.3, roughness: 0.45 })); cell.position.set(x, 0.05, z - 0.04); g.add(cell); }
+    const vat = cylY(0.33, 0.56, STEEL, 40); vat.position.set(0, 0.68, -0.04); g.add(vat);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.07, 0.17, 40), STEEL); cone.castShadow = true; cone.position.set(0, 0.315, -0.04); g.add(cone);
+    const glass = box(0.075, 0.46, 0.012, MAT.black); glass.position.set(0, 0.69, 0.293); g.add(glass);
+    level = box(0.047, 0.42, 0.012, M(0xe0a53a, { roughness: 0.35 }), false); level.position.set(0, 0.69, 0.298); g.add(level);
+    const lid = cylY(0.345, 0.025, STEEL, 40); lid.position.set(0, 0.97, -0.04); g.add(lid);
+    const gear = box(0.13, 0.11, 0.13, MAT.aluDark); gear.position.set(0, 1.04, -0.04); g.add(gear); const motor = cylY(0.07, 0.19, MAT.motor, 24); motor.position.set(0, 1.19, -0.04); g.add(motor);
+    turn = new THREE.Group(); turn.position.set(0, 1.3, -0.04); g.add(turn); const hub = cylY(0.05, 0.02, DARK, 20); turn.add(hub); const mark = box(0.09, 0.012, 0.018, MAT.orange); mark.position.y = 0.014; turn.add(mark);
+    const feed = cylY(0.028, 0.34, MAT.chrome); feed.position.set(-0.22, 1.15, -0.04); g.add(feed); const valve = box(0.1, 0.08, 0.1, MAT.blue); valve.position.set(-0.22, 1.12, -0.04); g.add(valve);
+    flow = cylY(0.03, 0.035, new THREE.MeshBasicMaterial({ color: 0x22c55e })); flow.position.set(-0.22, 1.19, -0.04); g.add(flow);
+    const ctl = box(0.18, 0.22, 0.06, DARK); ctl.position.set(0.42, 0.86, 0.04); g.add(ctl); const arm = box(0.1, 0.03, 0.03, MAT.leg); arm.position.set(0.34, 0.86, 0); g.add(arm);
+    const scr = box(0.12, 0.07, 0.006, MAT.glass); scr.position.set(0.42, 0.91, 0.074); g.add(scr); run.position.set(0.47, 0.8, 0.076);
+  } else if (kind === 'chiller') {           // packaged water chiller: condenser coil in front, two fans on top, water pipes at the side
+    const body = box(1.0, 0.86, 0.56, CASE); body.position.set(0, 0.49, -0.04); g.add(body); const foot = box(0.96, 0.06, 0.5, DARK); foot.position.set(0, 0.03, -0.04); g.add(foot);
+    const coil = box(0.6, 0.6, 0.012, M(0x39424b, { metalness: 0.4, roughness: 0.6 })); coil.position.set(-0.15, 0.5, 0.246); g.add(coil);
+    for (let i = 0; i < 14; i++) { const f = box(0.59, 0.008, 0.012, MAT.aluDark, false); f.position.set(-0.15, 0.23 + i * 0.0415, 0.254); g.add(f); }
+    for (const x of [-0.24, 0.24]) {
+      const ring = cylY(0.2, 0.09, MAT.alu, 32); ring.position.set(x, 0.96, -0.04); g.add(ring); const hole = cylY(0.18, 0.094, MAT.black, 32); hole.position.set(x, 0.96, -0.04); g.add(hole);
+      const f = new THREE.Group(); f.position.set(x, 1.012, -0.04); for (let i = 0; i < 5; i++) { const b = box(0.15, 0.005, 0.05, MAT.grey, false); const h = new THREE.Group(); b.position.x = 0.09; h.rotation.y = i * Math.PI * 0.4; h.add(b); f.add(h); }
+      const hub = cylY(0.035, 0.016, MAT.leg, 20); f.add(hub); g.add(f); fans.push(f);
+    }
+    for (const [y, c] of [[0.2, 0x2f6da8], [0.36, 0x6fb1dd]]) { const p = cylX(0.032, 0.16, M(c, { metalness: 0.35, roughness: 0.45 })); p.position.set(0.56, y, -0.04); g.add(p); const fl = cylX(0.055, 0.02, MAT.chrome, 24); fl.position.set(0.6, y, -0.04); g.add(fl); }
+    const ctl = box(0.2, 0.26, 0.014, DARK); ctl.position.set(0.34, 0.66, 0.248); g.add(ctl); const scr = box(0.14, 0.09, 0.006, MAT.glass); scr.position.set(0.34, 0.71, 0.258); g.add(scr); run.position.set(0.4, 0.58, 0.26);
   } else {                                   // meter, transmitter: a small box on a post
     const small = kind === 'climate';
     const post = box(0.05, 0.95, 0.05, MAT.leg); post.position.set(0, 0.48, -0.06); g.add(post);
@@ -1058,10 +1098,14 @@ function mkFieldDevice(d: any): CV {
   const back = GATEWAY_Y - py, a = box(0.05, 0.03, Math.abs(back), wire, false), b = box(Math.max(0.05, Math.abs(px)), 0.03, 0.05, wire, false);
   a.position.set(0, 0.028, back / 2); b.position.set(-px / 2, 0.028, back); g.add(a); if (px) g.add(b);
   let ang = 0;
-  return { g, d, up: (v: any, c) => { setLed(run, !!v?.on, v?.run ? 0x22c55e : 0xf5c518); if (!v?.run) return;
+  return { g, d, up: (v: any, c) => { setLed(run, !!v?.on, v?.run ? 0x22c55e : 0xf5c518);
+    if (level) { const k = Math.max(0.03, Math.min(1, num(v?.lv, 0.4))); level.scale.y = k; level.position.y = 0.48 + 0.21 * k; }
+    if (flow) flow.visible = !!v?.vo;
+    if (!v?.run) return;
     ang += c?.dt || 0.016;
     if (spin) spin.rotation.z = ang * 14;
-    if (turn) turn.rotation.y = ang * 0.9;
+    if (turn) turn.rotation.y = ang * (kind === 'mixer' ? 6.5 : 0.9);
+    for (const f of fans) f.rotation.y = ang * 11;
     if (slide) slide.position.x = -0.28 + 0.07 * Math.max(-1, Math.min(1, Math.sin(ang * 0.45) * 3));
   } };
 }

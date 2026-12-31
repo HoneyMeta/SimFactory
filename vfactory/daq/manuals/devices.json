@@ -928,5 +928,492 @@
   "notes": [
    "values 是一个列表，第一项的序号是 0。"
   ]
+ },
+ "hot_water": {
+  "label": "热水站控制柜",
+  "model": "hot_water",
+  "notation": "dec0",
+  "delay_ms": 7,
+  "desc": "老设备，控制柜的厂家已经找不到了。面板上能改设定温度，也能启停。",
+  "ranges": {
+   "HR": [
+    [
+     0,
+     23
+    ]
+   ]
+  },
+  "book": {
+   "ranges": [
+    {
+     "area": "HR",
+     "from": 0,
+     "to": 23
+    }
+   ],
+   "regs": []
+  },
+  "regs": [
+   {
+    "key": "fw",
+    "label": "程序版本",
+    "area": "HR",
+    "addr": 0,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "sta",
+    "label": "站号",
+    "area": "HR",
+    "addr": 1,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "hi",
+    "label": "温度上限",
+    "area": "HR",
+    "addr": 2,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "hys",
+    "label": "回差",
+    "area": "HR",
+    "addr": 3,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "sp",
+    "label": "设定温度",
+    "area": "HR",
+    "addr": 4,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "sec",
+    "label": "通电秒数",
+    "area": "HR",
+    "addr": 5,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "ta",
+    "label": "室温",
+    "area": "HR",
+    "addr": 6,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "ts",
+    "label": "供水温度",
+    "area": "HR",
+    "addr": 7,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "tr",
+    "label": "回水温度",
+    "area": "HR",
+    "addr": 8,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "p",
+    "label": "供水压力",
+    "area": "HR",
+    "addr": 9,
+    "dtype": "uint16",
+    "scale": 0.001,
+    "unit": "MPa",
+    "dec": 3
+   },
+   {
+    "key": "f",
+    "label": "水泵频率",
+    "area": "HR",
+    "addr": 10,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "Hz",
+    "dec": 2
+   },
+   {
+    "key": "a",
+    "label": "水泵电流",
+    "area": "HR",
+    "addr": 11,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "A",
+    "dec": 2
+   },
+   {
+    "key": "burn",
+    "label": "燃烧器开度",
+    "area": "HR",
+    "addr": 12,
+    "dtype": "uint16",
+    "unit": "%",
+    "dec": 0
+   },
+   {
+    "key": "state",
+    "label": "运行状态",
+    "area": "HR",
+    "addr": 13,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0,
+    "enum": {
+     "0": "停机",
+     "1": "加热",
+     "2": "保温"
+    }
+   }
+  ],
+  "panel": [
+   "sp",
+   "ts",
+   "tr",
+   "p",
+   "f"
+  ],
+  "notes": [
+   "只留下一句话：保持寄存器 0 到 23，每个 16 位，内容不详。"
+  ]
+ },
+ "mixer": {
+  "label": "搅拌罐",
+  "model": "mixer",
+  "notation": "dec0",
+  "delay_ms": 9,
+  "desc": "称重搅拌罐，能开关进料阀、搅拌和加热。",
+  "ranges": {
+   "IR": [
+    [
+     100,
+     123
+    ]
+   ]
+  },
+  "book": {
+   "ranges": [
+    {
+     "area": "IR",
+     "from": 100,
+     "to": 123
+    }
+   ],
+   "regs": []
+  },
+  "regs": [
+   {
+    "key": "word",
+    "label": "状态字",
+    "area": "IR",
+    "addr": 100,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0,
+    "bits": {
+     "0": "power",
+     "3": "mix",
+     "5": "valve",
+     "8": "heat",
+     "12": "remote"
+    }
+   },
+   {
+    "key": "w",
+    "label": "罐内重量",
+    "area": "IR",
+    "addr": 102,
+    "dtype": "float32",
+    "order": "CDAB",
+    "unit": "kg",
+    "dec": 1
+   },
+   {
+    "key": "target",
+    "label": "目标重量",
+    "area": "IR",
+    "addr": 104,
+    "dtype": "float32",
+    "order": "CDAB",
+    "unit": "kg",
+    "dec": 1
+   },
+   {
+    "key": "total",
+    "label": "累计进料",
+    "area": "IR",
+    "addr": 106,
+    "dtype": "uint32",
+    "order": "CDAB",
+    "scale": 0.1,
+    "unit": "kg",
+    "dec": 1
+   },
+   {
+    "key": "t",
+    "label": "料温",
+    "area": "IR",
+    "addr": 108,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "tj",
+    "label": "夹套温度",
+    "area": "IR",
+    "addr": 109,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "rpm",
+    "label": "搅拌转速",
+    "area": "IR",
+    "addr": 110,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "rpm",
+    "dec": 1
+   },
+   {
+    "key": "a",
+    "label": "电机电流",
+    "area": "IR",
+    "addr": 111,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "A",
+    "dec": 2
+   },
+   {
+    "key": "sec",
+    "label": "通电秒数",
+    "area": "IR",
+    "addr": 112,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "mix",
+    "label": "搅拌运行",
+    "area": "DI",
+    "addr": 0,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "valve",
+    "label": "进料阀打开",
+    "area": "DI",
+    "addr": 1,
+    "dtype": "bool",
+    "unit": "",
+    "dec": 0
+   }
+  ],
+  "panel": [
+   "w",
+   "total",
+   "t",
+   "rpm",
+   "mix",
+   "valve"
+  ],
+  "notes": [
+   "厂家回信：数据在输入寄存器 100 到 123，有 16 位的，也有 32 位的，运行信号在一个状态字里。具体的表找不到了。"
+  ]
+ },
+ "chiller": {
+  "label": "冷水机",
+  "model": "chiller",
+  "notation": "dec0",
+  "delay_ms": 6,
+  "desc": "去年换过控制板，铭牌上写着固件 V2.3。随机手册还是原来那一本。",
+  "ranges": {
+   "HR": [
+    [
+     0,
+     15
+    ]
+   ]
+  },
+  "book": {
+   "title": "寄存器表（固件 V1.2）",
+   "regs": [
+    {
+     "key": "b1",
+     "label": "冷水出水温度",
+     "area": "HR",
+     "addr": 0,
+     "dtype": "int16",
+     "scale": 0.1,
+     "unit": "℃",
+     "dec": 0
+    },
+    {
+     "key": "b2",
+     "label": "冷水回水温度",
+     "area": "HR",
+     "addr": 1,
+     "dtype": "int16",
+     "scale": 0.1,
+     "unit": "℃",
+     "dec": 0
+    },
+    {
+     "key": "b3",
+     "label": "压缩机电流",
+     "area": "HR",
+     "addr": 2,
+     "dtype": "uint16",
+     "scale": 0.01,
+     "unit": "A",
+     "dec": 0
+    },
+    {
+     "key": "b4",
+     "label": "累计运行时间",
+     "area": "HR",
+     "addr": 4,
+     "dtype": "uint32",
+     "order": "ABCD",
+     "scale": 0.1,
+     "unit": "h",
+     "dec": 1
+    },
+    {
+     "key": "b5",
+     "label": "运行状态",
+     "area": "HR",
+     "addr": 6,
+     "dtype": "uint16",
+     "unit": "",
+     "dec": 0,
+     "enum": {
+      "0": "停机",
+      "1": "待机",
+      "2": "制冷"
+     }
+    }
+   ]
+  },
+  "regs": [
+   {
+    "key": "fw",
+    "label": "固件版本",
+    "area": "HR",
+    "addr": 0,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "typ",
+    "label": "机型",
+    "area": "HR",
+    "addr": 1,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0
+   },
+   {
+    "key": "tout",
+    "label": "冷水出水温度",
+    "area": "HR",
+    "addr": 2,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "tin",
+    "label": "冷水回水温度",
+    "area": "HR",
+    "addr": 3,
+    "dtype": "int16",
+    "scale": 0.1,
+    "unit": "℃",
+    "dec": 1
+   },
+   {
+    "key": "a",
+    "label": "压缩机电流",
+    "area": "HR",
+    "addr": 4,
+    "dtype": "uint16",
+    "scale": 0.01,
+    "unit": "A",
+    "dec": 2
+   },
+   {
+    "key": "hours",
+    "label": "累计运行时间",
+    "area": "HR",
+    "addr": 6,
+    "dtype": "uint32",
+    "order": "CDAB",
+    "scale": 0.1,
+    "unit": "h",
+    "dec": 1
+   },
+   {
+    "key": "state",
+    "label": "运行状态",
+    "area": "HR",
+    "addr": 8,
+    "dtype": "uint16",
+    "unit": "",
+    "dec": 0,
+    "enum": {
+     "0": "停机",
+     "1": "待机",
+     "2": "制冷"
+    }
+   }
+  ],
+  "panel": [
+   "state",
+   "tout",
+   "tin",
+   "a",
+   "hours"
+  ],
+  "notes": []
  }
 }

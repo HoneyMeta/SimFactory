@@ -3,8 +3,8 @@
 Since 7.2 SimFactory has a virtual collection gateway and virtual field devices (`vfactory/daq`) for practising the work
 of an industrial data engineer without hardware: read the manual of a device, set up the connection, enter the point
 list, and check that the collected values are the ones on the device's own display. The built-in course **Industrial Data
-Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: four chapters with nine labs and five
-quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1.
+Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: five chapters with twelve labs and six
+quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1, devices without a register map with 7.2.2.
 
 This is a training model inside the simulation. The gateway reads the virtual devices of the task; it does not open
 network connections. To connect SimFactory to real equipment see [device-access.md](device-access.md); to read a running
@@ -31,6 +31,21 @@ virtual factory over real OPC UA, Modbus TCP and MQTT see [protocols.md](protoco
 The message list shows every request and answer; clicking one takes it apart byte by byte, with the transaction number,
 function code, addresses, data and checksum. OPC UA services and MQTT packets are listed by name with their content.
 
+## Devices without a register map
+
+Many old installations have lost their documents. Three tasks practise what is done then: of the hot water station and the
+mixing tank only the range of registers is known, and the manual of the chiller belongs to an older firmware.
+
+The tool for it is *Registers* at the bottom of the gateway window. It reads a range (area, first address, up to 125) once
+a second and shows every register in hexadecimal, as bits, and as 16-bit and 32-bit integers and floating point, the
+32-bit ones in a byte order of choice. *Remember values* marks from then on what has changed, down to the single bit, so
+operating the device shows which register belongs to it; *Only changed* hides the rest. A click on a number fills area,
+address, data type and byte order into the open point, a click on a bit the bit number. The scale stays the student's work.
+
+While such a configuration is graded the devices are operated (set point, valves, stop and start), so a register that only
+happens to show a similar number at one moment does not pass. *Check* never names the right address; it says what kind of
+mistake it is. Reading a range is not part of the configuration and does not count in the grade.
+
 ## The gateway
 
 - Points of one connection with the same area and interval whose addresses touch are read with one request.
@@ -48,9 +63,10 @@ function code, addresses, data and checksum. OPC UA services and MQTT packets ar
 
 ## Devices and tasks
 
-Ten devices: compressor controller, pump drive, three-phase power meter, cold store controller, flow meter, and a
-temperature and humidity transmitter with Modbus; filling machine and injection moulding machine with OPC UA; wireless
-vibration sensor and water meter with MQTT. Each has a small process model, so values move: the compressor loads and
+Thirteen devices: compressor controller, pump drive, three-phase power meter, cold store controller, flow meter, and a
+temperature and humidity transmitter with Modbus; hot water station, mixing tank and chiller with Modbus, but without a
+register map that fits; filling machine and injection moulding machine with OPC UA; wireless vibration sensor and water
+meter with MQTT. Each has a small process model, so values move: the compressor loads and
 unloads, the filling machine counts bottles, the cold store warms up when its door is opened from the window.
 
 | Task | Practises |
@@ -64,23 +80,27 @@ unloads, the filling machine counts bottles, the cold store warms up when its do
 | `daq_m07_opcua` | OPC UA: browse the address space of a filling machine, tell similar variables apart |
 | `daq_m08_mqtt` | MQTT: two wireless sensors on one server, topics, fields in a JSON message |
 | `daq_m09_moulding` | A moulding shop: OPC UA with login, MQTT and Modbus TCP together, ten points |
+| `daq_m10_unknown` | Hot water station: 24 registers nobody has described, six points |
+| `daq_m11_mixer` | Mixing tank: 32-bit values without a data type, signals in a status word |
+| `daq_m12_old_manual` | Chiller: the printed register map is older than the control board |
 
 A teacher can assign each task from the publish wizard, or put it into a course of their own: the lesson type *Data
 acquisition* in the course editor takes one of the tasks, with the teacher's own introduction and hints.
 
 ## Files and API
 
-`vfactory/daq/`: `codec.py` (values, registers, messages), `field.py` (device models), `engine.py` (gateway), `sessions.py` (OPC UA and
-MQTT connections), `tasks.py`
-(scenes and grading), `parts.py` (cell components), `api.py`; `manuals/devices.json` (register maps) and `jobs/*.json`
-(tasks), with English texts in `i18n/` next to them.
+`vfactory/daq/`: `codec.py` (values, registers, messages), `field.py` (device models), `engine.py` (gateway), `sessions.py`
+(OPC UA and MQTT connections), `tasks.py` (scenes and grading), `parts.py` (cell components), `api.py`;
+`manuals/devices.json` (register maps) and `jobs/*.json` (tasks), with English texts in `i18n/` next to them.
 
 Under `/api/p/<plant>/cells/<cell>/daq`: `GET` (task, devices with manuals, configuration), `GET /state?since=` (values,
-states, messages), `PUT /work` (the configuration), `POST /check`, `POST /operate` (`{dev, op}`).
+states, messages), `PUT /work` (the configuration), `POST /check`, `POST /operate` (`{dev, op}`), `POST /look` (`{conn, area, addr, qty}`: read a range
+of registers once a second, the answer is in `look` of the state; `{}` stops).
 
 ## Checks
 
 `tests/daq_check.py` (offline: byte orders, messages, bus timing, devices, grading, every task empty and with the
 reference configuration); `daq_course_ui.js` (browser: the first lab from the empty window to 100 points, the serial
-station, the narrow sidebar, Chinese and English) and `daq_names_ui.js` (OPC UA and MQTT: browsing, clicking values, the
-mistakes *Check* names, three protocols together).
+station, the narrow sidebar, Chinese and English), `daq_names_ui.js` (OPC UA and MQTT: browsing, clicking values, the
+mistakes *Check* names, three protocols together) and `daq_regs_ui.js` (the register viewer: remembering values, operating
+the device, clicking numbers and bits, byte orders).

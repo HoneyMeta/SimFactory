@@ -27,7 +27,7 @@ const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const 
   const br = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader'] });
   const page = async (lang, tok, errs) => {
     const ctx = await br.newContext({ viewport: { width: 1500, height: 940 }, locale: lang });
-    await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('vf_lang', l); localStorage.setItem('vf_token', t); localStorage.setItem('vf_teach_tour', '1'); localStorage.setItem('vf_guine_off', '1'); localStorage.setItem('vf_welcome_off', '1'); sessionStorage.setItem('vf_pw_later', '1'); } catch { /* */ } }, [lang, tok]);
+    await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('vf_lang', l); localStorage.setItem('vf_token', t); localStorage.setItem('vf_teach_tour', '1'); localStorage.setItem('vf_guide_off', '1'); localStorage.setItem('vf_welcome_off', '1'); sessionStorage.setItem('vf_pw_later', '1'); } catch { /* */ } }, [lang, tok]);
     const pg = await ctx.newPage(); pg.on('pageerror', (e) => errs.push(e.message)); return pg;
   };
   await Promise.all(['zh-CN', 'en'].map(async (lang) => {

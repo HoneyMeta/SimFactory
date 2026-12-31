@@ -140,6 +140,7 @@ class Block:
     def __init__(self, conn, area, addr, qty, period, points, due):
         self.conn, self.area, self.addr, self.qty, self.period, self.points, self.due = conn, area, addr, qty, period, points, due
         self.fc = C.AREAS.get(area)
+        self.look = False                    # the range somebody is looking at (Gateway.look), no points behind it
 
 
 class Conn:
@@ -178,6 +179,8 @@ class Gateway:
         self.frames: deque = deque(maxlen=FRAMES)
         self.seq = self.tid = 0
         self.on_sample = None               # scoring: fn(point) after every successful read
+        self.look = None                    # {conn, area, addr, qty}: a range of registers read once a second to look at; not part of the configuration
+        self.seen = {}                      # its last answer {data, t, err}
         self.load(work)
 
     # ---------------- configuration ----------------
@@ -205,6 +208,8 @@ class Gateway:
             self.points[d['id']] = p
         for c in self.conns.values():
             self._blocks(c)
+        if self.look and self.look['conn'] not in self.conns:
+            self.look, self.seen = None, {}
         self.lines = []
         ports: dict = {}
         for c in self.conns.values():
@@ -246,6 +251,11 @@ class Gateway:
                 else:
                     run = Block(c, area, a, n, period / 1000, [p], self.t)
                     c.blocks.append(run)
+        k = self.look
+        if k and k['conn'] == c.d['id'] and c.proto in ('modbus_tcp', 'modbus_rtu'):
+            b = Block(c, k['area'], k['addr'], k['qty'], 1.0, [], self.t)
+            b.look = True
+            c.blocks.append(b)
         if not c.blocks:
             c.state, c.err = 'idle', None
         elif c.state == 'idle':
@@ -277,6 +287,18 @@ class Gateway:
             self.seq += 1
             self.frames.append({'n': self.seq, 't': round(self.t, 2), 'conn': c.d['id'], 'dir': direction, 'hex': C.hexs(data), **info})
 
+    def watch(self, x):
+        """Look at a range of registers ({conn, area, addr, qty}); None: stop."""
+        old, self.look = self.look, None
+        if isinstance(x, dict) and x.get('conn') in self.conns:
+            area = x.get('area') if x.get('area') in C.AREAS else 'HR'
+            self.look = {'conn': x['conn'], 'area': area, 'addr': _i(x.get('addr'), 0, 0, 65535), 'qty': _i(x.get('qty'), 20, 1, 125)}
+        if self.look != old:
+            self.seen = {}
+            for cid in {k['conn'] for k in (old, self.look) if k}:
+                if cid in self.conns:
+                    self._blocks(self.conns[cid])
+
     def lookup(self, ok):
         """The first open connection that fits (fn(settings) -> bool)."""
         return next((c for c in self.conns.values() if (c.open or c.rtu) and c.state == 'online' and ok(c.d)), None)
@@ -290,6 +312,8 @@ class Gateway:
         for x in (c.blocks if c.state == 'offline' or b is None else [b]):
             for p in x.points:
                 p.bad(err)
+            if x.look:
+                self.seen = {**self.seen, 'err': err}
         wait = hold if hold is not None else RETRY_S if c.state == 'offline' else 0
         if wait:
             for x in c.blocks:
@@ -350,7 +374,9 @@ class Gateway:
             err = {'code': f'exc{x}'}
             c.errs += 1
             c.err = err
-            if len(b.points) > 1:                             # one bad address must not take its neighbours along: read them one by one
+            if b.look:                                        # outside of what the device has: say so there, the connection is fine
+                self.seen, c.err = {'err': err}, None
+            elif len(b.points) > 1:                             # one bad address must not take its neighbours along: read them one by one
                 c.blocks.remove(b)
                 c.blocks += [Block(c, b.area, p.d['addr'], C.regs_of(p.d['dtype']), b.period, [p], self.t) for p in b.points]
             else:
@@ -358,6 +384,8 @@ class Gateway:
             return dur
         if not any(p.err for k in c.blocks for p in k.points):
             c.err = None
+        if b.look:
+            self.seen = {'data': x, 't': self.t, 'err': None}
         for p in b.points:
             off = p.d['addr'] - b.addr
             if b.area in C.BIT_AREAS:
@@ -387,4 +415,10 @@ class Gateway:
             if f['n'] > since:
                 fr.append({**f, 'text': err_text({'host': self.conns[f['conn']].d.get('host') if f['conn'] in self.conns else '',
                                                   'port': self.conns[f['conn']].d.get('port') if f['conn'] in self.conns else '', **f})} if f.get('code') else f)
-        return {'t': round(self.t, 1), 'conns': cs, 'points': ps, 'frames': fr, 'seq': self.seq}
+        look = None
+        if self.look:
+            x = self.seen.get('data')
+            if x is not None and self.look['area'] in C.BIT_AREAS:
+                x = bytes((x[i // 8] >> (i % 8)) & 1 for i in range(self.look['qty']))
+            look = {**self.look, 'data': None if x is None else x.hex().upper(), 'err': err_text(self.seen.get('err'))}
+        return {'look': look, 't': round(self.t, 1), 'conns': cs, 'points': ps, 'frames': fr, 'seq': self.seq}

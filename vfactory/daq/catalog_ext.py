@@ -9,7 +9,7 @@ from __future__ import annotations
 P = lambda label, t, default, unit='', help='', **kw: {'label': label, 't': t, 'default': default, 'unit': unit, 'help': help, **kw}  # noqa: E731
 
 KINDS = {'compressor': '空压机', 'pump_drive': '水泵变频器', 'meter': '电力仪表', 'cold_room': '冷库温控仪', 'flow': '流量计', 'climate': '温湿度变送器',
-         'filler': '灌装机', 'vibration': '无线振动传感器', 'moulding': '注塑机', 'water': '智能水表'}       # process model (field.MODELS) -> label
+         'filler': '灌装机', 'vibration': '无线振动传感器', 'moulding': '注塑机', 'water': '智能水表', 'hot_water': '热水站', 'mixer': '搅拌罐', 'chiller': '冷水机'}       # process model (field.MODELS) -> label
 
 TYPES = {
     'daq_gateway': {'label': '数据采集网关', 'cat': '电气', 'size': [0.8, 0.4],

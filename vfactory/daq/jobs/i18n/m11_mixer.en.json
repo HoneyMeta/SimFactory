@@ -1,0 +1,14 @@
+{
+ "32 位数和状态字": "32-bit values and a status word",
+ "搅拌罐的重量占两个寄存器，运行信号藏在状态字里，6 个点。": "The weight of a mixing tank takes two registers, and the running signals hide in a status word, six points.",
+ "配料间的搅拌罐要接进系统。厂家只记得数据在输入寄存器 100 到 123，有 16 位的，也有 32 位的。\n\n**32 位数**占两个相邻的寄存器：低位那个一直在跳，高位那个几乎不动。在**寄存器查看**里换一换字节顺序，看哪一列读出来是说得通的重量。\n\n**状态字**的每一位是一个信号。记下当前值，再开关一次阀门，看是哪一位变了，直接点那一位就能填给点表。": "The mixing tank in the batching room has to be connected. All its maker remembers is that the data is in input registers 100 to 123, some of it 16 bits wide and some 32.\n\nA **32-bit value** takes two neighbouring registers: the low one jumps all the time, the high one hardly moves. In **Registers**, try the byte orders and see which column gives a sensible weight.\n\nEvery bit of the **status word** is a signal. Remember the values, switch the valve once and see which bit has changed; a click on that bit fills it into the point.",
+ "2 号搅拌罐": "Mixing tank 2",
+ "罐内重量": "Weight",
+ "累计进料": "Total fed",
+ "料温": "Product temperature",
+ "搅拌转速": "Mixer speed",
+ "搅拌运行": "Mixer running",
+ "进料阀打开": "Inlet valve open",
+ "重量是浮点数，累计进料是整数，两个的字节顺序一样。": "The weight is a floating-point number, the total an integer. Both have the same byte order.",
+ "料温和夹套温度挨着，开一下加热，升得快的是夹套。": "Product and jacket temperature are next to each other. Switch on the heater: the one that rises faster is the jacket."
+}

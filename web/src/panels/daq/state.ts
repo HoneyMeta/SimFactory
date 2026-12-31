@@ -133,13 +133,17 @@ export function remove(kind: 'conns' | 'points', id: string) {
   if (dq.sel === id) dq.sel = '';
   touch({ id });
 }
+/** Wait until the last edit has reached the gateway (a few seconds at most: a save that failed has already been reported). */
+async function settled() { for (let i = 0; i < 40 && (dq.dirty || dq.saving); i++) await new Promise((r) => setTimeout(r, 120)); }
 export async function check() {
   dq.checking = true;
   try {
-    while (dq.dirty || dq.saving) await new Promise((r) => setTimeout(r, 120));      // the last edit first
+    await settled();
     dq.check = await post(base() + '/check'); dq.stale = {};
   } catch { /* already notified */ } finally { dq.checking = false; }
 }
+/** Read a range of registers to look at it (once a second); null: stop. */
+export async function look(x: any) { try { if (x) await settled(); takeState(await post(base() + '/look', { ...(x || {}), since: seq })); } catch { /* already notified */ } }
 export async function operate(dev: string, op: string) { try { takeState(await post(base() + '/operate', { dev, op })); } catch { /* already notified */ } }
 
 /** The point whose settings are open, if its data has names (OPC UA, MQTT): a click in the address space or in a message fills it in. */

@@ -36,7 +36,7 @@
 <script setup lang="ts">
 // Settings of one collected point, opened below its row.
 import { $t } from '../../i18n';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { AREAS, areaName, connOf, dq, DTYPES, dtypeName, isBits, num, parseAddr, readOnly, regs, remove, touch } from './state';
 
 const props = defineProps<{ p: any; s?: any; freeName?: boolean }>();
@@ -44,6 +44,9 @@ const addr = ref(String(props.p.addr)), scale = ref(String(props.p.scale)), offs
 const periods = computed(() => [...new Set([100, 200, 500, 1000, 2000, 5000, 10000, 60000, props.p.period_ms])].sort((a, b) => a - b));
 const proto = computed(() => connOf(props.p.conn)?.proto || ''), named = computed(() => proto.value === 'opcua' || proto.value === 'mqtt');
 const fin = (x: string) => x.trim() !== '' && isFinite(Number(x));
+// the point can be filled in from outside: a click in the register viewer
+watch(() => props.p.addr, (n) => { if (parseAddr(addr.value) !== n) addr.value = String(n); });
+watch(() => [props.p.scale, props.p.offset], ([a, b]) => { if (Number(scale.value) !== a) scale.value = String(a); if (Number(offset.value) !== b) offset.value = String(b); });
 function setAddr() { const n = parseAddr(addr.value); if (n !== null && n !== props.p.addr) { props.p.addr = n; touch(props.p); } }
 function setNum(k: 'scale' | 'offset', x: string) { if (fin(x) && Number(x) !== props.p[k]) { props.p[k] = Number(x); touch(props.p); } }
 function setArea(v: string) { props.p.area = v; if (isBits(v)) props.p.dtype = 'bool'; else if (props.p.dtype === 'bool') props.p.dtype = 'uint16'; if (isBits(v)) noScale(); touch(props.p); }

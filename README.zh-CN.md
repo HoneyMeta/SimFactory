@@ -28,8 +28,8 @@
 > 原名 **HoneyFactory（蜂元虚拟工厂）**，现改名为 SimFactory（智能仿真工厂）；为兼容保留的标识见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!TIP]
-> **7.2 新增：**数据采集实训。学生看设备手册，在虚拟采集网关里配 Modbus、OPC UA、MQTT 连接和点表，能看到收发的每一条报文，
-> 由系统自动评分（[说明](docs/data-acquisition.md)，英文）。7.1 带来了全新的界面、能导入西门子编程软件的梯形图块文件，
+> **7.2 新增：**数据采集实训。学生看设备手册，在虚拟采集网关里配 Modbus、OPC UA、MQTT 连接和点表，给没有资料的设备找出寄存器，
+> 能看到收发的每一条报文，由系统自动评分（[说明](docs/data-acquisition.md)，英文）。7.1 带来了全新的界面、能导入西门子编程软件的梯形图块文件，
 > 以及电机控制电路接线课程。
 > Windows 还可以用[免安装版](#windows-免安装版)，解压就能运行。详见[更新日志](CHANGELOG.md)（英文）。
 
@@ -142,6 +142,8 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 | 数据采集：连接、带原始字节的点表、逐字节拆开的报文，右边是设备和它的手册 | 第三章的空压站：采集网关柜、网络设备（蓝线）和串口仪表（橙线） |
 | ![OPC UA：灌装机的地址空间](docs/images/daq-opcua.webp) | ![MQTT：两只无线传感器的主题和 JSON 消息](docs/images/daq-mqtt.webp) |
 | OPC UA：浏览机器的地址空间，点一个变量填给采集点 | MQTT：服务器上的主题和消息，点一个数就填好主题和字段 |
+| ![寄存器查看：一段寄存器的 16 进制、二进制和各种数值，变过的有标记](docs/images/daq-registers.webp) | ![热水站、搅拌罐和冷水机（3D）](docs/images/daq-devices.webp) |
+| 没有寄存器表：记下当前值，操作设备，看哪些寄存器跟着变 | 第五章的三台设备：热水站、称重搅拌罐和冷水机 |
 
 ## 🧩 功能
 
@@ -193,9 +195,10 @@ python -m vfactory sim --config plants/foundry-housing.yaml --hours 24
 ### 教学
 
 - 内置课程：工厂与设备入门、传感器与执行器（PLC 先修）、生产运营入门、PLC 控制基础（15 课）、
-  电机控制电路接线（11 个接线课、4 个测验）、工业数据采集（9 个实训、5 个测验）、生产线仿真与优化（机加工）、
+  电机控制电路接线（11 个接线课、4 个测验）、工业数据采集（12 个实训、6 个测验）、生产线仿真与优化（机加工）、
   铸造厂运营、MES 入门。
-- 数据采集实训：虚拟采集网关和十种带手册的现场设备；Modbus TCP 和 RTU 的报文逐字节拆开看，OPC UA 能浏览地址空间，MQTT 能看主题和 JSON 消息。
+- 数据采集实训：虚拟采集网关和十三种现场设备；Modbus TCP 和 RTU 的报文逐字节拆开看，OPC UA 能浏览地址空间，MQTT 能看主题和 JSON 消息，
+  没有寄存器表的设备用寄存器查看工具找点。
   详见 [docs/data-acquisition.md](docs/data-acquisition.md)（英文）。
 - 课的类型：PLC 实训、电路接线、数据采集、按产量 / 预算 / 限值规则评分的产线任务、排故、测验、在图上点设备、MES 操作；老师可以在
   课程编辑器里做自己的课。

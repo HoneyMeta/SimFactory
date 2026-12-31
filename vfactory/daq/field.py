@@ -294,7 +294,86 @@ class WaterMeter(Model):
         self.noise('press', 0.42, 10, 0.002, dt)
 
 
-MODELS = {'filler': Filler, 'vibration': Vibration, 'moulding': Moulding, 'water': WaterMeter, 'compressor': Compressor, 'meter': Meter, 'cold_room': ColdRoom, 'pump_drive': PumpDrive, 'flow': FlowMeter, 'climate': ClimateSensor}
+class HotWater(Model):
+    """Hot water station: a burner holds the supply temperature at the set value, a pump runs at a varying speed."""
+    ops = ('start', 'stop', 'sp_up', 'sp_down')
+
+    def start(self):
+        self.v = {'sp': 60.0, 'ts': 59.6, 'tr': 50.4, 'p': 0.412, 'f': 42.0, 'a': 7.9, 'burn': 38, 'state': 2, 'ta': 21.3, 'sec': 1234.0, 'fw': 263, 'sta': 5, 'hi': 85.0, 'hys': 2.0}
+
+    def step(self, dt):
+        super().step(dt)
+        v, on = self.v, self.on
+        v['sec'] = (v['sec'] + dt) % 65536
+        v['burn'] = max(0.0, min(100.0, 38 + (v['sp'] - v['ts']) * 9)) if on else 0
+        self.noise('ts', v['sp'] + 0.5 * math.sin(self.t / 7) if on else v['ta'], 9 if on else 90, 0.03, dt)
+        self.noise('tr', v['ts'] - 9.2 if on else v['ta'], 12 if on else 80, 0.03, dt)
+        self.noise('f', 42 + 4 * math.sin(self.t / 15) if on else 0.0, 1.2, 0.05 if on else 0.0, dt)
+        v['f'] = max(0.0, v['f']) if on or v['f'] > 0.05 else 0.0
+        self.noise('a', 7.9 * (v['f'] / 42) ** 2, 0.8, 0.02 if on else 0.0, dt)
+        v['a'] = max(0.0, v['a'])
+        self.noise('p', 0.412 + 0.012 * math.sin(self.t / 11) if on else 0.21, 2, 0.0006, dt)
+        v['state'] = 0 if not on else 1 if v['ts'] < v['sp'] - 0.8 else 2
+        self.noise('ta', 21.3, 60, 0.01, dt)
+
+    def operate(self, op, value=None):
+        if op in ('sp_up', 'sp_down'):
+            self.v['sp'] = max(40.0, min(75.0, self.v['sp'] + (1.0 if op == 'sp_up' else -1.0)))
+        else:
+            self.on = op == 'start'
+        return True
+
+
+class Mixer(Model):
+    """Mixing tank on load cells: an inlet valve, a mixer, a heated jacket; a little product is always drawn off."""
+    ops = ('valve_open', 'valve_close', 'mix_on', 'mix_off', 'heat_on', 'heat_off')
+
+    def start(self):
+        self.v = {'w': 412.6, 'target': 800.0, 'total': 183264.5, 't': 31.8, 'tj': 33.0, 'rpm': 62.0, 'a': 5.8, 'sec': 40211.0, 'power': 1, 'mix': 1, 'valve': 0, 'heat': 0, 'remote': 1}
+
+    def step(self, dt):
+        super().step(dt)
+        v = self.v
+        v['sec'] = (v['sec'] + dt) % 65536
+        q = 4.2 if v['valve'] and v['w'] < 980 else 0.0
+        v['w'] = max(60.0, v['w'] + (q - 0.35) * dt)
+        v['total'] += q * dt
+        self.noise('tj', 78.0 if v['heat'] else v['t'] + 0.8, 14 if v['heat'] else 25, 0.03, dt)
+        v['t'] += (v['tj'] - v['t']) * dt / 70 - (v['t'] - 24) * dt / 900 + self.r.gauss(0, 0.01) * math.sqrt(dt)
+        self.noise('rpm', 62.0 if v['mix'] else 0.0, 1.5, 0.15 if v['mix'] else 0.0, dt)
+        v['rpm'] = max(0.0, v['rpm'])
+        self.noise('a', 5.8 * v['rpm'] / 62 * (0.8 + v['w'] / 2000), 0.6, 0.03 if v['mix'] else 0.0, dt)
+        v['a'] = max(0.0, v['a'])
+
+    def operate(self, op, value=None):
+        k, x = op.split('_')
+        self.v[k] = 1 if x in ('open', 'on') else 0
+        return True
+
+
+class Chiller(Model):
+    """Water chiller: the compressor holds the outlet near 7 °C."""
+    ops = ('start', 'stop')
+
+    def start(self):
+        self.v = {'tout': 7.1, 'tin': 12.3, 'a': 41.3, 'hours': 8342.7, 'state': 2, 'fw': 230, 'typ': 7}
+
+    def step(self, dt):
+        super().step(dt)
+        v = self.v
+        self.noise('tout', 7.1 + 0.5 * math.sin(self.t / 9) if self.on else 14.0, 8 if self.on else 40, 0.02, dt)
+        self.noise('tin', v['tout'] + 5.2 + 0.4 * math.sin(self.t / 13) if self.on else 15.0, 8 if self.on else 40, 0.02, dt)
+        self.noise('a', 41.3 + 4 * math.sin(self.t / 9) if self.on else 0.0, 1.2, 0.1 if self.on else 0.0, dt)
+        v['a'] = max(0.0, v['a'])
+        v['hours'] += dt / 3600 if self.on else 0
+        v['state'] = 2 if self.on else 0
+
+    def operate(self, op, value=None):
+        self.on = op == 'start'
+        return True
+
+
+MODELS = {'hot_water': HotWater, 'mixer': Mixer, 'chiller': Chiller, 'filler': Filler, 'vibration': Vibration, 'moulding': Moulding, 'water': WaterMeter, 'compressor': Compressor, 'meter': Meter, 'cold_room': ColdRoom, 'pump_drive': PumpDrive, 'flow': FlowMeter, 'climate': ClimateSensor}
 
 
 # ---------------------------------------------------------------- devices

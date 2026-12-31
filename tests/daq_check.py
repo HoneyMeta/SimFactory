@@ -64,7 +64,7 @@ def readable(tid):
         return f'{tid}: {e!r}'
 
 
-ok('every entry of every manual has a value behind it', len(F.device_types()) == 10 and not any(readable(t_) for t_ in F.device_types()), [readable(t_) for t_ in F.device_types()])
+ok('every entry of every manual has a value behind it', len(F.device_types()) == 13 and not any(readable(t_) for t_ in F.device_types()), [readable(t_) for t_ in F.device_types()])
 
 # ---------------------------------------------------------------- tasks: nothing set up 0, as the manual says 100, in both languages
 for lang in ('zh-CN', 'en'):
@@ -173,6 +173,60 @@ c = E.clean({'conns': [{'proto': 'mqtt'}, {'proto': 'opcua', 'mode': 'x', 'user'
 ok('settings of the new protocols are checked', (c['conns'][0]['port'], c['conns'][0]['client'], c['conns'][1]['port'], c['conns'][1]['mode'], len(c['conns'][1]['user']), c['conns'][2]['proto']) == (1883, 'gateway-01', 4840, 'sub', 40, 'modbus_tcp')
    and len(c['points'][0]['node']) == 160 and c['points'][0]['topic'] == '5', c)
 
+# ---------------------------------------------------------------- 7.2.2: registers nobody has described
+def run(gw, s=2.0):
+    for _ in range(int(s / .05)):
+        gw.field.step(.05)
+        gw.step(.05)
+    return gw.view()['look']
+
+
+g = gate('daq_m10_unknown', 2, lambda w_: w_.update(points=[]))
+g.watch({'conn': 'C1', 'area': 'HR', 'addr': 0, 'qty': 24})
+k = run(g)
+regs = struct.unpack('>24H', bytes.fromhex(k['data']))
+ok('a range of registers is read without a point', not k['err'] and regs[0] == 263 and regs[4] == 600 and 480 < regs[7] < 620, k)
+dev = g.field.devs['D1'].model
+dev.operate('sp_up')
+k2 = struct.unpack('>24H', bytes.fromhex(run(g, 1.5)['data']))
+ok('an operation at the device shows in the register that belongs to it', k2[4] == 610 and k2[0] == 263, (regs, k2))
+n0 = sum(f['dir'] == 'tx' for f in g.frames)
+run(g, 5)
+ok('one request a second', 4 <= sum(f['dir'] == 'tx' for f in g.frames) - n0 <= 6, sum(f['dir'] == 'tx' for f in g.frames) - n0)
+g.watch({'conn': 'C1', 'area': 'HR', 'addr': 10, 'qty': 24})
+k = run(g)
+ok('a range the device does not have: the reason, the connection stays online', k['data'] is None and k['err'] and g.conns['C1'].state == 'online' and not g.conns['C1'].err, (k, g.conns['C1'].state))
+g.watch({'conn': 'C1', 'area': 'XX', 'addr': -4, 'qty': 9999})
+ok('a range from outside is checked', (g.look['area'], g.look['addr'], g.look['qty']) == ('HR', 0, 125), g.look)
+g.watch(None)
+n0 = len(g.frames)
+run(g, 3)
+ok('stop: nothing is read any more', g.look is None and len(g.frames) == n0)
+g.watch({'conn': 'C1', 'area': 'HR', 'addr': 0, 'qty': 4})
+g.load({'conns': [], 'points': []})
+ok('the range goes with its connection', g.look is None and g.view()['look'] is None)
+g.watch({'conn': 'C9', 'area': 'HR'})
+ok('a connection that is not there: nothing to look at', g.look is None)
+g = gate('daq_m11_mixer', 2, lambda w_: w_.update(points=[]))
+g.watch({'conn': 'C1', 'area': 'IR', 'addr': 100, 'qty': 24})
+raw = bytes.fromhex(run(g)['data'])
+ok('32-bit values: low word first', abs(C.decode(raw[4:8], 'float32', 'CDAB') - 412) < 3 and abs(C.decode(raw[12:16], 'uint32', 'CDAB') - 1832645) < 20, raw.hex())
+g.field.devs['D1'].model.operate('valve_open')
+now = bytes.fromhex(run(g, 1.5)['data'])
+ok('the valve is bit 5 of the status word', struct.unpack('>H', raw[:2])[0] ^ struct.unpack('>H', now[:2])[0] == 1 << 5, (raw[:2].hex(), now[:2].hex()))
+g = gate('daq_m01_compressor', 2, lambda w_: w_.update(points=[]))
+g.watch({'conn': 'C1', 'area': 'DI', 'addr': 0, 'qty': 8})
+ok('signals: one byte for each', run(g)['data'] == '01' * 2 + '00' * 6, g.view()['look'])
+m10, m11, m12 = (api.manual(T.load(j_)['devices'][0]) for j_ in ('m10_unknown', 'm11_mixer', 'm12_old_manual'))
+ok('the window does not give away the register map: only what is printed', m10.get('regs') == [] and m10['ranges'][0]['to'] == 23 and m11['ranges'][0]['fc'] == 4 and [r['addr'] for r in m12['regs']] == ['0', '1', '2', '4', '6'] and 'V1.2' in m12['book'], (m10, m12))
+
+
+for sid, i, ch, why in (('daq_m10_unknown', 1, {'addr': 4}, 'follows'), ('daq_m10_unknown', 5, {'addr': 12, 'scale': 1}, 'follows'), ('daq_m11_mixer', 0, {'order': 'ABCD'}, 'byte order'), ('daq_m11_mixer', 5, {'bit': 3}, 'which bit'),
+                        ('daq_m11_mixer', 2, {'addr': 109}, 'follows'), ('daq_m12_old_manual', 1, {'addr': 0}, 'follows'), ('daq_m12_old_manual', 4, {'order': 'ABCD'}, 'byte order')):
+    with i18n.use('en'):
+        r = wrong(sid, 'points', i, **ch)
+    ok(f'{sid} point {i + 1} {ch}: only this point is lost, with a hint', r['stats']['value'] == len(r['points']) - 1 and why in r['points'][i]['why'], (r['stats'], r['points'][i]))
+
 # ---------------------------------------------------------------- the gateway
 g = E.Gateway(F.Field(t5['devices']), T.full_work(T.get_scene('daq_m05_rs485'))['daq'])
 for _ in range(400):
@@ -217,9 +271,9 @@ ok('through an assignment package and back', package.artifact(pkg, t) == T.work(
 # ---------------------------------------------------------------- the course
 C_ = courses.get_course('data_acquisition')
 LS = [l for _ch, l in courses.lessons(C_)]
-ok('the course is built in: 4 chapters, 9 labs, 5 quizzes', len(C_['chapters']) == 4 and sum(courses.bench_of(l) == 'daq' for l in LS) == 9 and sum(l['kind'] == 'quiz' for l in LS) == 5)
+ok('the course is built in: 5 chapters, 12 labs, 6 quizzes', len(C_['chapters']) == 5 and sum(courses.bench_of(l) == 'daq' for l in LS) == 12 and sum(l['kind'] == 'quiz' for l in LS) == 6)
 rows = verify.verify(['data_acquisition'], quiet=True)
-ok('every lesson: untouched 0, reference full marks', len(rows) == 14 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
+ok('every lesson: untouched 0, reference full marks', len(rows) == 18 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
 ok('course card: data acquisition and quiz', courses.course_card(C_)['kinds'] == ['daq', 'quiz'])
 b = verify._baseline(next(l for l in LS if l['id'] == 'd03'))
 ok('trial run in the course editor: 0 and 100', b['start']['pct'] == 0 and b['ref']['pct'] == 100 and b['ref_source'] == 'daq', b)

@@ -53,7 +53,10 @@ class FieldDeviceComp(S.Comp):
         if d is None:
             return {}
         v = d.model.v
-        return {'run': int(bool(v.get('run', v.get('state', 1)))) if d.power else 0, 'on': int(d.power)}
+        out = {'run': int(bool(v.get('run', v.get('state', 1)))) if d.power else 0, 'on': int(d.power)}
+        if 'mix' in v:                         # mixing tank: the shaft, the level on the load cells and the inlet valve can be seen
+            out.update(run=int(bool(v['mix'] and d.power)), lv=round(v['w'] / 1000, 2), vo=int(v['valve']))
+        return out
 
 
 CLASSES = {'daq_gateway': GatewayComp, 'field_device': FieldDeviceComp}

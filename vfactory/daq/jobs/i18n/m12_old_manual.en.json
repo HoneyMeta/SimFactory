@@ -1,0 +1,13 @@
+{
+ "手册和设备对不上": "The manual does not match the device",
+ "控制板换过，手册还是旧版：找出差在哪里，把 5 个点配对。": "The control board is new, the manual is old: find out what changed and set up five points correctly.",
+ "照着手册配，读出来的数却不对。这种事很常见：设备升级过，手册没跟上。\n\n不用从头找起。先用面板上的数找到其中**一个**点的真实地址，看它比手册差了几格，其余的多半也差这么多。都挪过去以后再逐个核对，总有一两个不只是地址变了。": "You set it up as the manual says, and the values are still wrong. That is common: the device was updated, the manual was not.\n\nNo need to start from scratch. Use the numbers on the panel to find the real address of **one** point and see how far it is from the manual; the others have probably moved just as far. Move them all, then check each one: there is usually one or two where more than the address has changed.",
+ "1 号冷水机": "Chiller 1",
+ "运行状态": "Operating state",
+ "冷水出水温度": "Chilled water out",
+ "冷水回水温度": "Chilled water return",
+ "压缩机电流": "Compressor current",
+ "累计运行时间": "Running hours",
+ "寄存器 0 里是 230，正好是固件 V2.3：新固件在前面加了东西。": "Register 0 holds 230, which is firmware V2.3: the new firmware put something in front.",
+ "运行时间大得离谱？试试另一种字节顺序。": "Are the running hours far too large? Try another byte order."
+}

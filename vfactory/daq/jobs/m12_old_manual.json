@@ -1,0 +1,82 @@
+{
+ "id": "m12_old_manual",
+ "name": "手册和设备对不上",
+ "desc": "控制板换过，手册还是旧版：找出差在哪里，把 5 个点配对。",
+ "level": 3,
+ "intro": "照着手册配，读出来的数却不对。这种事很常见：设备升级过，手册没跟上。\n\n不用从头找起。先用面板上的数找到其中**一个**点的真实地址，看它比手册差了几格，其余的多半也差这么多。都挪过去以后再逐个核对，总有一两个不只是地址变了。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "chiller",
+   "label": "1 号冷水机",
+   "net": {
+    "ip": "192.168.40.13",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "ch_state",
+   "name": "ch_state",
+   "dev": "D1",
+   "reg": "state",
+   "label": "运行状态",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "ch_out",
+   "name": "ch_out",
+   "dev": "D1",
+   "reg": "tout",
+   "label": "冷水出水温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "ch_return",
+   "name": "ch_return",
+   "dev": "D1",
+   "reg": "tin",
+   "label": "冷水回水温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "ch_current",
+   "name": "ch_current",
+   "dev": "D1",
+   "reg": "a",
+   "label": "压缩机电流",
+   "unit": "A",
+   "period_ms": 1000
+  },
+  {
+   "key": "ch_hours",
+   "name": "ch_hours",
+   "dev": "D1",
+   "reg": "hours",
+   "label": "累计运行时间",
+   "unit": "h",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "寄存器 0 里是 230，正好是固件 V2.3：新固件在前面加了东西。",
+  "运行时间大得离谱？试试另一种字节顺序。"
+ ],
+ "script": [
+  [
+   20,
+   "D1",
+   "stop"
+  ],
+  [
+   36,
+   "D1",
+   "start"
+  ]
+ ]
+}

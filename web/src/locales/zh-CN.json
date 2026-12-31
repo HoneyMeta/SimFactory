@@ -7190,6 +7190,24 @@
   "openPointFirst": "先在点表里打开一个点，再点这里的数据，就会填给它。",
   "clickNode": "点一个变量，填给 {0}",
   "clickField": "点一个数，填给 {0}",
-  "everyOnly": "{0} s 一次"
+  "everyOnly": "{0} s 一次",
+  "tab_regs": "寄存器查看",
+  "regsHint": "把一段寄存器读出来，看哪个数跟着设备变",
+  "fold": "收起",
+  "unfold": "展开",
+  "from": "起始地址",
+  "howMany": "数量",
+  "read": "读取",
+  "stopReading": "停止读取",
+  "remember": "记下当前值",
+  "onlyChanged": "只看变过的（{0}）",
+  "order32": "32 位字节顺序",
+  "hex": "16 进制",
+  "bitsHead": "二进制，最右边是第 0 位",
+  "was": "原来 {0}",
+  "nothingMoved": "还没有变化：操作一下设备试试",
+  "lookIntro": "选好寄存器区、起始地址和数量，点\"读取\"。每秒读一次，每个寄存器按各种数据类型同时显示。",
+  "lookNoConn": "先建一个 Modbus 连接，再来读寄存器。",
+  "lookWait": "等第一次的结果。连接在线、仿真在运行时才会读。"
  }
 }

@@ -1,0 +1,111 @@
+{
+ "id": "m10_unknown",
+ "name": "找出热水站的点",
+ "desc": "没有寄存器表，只知道有 24 个寄存器：操作设备，看哪个数跟着变，6 个点。",
+ "level": 3,
+ "intro": "这座热水站运行了十几年，厂家不在了，资料只剩一句话：保持寄存器 0 到 23，每个 16 位。看板要 6 个点，得自己找出来。\n\n连上以后，打开窗口下方的**寄存器查看**，把 24 个寄存器一次读出来。面板上显示 60.0 ℃，寄存器里可能是 600，先从对得上的数开始猜。\n\n有两个数很接近时，光看分不出来：点**记下当前值**，在面板上改一下设定温度，再看哪个寄存器跟着变。停一下机，跟着停下来的又是另外几个。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "hot_water",
+   "label": "1 号热水站",
+   "net": {
+    "ip": "192.168.40.11",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "hw_set",
+   "name": "hw_set",
+   "dev": "D1",
+   "reg": "sp",
+   "label": "设定温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "hw_supply",
+   "name": "hw_supply",
+   "dev": "D1",
+   "reg": "ts",
+   "label": "供水温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "hw_return",
+   "name": "hw_return",
+   "dev": "D1",
+   "reg": "tr",
+   "label": "回水温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "hw_press",
+   "name": "hw_press",
+   "dev": "D1",
+   "reg": "p",
+   "label": "供水压力",
+   "unit": "MPa",
+   "period_ms": 1000
+  },
+  {
+   "key": "hw_freq",
+   "name": "hw_freq",
+   "dev": "D1",
+   "reg": "f",
+   "label": "水泵频率",
+   "unit": "Hz",
+   "period_ms": 1000
+  },
+  {
+   "key": "hw_state",
+   "name": "hw_state",
+   "dev": "D1",
+   "reg": "state",
+   "label": "运行状态：0 停机，1 加热，2 保温",
+   "unit": "",
+   "period_ms": 1000
+  }
+ ],
+ "hints": [
+  "评分时会改设定温度，也会停一次机，猜中一时的数过不了关。",
+  "一直在加 1 的寄存器是计时，不是要找的点。"
+ ],
+ "script": [
+  [
+   6,
+   "D1",
+   "sp_up"
+  ],
+  [
+   9,
+   "D1",
+   "sp_up"
+  ],
+  [
+   12,
+   "D1",
+   "sp_up"
+  ],
+  [
+   30,
+   "D1",
+   "stop"
+  ],
+  [
+   42,
+   "D1",
+   "start"
+  ],
+  [
+   46,
+   "D1",
+   "sp_down"
+  ]
+ ]
+}

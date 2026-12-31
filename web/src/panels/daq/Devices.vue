@@ -8,16 +8,20 @@
       <div class="face" :class="{ off: !live?.power }" data-k="daq-face">
         <div class="fh"><b>{{ d.label }}</b><span>{{ d.type }}</span></div>
         <div class="lcd" :style="{ '--u': unitW }"><div v-for="x in d.panel" :key="x.key" class="ln" :data-reading="x.key"><span>{{ x.label }}</span><b class="mono">{{ show(x) }}</b><em>{{ x.unit }}</em></div></div>
-        <div v-if="d.ops.length" class="ops"><button v-for="o in d.ops" :key="o.op" :disabled="readOnly" :data-op="o.op" @click="operate(d.id, o.op)">{{ o.label }}</button></div>
+        <div v-if="d.ops.length" class="ops" :class="{ many: d.ops.length > 4 }"><button v-for="o in d.ops" :key="o.op" :disabled="readOnly" :data-op="o.op" @click="operate(d.id, o.op)">{{ o.label }}</button></div>
       </div>
       <p class="desc">{{ d.desc }}</p>
       <h4>{{ $t('daq.comm') }}</h4>
       <dl class="net" data-k="daq-net"><template v-for="[k, v] in net" :key="k"><dt>{{ k }}</dt><dd class="mono">{{ v }}</dd></template></dl>
-      <h4>{{ $t(d.space ? 'daq.space' : d.fields ? 'daq.messages' : 'daq.regMap') }}</h4>
+      <h4>{{ d.book || $t(d.space ? 'daq.space' : d.fields ? 'daq.messages' : 'daq.regMap') }}</h4>
       <p v-for="(n, i) in d.notes" :key="i" class="note">{{ n }}</p>
       <NodeTree v-if="d.space" :space="d.space" :live="live?.nodes" />
       <TopicView v-else-if="d.fields" :d="d" />
-      <table v-else class="regs">
+      <table v-if="d.ranges?.length" class="regs" data-k="daq-ranges">
+        <thead><tr><th>{{ $t('daq.fc') }}</th><th>{{ $t('daq.area') }}</th><th>{{ $t('daq.addr') }}</th></tr></thead>
+        <tbody><tr v-for="(r, i) in d.ranges" :key="i"><td class="mono">0{{ r.fc }}</td><td>{{ areaName(r.area) }}</td><td class="mono">{{ r.from }} – {{ r.to }}</td></tr></tbody>
+      </table>
+      <table v-if="d.regs.length" class="regs">
         <thead><tr><th>{{ $t('daq.fc') }}</th><th>{{ $t('daq.addr') }}</th><th>{{ $t('daq.content') }}</th><th>{{ $t('daq.format') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in d.regs" :key="r.key" :data-reg="r.key">
@@ -75,7 +79,7 @@ const net = computed(() => {
 .ln span { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; color: var(--hmi-lcd-mu); } .ln b { font-size: 16px; font-weight: 600; letter-spacing: .02em; color: var(--hmi-lcd-tx); font-variant-numeric: tabular-nums; min-height: 21px; } .ln em { font-style: normal; font-size: 11px; color: var(--hmi-lcd-mu); }
 .dq:not(.wide) .ln { gap: 4px; grid-template-columns: minmax(40px, 1fr) auto var(--u); } .dq:not(.wide) .ln b { font-size: 13px; letter-spacing: 0; } .dq:not(.wide) .lcd { padding: 6px 8px; }
 .face.off .lcd { filter: brightness(.6); }
-.ops { display: flex; gap: 7px; margin-top: 9px; } .ops button { flex: 1; border: 1px solid #b4bfcc; border-radius: 6px; background: linear-gradient(#fff, #edf1f5); padding: 5px 8px; font: inherit; font-size: 12px; cursor: pointer; color: #2c3a4d; } .ops button:active:not(:disabled) { background: #dde4ec; } .ops button:disabled { opacity: .5; cursor: default; }
+.ops { display: flex; gap: 7px; margin-top: 9px; } .ops.many { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); } .ops button { flex: 1; border: 1px solid #b4bfcc; border-radius: 6px; background: linear-gradient(#fff, #edf1f5); padding: 5px 8px; font: inherit; font-size: 12px; cursor: pointer; color: #2c3a4d; } .ops button:active:not(:disabled) { background: #dde4ec; } .ops button:disabled { opacity: .5; cursor: default; }
 .desc { margin: 9px 0 0; font-size: 12px; line-height: 1.6; color: var(--hm-text-2); }
 h4 { margin: 15px 0 6px; font-size: 12.5px; }
 .net { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 12px; } dt { color: var(--hm-text-2); } dd { margin: 0; user-select: text; overflow-wrap: anywhere; }

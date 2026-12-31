@@ -5,6 +5,7 @@
   PUT  /api/p/{pid}/cells/{bid}/daq/work            {conns, points}  take over the whole configuration (the window saves by itself)
   POST /api/p/{pid}/cells/{bid}/daq/check           what is right and wrong per required point, the same run as grading
   POST /api/p/{pid}/cells/{bid}/daq/operate         {dev, op}  operate a device (start / stop, open / close the cold room door)
+  POST /api/p/{pid}/cells/{bid}/daq/look            {conn, area, addr, qty}  read a range of registers to look at it, once a second; {}: stop
 Students reach only their own sandboxes (teach.guard). The gateway is part of the cell simulation: no network connection is opened.
 """
 from __future__ import annotations
@@ -22,7 +23,8 @@ from . import field as F
 from . import sessions as N
 from . import tasks as T
 
-OPS = {'start': '启动', 'stop': '停止', 'door_open': '开库门', 'door_close': '关库门'}
+OPS = {'start': '启动', 'stop': '停止', 'door_open': '开库门', 'door_close': '关库门', 'sp_up': '设定 +1 ℃', 'sp_down': '设定 −1 ℃', 'valve_open': '开进料阀', 'valve_close': '关进料阀',
+       'mix_on': '开搅拌', 'mix_off': '停搅拌', 'heat_on': '开加热', 'heat_off': '关加热'}
 FIRST = {'CO': 1, 'DI': 10001, 'IR': 30001, 'HR': 40001}         # '4x' notation: the number of the first register of each area
 
 
@@ -60,9 +62,15 @@ def manual(d):
     elif pr == 'mqtt':
         more.update(topic=d['net']['topic'], every_s=t.get('every_s') or 2,
                     fields=[{k: r.get(k) for k in ('key', 'path', 'label', 'unit', 'scale', 'note')} for r in t['regs']])
-    regs = [] if more else [{**{k: r.get(k) for k in ('key', 'label', 'area', 'dtype', 'unit', 'note')}, 'fc': C.AREAS[r['area']], 'addr': addr_text(note, r['area'], r['addr']),
+    area, (lo, hi) = next(((a, x[0]) for a, x in (t.get('ranges') or {}).items()), ('HR', (0, 19)))
+    if pr not in ('opcua', 'mqtt'):
+        more['span'] = {'area': area, 'from': lo, 'to': min(hi, lo + 124)}          # which addresses it has: where the register viewer starts
+    book = t.get('book')                                         # what is printed about it, if that is not the register map it really has
+    if book:
+        more.update(book=book.get('title') or '', ranges=[{**x, 'fc': C.AREAS[x['area']]} for x in book.get('ranges') or []])
+    regs = [] if pr in ('opcua', 'mqtt') else [{**{k: r.get(k) for k in ('key', 'label', 'area', 'dtype', 'unit', 'note')}, 'fc': C.AREAS[r['area']], 'addr': addr_text(note, r['area'], r['addr']),
              'n': C.regs_of(r['dtype']), 'order': r.get('order') or 'ABCD', 'scale': r.get('scale') or 1, 'offset': r.get('offset') or 0,
-             'enum': r.get('enum'), 'bits': r.get('bit_labels')} for r in t['regs']]
+             'enum': r.get('enum'), 'bits': r.get('bit_labels')} for r in (book['regs'] if book else t['regs'])]
     by = {r['key']: r for r in t['regs']}
     return {**more, 'proto': pr, 'id': d['id'], 'label': d['label'], 'type': t['label'], 'desc': t.get('desc') or '', 'notes': t.get('notes') or [], 'net': d.get('net') or {},
             'regs': regs, 'panel': [{'key': k, 'label': by[k]['label'], 'unit': by[k].get('unit') or '', 'dec': by[k].get('dec') or 0, 'enum': by[k].get('enum'),
@@ -141,6 +149,13 @@ def register(app, mgr):
         g = _gateway(mgr, pid, bid)[2]
         r = T.score(T.get_scene(T.PREFIX + g.task['id']), {'daq': copy.deepcopy(g.gw.work)})
         return {k: r[k] for k in ('score', 'max', 'details', 'points', 'stats')}
+
+    @app.post('/api/p/{pid}/cells/{bid}/daq/look')
+    async def daq_look(pid: str, bid: str, request: Request, body: dict = Body(...)):
+        _need(request)
+        g = _gateway(mgr, pid, bid)[2]
+        g.gw.watch(body if body.get('conn') else None)
+        return state(g, body.get('since') if isinstance(body.get('since'), int) else 0)
 
     @app.post('/api/p/{pid}/cells/{bid}/daq/operate')
     async def daq_operate(pid: str, bid: str, request: Request, body: dict = Body(...)):

@@ -1,7 +1,7 @@
 """Acquisition tasks: control scenes 'daq_<task>' without a PLC; the work handed in is the gateway configuration.
 
 A task file (jobs/<id>.json, English texts in jobs/i18n/) says which field devices there are and which points to collect:
-  {id, name, desc, level, intro, hints, run_s?, devices: [{id, type, label, net, init?}],
+  {id, name, desc, level, intro, hints, run_s?, script?: [[t, device, operation], …] (what happens at the devices while it is graded), devices: [{id, type, label, net, init?}],
    points: [{key, name, dev, reg, bit?, label, unit, period_ms}]}
   points[].name is the point code the student has to use; reg / bit point into the register map of the device type (manuals/devices.json).
 
@@ -97,7 +97,9 @@ def _net_text(net):
 def _steps(task):
     kinds = {proto_of(d) for d in task['devices']}
     modbus = kinds & {'modbus_tcp', 'modbus_rtu'}
-    if kinds == modbus:
+    if any(F.device_type(d['type']).get('book') for d in task['devices']):
+        how = _tr('用窗口下方的"寄存器查看"把一段寄存器读出来，操作设备，看哪个数跟着变；再打开一个点，点一下那个数，地址和类型就填好了。倍率自己填。')
+    elif kinds == modbus:
         how = _tr('再按任务单加点：填寄存器地址、数据类型、字节顺序和倍率。改完马上生效，不用另外保存。')
     elif kinds == {'opcua'}:
         how = _tr('再按任务单加点：打开一个点，在右边的地址空间里点变量，节点标识就填好了。改完马上生效，不用另外保存。')
@@ -263,7 +265,11 @@ def run(t, w, seconds=None, seed=1):
             x['good'] += 1
     gw.on_sample = sample
     dt = 0.05
+    todo = sorted(t.get('script') or [], key=lambda x: x[0])           # a value that only happens to fit while nothing moves must not pass
     for _ in range(int((seconds or t.get('run_s') or RUN_S) / dt)):
+        while todo and fld.t >= todo[0][0]:
+            _at, dev, op = todo.pop(0)
+            fld.devs[dev].model.operate(op)
         fld.step(dt)
         gw.step(dt)
     return res, gw, fld, dup
@@ -301,6 +307,7 @@ def why_wrong(t, p, x, gw, fld):
     if not conn_fits(c.d, dev):
         return _tr('选错了连接：这个点应该从"{d}"采', d=dev.d['label'])
     r = ref_point(t, p)
+    lost = bool(dev.typ.get('book'))                                    # nobody has described these registers, so do not send them to the manual
     if dev.proto == 'opcua' and d.get('node') != r['node']:
         return _tr('采的是另一个变量（{x}），看清名字和所在的文件夹', x=d.get('node'))
     if dev.proto == 'mqtt' and d.get('topic') != r['topic']:
@@ -309,6 +316,8 @@ def why_wrong(t, p, x, gw, fld):
         return _tr('取的是另一个字段（{x}），对照消息的内容再看一遍', x=d.get('path'))
     if dev.proto in ('opcua', 'mqtt'):
         return _scale_text(x, d, r)
+    if lost and (d['area'], d['addr']) != (r['area'], r['addr']):
+        return _tr('这个寄存器里不是要找的数：操作一下设备，看它会不会跟着变')
     if d['area'] != r['area']:
         return _tr('寄存器区不对：看手册写的是线圈、离散输入、保持寄存器还是输入寄存器')
     if d['addr'] != r['addr']:
@@ -316,13 +325,13 @@ def why_wrong(t, p, x, gw, fld):
     if (d['dtype'] == 'bit') != (r['dtype'] == 'bit'):
         return _tr('要的是状态字里的一位，数据类型要选"位"') if r['dtype'] == 'bit' else _tr('要的是整个寄存器的值，不是其中一位')
     if r['dtype'] == 'bit' and d['bit'] != r['bit']:
-        return _tr('位号不对：手册写着每一位的含义，最低位是第 0 位')
+        return _tr('位号不对：操作一下设备，看是哪一位跟着变') if lost else _tr('位号不对：手册写着每一位的含义，最低位是第 0 位')
     if d['dtype'] != r['dtype']:
         if C.regs_of(d['dtype']) == C.regs_of(r['dtype']):
             return _tr('数据类型不对：看清是有符号还是无符号，是整数还是浮点数')
-        return _tr('数据类型不对：看手册写的是多少位，占几个寄存器')
+        return _tr('数据类型不对：看它占一个寄存器还是两个') if lost else _tr('数据类型不对：看手册写的是多少位，占几个寄存器')
     if C.regs_of(r['dtype']) > 1 and d['order'] != r['order']:
-        return _tr('字节顺序不对：这个数占几个寄存器，先后顺序要按手册')
+        return _tr('字节顺序不对：换一种顺序，看哪一种读出来的数说得通') if lost else _tr('字节顺序不对：这个数占几个寄存器，先后顺序要按手册')
     return _scale_text(x, d, r)
 
 

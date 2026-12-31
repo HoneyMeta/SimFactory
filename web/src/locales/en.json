@@ -7190,6 +7190,24 @@
   "openPointFirst": "Open a point in the point list first; a click here then fills it in.",
   "clickNode": "Click a variable to fill it into {0}",
   "clickField": "Click a value to fill it into {0}",
-  "everyOnly": "every {0} s"
+  "everyOnly": "every {0} s",
+  "tab_regs": "Registers",
+  "regsHint": "Read a range of registers and see which numbers follow the device",
+  "fold": "Fold",
+  "unfold": "Unfold",
+  "from": "From",
+  "howMany": "Count",
+  "read": "Read",
+  "stopReading": "Stop",
+  "remember": "Remember values",
+  "onlyChanged": "Only changed ({0})",
+  "order32": "32-bit byte order",
+  "hex": "Hex",
+  "bitsHead": "Bits, the last one is bit 0",
+  "was": "was {0}",
+  "nothingMoved": "Nothing has changed yet: operate the device",
+  "lookIntro": "Choose the area, the first address and the count, then click \"Read\". The range is read once a second and every register is shown as all data types.",
+  "lookNoConn": "Add a Modbus connection first, then read its registers.",
+  "lookWait": "Waiting for the first answer. Reading needs the connection online and the simulation running."
  }
 }

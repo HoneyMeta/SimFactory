@@ -1,0 +1,14 @@
+{
+ "找出热水站的点": "Find the points of a hot water station",
+ "没有寄存器表，只知道有 24 个寄存器：操作设备，看哪个数跟着变，6 个点。": "No register map, only the fact that there are 24 registers: operate the device, see which number follows, six points.",
+ "这座热水站运行了十几年，厂家不在了，资料只剩一句话：保持寄存器 0 到 23，每个 16 位。看板要 6 个点，得自己找出来。\n\n连上以后，打开窗口下方的**寄存器查看**，把 24 个寄存器一次读出来。面板上显示 60.0 ℃，寄存器里可能是 600，先从对得上的数开始猜。\n\n有两个数很接近时，光看分不出来：点**记下当前值**，在面板上改一下设定温度，再看哪个寄存器跟着变。停一下机，跟着停下来的又是另外几个。": "This hot water station has run for more than ten years. Its maker is gone, and one sentence is all that is left of the documents: holding registers 0 to 23, 16 bits each. The board needs six points, and you have to find them.\n\nOnce connected, open **Registers** at the bottom of the window and read all 24 at once. Where the panel shows 60.0 °C, a register may hold 600, so start with numbers that fit.\n\nWhen two numbers are close together, looking is not enough. Click **Remember values**, change the set temperature on the panel and see which register follows. Stop the station, and a few others will stop with it.",
+ "1 号热水站": "Hot water station 1",
+ "设定温度": "Set temperature",
+ "供水温度": "Supply temperature",
+ "回水温度": "Return temperature",
+ "供水压力": "Supply pressure",
+ "水泵频率": "Pump frequency",
+ "运行状态：0 停机，1 加热，2 保温": "Operating state: 0 stopped, 1 heating, 2 holding",
+ "评分时会改设定温度，也会停一次机，猜中一时的数过不了关。": "During grading the set temperature is changed and the station stopped once, so a number that only happens to fit will not pass.",
+ "一直在加 1 的寄存器是计时，不是要找的点。": "A register that keeps counting up by 1 is a timer, not one of the points."
+}

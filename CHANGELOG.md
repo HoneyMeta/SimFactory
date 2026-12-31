@@ -1,5 +1,28 @@
 # Changelog
 
+## 7.2.2 (2026-12-31)
+
+Devices nobody has described: a register viewer in the gateway window, and a chapter on finding points without a manual.
+
+### New
+
+- **Register viewer** in the gateway window (*Registers*, next to the messages): reads a range of registers once a second and
+  shows each one in hexadecimal, as bits, and as 16-bit and 32-bit integers and floating point, in any byte order.
+  *Remember values* marks what has changed since, down to the single bit. A click on a number or a bit fills it into the
+  open point.
+- **Chapter "Registers nobody has described"** in the course "Industrial Data Acquisition": a hot water station of which only
+  the register range is known, a mixing tank with 32-bit values and a status word, a chiller whose manual is older than its
+  control board, and a quiz. The course now has five chapters with twelve labs and six quizzes.
+- While these tasks are graded the devices are operated, so a register that only happens to fit does not pass. *Check* says
+  what kind of mistake it is without naming the address.
+- Three devices with 3D shapes: hot water station, mixing tank on load cells (level, mixer and inlet valve move), chiller.
+
+### Changed
+
+- The course has four more lessons, so the demo class now has 56.
+- Reading and checking wait until the last change has been saved.
+- Tests: `tests/daq_regs_ui.js`; `tests/daq_check.py` covers the viewer, tasks with a script and their mistakes.
+
 ## 7.2.1 (2026-12-30)
 
 OPC UA and MQTT in the data acquisition training: five more lessons and four new devices.

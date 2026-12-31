@@ -22,10 +22,10 @@
         <button class="x" :aria-label="$t('daq.closeResult')" @click="dq.check = null"><el-icon><Close /></el-icon></button>
       </div>
       <div v-if="!wide" class="tabs" role="tablist">
-        <button v-for="t in ['setup', 'devices', 'frames']" :key="t" role="tab" :aria-selected="tab === t" :class="{ on: tab === t }" :data-tab="'daq-' + t" @click="tab = t">{{ $t(`daq.tab_${t}`) }}</button>
+        <button v-for="t in tabs" :key="t" role="tab" :aria-selected="tab === t" :class="{ on: tab === t }" :data-tab="'daq-' + t" @click="tab = t">{{ $t(`daq.tab_${t}`) }}</button>
       </div>
       <div class="main">
-        <div v-if="wide || tab !== 'devices'" class="left">
+        <div v-show="wide || tab !== 'devices'" class="left">
           <div v-if="wide || tab === 'setup'" class="setup">
             <!-- connections -->
             <div class="sec"><h4>{{ $t('daq.connections') }}</h4><span class="muted">{{ dq.data.devices.some((d: any) => d.proto === 'mqtt') ? $t('daq.connectionsHintMqtt') : $t('daq.connectionsHint') }}</span></div>
@@ -90,9 +90,13 @@
             </table>
             <button v-if="!readOnly" class="plc-btn more" data-k="daq-add-point" @click="addPoint()"><el-icon><Plus /></el-icon>{{ $t('daq.addPoint') }}</button>
           </div>
-          <div v-if="wide || tab === 'frames'" class="log" :class="{ shut: wide && !logOpen }">
-            <button v-if="wide" class="lh" :aria-expanded="logOpen" data-k="daq-log" @click="logOpen = !logOpen"><el-icon><component :is="logOpen ? 'ArrowDown' : 'ArrowUp'" /></el-icon>{{ $t('daq.tab_frames') }}<span class="muted">{{ $t('daq.framesHint') }}</span></button>
-            <FrameLog v-if="!wide || logOpen" class="lb" />
+          <div v-if="wide || tab === 'frames' || tab === 'regs'" class="log" :class="{ shut: wide && !logOpen, tall: low === 'regs' }">
+            <div v-if="wide" class="lh" role="tablist">
+              <button v-for="t in lows" :key="t" role="tab" :class="{ on: logOpen && low === t }" :aria-selected="logOpen && low === t" :data-k="t === 'frames' ? 'daq-log' : 'daq-regs-tab'" @click="logOpen = !(logOpen && low === t); low = t">{{ $t(`daq.tab_${t}`) }}</button>
+              <span class="muted">{{ $t(low === 'regs' ? 'daq.regsHint' : 'daq.framesHint') }}</span>
+              <button class="fold" :aria-label="$t(logOpen ? 'daq.fold' : 'daq.unfold')" :title="$t(logOpen ? 'daq.fold' : 'daq.unfold')" @click="logOpen = !logOpen"><el-icon><component :is="logOpen ? 'ArrowDown' : 'ArrowUp'" /></el-icon></button>
+            </div>
+            <template v-if="!wide || logOpen"><RegView v-if="shown === 'regs'" class="lb" /><FrameLog v-else class="lb" /></template>
           </div>
         </div>
         <Devices v-if="wide || tab === 'devices'" class="right" />
@@ -113,13 +117,19 @@ import EmptyState from '../../components/EmptyState.vue';
 import Devices from './Devices.vue';
 import FrameLog from './FrameLog.vue';
 import PointForm from './PointForm.vue';
+import RegView from './RegView.vue';
 import { addConn, addPoint, attach, check, connFor, connOf, daqCells, detach, dq, isBits, load, num, protoName, PROTOS, readOnly, remove, setProto, touch } from './state';
 
 const props = defineProps<{ pid: string }>();
 const root = ref<HTMLElement | null>(null);
 const wide = ref(false);
 const tab = ref('setup');
-const logOpen = ref(innerHeight > 860);
+const logOpen = ref(innerHeight > 860), low = ref('frames');
+const lows = computed(() => (dq.data?.devices.some((d: any) => /^modbus/.test(d.proto)) ? ['frames', 'regs'] : ['frames']));
+const tabs = computed(() => ['setup', 'devices', ...lows.value]);
+const shown = computed(() => (lows.value.includes(wide.value ? low.value : tab.value) ? (wide.value ? low.value : tab.value) : 'frames'));
+// registers nobody has described: the viewer is the tool for them
+watch(() => dq.data?.task.id, () => { const lost = dq.data?.devices.some((d: any) => d.ranges); low.value = lost ? 'regs' : 'frames'; if (lost) logOpen.value = true; }, { immediate: true });
 let ro: ResizeObserver | null = null;
 onMounted(() => {
   attach(props.pid || ed.pid);
@@ -224,9 +234,11 @@ function pick(id: string) { dq.bid = id; dq.data = null; dq.check = null; dq.sel
 .edit td { padding: 0; border-top: 0; background: var(--ld-selbg); }
 .more { margin-top: 8px; }
 .log { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--ld-ln); height: 216px; background: var(--ld-card); } .log.shut { height: auto; } .dq:not(.wide) .log { flex: 1; height: auto; min-height: 0; border: 0; }
-.lh { display: flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ld-tx); padding: 7px 12px; cursor: pointer; text-align: left; } .lh .muted { font-weight: 400; font-size: 11.5px; } .lh:hover { background: var(--ld-hov); }
+.log.tall:not(.shut) { height: clamp(240px, 52%, 460px); }
+.lh { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 6px; flex: none; } .lh button { border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--hm-text-2); padding: 7px 8px 6px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; } .lh button:hover { color: var(--ld-tx); } .lh button.on { color: var(--ld-tx); font-weight: 600; border-bottom-color: var(--ld-acc); }
+.lh .muted { flex: 1; min-width: 0; font-size: 11.5px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb { flex: 1; min-height: 0; }
 .dq:not(.wide) .hx { display: none; }
-.dq:not(.wide) .bar { flex-wrap: wrap; padding: 8px 12px; } .dq:not(.wide) .ttl { flex-basis: 100%; } .dq:not(.wide) .tabs button { flex: 1; padding: 8px 6px; white-space: nowrap; } .dq:not(.wide) .setup { padding: 4px 8px 12px; } .dq:not(.wide) .form { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); padding: 10px; }
+.dq:not(.wide) .bar { flex-wrap: wrap; padding: 8px 12px; } .dq:not(.wide) .ttl { flex-basis: 100%; } .dq:not(.wide) .tabs button { flex: 1 1 auto; padding: 8px 3px; white-space: nowrap; font-size: 12px; } .dq:not(.wide) .setup { padding: 4px 8px 12px; } .dq:not(.wide) .form { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); padding: 10px; }
 button:focus-visible { outline: 2px solid var(--ld-acc); outline-offset: 1px; }
 </style>

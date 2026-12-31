@@ -42,7 +42,7 @@ const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const 
     ok(`${lang}: course card: data acquisition and quiz, its own cover`, (zh ? /数据采集/ : /Data acquisition/).test(kinds) && !/PLC/.test(kinds) && (await card.locator('.cc-cover img').evaluate((e) => e.naturalWidth > 100 && /course-daq/.test(e.currentSrc))), kinds);
     await shot('1_card');
     const les = (await api('GET', '/api/teach/my/courses', null, P, lang)).courses.find((c) => c.course === 'data_acquisition').chapters.flatMap((c) => c.lessons);
-    ok(`${lang}: 14 lessons, 9 of them labs`, les.length === 14 && les.filter((l) => l.bench === 'daq').length === 9, les.map((l) => l.id + ':' + (l.bench || l.kind)).join(' '));
+    ok(`${lang}: 18 lessons, 12 of them labs`, les.length === 18 && les.filter((l) => l.bench === 'daq').length === 12, les.map((l) => l.id + ':' + (l.bench || l.kind)).join(' '));
     await card.locator('.cc-more').click(); await p.waitForTimeout(1200);
     await shot('2_course');
     // ---- lesson d01: one compressor, everything through the window
@@ -136,10 +136,12 @@ const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const 
     await p.evaluate(() => window.dispatchEvent(new CustomEvent('vf:open-panel', { detail: { id: 'daq' } })));
     await p.waitForSelector('[data-k=daq-panel]', { timeout: 15000 }); await p.waitForTimeout(800); await shot('12_side');
     const right = await W.evaluate((el) => el.getBoundingClientRect().right), chk = await W.locator('[data-k=daq-check]').boundingBox();
-    ok(`${lang}: narrow: three tabs, the check button is inside`, (await W.locator('[role=tab][data-tab]').count()) === 3 && chk.x + chk.width <= right && !(await out()).length, [right, chk, await out()]);
+    ok(`${lang}: narrow: four tabs, the check button is inside`, (await W.locator('[role=tab][data-tab]').count()) === 4 && chk.x + chk.width <= right && !(await out()).length, [right, chk, await out()]);
     ok(`${lang}: no "no PLC" alarm in a cell without a PLC`, !(await api('GET', `/api/teach/assignments/${d6.aid}/live`, null, P, lang)).alarm && /5 \/ 5/.test(await p.locator('[data-k=metrics-daq]').innerText()));
     await W.locator('[data-tab=daq-devices]').click(); await p.waitForTimeout(400); await shot('13_side_dev');
     await W.locator('[data-tab=daq-frames]').click(); await p.waitForTimeout(400); await shot('14_side_frames');
+    await W.locator('[data-tab=daq-regs]').click(); await p.waitForTimeout(400); await shot('15_side_regs');
+    const o2 = await out(); ok(`${lang}: narrow: nothing sticks out of the register viewer`, !o2.length, o2);
     ok(`${lang}: no page errors`, !errs.length, errs);
     await p.context().close();
   }));
