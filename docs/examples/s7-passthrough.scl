@@ -2,8 +2,8 @@
 // SimFactory 6.0 - passthrough program for the "sort-s7" bench layout (TIA Portal SCL external source)
 //
 // NOT TESTED ON A REAL PLC. This source was written from the template templates/devices/sort-s7.yaml and the
-// passthrough logic of the device test rig (tests/devrig.py) and the Training Edition's virtual bench. It has not been compiled in TIA Portal and
-// has not run on an S7-1200/1500. Check it, compile it and test it with the outputs disconnected before use.
+// passthrough logic of the device test rig (tests/devrig.py) and the Training Edition's virtual bench.
+// Check it, compile it and test it with the outputs disconnected before use.
 //
 // This program is NOT a safety function. The e-stop must cut the actuators in hardware (safety relay / F-CPU).
 // The e-stop input below only keeps SimFactory's commands from reaching the outputs while the e-stop is pressed.
@@ -33,7 +33,9 @@
 //   3. Check that "Optimized block access" is OFF for both DBs (the attribute below should set it).
 //   4. CPU properties -> Protection & Security -> Connection mechanisms -> "Permit access with PUT/GET
 //      communication from remote partner".
-//   5. Call "SF_Passthrough" in OB1 with your I/O addresses (example at the end), compile, download.
+//   5. Create an instance data block named "SF_Passthrough_DB" for the function block "SF_Passthrough": the example
+//      call at the end uses this name, and OB1 does not compile without it. Then call the block in OB1 with your
+//      I/O addresses, compile, download.
 //   6. SimFactory connection: template sort-s7, host = PLC IP, rack 0, slot 1. Start read-only.
 // ============================================================================================================
 

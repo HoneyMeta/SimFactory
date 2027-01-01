@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
 from ...i18n import _tr
 from ..driver import Driver
@@ -16,12 +17,46 @@ VT_NAMES = {'BOOL': 'Boolean', 'SINT': 'SByte', 'INT': 'Int16', 'DINT': 'Int32',
             'BYTE': 'Byte', 'WORD': 'UInt16', 'DWORD': 'UInt32', 'REAL': 'Float', 'LREAL': 'Double', 'STRING': 'String', 'TIME': 'Int32'}
 
 
-def _quality(dv):
+STATE_EVERY_S = 1.0             # how often the state of the server (and of the PLC, if it offers one) is read
+SERVER_STATE = 2259             # Server.ServerStatus.State
+NOT_RUNNING = {1: 'Failed', 2: 'NoConfiguration', 3: 'Suspended', 4: 'Shutdown', 6: 'CommunicationFault'}
+CPU_MODE = {1: 'STOP', 3: 'STOP', 4: 'STOP', 10: 'HOLD', 13: 'DEFECT', 17: 'STOP'}      # OperatingMode of the CPU (6 = start-up, 8 = run)
+HINT = {'BadNodeIdUnknown': '服务器里没有这个节点', 'BadNodeIdInvalid': '服务器里没有这个节点', 'BadNotReadable': '这个节点不允许读', 'BadUserAccessDenied': '这个用户没有权限'}
+
+
+def _code(dv):
     sc = getattr(dv, 'StatusCode_', None)
     if sc is None:
         sc = getattr(dv, 'StatusCode', None)
-    v = getattr(sc, 'value', 0) or 0
+    return getattr(sc, 'value', 0) or 0
+
+
+def _quality(dv):
+    v = _code(dv)
     return 'good' if v >> 30 == 0 else ('uncertain' if v >> 30 == 1 else 'bad')
+
+
+def _status(code) -> str:
+    """状态码的名字，常见的加一句说明：BadNodeIdUnknown (服务器里没有这个节点)。"""
+    from asyncua import ua
+    try:
+        name = ua.StatusCode(int(code)).name
+    except Exception:                                # noqa: BLE001
+        name = f'0x{int(code):08X}'
+    return f'{name} ({_tr(HINT[name])})' if name in HINT else name
+
+
+def _client_class():
+    from asyncua import Client
+
+    class _Client(Client):
+        """Remembers the publishing interval the server really granted."""
+        revised_ms = None
+
+        def get_subscription_revised_params(self, params, results):
+            self.revised_ms = float(results.RevisedPublishingInterval)
+            return super().get_subscription_revised_params(params, results)
+    return _Client
 
 
 def _ts(dv):
@@ -51,11 +86,17 @@ class _Handler:
         if name is None:
             return
         dv = getattr(getattr(data, 'monitored_item', None), 'Value', None)
-        self.drv.sink.push([(name, val, _quality(dv) if dv is not None else 'good', _ts(dv) if dv is not None else None)])
+        q = _quality(dv) if dv is not None else 'good'
+        if q == 'bad':
+            self.drv.bad([name], _tr('读不到：{s}', s=_status(_code(dv))))
+        else:
+            self.drv.fine([name])
+        self.drv.sink.push([(name, val, q, _ts(dv) if dv is not None else None)])
         self.drv.tr('rx', f'{name} = {val!r}')
 
     def status_change_notification(self, status):
-        self.drv.sink.status('offline', error=_tr('订阅中断：{s}', s=status))
+        sc = getattr(status, 'Status', status)
+        self.drv.broken = _tr('订阅中断：{s}', s=_status(getattr(sc, 'value', 0) or 0))       # 下一次 poll 抛出去：重连
 
 
 class OpcUaDriver(Driver):
@@ -82,9 +123,9 @@ class OpcUaDriver(Driver):
         return ''
 
     async def open(self):
-        from asyncua import Client
+        from asyncua import ua
         url = str(self.config.get('endpoint') or '').strip() or f'opc.tcp://{self.host_port(4840)[0]}:{self.host_port(4840)[1]}'
-        c = Client(url, timeout=max(1.0, self.timeout()))
+        c = _client_class()(url, timeout=max(1.0, self.timeout()))
         if self.config.get('username'):
             c.set_user(str(self.config['username']))
             c.set_password(str(self.config.get('password') or ''))
@@ -92,7 +133,15 @@ class OpcUaDriver(Driver):
         await c.connect()
         self.client = c
         self.sub = None
+        self.broken = ''
         self.vt = {}
+        self.state_t, self.state_ids = 0.0, [ua.NodeId(SERVER_STATE, 0)]
+        try:                                         # PLC 自带的服务器还给 CPU 的运行模式（PLC 停机时服务器照常应答，值是冻结的）
+            for i, uri in enumerate(await c.get_namespace_array()):
+                if str(uri).rstrip('/').endswith('s7-opcua'):
+                    self.state_ids.append(ua.NodeId('OperatingMode', i))
+        except ua.UaStatusCodeError:
+            pass
         self.PUSH = str(self.config.get('mode') or 'poll') == 'subscribe'
 
     async def close(self):
@@ -122,29 +171,49 @@ class OpcUaDriver(Driver):
             self.by_node[nid.to_string()] = t.name
         self.rnames = [n for n in self.nodes if self.tags[n].readable]
         if self.PUSH and self.rnames:
-            self.sub = await self.client.create_subscription(int(self.config.get('publish_ms') or 100), _Handler(self))
+            want = int(self.config.get('publish_ms') or 100)
+            self.sub = await self.client.create_subscription(want, _Handler(self))
+            got = self.client.revised_ms or want
+            if got > want:
+                self.notes = [_tr('服务器把发布周期从 {a} ms 改成了 {b} ms：数据大约每 {b} ms 更新一次，要更快就改用轮询', a=want, b=round(got))]
             res = await self.sub.subscribe_data_change([self.nodes[n] for n in self.rnames])
             for n, r in zip(self.rnames, res if isinstance(res, list) else [res]):
                 if not isinstance(r, int):
-                    errs[n] = _tr('订阅失败：{e}', e=r)
+                    errs[n] = _tr('订阅失败：{e}', e=_status(r.value) if hasattr(r, 'value') else r)
         return errs
+
+    def _state(self, dvs):
+        """服务器状态、CPU 运行模式 → self.halted。"""
+        def val(dv):
+            v = dv.Value.Value if dv.Value is not None and _quality(dv) == 'good' else None
+            return int(v) if isinstance(v, int) else None
+        srv, mode = val(dvs[0]), val(dvs[1]) if len(dvs) > 1 else None
+        if len(dvs) > 1 and mode is None:            # 这台服务器没有运行模式这个节点：以后不问了
+            self.state_ids = self.state_ids[:1]
+        s = NOT_RUNNING.get(srv) or CPU_MODE.get(mode)
+        self.halted = _tr('PLC 停机了（{s}）：读到的值不会更新，也不会执行写下去的命令', s=s) if s else ''
 
     async def poll(self):
         from asyncua import ua
-        if self.PUSH:                                # 订阅模式：只读一次服务器状态当保活
-            await self.client.get_node(ua.NodeId(2259, 0)).read_value()
-            return []
-        if not self.rnames:
-            return []
-        ids = [self.nodes[n].nodeid for n in self.rnames]
-        out = []
-        for i in range(0, len(ids), 500):
-            dvs = await self.client.uaclient.read_attributes(ids[i:i + 500], ua.AttributeIds.Value)
-            for n, dv in zip(self.rnames[i:i + 500], dvs):
+        if self.broken:
+            raise ConnectionError(self.broken)
+        now, out = time.monotonic(), []
+        names = [] if self.PUSH else self.rnames
+        if self.PUSH or now - self.state_t >= STATE_EVERY_S:       # 订阅模式：每次都读一下状态当保活
+            self.state_t = now
+            self._state(await self.client.uaclient.read_attributes(self.state_ids, ua.AttributeIds.Value))
+        for i in range(0, len(names), 500):
+            part = names[i:i + 500]
+            dvs = await self.client.uaclient.read_attributes([self.nodes[n].nodeid for n in part], ua.AttributeIds.Value)
+            for n, dv in zip(part, dvs):
                 q = _quality(dv)
-                v = dv.Value.Value if dv.Value is not None else None
-                out.append((n, v if q != 'bad' else None, q, _ts(dv)))
-        self.tr('rx', f'READ {len(ids)}')
+                if q == 'bad':
+                    out += self.bad([n], _tr('读不到：{s}', s=_status(_code(dv))))
+                    continue
+                self.fine([n])
+                out.append((n, dv.Value.Value if dv.Value is not None else None, q, _ts(dv)))
+        if names:
+            self.tr('rx', f'READ {len(names)}')
         return out
 
     async def _vt(self, name):

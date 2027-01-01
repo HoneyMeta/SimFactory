@@ -1,0 +1,22 @@
+{
+ "排故：有数，但是不对": "Troubleshooting: values that are wrong",
+ "四台设备全部在线，没有一条报警，但有几个点的数不对。": "Four devices are online without a single alarm, but some of the values are wrong.",
+ "能源看板上线一个月了，四台设备全部在线，没有一条报警。可是班长说，有些数和现场对不上：冷库显示 6500 多度；空压机的运行时间上个月是 6500 多小时，现在成了 300 多小时；流量计的数从昨天起就没动过。\n\n**在线只说明设备有应答，不说明数是对的。**把每个点和设备表头对一遍，找出不对的，再判断原因在倍率、数据类型、地址、周期，还是设备自己。": "The energy board has been running for a month: four devices online, not a single alarm. But the shift leader says that some values do not match the shop floor. The cold store shows more than 6500 degrees. The running hours of the compressor were above 6500 last month and are now a few hundred. The flow meter has not changed since yesterday.\n\n**Online only means that a device answers, not that its values are right.** Compare every point with the display of its device, find the wrong ones, and decide whether the cause is the scale, the data type, the address, the interval or the device itself.",
+ "3 号冷库温控仪": "Cold store 3 controller",
+ "回水流量计": "Return water flow meter",
+ "制冷机房电表": "Chiller room meter",
+ "3 号空压机": "Compressor 3",
+ "库温": "Room temperature",
+ "蒸发器温度": "Evaporator temperature",
+ "瞬时流量": "Flow rate",
+ "水温": "Water temperature",
+ "A 相电流": "Current phase A",
+ "有功功率": "Active power",
+ "有功电能": "Active energy",
+ "排气压力": "Discharge pressure",
+ "运行状态": "Operating state",
+ "累计运行时间": "Running hours",
+ "差多少倍是条线索：差 10 倍、20 倍，看倍率；差 65536 的零头，看数据类型。": "The size of the error is a clue: 10 or 20 times off points to the scale, a remainder of 65536 to the data type.",
+ "表头在变，读到的数却一动不动，问题就在仪表的通信部分，改网关没有用。": "If the display changes but the value you read never does, the fault is in the communication part of the instrument, and changing the gateway will not help.",
+ "点表里的\"实际周期\"也要看一眼。": "Look at the \"actual interval\" in the point list as well."
+}

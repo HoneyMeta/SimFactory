@@ -10,6 +10,16 @@
         <div class="lcd" :style="{ '--u': unitW }"><div v-for="x in d.panel" :key="x.key" class="ln" :data-reading="x.key"><span>{{ x.label }}</span><b class="mono">{{ show(x) }}</b><em>{{ x.unit }}</em></div></div>
         <div v-if="d.ops.length" class="ops" :class="{ many: d.ops.length > 4 }"><button v-for="o in d.ops" :key="o.op" :disabled="readOnly" :data-op="o.op" @click="operate(d.id, o.op)">{{ o.label }}</button></div>
       </div>
+      <div v-if="d.site?.length" class="site" data-k="daq-site">
+        <h4>{{ $t('daq.onSite') }}</h4>
+        <div v-for="x in d.site" :key="x.key" class="si" :data-site="x.key">
+          <span>{{ x.label }}</span>
+          <span v-if="x.kind === 'switch'" class="act pw"><small>{{ $t(siteOf(d, x) ? 'daq.powerOn' : 'daq.powerOff') }}</small><el-switch :model-value="!!siteOf(d, x)" size="small" :disabled="readOnly" :aria-label="x.label" @update:model-value="(v: any) => setSite(d, x, v ? 1 : 0)" /></span>
+          <el-input-number v-else-if="x.kind === 'number'" :model-value="siteOf(d, x)" size="small" :min="1" :max="247" :disabled="readOnly" @update:model-value="(v: any) => v && setSite(d, x, v)" />
+          <el-select v-else-if="x.kind === 'baud'" :model-value="siteOf(d, x)" size="small" :disabled="readOnly" @update:model-value="(v: any) => setSite(d, x, v)"><el-option v-for="b in dq.data.options.bauds" :key="b" :value="b" /></el-select>
+          <span v-else class="act"><small v-if="siteOf(d, x)" class="ok"><el-icon><Select /></el-icon>{{ x.done }}</small><button v-else class="plc-btn" :disabled="readOnly" @click="setSite(d, x, 1)">{{ x.do }}</button></span>
+        </div>
+      </div>
       <p class="desc">{{ d.desc }}</p>
       <h4>{{ $t('daq.comm') }}</h4>
       <dl class="net" data-k="daq-net"><template v-for="[k, v] in net" :key="k"><dt>{{ k }}</dt><dd class="mono">{{ v }}</dd></template></dl>
@@ -44,7 +54,7 @@ import { $t } from '../../i18n';
 import { computed } from 'vue';
 import NodeTree from './NodeTree.vue';
 import TopicView from './TopicView.vue';
-import { areaName, device, dq, operate, protoName, readOnly } from './state';
+import { areaName, device, dq, operate, protoName, readOnly, setSite, siteOf } from './state';
 
 const d = computed(() => device(dq.dev));
 const live = computed(() => dq.st?.devices?.[dq.dev]);
@@ -80,6 +90,10 @@ const net = computed(() => {
 .dq:not(.wide) .ln { gap: 4px; grid-template-columns: minmax(40px, 1fr) auto var(--u); } .dq:not(.wide) .ln b { font-size: 13px; letter-spacing: 0; } .dq:not(.wide) .lcd { padding: 6px 8px; }
 .face.off .lcd { filter: brightness(.6); }
 .ops { display: flex; gap: 7px; margin-top: 9px; } .ops.many { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); } .ops button { flex: 1; border: 1px solid #b4bfcc; border-radius: 6px; background: linear-gradient(#fff, #edf1f5); padding: 5px 8px; font: inherit; font-size: 12px; cursor: pointer; color: #2c3a4d; } .ops button:active:not(:disabled) { background: #dde4ec; } .ops button:disabled { opacity: .5; cursor: default; }
+.site { margin-top: 10px; padding: 9px 11px 10px; border: 1px solid var(--ld-ln); border-radius: 10px; } .site h4 { margin: 0 0 5px; }
+.si { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; font-size: 12px; } .si + .si { border-top: 1px solid var(--hm-surface-3); } .si > span:first-child { color: var(--hm-text-2); } .si :deep(.el-input-number) { width: 104px; } .si :deep(.el-select) { width: 104px; }
+.pw { display: inline-flex; align-items: center; gap: 8px; } .pw small { font-size: 12px; color: var(--hm-text-2); }
+.act .ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--hm-run-ink); }
 .desc { margin: 9px 0 0; font-size: 12px; line-height: 1.6; color: var(--hm-text-2); }
 h4 { margin: 15px 0 6px; font-size: 12.5px; }
 .net { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 12px; } dt { color: var(--hm-text-2); } dd { margin: 0; user-select: text; overflow-wrap: anywhere; }

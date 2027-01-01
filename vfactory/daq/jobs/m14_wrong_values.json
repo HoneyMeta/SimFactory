@@ -1,0 +1,190 @@
+{
+ "id": "m14_wrong_values",
+ "name": "排故：有数，但是不对",
+ "desc": "四台设备全部在线，没有一条报警，但有几个点的数不对。",
+ "level": 3,
+ "intro": "能源看板上线一个月了，四台设备全部在线，没有一条报警。可是班长说，有些数和现场对不上：冷库显示 6500 多度；空压机的运行时间上个月是 6500 多小时，现在成了 300 多小时；流量计的数从昨天起就没动过。\n\n**在线只说明设备有应答，不说明数是对的。**把每个点和设备表头对一遍，找出不对的，再判断原因在倍率、数据类型、地址、周期，还是设备自己。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "cold_room",
+   "label": "3 号冷库温控仪",
+   "net": {
+    "ip": "192.168.20.51",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D2",
+   "type": "flow_meter",
+   "label": "回水流量计",
+   "net": {
+    "ip": "192.168.20.52",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D3",
+   "type": "power_meter",
+   "label": "制冷机房电表",
+   "net": {
+    "ip": "192.168.20.53",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D4",
+   "type": "compressor",
+   "label": "3 号空压机",
+   "net": {
+    "ip": "192.168.20.54",
+    "port": 502,
+    "unit": 1
+   },
+   "init": {
+    "hours": 6891.3
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "cold3_temp",
+   "name": "cold3_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "库温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "cold3_evap",
+   "name": "cold3_evap",
+   "dev": "D1",
+   "reg": "te",
+   "label": "蒸发器温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "rw_flow",
+   "name": "rw_flow",
+   "dev": "D2",
+   "reg": "q",
+   "label": "瞬时流量",
+   "unit": "m³/h",
+   "period_ms": 1000
+  },
+  {
+   "key": "rw_temp",
+   "name": "rw_temp",
+   "dev": "D2",
+   "reg": "tw",
+   "label": "水温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "cr_current",
+   "name": "cr_current",
+   "dev": "D3",
+   "reg": "ia",
+   "label": "A 相电流",
+   "unit": "A",
+   "period_ms": 1000
+  },
+  {
+   "key": "cr_kw",
+   "name": "cr_kw",
+   "dev": "D3",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "cr_kwh",
+   "name": "cr_kwh",
+   "dev": "D3",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 5000
+  },
+  {
+   "key": "ac3_pressure",
+   "name": "ac3_pressure",
+   "dev": "D4",
+   "reg": "p",
+   "label": "排气压力",
+   "unit": "MPa",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac3_state",
+   "name": "ac3_state",
+   "dev": "D4",
+   "reg": "state",
+   "label": "运行状态",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac3_hours",
+   "name": "ac3_hours",
+   "dev": "D4",
+   "reg": "hours",
+   "label": "累计运行时间",
+   "unit": "h",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "差多少倍是条线索：差 10 倍、20 倍，看倍率；差 65536 的零头，看数据类型。",
+  "表头在变，读到的数却一动不动，问题就在仪表的通信部分，改网关没有用。",
+  "点表里的\"实际周期\"也要看一眼。"
+ ],
+ "start": {
+  "points": {
+   "cold3_temp": {
+    "dtype": "uint16"
+   },
+   "cr_current": {
+    "scale": 1
+   },
+   "cr_kw": {
+    "period_ms": 60000
+   },
+   "ac3_hours": {
+    "addr": 11,
+    "dtype": "uint16"
+   }
+  }
+ },
+ "broken": [
+  "cold3_temp",
+  "rw_flow",
+  "rw_temp",
+  "cr_current",
+  "cr_kw",
+  "ac3_hours"
+ ],
+ "found": {
+  "D2": {
+   "module": 0,
+   "was": {
+    "q": 31.4,
+    "tw": 18.6
+   }
+  }
+ },
+ "fix": {
+  "site": {
+   "D2": {
+    "module": 1
+   }
+  }
+ }
+}

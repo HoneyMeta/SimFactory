@@ -1095,7 +1095,7 @@
   "startingNoWires": "Start (nothing wired)",
   "daqTask": "Acquisition task",
   "refDaq": "Set up as in the manual",
-  "startingNoPoints": "Nothing set up",
+  "startingNoPoints": "As students find it",
   "briefDaq": "Replaces the introduction of the brief. The devices, the points to collect and the steps are added by the system (Markdown supported)"
  },
  "courseHome": {
@@ -5975,8 +5975,9 @@
   "permitGranted": "Write permit granted",
   "permitLeft0": "{0} left",
   "permitRule1": "Writes still pass the safety gate: limits, interlocks, e-stop and watchdog.",
-  "permitRule2": "The permit is bound to the current program and connection session: change the program or reconnect and it lapses.",
+  "permitRule2": "The permit is bound to the current program and connection session: change the program, reconnect or stop the PLC and it lapses.",
   "permitRule3": "In a lab sandbox the program must first pass on the virtual twin (if the assignment asks for it).",
+  "permitRule4": "If an output is already on in the program, it switches on as soon as the permit is given. Check the outputs first.",
   "ph_arrive": "Part arriving",
   "ph_arrive2": "Part arriving",
   "ph_idle": "Idle",
@@ -7208,6 +7209,20 @@
   "nothingMoved": "Nothing has changed yet: operate the device",
   "lookIntro": "Choose the area, the first address and the count, then click \"Read\". The range is read once a second and every register is shown as all data types.",
   "lookNoConn": "Add a Modbus connection first, then read its registers.",
-  "lookWait": "Waiting for the first answer. Reading needs the connection online and the simulation running."
+  "lookWait": "Waiting for the first answer. Reading needs the connection online and the simulation running.",
+  "onSite": "On site",
+  "powerOn": "On",
+  "powerOff": "Off",
+  "scan": "Scan stations",
+  "scanning": "Scanning…",
+  "scanHint": "See which station numbers answer with the serial settings of this connection",
+  "scanOk": "{0}: answers",
+  "scanMixed": "{0}: garbled answer",
+  "scanNone": "No station answers",
+  "valueOld": "from {0} ago",
+  "nSec": "{0} s",
+  "nMin": "{0} min",
+  "nHour": "{0} h",
+  "nDay": "{0} days"
  }
 }

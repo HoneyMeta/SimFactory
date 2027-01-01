@@ -3,8 +3,9 @@
 Since 7.2 SimFactory has a virtual collection gateway and virtual field devices (`vfactory/daq`) for practising the work
 of an industrial data engineer without hardware: read the manual of a device, set up the connection, enter the point
 list, and check that the collected values are the ones on the device's own display. The built-in course **Industrial Data
-Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: five chapters with twelve labs and six
-quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1, devices without a register map with 7.2.2.
+Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: six chapters with fifteen labs and
+seven quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1, devices without a register map with 7.2.2,
+troubleshooting with 7.2.3.
 
 This is a training model inside the simulation. The gateway reads the virtual devices of the task; it does not open
 network connections. To connect SimFactory to real equipment see [device-access.md](device-access.md); to read a running
@@ -46,6 +47,30 @@ While such a configuration is graded the devices are operated (set point, valves
 happens to show a similar number at one moment does not pass. *Check* never names the right address; it says what kind of
 mistake it is. Reading a range is not part of the configuration and does not count in the grade.
 
+## Troubleshooting
+
+Three tasks start with a configuration that somebody else made and that has stopped working. The faults are the ones that
+come up in real plants, in the settings of the gateway and at the devices:
+
+| Fault | What it looks like |
+|---|---|
+| Instrument without power | No answer, its display is dark |
+| Two instruments with one station number | Garbled answers, and nobody under the other number |
+| An instrument was removed, its connection was not | The whole bus slows down: every few seconds it waits for a timeout |
+| Signed value read as unsigned, a missing transformer ratio | A value far from the display |
+| A 32-bit total read as 16 bits | Starts again at 0 after 65535 |
+| Communication part of an instrument hangs | Online, no alarm, but the value never changes |
+| Interval too long | The right value, minutes old |
+| Two MQTT clients with one client ID | The server cuts the gateway off every few seconds and says why |
+| Old messages on the MQTT server | A value although the device is gone or its battery is empty; the window shows how old it is |
+| Changed password | The server refuses the login |
+
+Work at the devices is done under *On site* below each device: power, station number, baud rate, restarting the communication
+module, replacing the battery. Every device of a kind offers the same, so the list does not tell where the fault is. This
+work is part of what is handed in. *Scan stations* in the settings of a serial connection lists the station numbers that
+answer. In these tasks *Check* names the symptom of a point, not the cause. Graded are the points that did not work at the
+start (80) and whether anything was broken or left behind (20).
+
 ## The gateway
 
 - Points of one connection with the same area and interval whose addresses touch are read with one request.
@@ -83,6 +108,9 @@ unloads, the filling machine counts bottles, the cold store warms up when its do
 | `daq_m10_unknown` | Hot water station: 24 registers nobody has described, six points |
 | `daq_m11_mixer` | Mixing tank: 32-bit values without a data type, signals in a status word |
 | `daq_m12_old_manual` | Chiller: the printed register map is older than the control board |
+| `daq_m13_bus_faults` | Troubleshooting on a serial bus: power, station numbers, a removed instrument |
+| `daq_m14_wrong_values` | Troubleshooting: everything online, six of ten values wrong |
+| `daq_m15_wireless_faults` | Troubleshooting with MQTT and OPC UA: client ID, old messages, battery, password |
 
 A teacher can assign each task from the publish wizard, or put it into a course of their own: the lesson type *Data
 acquisition* in the course editor takes one of the tasks, with the teacher's own introduction and hints.
@@ -95,12 +123,13 @@ acquisition* in the course editor takes one of the tasks, with the teacher's own
 
 Under `/api/p/<plant>/cells/<cell>/daq`: `GET` (task, devices with manuals, configuration), `GET /state?since=` (values,
 states, messages), `PUT /work` (the configuration), `POST /check`, `POST /operate` (`{dev, op}`), `POST /look` (`{conn, area, addr, qty}`: read a range
-of registers once a second, the answer is in `look` of the state; `{}` stops).
+of registers once a second, the answer is in `look` of the state; `{}` stops), `POST /scan` (`{conn}`:
+station numbers that answer on its serial port).
 
 ## Checks
 
 `tests/daq_check.py` (offline: byte orders, messages, bus timing, devices, grading, every task empty and with the
 reference configuration); `daq_course_ui.js` (browser: the first lab from the empty window to 100 points, the serial
 station, the narrow sidebar, Chinese and English), `daq_names_ui.js` (OPC UA and MQTT: browsing, clicking values, the
-mistakes *Check* names, three protocols together) and `daq_regs_ui.js` (the register viewer: remembering values, operating
-the device, clicking numbers and bits, byte orders).
+mistakes *Check* names, three protocols together), `daq_regs_ui.js` (the register viewer: remembering values, operating the
+device, clicking numbers and bits, byte orders) and `daq_faults_ui.js` (troubleshooting: the scan, work on site, old values).

@@ -184,9 +184,9 @@ class FinsDriver(Driver):
             try:
                 raw = await self._cmd(1, 1, bytes([WORD_CODE[area]]) + struct.pack('>HBH', s, 0, n))
             except ValueError as e:
-                self.sink.log('error', str(e))
-                out.extend((name, None, 'bad', None) for name in names)
+                out += self.bad(names, str(e))
                 continue
+            self.fine(names)
             words = [struct.unpack('>H', raw[i * 2:i * 2 + 2])[0] for i in range(n)]
             for name in names:
                 _, a, bit = self.addr[name]

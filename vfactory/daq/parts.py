@@ -13,7 +13,7 @@ class GatewayComp(S.Comp):
     def init(self):
         from . import tasks as T
         self.task = T.load(self.p.get('task'), translated=False)
-        self.field = F.Field((self.task or {}).get('devices') or [])
+        self.field = F.Field((self.task or {}).get('devices') or [], task=self.task)
         self.gw = E.Gateway(self.field, self.p.get('work'))
         self.acc = 0.0
 

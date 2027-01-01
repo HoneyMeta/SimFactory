@@ -376,6 +376,12 @@ class Chiller(Model):
 MODELS = {'hot_water': HotWater, 'mixer': Mixer, 'chiller': Chiller, 'filler': Filler, 'vibration': Vibration, 'moulding': Moulding, 'water': WaterMeter, 'compressor': Compressor, 'meter': Meter, 'cold_room': ColdRoom, 'pump_drive': PumpDrive, 'flow': FlowMeter, 'climate': ClimateSensor}
 
 
+EPOCH = 1793606400                        # time stamp in the messages when the simulation starts
+EMPTY_S = 54000                           # s: how long ago a sensor with an empty battery sent its last message
+# work that can be done at a device: key -> (lowest, highest value). In troubleshooting tasks 'found' says how things are at the start
+SITE = {'power': (0, 1), 'battery': (0, 1), 'module': (0, 1), 'unit': (1, 247), 'baud': (300, 921600)}
+
+
 # ---------------------------------------------------------------- devices
 class Device:
     """One device of a task: d = {id, type, label, net, init?}, net = {ip, port, unit} | {com, unit, baud, parity, stop} |
@@ -389,6 +395,7 @@ class Device:
         self.proto = 'modbus_rtu' if 'com' in self.net else self.net.get('proto') or 'modbus_tcp'
         self.nodes = {r['node']: r for r in self.typ['regs'] if r.get('node')}
         self.power = True
+        self.frozen = None                   # the communication part hangs: it keeps answering with these values
         self.delay = float(self.typ.get('delay_ms') or 6) / 1000
 
     @property
@@ -401,8 +408,13 @@ class Device:
         x = self.model.v[r.get('src') or key]
         return x
 
+    @property
+    def img(self):
+        """The values the registers are filled from."""
+        return self.frozen or self.model.v
+
     def raw(self, r) -> bytes:
-        v = (float(self.model.v[r.get('src') or r['key']]) - float(r.get('offset') or 0)) / float(r.get('scale') or 1)
+        v = (float(self.img[r.get('src') or r['key']]) - float(r.get('offset') or 0)) / float(r.get('scale') or 1)
         return C.encode(v, r['dtype'], r.get('order') or 'ABCD')
 
     def plain(self, r):
@@ -434,7 +446,7 @@ class Device:
             if isinstance(x, list):
                 return [fill(v) for v in x]
             if isinstance(x, str) and x.startswith('@'):
-                return int(1793606400 + now) if x == '@ts' else self.d.get('serial') or self.id if x == '@id' else self.plain(self.regs[x[1:]])
+                return int(EPOCH + now) if x == '@ts' else self.d.get('serial') or self.id if x == '@id' else self.plain(self.regs[x[1:]])
             return x
         return json.dumps(fill(self.typ['payload']), ensure_ascii=False, separators=(',', ':'))
 
@@ -442,7 +454,7 @@ class Device:
         """A status word: its bits come from the values named in r['bits'] = {bit: value key}."""
         w = 0
         for b, k in r['bits'].items():
-            if self.model.v.get(k):
+            if self.img.get(k):
                 w |= 1 << int(b)
         return C.encode(w, 'uint16', r.get('order') or 'ABCD')
 
@@ -459,7 +471,7 @@ class Device:
         if not any(a <= addr and addr + qty - 1 <= b for a, b in spans):
             return 'exc', 2
         if area in C.BIT_AREAS:
-            on = {r['addr']: bool(self.model.v[r.get('src') or r['key']]) for r in self.typ['regs'] if r['area'] == area}
+            on = {r['addr']: bool(self.img[r.get('src') or r['key']]) for r in self.typ['regs'] if r['area'] == area}
             return 'ok', C.pack_bits([on.get(a, False) for a in range(addr, addr + qty)])
         buf = bytearray(qty * 2)
         for r in self.typ['regs']:
@@ -474,7 +486,7 @@ class Device:
 
 
 class Field:
-    def __init__(self, devices, seed=1):
+    def __init__(self, devices, seed=1, task=None):
         self.devs = {str(d['id']): Device(d, seed + 17 * i) for i, d in enumerate(devices)}
         self.t = 0.0
         # MQTT: recent messages, the last one of every topic, the ones the broker keeps (retained)
@@ -483,6 +495,35 @@ class Field:
         self.last: dict = {}
         self.retained: dict = {}
         self.pub = {k: 0.3 + 0.45 * i for i, (k, d) in enumerate(self.devs.items()) if d.proto == 'mqtt'}
+        # troubleshooting tasks: what is wrong at the devices, other clients on the broker, messages of devices that are gone
+        t = task or {}
+        self.found = t.get('found')
+        self.clients = {(c['ip'], int(c.get('port') or 1883), c['client']) for c in t.get('clients') or []}
+        for k in t.get('kept') or []:
+            self._keep((k['ip'], int(k.get('port') or 1883)), k['topic'], json.dumps(k['payload'], separators=(',', ':')).replace('"@ts"', str(int(EPOCH - k['age_s']))), -k['age_s'])
+        for d in self.devs.values():
+            if d.id in self.pub and not (self.found or {}).get(d.id, {}).get('battery', 1) and d.typ.get('retain'):
+                self._keep((d.net.get('ip'), int(d.net.get('port') or 1883)), d.net['topic'], d.message(-EMPTY_S), -EMPTY_S)
+        self.site({})
+
+    def _keep(self, at, topic, payload, t):
+        self.retained.setdefault(at, {})[topic] = self.last.setdefault(at, {})[topic] = {'n': 0, 'at': at, 't': t, 'topic': topic, 'payload': payload}
+
+    def site(self, done):
+        """Put the devices into the state they were found in, changed by the work done on site: {device: {power, unit, …}}."""
+        if self.found is None:
+            return
+        for d in self.devs.values():
+            was, x = self.found.get(d.id) or {}, done.get(d.id) or {}
+            now = {**was, **x}
+            net = d.d.get('net') or {}
+            d.power = bool(now.get('power', 1) and now.get('battery', 1))
+            if d.serial:
+                d.net.update(unit=now.get('unit', net.get('unit', 1)), baud=now.get('baud', net.get('baud', 9600)))
+            hangs = was.get('module') == 0 and not x.get('module') and not x.get('power')       # switching it off and on again helps as well
+            d.frozen = (d.frozen or {**d.model.v, **(was.get('was') or {})}) if hangs else None
+            if x.get('battery') and not was.get('battery', 1) and d.model.v.get('bat', 100) < 50:
+                d.model.v['bat'] = 100.0
 
     def step(self, dt):
         self.t += dt
@@ -490,6 +531,8 @@ class Field:
             if d.power:
                 d.model.step(dt)
                 if d.id in self.pub and self.t >= self.pub[d.id]:
+                    if self.t - self.pub[d.id] > 1:                       # it was off for a while
+                        self.pub[d.id] = self.t
                     self.pub[d.id] += float(d.typ.get('every_s') or 2)
                     self.publish(d)
 

@@ -108,10 +108,9 @@ class ModbusTcpDriver(Driver):
                 raise ConnectionError(_tr('设备没有应答：{e}', e=r))
             if r.isError():
                 code = getattr(r, 'exception_code', 0)
-                for name in names:
-                    out.append((name, None, 'bad', None))
-                self.sink.log('error', _tr('读 {area}{s}@{u} 失败：异常码 {c}（02 = 地址不存在）', area=area, s=s, u=u, c=code))
+                out += self.bad(names, _tr('读 {area}{s}@{u} 失败：异常码 {c}（02 = 地址不存在）', area=area, s=s, u=u, c=code))
                 continue
+            self.fine(names)
             data = r.bits if area in ('CO', 'DI') else r.registers
             for name in names:
                 _, _, a, w = self.addr[name]

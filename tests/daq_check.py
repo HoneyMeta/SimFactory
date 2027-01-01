@@ -227,6 +227,84 @@ for sid, i, ch, why in (('daq_m10_unknown', 1, {'addr': 4}, 'follows'), ('daq_m1
         r = wrong(sid, 'points', i, **ch)
     ok(f'{sid} point {i + 1} {ch}: only this point is lost, with a hint', r['stats']['value'] == len(r['points']) - 1 and why in r['points'][i]['why'], (r['stats'], r['points'][i]))
 
+# ---------------------------------------------------------------- 7.2.3: troubleshooting
+def begin(tid, site=None, edit=lambda w_: None, secs=0.0):
+    """A gateway as the student finds it, with work done on site and changes."""
+    t_ = T.load(tid)
+    w_ = T.start_work(t_)
+    if site:
+        w_['site'] = site
+    edit(w_)
+    g_ = E.Gateway(F.Field(t_['devices'], task=t_), w_)
+    for _ in range(int(secs / .05)):
+        g_.field.step(.05)
+        g_.step(.05)
+    return g_
+
+
+def partly(tid, site=None, edit=lambda w_: None):
+    s_ = T.get_scene('daq_' + tid)
+    w_ = T.start_work(s_['daq_task'])
+    w_['site'] = site or {}
+    edit(w_)
+    return T.score(s_, {'daq': w_})
+
+
+for tid in ('m13_bus_faults', 'm14_wrong_values', 'm15_wireless_faults'):
+    t_ = T.load(tid)
+    r = partly(tid)
+    ok(f'{tid}: at the start exactly the listed points do not work, 0 points', r['score'] == 0 and [p['name'] for p in r['points'] if not (p['ok'] and p['period_ok'])] == t_['broken'], (r['score'], r['points']))
+    pub_ = json.dumps(api.manual(t_['devices'][0], t_.get('found')), ensure_ascii=False) + json.dumps(T.get_scene('daq_' + tid)['task_md'], ensure_ascii=False)
+    ok(f'{tid}: every device offers the same work on site', len({json.dumps([i_['key'] for i_ in api.site_items(d_, t_['found'])]) for d_ in t_['devices'] if T.proto_of(d_) == T.proto_of(t_['devices'][0])}) == 1)
+ok('other tasks have no work on site', all(api.manual(d_, T.load(x_).get('found'))['site'] == [] for x_ in ('m05_rs485', 'm12_old_manual') for d_ in T.load(x_)['devices']))
+drop = lambda w_: (w_['conns'].pop(4), w_['points'].pop(8))  # noqa: E731  the flow meter that is gone
+g = begin('m13_bus_faults', secs=8)
+ok('two instruments with one number: garbled; nobody with the other number: no answer; scan shows it', g.conns['C2'].err['code'] == 'crc' and g.conns['C3'].err['code'] == 'timeout' and g.scan('C1') == [{'unit': 2, 'state': 'mixed'}, {'unit': 4, 'state': 'ok'}], (g.conns['C2'].err, g.scan('C1')))
+ok('an instrument without power shows nothing', g.field.panel(g.field.devs['D1']) == [] and g.field.panel(g.field.devs['D2']) != [])
+g.load({**g.work, 'site': {'D3': {'unit': 3}, 'D1': {'power': 1}}})
+for _ in range(200):
+    g.field.step(.05)
+    g.step(.05)
+ok('station number set and power on: all four answer', g.scan('C1') == [{'unit': u_, 'state': 'ok'} for u_ in (1, 2, 3, 4)] and all(g.conns[c_].state == 'online' for c_ in ('C1', 'C2', 'C3', 'C4')), {k_: c_.state for k_, c_ in g.conns.items()})
+r = partly('m13_bus_faults', {'D3': {'unit': 3}, 'D1': {'power': 1}})
+ok('the connection to the instrument that is gone still slows the bus down', r['score'] < 40 and any(p['ok'] and not p['period_ok'] for p in r['points']), (r['score'], r['points']))
+r = partly('m13_bus_faults', None, drop)
+ok('only that connection deleted: the meter is fine again, the others are not', [p['ok'] and p['period_ok'] for p in r['points']] == [False] * 6 + [True] * 2 and r['score'] == 20, (r['score'], r['points']))
+r = partly('m13_bus_faults', {'D3': {'unit': 3}, 'D1': {'power': 1}}, drop)
+ok('all of it: 100', r['score'] == 100, r['details'])
+r = partly('m13_bus_faults', {'D3': {'unit': 7}, 'D1': {'power': 1}}, lambda w_: (drop(w_), w_['conns'][2].update(unit=7)))
+ok('another free station number, the same in the gateway: also right', r['score'] == 100, r['details'])
+g = begin('m14_wrong_values', secs=30)
+f_ = g.field.devs['D2']
+v = {p.d['name']: p.value for p in g.points.values()}
+ok('the hanging module answers with old values, the display goes on', v['rw_flow'] == 31.4 or abs(v['rw_flow'] - 31.4) < 1e-4 and abs(f_.true('q') - 31.4) > 1, (v['rw_flow'], f_.true('q')))
+ok('16 of 32 bits: the running hours start again at 0', abs(v['ac3_hours'] - 337.7) < .2, v['ac3_hours'])
+ok('nobody complains: everything online and good', all(c_.state == 'online' and not c_.err for c_ in g.conns.values()) and all(p.q == 'good' for p in g.points.values()))
+fix14 = lambda w_: [w_['points'][i_].update(x_) for i_, x_ in ((0, {'dtype': 'int16'}), (4, {'scale': 20}), (5, {'period_ms': 1000}), (9, {'addr': 10, 'dtype': 'uint32'}))]  # noqa: E731
+r = partly('m14_wrong_values', None, fix14)
+ok('settings right, module still hanging: 4 of 6', r['details'][0]['value'] == 4 and r['details'][1]['value'] == 1, r['details'])
+for how in ({'module': 1}, {'power': 1}):
+    r = partly('m14_wrong_values', {'D2': how}, fix14)
+    ok(f'and the module restarted ({how}): 100', r['score'] == 100, r['details'])
+r = partly('m14_wrong_values', {'D2': {'module': 1}}, lambda w_: (fix14(w_), w_['points'][7].update(scale=1)))
+ok('a point that worked before is broken now: that costs the second rule', r['score'] == 80 and 'ac3_pressure' in r['details'][1]['desc'], r['details'])
+g = begin('m15_wireless_faults', secs=20)
+ok('two clients with one ID: the server cuts this one off again and again and says why', g.conns['C1'].kicks >= 2 and any(f['op'] == 'DISCONNECT' for f in g.frames if f.get('op')), g.conns['C1'].kicks)
+own = lambda w_: w_['conns'][0].update(client='gateway-02')  # noqa: E731
+g = begin('m15_wireless_faults', None, own, 20)
+p2, p5 = (next(p for p in g.points.values() if p.d['name'] == n_) for n_ in ('fan2_temp', 'tower_total'))
+ok('its own ID: stays online', g.conns['C1'].kicks == 0 and g.conns['C1'].state == 'online')
+ok('messages left on the server: a value, but out of date', p2.quality(g.t) == p5.quality(g.t) == 'stale' and p5.value == 48213.6 and g.t - p5.ts > 172800 and g.t - p2.ts > 50000, (p2.quality(g.t), p5.value))
+r = partly('m15_wireless_faults', None, own)
+ok('fan 1 works, old messages do not count', [p['name'] for p in r['points'] if p['ok']] == ['fan1_temp', 'fan1_vib'], r['points'])
+g = begin('m15_wireless_faults', {'D2': {'battery': 1}}, own, 3)
+n0 = sum(m_['topic'].endswith('fan2/vibration') for m_ in g.field.mq)
+ok('new battery: the sensor sends again, one message at a time', 1 <= n0 <= 2 and g.field.devs['D2'].model.v['bat'] > 99, (n0, g.field.devs['D2'].model.v['bat']))
+c = E.clean({'site': {'D1': {'power': 5, 'unit': 'x', 'evil': 1}, 'D2': 7, 'D3': {'unit': 999}}})
+ok('work on site from outside is checked', c['site'] == {'D1': {'power': 1, 'unit': 1}, 'D3': {'unit': 247}} and 'site' not in E.clean({'conns': []}), c.get('site'))
+g = E.Gateway(F.Field(T.load('m01_compressor')['devices']), {'site': {'D1': {'power': 0}}})
+ok('in other tasks work on site does nothing', g.field.devs['D1'].power)
+
 # ---------------------------------------------------------------- the gateway
 g = E.Gateway(F.Field(t5['devices']), T.full_work(T.get_scene('daq_m05_rs485'))['daq'])
 for _ in range(400):
@@ -271,9 +349,9 @@ ok('through an assignment package and back', package.artifact(pkg, t) == T.work(
 # ---------------------------------------------------------------- the course
 C_ = courses.get_course('data_acquisition')
 LS = [l for _ch, l in courses.lessons(C_)]
-ok('the course is built in: 5 chapters, 12 labs, 6 quizzes', len(C_['chapters']) == 5 and sum(courses.bench_of(l) == 'daq' for l in LS) == 12 and sum(l['kind'] == 'quiz' for l in LS) == 6)
+ok('the course is built in: 6 chapters, 15 labs, 7 quizzes', len(C_['chapters']) == 6 and sum(courses.bench_of(l) == 'daq' for l in LS) == 15 and sum(l['kind'] == 'quiz' for l in LS) == 7)
 rows = verify.verify(['data_acquisition'], quiet=True)
-ok('every lesson: untouched 0, reference full marks', len(rows) == 18 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
+ok('every lesson: untouched 0, reference full marks', len(rows) == 22 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
 ok('course card: data acquisition and quiz', courses.course_card(C_)['kinds'] == ['daq', 'quiz'])
 b = verify._baseline(next(l for l in LS if l['id'] == 'd03'))
 ok('trial run in the course editor: 0 and 100', b['start']['pct'] == 0 and b['ref']['pct'] == 100 and b['ref_source'] == 'daq', b)

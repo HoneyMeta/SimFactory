@@ -1095,7 +1095,7 @@
   "startingNoWires": "起始（还没接线）",
   "daqTask": "采集任务",
   "refDaq": "照手册配好的点表",
-  "startingNoPoints": "什么都没配置",
+  "startingNoPoints": "学生打开时",
   "briefDaq": "只替换任务书开头的说明；设备清单、采集任务单和做法由系统写在后面（支持 Markdown）"
  },
  "courseHome": {
@@ -5975,8 +5975,9 @@
   "permitGranted": "已发写许可",
   "permitLeft0": "剩余 {0}",
   "permitRule1": "写入照样过安全闸：限值、联锁、急停、看门狗。",
-  "permitRule2": "许可绑定当前程序和这次上线：改了程序或重连就失效，要重新发。",
+  "permitRule2": "许可绑定当前程序和这次上线：改了程序、断线重连或 PLC 停机就失效，要重新发。",
   "permitRule3": "学生沙箱里，程序先要在虚拟替身上过评分（作业要求先虚后实时）。",
+  "permitRule4": "许可一给，程序里已经为 1 的输出会马上接通。发之前先看一眼输出状态。",
   "ph_arrive": "件到位",
   "ph_arrive2": "件到位",
   "ph_idle": "空闲",
@@ -7208,6 +7209,20 @@
   "nothingMoved": "还没有变化：操作一下设备试试",
   "lookIntro": "选好寄存器区、起始地址和数量，点\"读取\"。每秒读一次，每个寄存器按各种数据类型同时显示。",
   "lookNoConn": "先建一个 Modbus 连接，再来读寄存器。",
-  "lookWait": "等第一次的结果。连接在线、仿真在运行时才会读。"
+  "lookWait": "等第一次的结果。连接在线、仿真在运行时才会读。",
+  "onSite": "现场检查",
+  "powerOn": "合上",
+  "powerOff": "断开",
+  "scan": "扫描站号",
+  "scanning": "正在扫描…",
+  "scanHint": "按这个连接的串口参数，看哪些站号有应答",
+  "scanOk": "{0} 号有应答",
+  "scanMixed": "{0} 号应答是乱的",
+  "scanNone": "没有任何站号应答",
+  "valueOld": "{0}前的数",
+  "nSec": "{0} s",
+  "nMin": "{0} 分钟",
+  "nHour": "{0} 小时",
+  "nDay": "{0} 天"
  }
 }

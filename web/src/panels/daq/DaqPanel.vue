@@ -59,6 +59,9 @@
               </template>
               <label v-else><span>{{ selConn.proto === 'modbus_tcp' ? $t('daq.unitId') : $t('daq.station') }}</span><el-input-number v-model="selConn.unit" size="small" :min="0" :max="255" :controls="false" :disabled="readOnly" data-f="unit" @change="touch(selConn)" /></label>
               <label v-if="selConn.proto !== 'mqtt'"><span>{{ $t('daq.timeout') }}</span><el-input-number v-model="selConn.timeout_ms" size="small" :min="50" :max="10000" :step="100" :controls="false" :disabled="readOnly" data-f="timeout" @change="touch(selConn)" /></label>
+              <div v-if="selConn.proto === 'modbus_rtu'" class="scan"><button class="plc-btn" :disabled="readOnly || scanning" data-k="daq-scan" @click="doScan(selConn)"><el-icon><Search /></el-icon>{{ $t(scanning ? 'daq.scanning' : 'daq.scan') }}</button>
+                <span v-if="scanned?.id === selConn.id" data-k="daq-scanned"><template v-if="scanned.found.length"><span v-for="x in scanned.found" :key="x.unit" class="st1" :class="x.state">{{ $t(x.state === 'ok' ? 'daq.scanOk' : 'daq.scanMixed', [x.unit]) }}</span></template><template v-else>{{ $t('daq.scanNone') }}</template></span>
+                <span v-else class="muted">{{ $t('daq.scanHint') }}</span></div>
               <div class="fend"><span class="muted">{{ $t(selConn.proto === 'mqtt' ? 'daq.msgStat' : 'daq.connStat', [cst(selConn).polls ?? 0, cst(selConn).errs ?? 0]) }}<template v-if="cst(selConn).ms != null"> · {{ cst(selConn).ms }} ms</template><template v-if="cst(selConn).load != null"> · {{ $t('daq.busLoad', [cst(selConn).load]) }}</template></span>
                 <button v-if="!readOnly" class="plc-btn st" data-k="daq-del" @click="remove('conns', selConn.id)"><el-icon><Delete /></el-icon>{{ $t('daq.delConn') }}</button></div>
             </div>
@@ -75,7 +78,7 @@
                     <template v-if="r.p">
                       <td :title="r.src[2]"><span class="src" :class="{ mono: r.src[2] }">{{ r.src[0] }}</span><small class="muted">{{ r.src[1] }}</small></td>
                       <td class="r mono hx raw">{{ r.s?.raw || '—' }}</td>
-                      <td class="r val"><template v-if="r.s?.q !== 'bad'"><b class="mono">{{ num(r.s?.v) }}</b> <small>{{ r.p.unit }}</small></template><span v-else class="bad" :title="r.s.err">{{ $t('daq.noValue') }}</span></td>
+                      <td class="r val"><template v-if="r.s?.q !== 'bad'"><b class="mono">{{ num(r.s?.v) }}</b> <small>{{ r.p.unit }}</small><small v-if="r.s?.q === 'stale'" class="oldv">{{ $t('daq.valueOld', [ago(r.s.age)]) }}</small></template><span v-else class="bad" :title="r.s.err">{{ $t('daq.noValue') }}</span></td>
                       <td class="r mono muted">{{ r.s?.gap ? r.s.gap.toFixed(1) + ' s' : '—' }}</td>
                     </template>
                     <td v-else colspan="4" class="set"><span class="muted">{{ r.t.unit ? $t('daq.everyS', [r.t.unit, r.t.period_ms / 1000]) : $t('daq.everyOnly', [r.t.period_ms / 1000]) }}</span>
@@ -118,7 +121,7 @@ import Devices from './Devices.vue';
 import FrameLog from './FrameLog.vue';
 import PointForm from './PointForm.vue';
 import RegView from './RegView.vue';
-import { addConn, addPoint, attach, check, connFor, connOf, daqCells, detach, dq, isBits, load, num, protoName, PROTOS, readOnly, remove, setProto, touch } from './state';
+import { addConn, addPoint, attach, check, connFor, connOf, daqCells, detach, dq, isBits, load, num, protoName, PROTOS, readOnly, remove, scan, setProto, touch } from './state';
 
 const props = defineProps<{ pid: string }>();
 const root = ref<HTMLElement | null>(null);
@@ -130,6 +133,12 @@ const tabs = computed(() => ['setup', 'devices', ...lows.value]);
 const shown = computed(() => (lows.value.includes(wide.value ? low.value : tab.value) ? (wide.value ? low.value : tab.value) : 'frames'));
 // registers nobody has described: the viewer is the tool for them
 watch(() => dq.data?.task.id, () => { const lost = dq.data?.devices.some((d: any) => d.ranges); low.value = lost ? 'regs' : 'frames'; if (lost) logOpen.value = true; }, { immediate: true });
+// station numbers that answer on the port of a serial connection
+const scanned = ref<any>(null), scanning = ref(false);
+async function doScan(c: any) { scanning.value = true; try { scanned.value = { id: c.id, found: await scan(c.id) }; } catch { /* already notified */ } finally { scanning.value = false; } }
+watch(() => dq.work, () => { scanned.value = null; }, { deep: true });
+/** 45 -> "45 s", 172800 -> "2 days" */
+const ago = (s: number) => (s < 100 ? $t('daq.nSec', [Math.round(s)]) : s < 5400 ? $t('daq.nMin', [Math.round(s / 60)]) : s < 129600 ? $t('daq.nHour', [Math.round(s / 3600)]) : $t('daq.nDay', [Math.round(s / 86400)]));
 let ro: ResizeObserver | null = null;
 onMounted(() => {
   attach(props.pid || ed.pid);
@@ -219,6 +228,9 @@ function pick(id: string) { dq.bid = id; dq.data = null; dq.check = null; dq.sel
 .form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .form label > span { font-size: 11.5px; color: var(--hm-text-2); } .w2 { grid-column: span 2; }
 .form :deep(.el-input-number) { width: 100%; } .form :deep(.el-input-number .el-input__inner) { text-align: left; }
 .ferr { grid-column: 1 / -1; font-size: 12px; color: var(--hm-fault-ink); background: var(--hm-fault-soft); border-radius: 6px; padding: 5px 9px; }
+.scan { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 11.5px; } .scan > span { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.st1 { padding: 2px 8px; border-radius: 10px; background: var(--hm-run-soft); color: var(--hm-run-ink); } .st1.mixed { background: var(--hm-fault-soft); color: var(--hm-fault-ink); }
+.val .oldv { display: block; font-size: 11px; color: var(--hm-amber-ink); }
 .fend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font-size: 11.5px; }
 
 .pts { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; background: var(--ld-card); border: 1px solid var(--ld-ln); border-radius: 8px; overflow: hidden; }

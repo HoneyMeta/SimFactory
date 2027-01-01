@@ -161,6 +161,122 @@ async def t_conn():
     return site, c
 
 
+async def t_trouble():
+    """通讯正常但有问题的连接：设备停机、点读不到、心跳写不进去、握手成功但读不了、写入失败的原因；边缘代理报上来的同样几件事。"""
+    site = devio.set_site(hub.Site('t2', persist=False))
+    mem.BUS['b2'] = {'a': 7, 'y1': False, 'sp': 0.0, 'es': False, 'p': False}
+    rt = types.SimpleNamespace(plant=FakePlant(), pid='p3', mgr=None)
+    pio = devio.attach(rt)
+    g = pio.gate
+    c = await site.put({'id': 'm4', 'driver': 'mem', 'access': 'rw', 'config': {'bus': 'b2', 'poll_ms': 20}, 'watchdog': {'tag': 'HB', 'period_ms': 50},
+                        'tags': tags() + [{'name': 'HB', 'address': 'hb', 'dtype': 'BOOL', 'access': 'w', 'internal': True}]})
+    await until(lambda: c.state == 'online')
+    pio.claim(types.SimpleNamespace(id='dev2', cfg={}), 'm4')
+
+    def log(text):
+        return [m for _t, _lv, m in c.logbuf if text in m]
+    # 设备停机
+    g.grant(c, minutes=5, by='teacher')
+    pio.write(c, 'Y1', True)
+    await until(lambda: mem.BUS['b2']['y1'] is True)
+    c.drv.halted = 'PLC 停机了（STOP）'
+    ok('停机: degraded，值是 stale，last_error 说明原因', await until(lambda: c.state == 'degraded' and c.read('A').q == 'stale' and '停机' in c.last_error),
+       (c.state, c.read('A').q, c.last_error))
+    ok('停机: 界面数据里有', '停机' in c.public().get('halted', '') and '停机' in c.public().get('error', ''), c.public())
+    pio.tick()
+    ok('停机: 写许可收回，命令写成安全值', 'm4' not in g.permits and await until(lambda: mem.BUS['b2']['y1'] is False), (g.permits, mem.BUS['b2']))
+    ok('停机: 不给新的写许可，原因说清楚', '停机' in raises(lambda: g.grant(c, minutes=5, by='teacher'), PermissionError))
+    c.drv.halted = ''
+    ok('停机: 恢复 → online、last_error 清掉', await until(lambda: c.state == 'online' and c.last_error == '' and c.read('A').q == 'good'), (c.state, c.last_error))
+    v, why = pio.write(c, 'Y1', True)
+    ok('停机: 恢复后不自动接着写，要重新授权', v == 'shadow', (v, why))
+    # 点读不到
+    c.drv.point_errors = {'A': '读不到'}
+    ok('坏点: degraded，记在这个点上', await until(lambda: c.state == 'degraded' and c.errors == {'A': '读不到'}), (c.state, c.errors))
+    await asyncio.sleep(0.2)
+    ok('坏点: 日志只记一条', len(log('读不到')) == 1, log('读不到'))
+    c.drv.point_errors = {}
+    ok('坏点: 恢复 → online，再记一条', await until(lambda: c.state == 'online' and not c.errors) and len(log('点位恢复正常')) == 1, (c.state, c.errors))
+    # 心跳写不进去
+    real = c.drv.write
+
+    async def no_hb(items):
+        good = [i for i in items if i[0] != 'HB']
+        if good:
+            await real(good)
+        return {n: '对象不存在' for n, _ in items if n == 'HB'}
+    c.drv.write = no_hb
+    ok('心跳: 写不进去 → degraded，说明原因', await until(lambda: c.state == 'degraded' and '心跳写不进去' in c.last_error), (c.state, c.last_error))
+    ok('心跳: 写不进去 → 不给写许可', '心跳' in raises(lambda: g.grant(c, minutes=5, by='teacher'), PermissionError))
+    await asyncio.sleep(0.3)
+    ok('心跳: 日志只记一条，连接不断', len(log('心跳写不进去')) == 1 and c.epoch == 1, (log('心跳'), c.epoch))
+    c.drv.write = real
+    ok('心跳: 恢复 → online，可以再给写许可', await until(lambda: c.state == 'online' and c.last_error == '') and g.grant(c, minutes=5, by='teacher') is not None,
+       (c.state, c.last_error))
+
+    # 写入失败、重新连接：原因不丢
+    async def broken(items):
+        raise ConnectionError('网线拔了')
+    c.drv.write, c._hb_t = broken, time.time() + 60          # 这一次让普通写入先碰上
+    c.enqueue([('SP', 3.0)])
+    ok('写入失败: 重新连接的提示带着原因', await until(lambda: c.state != 'online' and '重新连接' in c.last_error and '网线拔了' in c.last_error, 0.8), (c.state, c.last_error))
+    ok('写入失败: 我们自己的话前面不带异常类名', 'Error' not in c.last_error, c.last_error)
+
+    # 握手成功、但一读就失败：一直不算连上，间隔越来越长
+    n = {'open': 0}
+
+    class Shy(mem.MemDriver):
+        type = 'mem_shy'
+
+        async def open(self):
+            n['open'] += 1
+
+        async def poll(self):
+            raise ConnectionError('不让读')
+    from vfactory.devio import registry
+    registry.register(Shy, 'test')
+    try:
+        s = await site.put({'id': 'm5', 'driver': 'mem_shy', 'access': 'ro', 'config': {'poll_ms': 20}, 'tags': tags()})
+        seen, t0 = set(), time.time()
+        while time.time() - t0 < 3.6:
+            seen.add(s.state)
+            await asyncio.sleep(0.01)
+        ok('读不了: 不会一会儿 online 一会儿 offline', not seen & {'online', 'degraded'} and s.epoch == 0, (seen, s.epoch))
+        ok('读不了: 重连间隔 1 s、2 s…', n['open'] == 3 and '不让读' in s.last_error, (n, s.last_error))
+        await site.delete('m5')
+    finally:
+        registry.REGISTRY.pop('mem_shy', None)
+    devio.detach(rt)
+
+    # 边缘代理：同样的情况随 status 报上来；老的边缘代理不带这两项也照常
+    from vfactory import edge
+    from vfactory.devio.adapter import RemoteDriver
+    sent = []
+    ec = edge.EdgeConn(types.SimpleNamespace(emit=sent.append, trace=False), 'e1', mem.MemDriver, {'bus': 'b2', 'poll_ms': 20})
+    await ec.open()
+    await ec.define([{'tag': 'A', 'address': 'a', 'dtype': 'INT'}, {'tag': 'P', 'address': 'p', 'dtype': 'BOOL'}])
+    ec.up()
+    ec.task = asyncio.create_task(ec.scan())
+    ec.drv.halted, ec.drv.point_errors = 'PLC 停机了（STOP）', {'P': '读不到'}
+    st = lambda: [m for m in sent if m['op'] == 'status']      # noqa: E731
+    ok('边缘: 停机和坏点随 status 报上来', await until(lambda: st()[-1]['state'] == 'degraded' and st()[-1].get('halted') and st()[-1].get('tag_errors') == {'P': '读不到'}), st())
+    n0 = len(st())
+    await asyncio.sleep(0.2)
+    ok('边缘: 只在变化时报', len(st()) == n0 and n0 == 2, st())
+    ec.drv.halted, ec.drv.point_errors = '', {}
+    ok('边缘: 恢复 → online', await until(lambda: st()[-1] == {'op': 'status', 'conn': 'e1', 'state': 'online'}), st())
+    msgs = [m for m in st() if m['state'] == 'degraded']
+    await ec.stop()
+    got = []
+    rd = RemoteDriver('e1', {}, types.SimpleNamespace(status=lambda s, **k: got.append((s, k)), log=lambda *a: got.append(a)))
+    rd.tags = {'A': 1, 'P': 1}
+    rd.on_status(msgs[-1])
+    ok('边缘 → 主程序: 当作这条连接的停机和坏点', '停机' in rd.halted and rd.point_errors == {'P': '读不到'} and rd.degraded and got == [('degraded', {})], (rd.halted, rd.point_errors, got))
+    rd.on_status({'op': 'status', 'conn': 'e1', 'state': 'degraded', 'error': 'server heartbeat lost, safe values written'})
+    ok('边缘 → 主程序: 老的写法照常', rd.degraded and not rd.halted and not rd.point_errors and got[1] == ('degraded', {'error': 'server heartbeat lost, safe values written'}), got)
+    await site.stop()
+
+
 class FakePlant:
     def __init__(self):
         self.clock, self.speed, self.paused = 'sim', 4.0, False
@@ -288,6 +404,7 @@ async def main():
     site, c = await t_conn()
     await t_gate(site, c)
     await site.stop()
+    await t_trouble()
 
 
 asyncio.run(main())

@@ -384,12 +384,17 @@ class RemoteDriver(Driver):
         self.remote_state = st
         self.degraded = st == 'degraded'
         self.err = str(d.get('error') or '')
+        # 可选的两项（边缘代理会带）：设备停机的说明、运行中读不到的点；hub 按它们记日志、标点位，和进程内驱动一样
+        te = d.get('tag_errors')
+        self.halted = str(d.get('halted') or '')
+        self.point_errors = {str(k): str(v) for k, v in te.items() if str(k) in self.tags} if isinstance(te, dict) else {}
         if st in ('online', 'degraded'):
+            own = self.err and self.err not in (self.halted, *self.point_errors.values())
             info = {k: d[k] for k in ('peer', 'latency_ms') if k in d}
-            if self.err:
+            if own:
                 info['error'] = self.err
             self.sink.status(st, **info)
-            if st == 'degraded':
+            if st == 'degraded' and (own or not (self.halted or self.point_errors)):
                 self.sink.log('warn', _tr('适配器报 degraded：{e}', e=self.err or '-'))
         elif st == 'offline':
             self.sink.log('error', _tr('适配器报告设备离线：{e}', e=self.err or '-'))

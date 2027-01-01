@@ -4,7 +4,8 @@
 命令来自 DB，输出 = 命令 AND 心跳正常 AND 未急停 AND 联锁满足）。这里只是多几道闸：
 
   默认只读      连接 access=ro 一律拒绝；rw 还要求点表里这个点标了 w
-  写许可        老师（或管理员）对"工厂 × 连接 × 点集合"发许可，带到期时间；到期、撤销、连接重连（epoch 变了）、程序改过（program_hash）即失效
+  写许可        老师（或管理员）对"工厂 × 连接 × 点集合"发许可，带到期时间；到期、撤销、连接重连（epoch 变了）、程序改过（program_hash）即失效；
+                设备停机、心跳写不进去时也失效，恢复之前不给新的许可
   影子写        有连接、没许可：不下发，记为影子写（界面显示"本来会写 Y1 = 1"），学生可以先看程序对真实传感器的反应
   限幅限速      limits：min / max（拒绝）、max_per_s（每秒最多写几次）、min_dwell_ms（两次变化之间最短间隔）
   联锁          模板 interlocks: [{write: 点, allow_if: 表达式}]，表达式里可以用同一设备的点名、and / or / not / 比较
@@ -45,6 +46,9 @@ class Permit:
             return False, _tr('写许可已到期')
         if conn.epoch != self.epoch:
             return False, _tr('连接重连过，写许可失效（需要重新授权）')
+        b = getattr(conn, 'blocked', '')
+        if b:
+            return False, b
         return True, ''
 
     def view(self):
@@ -110,6 +114,8 @@ class Gate:
         minutes = max(0.5, min(480.0, float(minutes or 20)))
         if conn.access != 'rw':
             raise PermissionError(_tr('连接 {c} 是只读的，先由管理员改成可写（rw）', c=conn.id))
+        if getattr(conn, 'blocked', ''):
+            raise PermissionError(_tr('现在不能给写许可：{e}', e=conn.blocked))
         pts = None
         if points:
             pts = {str(p) for p in points}
@@ -250,11 +256,13 @@ class Gate:
         self.record({'event': 'stop_all', 'by': by, 'reason': reason})
 
     def watch(self):
-        """每个泵周期调一次：急停边沿 → 安全值。"""
+        """每个泵周期调一次：急停边沿 → 安全值；设备停机、心跳写不进去 → 收回写许可（恢复后要重新授权，不会自己接着动）。"""
         for cid in self.pio.claimed():
             c = self.pio.site.get(cid)
             if c is None:
                 continue
+            if cid in self.permits and getattr(c, 'blocked', ''):
+                self.revoke(cid, reason=c.blocked)
             on = self.estop_active(c) if any(t.role in ('estop', 'estop_nc') for t in c.tags.values()) else False
             if on and not self._estop_on.get(cid):
                 c.safe_state(_tr('急停'), risk='motion')

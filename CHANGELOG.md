@@ -1,5 +1,44 @@
 # Changelog
 
+## 7.2.3 (2027-01-01)
+
+Troubleshooting in the data acquisition training: a system that used to work, and the faults that stop it. And device access
+to real equipment tells you more about what is wrong with a connection.
+
+### New
+
+- **Chapter "Troubleshooting"** in the course "Industrial Data Acquisition": a serial bus after somebody worked on it, a board
+  where everything is online and six of ten values are wrong, wireless sensors and OPC UA after weekend maintenance, and a
+  quiz on getting from the symptom to the cause. The course now has six chapters with fifteen labs and seven quizzes.
+- **On site**: in these tasks students can switch the power of a device on, set its station number and baud rate, restart its
+  communication module or replace its battery. This work is saved and graded with the configuration.
+- **Scan stations** in the settings of a serial connection lists the station numbers that answer, and those where two
+  instruments answer at once.
+- MQTT servers drop a client when another one logs in with the same client ID, and keep the last message of devices that are
+  gone. Points with old values show how old they are.
+- In troubleshooting tasks *Check* names the symptom of each point, not the cause.
+
+### Changed
+
+- The interval of a point is graded over the whole run, so pauses on a busy bus count as well. The interval shown starts
+  again after a long pause, for example when a battery has been replaced.
+- English texts put a space after the comma in lists of names.
+- The course has four more lessons, so the demo class now has 60.
+- Tests: `tests/daq_faults_ui.js`; `tests/daq_check.py` covers every fault and its repair.
+
+### Fixed (device access)
+
+- One refused point in a batch write no longer stops the other points; errors are shown per point.
+- A PLC in STOP is noticed (S7 and OPC UA): the connection becomes degraded, values are marked stale and write permits end.
+- If the PLC refuses the heartbeat, the connection becomes degraded and no write permit is given.
+- S7: clear messages when PUT/GET access is not permitted, for optimised data blocks, a wrong slot and no free connection.
+- S7: one unreadable point no longer marks its neighbours as bad.
+- A connection counts as online only after the first complete read, and the connection test fails when a point cannot be
+  read. Errors that stay the same are logged once instead of every cycle.
+- OPC UA: errors show the name of the status code, a slower publishing interval is reported, and a broken subscription
+  reconnects.
+- The write permit dialog warns that outputs which are already on in the program switch on as soon as the permit is given.
+
 ## 7.2.2 (2026-12-31)
 
 Devices nobody has described: a register viewer in the gateway window, and a chapter on finding points without a manual.

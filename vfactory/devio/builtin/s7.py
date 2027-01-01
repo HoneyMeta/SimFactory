@@ -6,7 +6,9 @@ S7-200 SMART / LOGO! 要填 TSAP（local_tsap / remote_tsap，十六进制，如
 """
 from __future__ import annotations
 
+import asyncio
 import struct
+import time
 
 from ...i18n import _tr
 from ...plc.drivers.s7 import RET, SIZE, S7Client, S7Error, decode, encode, parse_addr
@@ -14,6 +16,11 @@ from ..driver import Driver
 from ..registry import register
 from ._util import HOST, merge_spans, port
 
+STATE_EVERY_S = 1.0             # how often the run / stop state of the CPU is asked for
+RESPLIT_S = 10.0                # an unreadable group of points is tried point by point again after this time
+ANSWERS: set = set()            # (host, port) of devices that have answered a state request
+MUTE: dict = {}                 # (host, port) → do not ask before this time: the device let the request run into a time-out
+MUTE_S = 600.0
 WIDTH_OK = {'X': ('BOOL',), 'B': ('BYTE', 'USINT', 'SINT'), 'W': ('INT', 'UINT', 'WORD'), 'D': ('DINT', 'UDINT', 'DWORD', 'REAL')}
 
 
@@ -29,7 +36,6 @@ class _TClient(S7Client):
         self.drv.tr('tx', frame)
 
     async def _recv_raw(self):
-        import asyncio
         hdr = await asyncio.wait_for(self.r.readexactly(4), self.timeout)
         if hdr[0] != 3:
             raise S7Error(_tr('收到的不是 ISO-on-TCP 报文'))
@@ -70,6 +76,8 @@ class S7Driver(Driver):
             kw['local_tsap'] = int(str(self.config['local_tsap']), 0)
         if self.config.get('remote_tsap'):
             kw['remote_tsap'] = int(str(self.config['remote_tsap']), 0)
+        self.peer = (host, p)
+        self.ask_state, self.state_t = time.monotonic() >= MUTE.get(self.peer, 0.0), 0.0
         self.client = _TClient(self, **kw)
         await self.client.connect()
 
@@ -81,56 +89,101 @@ class S7Driver(Driver):
 
     async def define(self, tags):
         errs = await super().define(tags)
-        self.addr = {}
-        items = []
+        self.addr, items = {}, []
         for t in tags:
             if t.name in errs:
                 continue
-            a = parse_addr(t.address)
-            self.addr[t.name] = a
+            self.addr[t.name] = parse_addr(t.address)
             if t.readable:
-                items.append(((a[0], a[1]), a[2], max(1, SIZE[a[4]]), t.name))
-        self.blocks = merge_spans(items, gap=16, maxlen=200)
+                items.append(t.name)
+        self.blocks = self._merge(items)
+        self.lost = []                               # groups that could not be read: [block, when to try them point by point again]
         return errs
 
-    async def poll(self):
-        if not self.blocks:
-            return []
-        reqs = [(k[0], k[1], s, n) for k, s, n, _ in self.blocks]
+    def _span(self, name):
+        a = self.addr[name]
+        return (a[0], a[1]), a[2], max(1, SIZE[a[4]]), name
+
+    def _merge(self, names):
+        return merge_spans([self._span(n) for n in names], gap=16, maxlen=200)
+
+    async def _read(self, blocks):
+        return await self.client.read_multi([(k[0], k[1], s, n) for k, s, n, _ in blocks], strict=False)
+
+    async def _state(self):
+        """Run / stop state of the CPU. In STOP the PLC still answers reads, but its values are frozen."""
+        now = time.monotonic()
+        if not self.ask_state or now - self.state_t < STATE_EVERY_S:
+            return
+        self.state_t = now
         try:
-            data = await self.client.read_multi(reqs)
-        except S7Error as e:
-            if 'class=' in str(e):                   # 整个报文被拒：连接层面的问题，交给重连
-                raise
-            data = []                                # 某一块读不了（DB 不存在、越界）：逐块再读，坏的只标这一块的点
-            for r in reqs:
-                try:
-                    data.append((await self.client.read_multi([r]))[0])
-                except S7Error as e1:
-                    if 'class=' in str(e1):
-                        raise
-                    data.append(e1)
-        out = []
-        for (k, s, n, names), buf in zip(self.blocks, data):
+            st = await self.client.cpu_state()
+        except S7Error:                              # answered, but does not know the request (S7-200 SMART, gateways, soft PLCs)
+            self.ask_state = self.peer in ANSWERS
+            return
+        except asyncio.TimeoutError:                 # no answer at all: a late one would be taken for the next reply, so reconnect
+            if self.peer not in ANSWERS:
+                MUTE[self.peer] = now + MUTE_S
+            raise
+        ANSWERS.add(self.peer)
+        self.halted = _tr('PLC 停机了（{s}）：读到的值不会更新，也不会执行写下去的命令', s=st) if st in ('STOP', 'HOLD') else ''
+
+    async def poll(self):
+        await self._state()
+        now, out, again = time.monotonic(), [], []
+        blocks, lost = self.blocks, self.lost
+        res = await self._read(blocks + [g[0] for g in lost]) if blocks or lost else []
+        self.blocks, self.lost = [], []
+        for b, buf in zip(blocks, res):
             if isinstance(buf, Exception):
-                self.sink.log('error', str(buf))
-                out.extend((name, None, 'bad', None) for name in names)
-                continue
-            for name in names:
-                t = self.tags[name]
-                a, db, byte, bit, size = self.addr[name]
-                off = byte - s
-                if size == 'X':
-                    out.append((name, bool((buf[off] >> bit) & 1), 'good', None))
-                else:
-                    v = decode(t.dtype, size, buf[off:off + SIZE[size]])
-                    if t.dtype == 'SINT' and v > 127:
-                        v -= 256
-                    out.append((name, v, 'good', None))
+                again += b[3]
+            else:
+                self.blocks.append(b)
+                out += self._values(b, buf)
+        for g, buf in zip(lost, res[len(blocks):]):
+            if not isinstance(buf, Exception):       # readable again
+                self.blocks.append(g[0])
+                out += self._values(g[0], buf)
+            elif now >= g[1] and len(g[0][3]) > 1:
+                again += g[0][3]
+            else:
+                self.lost.append(g)
+                out += [(n, None, 'bad', None) for n in g[0][3]]
+        return out + await self._one_by_one(again) if again else out
+
+    async def _one_by_one(self, names):
+        """Points of a group that could not be read (no such DB, past its end, …): read each one alone, so that only the bad ones are marked.
+        The bad ones then share one read again; it is taken apart anew every RESPLIT_S."""
+        out, good, bad = [], [], []
+        for b, buf in zip(singles := [(k, s, n, [name]) for k, s, n, name in map(self._span, names)], await self._read(singles)):
+            if isinstance(buf, Exception):
+                bad.append(b[3][0])
+                out += self.bad(b[3], str(buf))
+            else:
+                good.append(b[3][0])
+                out += self._values(b, buf)
+        self.blocks += self._merge(good)
+        self.lost += [[b, time.monotonic() + RESPLIT_S] for b in self._merge(bad)]
+        return out
+
+    def _values(self, block, buf):
+        (_k, s, _n, names), out = block, []
+        self.fine(names)
+        for name in names:
+            t = self.tags[name]
+            _a, _db, byte, bit, size = self.addr[name]
+            off = byte - s
+            if size == 'X':
+                out.append((name, bool((buf[off] >> bit) & 1), 'good', None))
+            else:
+                v = decode(t.dtype, size, buf[off:off + SIZE[size]])
+                if t.dtype == 'SINT' and v > 127:
+                    v -= 256
+                out.append((name, v, 'good', None))
         return out
 
     async def write(self, items):
-        batch, errs = [], {}
+        batch, bad = [], {}
         for name, v in items:
             a, db, byte, bit, size = self.addr[name]
             t = self.tags[name]
@@ -138,15 +191,8 @@ class S7Driver(Driver):
                 batch.append((a, db, byte, bit, b'\x01' if v else b'\x00'))
             else:
                 batch.append((a, db, byte, None, encode(t.dtype, size, v)))
-        try:
-            await self.client.write_multi(batch)
-        except S7Error as e:
-            msg = str(e)
-            if 'class=' in msg:                      # 整个报文被拒（连接层面的问题）
-                raise
-            for name, _ in items:
-                errs[name] = msg
-        return errs
+        await self.client.write_multi(batch, bad)
+        return {items[k][0]: e for k, e in bad.items()}
 
 
 register(S7Driver, 'builtin')

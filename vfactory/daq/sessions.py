@@ -12,6 +12,7 @@ import json
 import re
 
 RETRY_S = 5.0
+TAKEN_S = 3.0                             # MQTT: how soon another client with the same ID pushes this one out
 
 
 def login_error(net, d):
@@ -174,6 +175,13 @@ def step_mqtt(gw, c):
             return
         gw._frame(c, 'rx', op='CONNACK', sum='0 accepted')
         c.open, c.state, c.err, c.fails, c.subs, c.msg = True, 'online', None, 0, set(), fld.mseq
+        c.kick = t + TAKEN_S if (d['host'], d['port'], d['client']) in fld.clients else None
+    if c.kick and t >= c.kick:                                 # a client ID can be logged in only once: the server drops the older connection
+        c.kick, c.kicks = None, c.kicks + 1
+        gw._frame(c, 'rx', op='DISCONNECT', sum='142 session taken over', body=f"client id: {d['client']}")
+        gw._fail(c, {'code': 'mq_taken', 'client': d['client']}, hold=RETRY_S)
+        c.open, c.state = False, 'offline'
+        return
     at = (d['host'], d['port'])
     if not fld.tcp(*at)[0]:
         c.open = False

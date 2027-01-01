@@ -144,6 +144,11 @@ export async function check() {
 }
 /** Read a range of registers to look at it (once a second); null: stop. */
 export async function look(x: any) { try { if (x) await settled(); takeState(await post(base() + '/look', { ...(x || {}), since: seq })); } catch { /* already notified */ } }
+/** Which station numbers answer on the serial port of a connection: [{unit, state: ok | mixed}]. */
+export async function scan(conn: string): Promise<any[]> { await settled(); return (await post(base() + '/scan', { conn })).found; }
+/** Work done at a device in a troubleshooting task (power, station number, …). It is part of what is handed in. */
+export const siteOf = (d: any, x: any) => dq.work.site?.[d.id]?.[x.key] ?? x.value ?? 0;
+export function setSite(d: any, x: any, v: number) { const s = (dq.work.site ||= {}); s[d.id] = { ...s[d.id], [x.key]: v }; touch(); }
 export async function operate(dev: string, op: string) { try { takeState(await post(base() + '/operate', { dev, op })); } catch { /* already notified */ } }
 
 /** The point whose settings are open, if its data has names (OPC UA, MQTT): a click in the address space or in a message fills it in. */

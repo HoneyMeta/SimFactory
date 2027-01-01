@@ -3,6 +3,11 @@
 A task file (jobs/<id>.json, English texts in jobs/i18n/) says which field devices there are and which points to collect:
   {id, name, desc, level, intro, hints, run_s?, script?: [[t, device, operation], …] (what happens at the devices while it is graded), devices: [{id, type, label, net, init?}],
    points: [{key, name, dev, reg, bit?, label, unit, period_ms}]}
+  Troubleshooting tasks start with a configuration somebody else made:
+   start: {conns?: {device: changes}, points?: {name: changes}, more?: {conns, points}}   how it differs from the right one
+   found: {device: {power, battery, module, unit, baud, was?}}   what is wrong at the devices (field.py SITE)
+   fix: {site?, conns?, points?}   what the reference does besides;  broken: [point names that do not work at the start]
+   clients: [{ip, port, client}]   other programs on an MQTT server;  kept: [{ip, port, topic, age_s, payload}]   old messages it still holds
   points[].name is the point code the student has to use; reg / bit point into the register map of the device type (manuals/devices.json).
 
     get_scene(sid)       the scene (cell with the gateway and the devices, task text, rules)
@@ -18,7 +23,7 @@ import glob
 import json
 import os
 
-from ..i18n import _tr, content
+from ..i18n import _tr, content, label
 from . import codec as C
 from . import engine as E
 from . import field as F
@@ -64,7 +69,7 @@ def _layout(task):
     """The gateway cabinet at the back, the devices in a row in front of it."""
     n = len(task['devices'])
     L = max(4.0, n * 1.5 + 1.0)
-    comps = [{'id': 'GW1', 'type': 'daq_gateway', 'label': _tr('采集网关'), 'pos': [0, -1.1, 0], 'size': [0.8, 0.4], 'params': {'task': task['id'], 'work': {}}}]
+    comps = [{'id': 'GW1', 'type': 'daq_gateway', 'label': _tr('采集网关'), 'pos': [0, -1.1, 0], 'size': [0.8, 0.4], 'params': {'task': task['id'], 'work': start_work(task)}}]
     for i, d in enumerate(task['devices']):
         comps.append({'id': d['id'], 'type': 'field_device', 'label': d['label'], 'pos': [round((i - (n - 1) / 2) * 1.5, 2), 0.7, 0], 'size': [0.9, 0.7],
                       'params': {'kind': F.device_type(d['type'])['model'], 'link': 'rs485' if 'com' in (d.get('net') or {}) else 'air' if proto_of(d) == 'mqtt' else 'net'}})
@@ -72,6 +77,12 @@ def _layout(task):
 
 
 def rules(task):
+    if task.get('start'):
+        n = len(task['broken'])
+        return [{'key': 'fix', 'label': _tr('故障都排除了'), 'op': '>=', 'value': n, 'weight': 80,
+                 'goal': _tr('原来不正常的点现在数值对、更新及时，按修好的点数给分（{n} 个点）', n=n), 'how': _tr('把"采集值"和设备表头上的读数对一对，再看"实际周期"')},
+                {'key': 'clean', 'label': _tr('没有留下问题'), 'op': '==', 'value': 1, 'weight': 20,
+                 'goal': _tr('原来正常的点没有弄坏，也没有出错的点和连不上的连接'), 'how': _tr('不用的连接和点要删掉')}]
     n, m = len(task['devices']), len(task['points'])
     W = WEIGHTS
     return [{'key': 'conn', 'label': _tr('设备都连上'), 'op': '>=', 'value': n, 'weight': W['conn'],
@@ -95,6 +106,12 @@ def _net_text(net):
 
 
 def _steps(task):
+    if task.get('start'):
+        return (_tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。连接和点表都是现成的，不用重建。'),
+                _tr('先看哪些点不正常：没有数，数不动，还是数不对。把采集值和右边设备表头上的读数对一对。'),
+                _tr('从现象找原因：看连接的状态、报文和寄存器。原因可能在网关的设置里，也可能在现场。'),
+                _tr('现场的事在右边每台设备下面的"现场检查"里做：合电源、改站号、重启通信模块、换电池。'),
+                _tr('点"检查"看还有哪些点不正常。它只说现象，不说原因。'), _tr('都正常了就回到本课点"提交评分"。没做完也可以交，按修好的点数给分。'))
     kinds = {proto_of(d) for d in task['devices']}
     modbus = kinds & {'modbus_tcp', 'modbus_rtu'}
     if any(F.device_type(d['type']).get('book') for d in task['devices']):
@@ -179,8 +196,28 @@ def install(cfg, x, scene=None):
 
 
 def full_work(scene):
-    """The reference: one connection per device (one for all devices of an MQTT broker), every required point as the manual says."""
+    """The reference configuration (full marks)."""
     t = scene['daq_task']
+    w, cid = _ref(t)
+    return {'daq': E.clean(_patched(w, cid, t.get('fix') or {}))}
+
+
+def start_work(t):
+    """What is in the gateway at the start: nothing, or (troubleshooting) somebody else's configuration."""
+    return E.clean(_patched(*_ref(t), t['start'])) if t.get('start') else {}
+
+
+def _patched(w, cid, x):
+    for dev, ch in (x.get('conns') or {}).items():
+        next(c for c in w['conns'] if c['id'] == cid[dev]).update(ch)
+    for name, ch in (x.get('points') or {}).items():
+        next(p for p in w['points'] if p['name'] == name).update(ch)
+    more = x.get('more') or {}
+    return {'conns': w['conns'] + (more.get('conns') or []), 'points': w['points'] + (more.get('points') or []), 'site': x.get('site') or {}}
+
+
+def _ref(t):
+    """One connection per device (one for all devices of an MQTT broker), every required point as the manual says; -> work, {device: connection id}."""
     conns, points, cid = [], [], {}
     for d in t['devices']:
         n, pr = d.get('net') or {}, proto_of(d)
@@ -204,7 +241,7 @@ def full_work(scene):
         cid[d['id']] = c['id']
     for i, p in enumerate(t['points']):
         points.append({'id': f'P{i + 1}', 'conn': cid[p['dev']], 'name': p['name'], 'unit': p.get('unit') or '', 'period_ms': p['period_ms'], **ref_point(t, p)})
-    return {'daq': E.clean({'conns': conns, 'points': points})}
+    return {'conns': conns, 'points': points}, cid
 
 
 def ref_point(t, p):
@@ -235,7 +272,7 @@ def tolerance(t, p):
 
 def run(t, w, seconds=None, seed=1):
     """Run a configuration against the task's devices -> [{name, ok, why, n, gap, …} per required point], gateway."""
-    fld = F.Field(t['devices'], seed)
+    fld = F.Field(t['devices'], seed, task=t)
     gw = E.Gateway(fld, w, log=False)
     want = {}
     dup = set()
@@ -248,7 +285,7 @@ def run(t, w, seconds=None, seed=1):
     res = []
     for p in t['points']:
         g = names.get(p['name'].strip().lower())
-        x = {'key': p['key'], 'name': p['name'], 'point': g, 'n': 0, 'good': 0, 'last': None, 'true': None}
+        x = {'key': p['key'], 'name': p['name'], 'point': g, 'n': 0, 'good': 0, 'last': None, 'true': None, 't0': 0.0, 'gap': None}
         res.append(x)
         if g is not None:
             want[id(g)] = (x, p, tolerance(t, p))
@@ -261,6 +298,10 @@ def run(t, w, seconds=None, seed=1):
         tv = true_value(fld, t, p)
         x['n'] += 1
         x['last'], x['true'] = pt.value, tv
+        if x['n'] == 1:
+            x['t0'] = fld.t
+        else:
+            x['gap'] = (fld.t - x['t0']) / (x['n'] - 1)                # the average over the whole run: pauses count as well
         if pt.value is not None and abs(pt.value - tv) <= tol + 1e-9 + abs(tv) * 1e-6:
             x['good'] += 1
     gw.on_sample = sample
@@ -292,6 +333,8 @@ def conn_fits(c, dev):
 def why_wrong(t, p, x, gw, fld):
     """What is wrong with one required point, in one sentence. It names the setting to look at, not the right value."""
     g = x['point']
+    if t.get('start'):
+        return _symptom(x, gw)
     if g is None:
         return _tr('点表里还没有这个点')
     c = gw.conns.get(g.d['conn'])
@@ -335,6 +378,23 @@ def why_wrong(t, p, x, gw, fld):
     return _scale_text(x, d, r)
 
 
+def _symptom(x, gw):
+    """Troubleshooting: what can be seen at a point, not why."""
+    g = x['point']
+    if g is None:
+        return _tr('点表里没有这个点了')
+    c = gw.conns.get(g.d['conn'])
+    if c is None:
+        return _tr('这个点还没有选连接')
+    if g.err:
+        return E.err_text(g.err)
+    if not x['n']:
+        return E.err_text(c.err) or _tr('一直没有收到新的数据')
+    if x['good'] == x['n']:
+        return _tr('数是对的，但是很久才更新一次')
+    return _tr('采集值和表头读数对不上：采到 {a}，表头是 {b}', a='{:.6g}'.format(x['last'] if x['last'] is not None else 0), b='{:.6g}'.format(x['true'] or 0))
+
+
 def _scale_text(x, d, r):
     if x['true'] and x['last'] and abs(d['offset'] - r['offset']) < 1e-9:
         return _tr('倍率不对：采集值是表头读数的 {k} 倍', k='{:.4g}'.format(x['last'] / x['true']))
@@ -351,25 +411,30 @@ def score(scene, x):
     n_val = n_per = 0
     for p, r in zip(t['points'], res):
         ok = r['n'] >= 3 and r['good'] >= r['n'] * 0.95 and not (r['point'].err if r['point'] else True)
-        gap = r['point'].gap if r['point'] else None
+        gap = max(r['point'].gap or 0, r['gap']) if r['point'] and r['gap'] else r['point'].gap if r['point'] else None
         per = ok and gap is not None and gap <= p['period_ms'] / 1000 * 1.2 + 0.05
         n_val += ok
         n_per += per
         why = '' if ok and per else why_wrong(t, p, r, gw, fld) if not ok else _tr('采得太慢：平均 {a} s 一次，要求 {b} s', a=round(gap, 1), b=f"{p['period_ms'] / 1000:g}")
         rows.append({'key': p['key'], 'name': p['name'], 'ok': bool(ok), 'period_ok': bool(per), 'why': why})
     n_conn = sum(any(conn_fits(c.d, dev) and c.state == 'online' for c in gw.conns.values()) for dev in fld.devs.values())
-    idle = [c.d['name'] or c.d['id'] for c in gw.conns.values() if c.state != 'online' or c.d['id'] not in used]
+    idle = [label(c.d['name']) or c.d['id'] for c in gw.conns.values() if c.state != 'online' or c.kicks or c.d['id'] not in used]
     bad = [p.d['name'] or p.d['id'] for p in gw.points.values() if p.err or p.n == 0]
-    clean = 1 if n_val and not idle and not bad and not dup else 0
-    total = {'conn': len(t['devices']), 'value': len(t['points']), 'period': len(t['points']), 'clean': 1}
-    got = {'conn': n_conn, 'value': n_val, 'period': n_per, 'clean': clean}
+    was = set(t.get('broken') or [])                                    # troubleshooting: the points that did not work at the start
+    n_fix = sum(r['ok'] and r['period_ok'] for r in rows if r['name'] in was)
+    hurt = [r['name'] for r in rows if was and r['name'] not in was and not (r['ok'] and r['period_ok'])]
+    clean = 1 if (n_fix if was else n_val) and not idle and not bad and not dup and not hurt else 0
+    total = {'conn': len(t['devices']), 'value': len(t['points']), 'period': len(t['points']), 'clean': 1, 'fix': len(was)}
+    got = {'conn': n_conn, 'value': n_val, 'period': n_per, 'clean': clean, 'fix': n_fix}
     wrong = [r for r in rows if not r['ok']]
     sep = _tr('；')
     why = {'conn': _tr('还有 {n} 台设备没连上', n=total['conn'] - n_conn) if n_conn < total['conn'] else '',
            'value': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in wrong[:4]) + (_tr('，等 {n} 个点', n=len(wrong)) if len(wrong) > 4 else ''),
            'period': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in rows if r['ok'] and not r['period_ok'])[:300],
            'clean': '' if clean else _tr('重名的点：{x}', x=_tr('、').join(sorted(dup))) if dup else _tr('连不上或者没有用到的连接：{x}', x=_tr('、').join(idle)) if idle
-           else _tr('出错的点：{x}', x=_tr('、').join(bad)) if bad else _tr('还没有采对的点')}
+           else _tr('出错的点：{x}', x=_tr('、').join(bad)) if bad else _tr('原来正常的点现在不对了：{x}', x=_tr('、').join(hurt)) if hurt else _tr('还没有采对的点')}
+    slow = [r for r in rows if r['name'] in was and not (r['ok'] and r['period_ok'])]
+    why['fix'] = sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in slow[:4]) + (_tr('，等 {n} 个点', n=len(slow)) if len(slow) > 4 else '')
     det, tot, mx = [], 0.0, 0.0
     for rule in (scene.get('scoring') or {}).get('rules') or []:
         k, wt = rule.get('key'), float(rule.get('weight') or 0)

@@ -39,6 +39,11 @@ def now_ms():
     return int(time.time() * 1000)
 
 
+def _why(e) -> str:
+    from .devio.hub import err_text
+    return err_text(e)
+
+
 def ws_url(server: str) -> str:
     """https://host[:port][/前缀] → wss://host[:port][/前缀]/api/adapter/v1（已经是 ws:// 的原样，没写路径的补上）。"""
     s = str(server or '').strip().rstrip('/')
@@ -94,18 +99,32 @@ class EdgeConn:
         self.defined = False
         self.state = ''
         self.error = ''
+        self.more: dict = {}
+        self.notes: list = []
         self.watchdog_ms = 0
         self.safe: list = []
         self.tripped = False
         self.io = asyncio.Lock()                     # 内置驱动不是并发安全的：轮询和写入排队用同一条设备连接（主程序里 hub 也是这样串行的）
 
-    def status(self, state, error=''):
-        if state != self.state or error != self.error:
-            self.state, self.error = state, error
-            d = {'op': 'status', 'conn': self.id, 'state': state}
+    def status(self, state, error='', more=None):
+        more = more or {}
+        if state != self.state or error != self.error or more != self.more:
+            self.state, self.error, self.more = state, error, more
+            d = {'op': 'status', 'conn': self.id, 'state': state, **more}
             if error:
                 d['error'] = error
             self.edge.emit(d)
+
+    def up(self):
+        """设备连着：看门狗跳过、设备停机、有点读不到 → degraded，否则 online（只在变化时发）。"""
+        halted, errs = str(self.drv.halted or ''), {str(k): str(v) for k, v in self.drv.point_errors.items()}
+        more = {k: v for k, v in (('halted', halted), ('tag_errors', errs)) if v}
+        error = 'server heartbeat lost, safe values written' if self.tripped else halted or next(iter(errs.values()), '')
+        self.status('degraded' if self.tripped or more else 'online', error, more)
+        if self.drv.notes != self.notes:
+            self.notes = list(self.drv.notes)
+            for x in self.notes:
+                self.drv.sink.log('warn', x)
 
     def timeout(self):
         try:
@@ -133,8 +152,14 @@ class EdgeConn:
                 errs[str(r.get('tag') or r.get('name') or '?')] = str(e)
         self.tags = {t.name: t for t in tags}
         errs.update(await asyncio.wait_for(self.drv.define(tags), self.timeout() + 1) or {})
+        await self.first()
         self.defined = True
         return {str(k): str(v) for k, v in errs.items()}
+
+    async def first(self):
+        """握手成功不等于能读（PLC 可以只拒绝读写）：读通一遍才报 online。"""
+        self.last, self.full_t = {}, 0.0
+        self.report(await asyncio.wait_for(self.drv.poll(), self.timeout() + 1))
 
     async def scan(self):
         k = 0
@@ -145,13 +170,13 @@ class EdgeConn:
                     self.drv = self.cls(self.id, self.config, _Sink(self))
                     await self.open()
                     await asyncio.wait_for(self.drv.define(list(self.tags.values())), self.timeout() + 1)
+                    await self.first()
                     k = 0
-                    self.last, self.full_t = {}, 0.0
-                    self.status('degraded' if self.tripped else 'online')
+                    self.up()
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:                       # noqa: BLE001
-                    self.status('offline', f'{type(e).__name__}: {e}')
+                    await self.lost(e)
                     await asyncio.sleep(BACKOFF[min(k, len(BACKOFF) - 1)])
                     k += 1
                     continue
@@ -161,17 +186,21 @@ class EdgeConn:
                     got = await asyncio.wait_for(self.drv.poll(), self.timeout() + 1)
                 if got:                                      # 订阅型驱动（push）的数据走 _Sink.push，poll 只保活
                     self.report(got)
+                self.up()
             except asyncio.CancelledError:
                 raise
             except Exception as e:                           # noqa: BLE001
-                self.opened = False
-                self.status('offline', f'{type(e).__name__}: {e}')
-                try:
-                    await asyncio.wait_for(self.drv.close(), 2)
-                except Exception:                            # noqa: BLE001
-                    pass
+                await self.lost(e)
                 continue
             await asyncio.sleep(max(0.005, per - (time.monotonic() - t0)))
+
+    async def lost(self, e):
+        self.opened = False
+        self.status('offline', _why(e))
+        try:
+            await asyncio.wait_for(self.drv.close(), 2)
+        except Exception:                                    # noqa: BLE001
+            pass
 
     def report(self, samples):
         """[(点名, 原始值, 质量, 时间戳)] → data（只送变化的，每 5 s 补一次全量）。"""
@@ -312,7 +341,7 @@ class Edge:
                 await c.open()
             except Exception as e:                           # noqa: BLE001
                 self.conns.pop(cid, None)
-                return self.ack(rid, error=f'{type(e).__name__}: {e}')
+                return self.ack(rid, error=_why(e))
             self.ack(rid)
         elif op == 'define':
             if c is None:
@@ -320,11 +349,11 @@ class Edge:
             try:
                 errs = await c.define(d.get('tags') or [])
             except Exception as e:                           # noqa: BLE001
-                return self.ack(rid, error=f'{type(e).__name__}: {e}')
+                return self.ack(rid, error=_why(e))
             c.watchdog_ms = int(d.get('watchdog_ms') or 0)
             c.safe = [(str(x[0]), x[1]) for x in d.get('safe') or [] if isinstance(x, (list, tuple)) and len(x) >= 2]
             self.ack(rid, errors=errs)
-            c.status('online')
+            c.up()
             if c.task is None:
                 c.task = asyncio.get_running_loop().create_task(c.scan())
         elif op == 'write':
@@ -336,7 +365,7 @@ class Edge:
             except asyncio.TimeoutError:
                 res = {n: 'deadline exceeded' for n, _ in items}
             except Exception as e:                           # noqa: BLE001
-                res = {n: f'{type(e).__name__}: {e}' for n, _ in items}
+                res = {n: _why(e) for n, _ in items}
             self.ack(rid, results=[[n, not res.get(n), res.get(n) or ''] for n, _ in items])
         elif op == 'safe_state':
             if c is not None:
@@ -348,7 +377,7 @@ class Edge:
             try:
                 self.ack(rid, items=await c.drv.browse(str(d.get('path') or '')))
             except Exception as e:                           # noqa: BLE001
-                self.ack(rid, error=f'{type(e).__name__}: {e}')
+                self.ack(rid, error=_why(e))
         elif op == 'close':
             if c is not None:
                 await c.stop()
@@ -373,10 +402,13 @@ class Edge:
                 if quiet > c.watchdog_ms and not c.tripped:
                     c.tripped = True
                     await c.write_safe('server heartbeat lost')
-                    c.status('degraded', 'server heartbeat lost, safe values written')
+                    c.up()
                 elif quiet <= c.watchdog_ms and c.tripped:
                     c.tripped = False
-                    c.status('online' if c.opened else 'offline')
+                    if c.opened:
+                        c.up()
+                    else:
+                        c.status('offline')
 
     async def close_all(self, why):
         for c in list(self.conns.values()):

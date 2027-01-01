@@ -117,9 +117,9 @@ class SlmpDriver(Driver):
                     raw = await self._req(0x0401, 0, self._dev(dev, s, n))
                     words = [struct.unpack('<H', raw[i * 2:i * 2 + 2])[0] for i in range(n)]
             except ValueError as e:
-                self.sink.log('error', str(e))
-                out.extend((name, None, 'bad', None) for name in names)
+                out += self.bad(names, str(e))
                 continue
+            self.fine(names)
             for name in names:
                 d, a, bit = self.addr[name]
                 if kind == 'b':

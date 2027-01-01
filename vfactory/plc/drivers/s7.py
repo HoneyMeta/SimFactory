@@ -31,6 +31,10 @@ class S7Error(Exception):
     pass
 
 
+class S7Refused(S7Error):
+    """The whole request was turned down (error class in the header), not a single item: nothing works on this connection."""
+
+
 class S7Client:
     def __init__(self, host, port=102, rack=0, slot=1, timeout=3.0, local_tsap=0x0100, remote_tsap=None):
         self.host, self.port, self.rack, self.slot, self.timeout = host, port, rack, slot, timeout
@@ -44,12 +48,17 @@ class S7Client:
         self.r, self.w = await asyncio.wait_for(asyncio.open_connection(self.host, self.port), self.timeout)
         lt, rt = self.local_tsap, self.remote_tsap
         cotp = bytes([0x11, 0xE0, 0, 0, 0, 1, 0, 0xC0, 1, 0x0A, 0xC1, 2, lt >> 8, lt & 0xFF, 0xC2, 2, rt >> 8, rt & 0xFF])
-        await self._send_raw(cotp)
-        resp = await self._recv_raw()
-        if len(resp) < 2 or resp[1] != 0xD0:
-            raise S7Error(_tr('PLC 拒绝了连接（检查 rack/slot：S7-1200/1500 是 0/1，S7-300 是 0/2）'))
-        params = bytes([0xF0, 0, 0, 1, 0, 1]) + struct.pack('>H', 960)
-        r = await self._job(params, b'')
+        try:
+            await self._send_raw(cotp)
+            resp = await self._recv_raw()
+            if len(resp) < 2 or resp[1] != 0xD0:
+                raise S7Error(_tr('PLC 拒绝了连接（检查 rack/slot：S7-1200/1500 是 0/1，S7-300 是 0/2）'))
+            params = bytes([0xF0, 0, 0, 1, 0, 1]) + struct.pack('>H', 960)
+            r = await self._job(params, b'')
+        except asyncio.TimeoutError:
+            raise
+        except (OSError, EOFError) as e:             # the port is open, but the PLC hangs up during the handshake
+            raise S7Error(_tr('连上后对方马上断开：可能是机架 / 槽号不对（S7-1200/1500 是 0/1，S7-300 是 0/2），也可能是 PLC 的连接数用完了')) from e
         p = r['params']
         if len(p) >= 8:
             self.pdu = struct.unpack('>H', p[6:8])[0]
@@ -88,16 +97,18 @@ class S7Client:
             raise S7Error(_tr('S7 应答类型不对：{rosctr}', rosctr=rosctr))
         plen, dlen = struct.unpack('>HH', s[6:10])
         ec, eco = s[10], s[11]
+        if (ec, eco) == (0x81, 0x04) and params[:1] in (b'\x04', b'\x05'):
+            raise S7Refused(_tr('PLC 不允许读写（0x81 0x04）：在 CPU 属性的"连接机制"里打开"允许来自远程对象的 PUT/GET 通信访问"，再下载一次'))
         if ec or eco:
-            raise S7Error(_tr('S7 错误 class=0x{ec:02X} code=0x{eco:02X}', ec=ec, eco=eco))
+            raise S7Refused(_tr('S7 错误 class=0x{ec:02X} code=0x{eco:02X}', ec=ec, eco=eco))
         return {'params': s[12:12 + plen], 'data': s[12 + plen:12 + plen + dlen]}
 
     @staticmethod
     def _item(area, db, start_bit, count, tsize):
         return bytes([0x12, 0x0A, 0x10, tsize]) + struct.pack('>HH', count, db) + bytes([area]) + (start_bit & 0xFFFFFF).to_bytes(3, 'big')
 
-    async def read_multi(self, reqs):
-        """reqs [(区, DB, 起始字节, 字节数)] → [bytes]。按 PDU 大小分批。"""
+    async def read_multi(self, reqs, strict=True):
+        """reqs [(区, DB, 起始字节, 字节数)] → [bytes]。按 PDU 大小分批。strict=False：读不了的那一项放一个 S7Error，其余照常返回。"""
         out = []
         i = 0
         while i < len(reqs):
@@ -121,17 +132,23 @@ class S7Client:
                 rc, ts = d[pos], d[pos + 1]
                 ln = struct.unpack('>H', d[pos + 2:pos + 4])[0]
                 if rc != 0xFF:
-                    raise S7Error(_tr('读 {v}{st} 失败：{get}', v=_area_name(a, db), st=st, get=RET.get(rc, hex(rc))))
+                    e = S7Error(_tr('读 {v}{st} 失败：{get}', v=_area_name(a, db), st=st, get=ret_text(rc, a)))
+                    if strict:
+                        raise e
+                    out.append(e)
+                    pos += 4                         # a refused item has no data
+                    continue
                 nb = ln // 8 if ts in (4, 5) else max(1, (ln + 7) // 8) if ts == 3 else ln
                 out.append(bytes(d[pos + 4:pos + 4 + nb]))
                 pos += 4 + nb + (nb % 2 if k < len(batch) - 1 else 0)
         return out
 
-    async def write_multi(self, items):
-        """items [(区, DB, 起始字节, 位或None, bytes)]，位写入时 bytes 是 b'\\x00'/b'\\x01'。"""
-        i = 0
+    async def write_multi(self, items, errors=None):
+        """items [(区, DB, 起始字节, 位或None, bytes)]，位写入时 bytes 是 b'\\x00'/b'\\x01'。
+        每个报文最多 10 项，全部报文都会发出去：一项被拒不影响其他项。errors 给一个字典时填 {第几项: 错误}，不给就在最后抛第一个错误。"""
+        i, bad = 0, {} if errors is None else errors
         while i < len(items):
-            batch = items[i:i + 10]
+            first, batch = i, items[i:i + 10]
             i += 10
             params = bytes([5, len(batch)])
             data = b''
@@ -149,7 +166,10 @@ class S7Client:
             d = r['data']
             for k, (a, db, st, bit, val) in enumerate(batch):
                 if k < len(d) and d[k] != 0xFF:
-                    raise S7Error(_tr('写 {v}{st}{v2} 失败：{get}', v=_area_name(a, db), st=st, v2="." + str(bit) if bit is not None else "", get=RET.get(d[k], hex(d[k]))))
+                    bad[first + k] = _tr('写 {v}{st}{v2} 失败：{get}', v=_area_name(a, db), st=st, v2="." + str(bit) if bit is not None else "",
+                                         get=ret_text(d[k], a))
+        if bad and errors is None:
+            raise S7Error(next(iter(bad.values())))
 
     async def read_szl(self, szl_id, index=0):
         """读系统状态表（userdata 报文，功能组 4 子功能 1）→ [每条记录的 bytes]。只取第一包（订货号、运行状态都在第一包里）。"""
@@ -170,6 +190,15 @@ class S7Client:
         size, n = struct.unpack('>HH', d[8:12])
         return [bytes(d[12 + i * size:12 + (i + 1) * size]) for i in range(n) if size and 12 + (i + 1) * size <= len(d)]
 
+    async def cpu_state(self):
+        """运行状态（SZL 0x0424）：RUN / STOP / STARTUP / HOLD / 0x..；应答里没有就返回 ''。"""
+        recs = await self.read_szl(0x0424, 0)
+        if not recs or len(recs[0]) < 4:
+            return ''
+        b = recs[0][3]
+        mode = b & 0x0F
+        return 'RUN' if mode == 8 else 'STOP' if 1 <= mode <= 4 else 'STARTUP' if 5 <= mode <= 7 else 'HOLD' if mode == 10 else f'0x{b:02X}'
+
     async def cpu_info(self):
         """CPU 订货号、固件版本（SZL 0x0011）和运行状态（SZL 0x0424）。读不到的项不报错，记在 *_error 里。"""
         info = {}
@@ -185,14 +214,19 @@ class S7Client:
         except (S7Error, asyncio.TimeoutError, OSError) as e:
             info['order_error'] = str(e) or type(e).__name__
         try:
-            recs = await self.read_szl(0x0424, 0)
-            if recs and len(recs[0]) >= 4:
-                b = recs[0][3]
-                mode = b & 0x0F
-                info['state'] = 'RUN' if mode == 8 else 'STOP' if 1 <= mode <= 4 else 'STARTUP' if 5 <= mode <= 7 else 'HOLD' if mode == 10 else f'0x{b:02X}'
+            st = await self.cpu_state()
+            if st:
+                info['state'] = st
         except (S7Error, asyncio.TimeoutError, OSError) as e:
             info['state_error'] = str(e) or type(e).__name__
         return info
+
+
+def ret_text(code, area=None):
+    """Return code of one item in words. An optimised DB answers "address out of range", so that cause is named too."""
+    if code == 0x05 and area == AREA['DB']:
+        return _tr('地址超出范围，或者这个 DB 开着"优化的块访问"')
+    return _tr(RET[code]) if code in RET else hex(code)
 
 
 def _area_name(a, db):

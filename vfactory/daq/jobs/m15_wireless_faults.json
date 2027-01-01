@@ -1,0 +1,234 @@
+{
+ "id": "m15_wireless_faults",
+ "name": "排故：无线传感器和 OPC UA",
+ "desc": "周末检修以后，点几乎全停了：登录、主题、旧消息、同名的网关。",
+ "level": 3,
+ "intro": "周末做了一次检修：注塑机改了密码，冷却塔换了新水表，机房里一台停用的旧网关又通上了电。周一早上，看板上的点几乎全停了。\n\nMQTT 的故障不像 Modbus 那样直接报错。连接在线、点上也有数，这个数却可能是**几天前留下的**：服务器会保留每个主题的最后一条消息。要看消息是什么时候发的。\n\n一次只处理一个问题，看到结果，再找下一个。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "vib_sensor",
+   "label": "1 号风机传感器",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.50.20",
+    "port": 1883,
+    "topic": "plant1/fan1/vibration",
+    "user": "gateway",
+    "password": "collect-01"
+   }
+  },
+  {
+   "id": "D2",
+   "type": "vib_sensor",
+   "label": "2 号风机传感器",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.50.20",
+    "port": 1883,
+    "topic": "plant1/fan2/vibration",
+    "user": "gateway",
+    "password": "collect-01"
+   },
+   "init": {
+    "t": 47.2,
+    "rms": 3.1,
+    "bat": 3.0
+   }
+  },
+  {
+   "id": "D3",
+   "type": "water_meter",
+   "label": "冷却塔水表",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.50.20",
+    "port": 1883,
+    "topic": "plant1/tower/WM-2071",
+    "user": "gateway",
+    "password": "collect-01"
+   },
+   "serial": "WM-2071",
+   "init": {
+    "total": 12.4
+   }
+  },
+  {
+   "id": "D4",
+   "type": "moulding",
+   "label": "2 号注塑机",
+   "net": {
+    "proto": "opcua",
+    "ip": "192.168.50.31",
+    "port": 4840,
+    "user": "collector",
+    "password": "Imm-2028"
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "fan1_temp",
+   "name": "fan1_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "轴承温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "fan1_vib",
+   "name": "fan1_vib",
+   "dev": "D1",
+   "reg": "rms",
+   "label": "振动有效值",
+   "unit": "mm/s",
+   "period_ms": 2000
+  },
+  {
+   "key": "fan2_temp",
+   "name": "fan2_temp",
+   "dev": "D2",
+   "reg": "t",
+   "label": "轴承温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "fan2_vib",
+   "name": "fan2_vib",
+   "dev": "D2",
+   "reg": "rms",
+   "label": "振动有效值",
+   "unit": "mm/s",
+   "period_ms": 2000
+  },
+  {
+   "key": "tower_flow",
+   "name": "tower_flow",
+   "dev": "D3",
+   "reg": "q",
+   "label": "瞬时流量",
+   "unit": "m³/h",
+   "period_ms": 5000
+  },
+  {
+   "key": "tower_total",
+   "name": "tower_total",
+   "dev": "D3",
+   "reg": "total",
+   "label": "累计流量",
+   "unit": "m³",
+   "period_ms": 5000
+  },
+  {
+   "key": "imm2_state",
+   "name": "imm2_state",
+   "dev": "D4",
+   "reg": "state",
+   "label": "运行状态",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "imm2_shots",
+   "name": "imm2_shots",
+   "dev": "D4",
+   "reg": "shots",
+   "label": "累计模次",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "imm2_temp1",
+   "name": "imm2_temp1",
+   "dev": "D4",
+   "reg": "z1",
+   "label": "一段料温",
+   "unit": "℃",
+   "period_ms": 1000
+  }
+ ],
+ "hints": [
+  "连上几秒就断，隔一会儿又这样：在报文里看服务器断开连接的理由。",
+  "同一个 MQTT 服务器上，每个客户端的 ID 必须都不一样。",
+  "电池供电的传感器没电了，自己不会报警，只是不再发消息。"
+ ],
+ "run_s": 70,
+ "start": {
+  "conns": {
+   "D4": {
+    "password": "Imm-2027"
+   }
+  },
+  "points": {
+   "tower_flow": {
+    "topic": "plant1/tower/WM-1183"
+   },
+   "tower_total": {
+    "topic": "plant1/tower/WM-1183"
+   }
+  }
+ },
+ "broken": [
+  "fan1_temp",
+  "fan1_vib",
+  "fan2_temp",
+  "fan2_vib",
+  "tower_flow",
+  "tower_total",
+  "imm2_state",
+  "imm2_shots",
+  "imm2_temp1"
+ ],
+ "found": {
+  "D2": {
+   "battery": 0
+  }
+ },
+ "fix": {
+  "site": {
+   "D2": {
+    "battery": 1
+   }
+  },
+  "conns": {
+   "D1": {
+    "client": "gateway-02"
+   }
+  }
+ },
+ "clients": [
+  {
+   "ip": "192.168.50.20",
+   "port": 1883,
+   "client": "gateway-01"
+  }
+ ],
+ "kept": [
+  {
+   "ip": "192.168.50.20",
+   "port": 1883,
+   "topic": "plant1/tower/WM-1183",
+   "age_s": 172800,
+   "payload": {
+    "sn": "WM-1183",
+    "ts": "@ts",
+    "values": [
+     {
+      "k": "flow",
+      "v": 17.85
+     },
+     {
+      "k": "total",
+      "v": 48213.6
+     },
+     {
+      "k": "press",
+      "v": 312
+     }
+    ]
+   }
+  }
+ ]
+}

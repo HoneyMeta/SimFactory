@@ -208,7 +208,13 @@ fails the whole connection, which is then reopened with backoff.
 | `degraded` | Connection degraded (logged with `error`). Report `online` when it recovers. |
 | `offline` | Logged. On its next cycle the server treats the connection as broken: it sends `close`, and `open` + `define` again after 1, 2, 5, 10 s. |
 
-`error`, `peer`, `latency_ms` are optional and shown in the UI.
+`error`, `peer`, `latency_ms` are optional and shown in the UI. Two more optional fields go with `degraded`; send them
+again (or leave them out when all is well) with every `status`:
+
+| Field | Meaning |
+|---|---|
+| `tag_errors` | `{tag: reason}` for points that cannot be read at the moment. The other points stay usable. |
+| `halted` | Reason text when communication works but the device is not running (a PLC in STOP). Its values count as `stale` and no write permit is given until it runs again. |
 
 ### `data` (adapter → server)
 

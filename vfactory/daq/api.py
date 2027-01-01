@@ -6,6 +6,7 @@
   POST /api/p/{pid}/cells/{bid}/daq/check           what is right and wrong per required point, the same run as grading
   POST /api/p/{pid}/cells/{bid}/daq/operate         {dev, op}  operate a device (start / stop, open / close the cold room door)
   POST /api/p/{pid}/cells/{bid}/daq/look            {conn, area, addr, qty}  read a range of registers to look at it, once a second; {}: stop
+  POST /api/p/{pid}/cells/{bid}/daq/scan            {conn}  which station numbers answer on the serial port of a connection
 Students reach only their own sandboxes (teach.guard). The gateway is part of the cell simulation: no network connection is opened.
 """
 from __future__ import annotations
@@ -51,7 +52,22 @@ def addr_text(notation, area, addr):
     return f'0x{addr:04X}' if notation == 'hex' else str(addr)
 
 
-def manual(d):
+def site_items(d, found):
+    """What can be done at a device in a troubleshooting task, as it was found. Offered for every device alike, so it does not tell where the fault is."""
+    pr, f, n = T.proto_of(d), (found or {}).get(d['id']) or {}, d.get('net') or {}
+    if found is None:
+        return []
+    if pr == 'mqtt':
+        return [{'key': 'battery', 'kind': 'do', 'label': _tr('电池'), 'do': _tr('更换'), 'done': _tr('已更换')}]
+    out = [{'key': 'power', 'kind': 'switch', 'label': _tr('电源'), 'value': f.get('power', 1)}]
+    if pr == 'modbus_rtu':
+        out += [{'key': 'unit', 'kind': 'number', 'label': _tr('站号开关'), 'value': f.get('unit', n.get('unit', 1))}, {'key': 'baud', 'kind': 'baud', 'label': _tr('波特率'), 'value': f.get('baud', n.get('baud', 9600))}]
+    if pr != 'opcua':
+        out.append({'key': 'module', 'kind': 'do', 'label': _tr('通信模块'), 'do': _tr('重启'), 'done': _tr('已重启')})
+    return out
+
+
+def manual(d, found=None):
     """A device of a task (translated) with the manual of its type: how to reach it and its register map."""
     t = F.device_type(d['type'], translated=True)
     note = t.get('notation') or 'dec0'
@@ -72,7 +88,7 @@ def manual(d):
              'n': C.regs_of(r['dtype']), 'order': r.get('order') or 'ABCD', 'scale': r.get('scale') or 1, 'offset': r.get('offset') or 0,
              'enum': r.get('enum'), 'bits': r.get('bit_labels')} for r in (book['regs'] if book else t['regs'])]
     by = {r['key']: r for r in t['regs']}
-    return {**more, 'proto': pr, 'id': d['id'], 'label': d['label'], 'type': t['label'], 'desc': t.get('desc') or '', 'notes': t.get('notes') or [], 'net': d.get('net') or {},
+    return {**more, 'site': site_items(d, found), 'proto': pr, 'id': d['id'], 'label': d['label'], 'type': t['label'], 'desc': t.get('desc') or '', 'notes': t.get('notes') or [], 'net': d.get('net') or {},
             'regs': regs, 'panel': [{'key': k, 'label': by[k]['label'], 'unit': by[k].get('unit') or '', 'dec': by[k].get('dec') or 0, 'enum': by[k].get('enum'),
                                      'bool': by[k]['area'] in C.BIT_AREAS or by[k]['dtype'] == 'Boolean'} for k in t.get('panel') or []],
             'ops': [{'op': o, 'label': _tr(OPS[o])} for o in F.MODELS[t['model']].ops]}
@@ -97,7 +113,7 @@ def view(g):
     dev = {d['id']: d['label'] for d in t['devices']}
     return {'task': {'id': t['id'], 'name': t['name'],
                      'points': [{**{k: p.get(k) for k in ('key', 'name', 'dev', 'label', 'unit', 'period_ms')}, 'dev_label': dev.get(p['dev'])} for p in t['points']]},
-            'devices': [manual(d) for d in t['devices']], 'work': g.gw.work, 'state': state(g),
+            'faults': bool(t.get('start')), 'devices': [manual(d, t.get('found') if t.get('start') else None) for d in t['devices']], 'work': g.gw.work, 'state': state(g),
             'options': {'bauds': list(E.BAUDS), 'orders': list(C.ORDERS), 'dtypes': list(C.DTYPES), 'coms': sorted({'COM1', 'COM2'} | {d['net']['com'] for d in t['devices'] if 'com' in d['net']}),
                         'max_conns': E.MAX_CONNS, 'max_points': E.MAX_POINTS}}
 
@@ -156,6 +172,11 @@ def register(app, mgr):
         g = _gateway(mgr, pid, bid)[2]
         g.gw.watch(body if body.get('conn') else None)
         return state(g, body.get('since') if isinstance(body.get('since'), int) else 0)
+
+    @app.post('/api/p/{pid}/cells/{bid}/daq/scan')
+    async def daq_scan(pid: str, bid: str, request: Request, body: dict = Body(...)):
+        _need(request)
+        return {'found': _gateway(mgr, pid, bid)[2].gw.scan(str(body.get('conn') or ''))}
 
     @app.post('/api/p/{pid}/cells/{bid}/daq/operate')
     async def daq_operate(pid: str, bid: str, request: Request, body: dict = Body(...)):

@@ -17,6 +17,11 @@
         async def poll(self): return [(点名, 原始值, 'good', None)]  # 订阅型返回 [] 并用 self.sink.push(...)
         async def write(self, items): return {}                    # items [(点名, 原始值)] → {点名: 错误}
 
+运行中的问题记在两个属性里，不要每个周期写日志（hub 和边缘代理只在变化时记一条，并把连接标成 degraded）：
+    self.point_errors   {点名: 说明}：这个点现在读不到；恢复后删掉
+    self.halted         说明或 ''：通讯正常，但设备没在运行（PLC 停机），读到的值不会再更新
+    self.notes          [提醒]：不影响使用、但要让人知道的事（如服务器改慢了发布周期）
+
     from vfactory.devio.registry import register
     register(MyDriver)
 
@@ -74,6 +79,9 @@ class Driver(abc.ABC):
         self.config = dict(config or {})
         self.sink = sink or Sink()
         self.tags = {}
+        self.point_errors = {}
+        self.halted = ''
+        self.notes = []
 
     @classmethod
     def schema(cls):
@@ -115,6 +123,17 @@ class Driver(abc.ABC):
         return []
 
     # ---- 小工具
+    def bad(self, names, why):
+        """这些点读不到：记下原因，返回质量为 bad 的采样。"""
+        for n in names:
+            self.point_errors[n] = why
+        return [(n, None, 'bad', None) for n in names]
+
+    def fine(self, names):
+        if self.point_errors:
+            for n in names:
+                self.point_errors.pop(n, None)
+
     def host_port(self, default_port=None):
         c = self.config
         port = default_port if default_port is not None else self.DEFAULT_PORT

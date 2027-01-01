@@ -39,6 +39,7 @@
           <el-button size="small" type="primary" plain :loading="testing" :disabled="!f.driver" data-k="conn-test" @click="test">{{ $t('devio.testConnect') }}</el-button>
           <span v-if="tres" :class="tres.ok ? 'ok' : 'bad'" class="small" data-k="conn-test-result">{{ tres.ok ? $t('devio.testOk0', [tres.ms]) : tres.error }}</span>
         </div>
+        <p v-for="n in tres?.notes || []" :key="n" class="warn small" data-k="conn-test-note">{{ n }}</p>
         <p class="muted small">{{ $t('devio.testReadsOnly') }}</p>
       </div>
       <div class="cd-r">

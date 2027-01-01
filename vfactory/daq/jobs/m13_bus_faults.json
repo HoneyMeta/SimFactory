@@ -1,0 +1,197 @@
+{
+ "id": "m13_bus_faults",
+ "name": "排故：485 总线上的仪表",
+ "desc": "昨天动过现场，今天四块仪表只剩一块有数，而且更新很慢。",
+ "level": 3,
+ "intro": "这条 485 总线上有四块仪表，连接和点表一直是好的。昨天下午，电工换了成品冷库的温控仪，又拆走了一块不用的流量计。今天早上，看板上只有电表还在更新，而且比平时慢得多。\n\n不要急着改设置。先看每个连接的状态和报文，分清是**没有应答**、**应答是乱的**，还是**应答慢**，这三种情况的原因完全不同。\n\n要到现场做的事，在右边每台设备下面的**现场检查**里做。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "climate",
+   "label": "包装间温湿度",
+   "net": {
+    "com": "COM1",
+    "unit": 1,
+    "baud": 9600,
+    "parity": "N",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D2",
+   "type": "cold_room",
+   "label": "原料冷库温控仪",
+   "net": {
+    "com": "COM1",
+    "unit": 2,
+    "baud": 9600,
+    "parity": "N",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D3",
+   "type": "cold_room",
+   "label": "成品冷库温控仪",
+   "net": {
+    "com": "COM1",
+    "unit": 3,
+    "baud": 9600,
+    "parity": "N",
+    "stop": 1
+   },
+   "init": {
+    "t": -21.4
+   }
+  },
+  {
+   "id": "D4",
+   "type": "power_meter",
+   "label": "冷库电表",
+   "net": {
+    "com": "COM1",
+    "unit": 4,
+    "baud": 9600,
+    "parity": "N",
+    "stop": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "pack_temp",
+   "name": "pack_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "pack_hum",
+   "name": "pack_hum",
+   "dev": "D1",
+   "reg": "h",
+   "label": "湿度",
+   "unit": "%",
+   "period_ms": 2000
+  },
+  {
+   "key": "raw_temp",
+   "name": "raw_temp",
+   "dev": "D2",
+   "reg": "t",
+   "label": "库温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "raw_door",
+   "name": "raw_door",
+   "dev": "D2",
+   "reg": "door",
+   "label": "库门打开",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "fin_temp",
+   "name": "fin_temp",
+   "dev": "D3",
+   "reg": "t",
+   "label": "库温",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "fin_door",
+   "name": "fin_door",
+   "dev": "D3",
+   "reg": "door",
+   "label": "库门打开",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "cs_kw",
+   "name": "cs_kw",
+   "dev": "D4",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "cs_ia",
+   "name": "cs_ia",
+   "dev": "D4",
+   "reg": "ia",
+   "label": "A 相电流",
+   "unit": "A",
+   "period_ms": 1000
+  }
+ ],
+ "hints": [
+  "在串口连接的设置里点\"扫描站号\"，看看总线上到底有谁应答。",
+  "新买的仪表站号都是出厂设置，装上以后要改。",
+  "网关每隔几秒还在找那块拆走的流量计，每找一次，整条总线都要等它超时。"
+ ],
+ "start": {
+  "more": {
+   "conns": [
+    {
+     "id": "C5",
+     "name": "5 号流量计",
+     "proto": "modbus_rtu",
+     "com": "COM1",
+     "baud": 9600,
+     "parity": "N",
+     "stop": 1,
+     "unit": 5,
+     "timeout_ms": 3000
+    }
+   ],
+   "points": [
+    {
+     "id": "P9",
+     "conn": "C5",
+     "name": "old_flow",
+     "area": "HR",
+     "addr": 0,
+     "dtype": "float32",
+     "order": "DCBA",
+     "unit": "m³/h",
+     "period_ms": 1000
+    }
+   ]
+  }
+ },
+ "broken": [
+  "pack_temp",
+  "pack_hum",
+  "raw_temp",
+  "raw_door",
+  "fin_temp",
+  "fin_door",
+  "cs_kw",
+  "cs_ia"
+ ],
+ "found": {
+  "D1": {
+   "power": 0
+  },
+  "D3": {
+   "unit": 2
+  }
+ },
+ "fix": {
+  "site": {
+   "D1": {
+    "power": 1
+   },
+   "D3": {
+    "unit": 3
+   }
+  }
+ }
+}

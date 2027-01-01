@@ -1,0 +1,19 @@
+{
+ "排故：485 总线上的仪表": "Troubleshooting: instruments on an RS-485 bus",
+ "昨天动过现场，今天四块仪表只剩一块有数，而且更新很慢。": "Somebody worked on site yesterday. Today only one of four instruments still delivers data, and slowly.",
+ "这条 485 总线上有四块仪表，连接和点表一直是好的。昨天下午，电工换了成品冷库的温控仪，又拆走了一块不用的流量计。今天早上，看板上只有电表还在更新，而且比平时慢得多。\n\n不要急着改设置。先看每个连接的状态和报文，分清是**没有应答**、**应答是乱的**，还是**应答慢**，这三种情况的原因完全不同。\n\n要到现场做的事，在右边每台设备下面的**现场检查**里做。": "Four instruments share this RS-485 bus, and connections and points had always worked. Yesterday afternoon an electrician replaced the controller of the finished goods cold store and removed a flow meter that was no longer needed. This morning only the power meter still updates on the board, and much more slowly than usual.\n\nDo not start changing settings. Look at the state and the messages of every connection first and tell apart **no answer**, **a garbled answer** and **a slow answer**: the causes are completely different.\n\nWork at the devices is done under **On site** below each device on the right.",
+ "包装间温湿度": "Packing room climate",
+ "原料冷库温控仪": "Raw material cold store controller",
+ "成品冷库温控仪": "Finished goods cold store controller",
+ "冷库电表": "Cold store meter",
+ "温度": "Temperature",
+ "湿度": "Humidity",
+ "库温": "Room temperature",
+ "库门打开": "Door open",
+ "有功功率": "Active power",
+ "A 相电流": "Current phase A",
+ "在串口连接的设置里点\"扫描站号\"，看看总线上到底有谁应答。": "Click \"Scan stations\" in the settings of a serial connection to see who really answers on the bus.",
+ "新买的仪表站号都是出厂设置，装上以后要改。": "A new instrument comes with a factory station number. It has to be set after installation.",
+ "网关每隔几秒还在找那块拆走的流量计，每找一次，整条总线都要等它超时。": "Every few seconds the gateway still asks for the flow meter that was removed, and each time the whole bus waits for the timeout.",
+ "5 号流量计": "Flow meter 5"
+}

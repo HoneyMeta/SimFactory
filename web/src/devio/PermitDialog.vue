@@ -22,7 +22,7 @@
       <el-form-item :label="$t('devio.note')"><el-input v-model="f.note" maxlength="80" /></el-form-item>
       <el-form-item v-if="admin"><el-checkbox v-model="f.force">{{ $t('devio.skipVirtualGate') }}</el-checkbox></el-form-item>
     </el-form>
-    <ul class="small muted rules"><li>{{ $t('devio.permitRule1') }}</li><li>{{ $t('devio.permitRule2') }}</li><li>{{ $t('devio.permitRule3') }}</li></ul>
+    <ul class="small muted rules"><li>{{ $t('devio.permitRule1') }}</li><li>{{ $t('devio.permitRule2') }}</li><li>{{ $t('devio.permitRule3') }}</li><li>{{ $t('devio.permitRule4') }}</li></ul>
     <template #footer><el-button @click="emit('update:modelValue', false)">{{ $t('common.cancel') }}</el-button>
       <el-button type="primary" :disabled="!f.conn" data-k="permit-grant" @click="grant">{{ $t('devio.grant') }}</el-button></template>
   </el-dialog>

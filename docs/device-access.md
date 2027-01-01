@@ -85,7 +85,7 @@ for their type.
 | `good` | Good | Read from the device in time. |
 | `uncertain` | Uncertain | The device or adapter reported it; an unknown quality from a driver is also stored as `uncertain`. |
 | `bad` | Bad | Read error, or the connection is not online. Every point of a connection that is not online or degraded reads `bad`. |
-| `stale` | Stale | Quality was good, but no new sample for max(3 × poll period, 0.5 s). For push drivers (MQTT, adapters): max(30 s, 3 × poll period). |
+| `stale` | Stale | The device is stopped (its values are frozen), or quality was good, but no new sample for max(3 × poll period, 0.5 s). For push drivers (MQTT, adapters): max(30 s, 3 × poll period). |
 | `sim` | Simulated | The value comes from the virtual stand-in, not from the device. |
 
 Write-only points show the last value written (quality good while online). If a `rw` point does not read back the
@@ -93,10 +93,19 @@ written value within max(1 s, 4 × poll period), the connection log says the wri
 
 ### Connection states
 
-`disabled` → `connecting` → `online` or `degraded` (some points have address errors, or the adapter reported
-`degraded`) → `offline`. Reconnect waits 1, 2, 5, 10 s. Every time a connection comes online its `epoch` increases by
-one; write permits are bound to the epoch, so a reconnect ends them. Writes still queued when the link drops are
-discarded; nothing is written "late" after a reconnect.
+`disabled` → `connecting` → `online` or `degraded` → `offline`. A connection counts as online only after the first
+complete read; until then, and after a loss, reconnect waits 1, 2, 5, 10 s. `degraded` means that communication works, but
+
+- some points have address errors or cannot be read (each point shows its reason; the others stay usable),
+- the device is stopped. `s7` asks the CPU for its run / stop state once a second, `opcua` reads the server state and, if
+  the PLC's own server offers it, the operating mode of the CPU. The values then count as `stale`. A PLC or gateway that
+  does not answer the question stays `online`,
+- the heartbeat point is refused, so the watchdog on the device side does not work, or
+- the adapter reported `degraded`.
+
+While the device is stopped or the heartbeat is refused, no write permit is given, and an existing one ends. Every
+time a connection comes online its `epoch` increases by one; write permits are bound to the epoch, so a reconnect ends
+them. Writes still queued when the link drops are discarded; nothing is written "late" after a reconnect.
 
 A connection belongs to at most one running plant at a time. Statistics per connection: polls, errors, last and p95
 cycle time (last 200 cycles), writes OK / failed, bytes sent / received, reconnects. The log keeps the last 2000
@@ -131,14 +140,15 @@ Every driver also has `poll_ms` (default 100, range 10–60000; HTTP: default 50
 
 Driver notes:
 
-- **s7**: classic S7comm only. Optimised data blocks cannot be read; use non-optimised DBs or OPC UA. On S7-1200/1500,
-  enable "Permit access with PUT/GET communication from remote partner". Writing the `I` area only has an effect on
+- **s7**: classic S7comm only. Optimised data blocks cannot be read (the PLC answers "address out of range"); use
+  non-optimised DBs or OPC UA. On S7-1200/1500, enable "Permit access with PUT/GET communication from remote partner";
+  without it the connection opens, but every read and write is refused. Writing the `I` area only has an effect on
   addresses without an input module (the PLC overwrites the process image every cycle). For S7-200 SMART and LOGO!,
   set `local_tsap` / `remote_tsap` by hand: there are no presets, and no TSAP values were tested.
 - **modbus_tcp / modbus_rtu**: protocol addresses start at 0 (`HR0` is the first holding register, often written as
   40001). 32-bit values are ABCD; `word_swap: true` gives CDAB. `DI` and `IR` are read-only.
 - **opcua**: security policy `None` only; anonymous or user name and password. `mode: subscribe` uses an OPC UA
-  subscription with `publish_ms`.
+  subscription with `publish_ms`; if the server grants only a slower interval, the connection test and the log say so.
 - **mqtt**: address = topic, or `topic#json.path` to pick a field from a JSON payload. Wildcards are rejected. A write
   publishes to `<topic><write_suffix>`; with `#path` the payload is `{"path": value}`.
 - **slmp**: `X`, `Y`, `B`, `W` are hexadecimal unless `xy_octal`. 32-bit values: low word first. In GX Works3, the
@@ -193,7 +203,8 @@ curl -X PUT http://<host>:8800/api/devio/sites/default/connections/rio1 \
 
 # test it (reads once, writes nothing)
 curl -X POST http://<host>:8800/api/devio/sites/default/connections/bench1/test -H "Authorization: Bearer vf_xxx"
-# → {"ok": true, "ms": 41.2, "errors": {}, "values": {"S1": {...}, ...}}
+# → {"ok": true, "ms": 41.2, "errors": {}, "notes": [], "values": {"S1": {...}, ...}}
+# a point that cannot be read, or a stopped device → "ok": false with "error"; "errors" and "values" are still there
 ```
 
 Body of `PUT`: `{label, driver?, template?, channel?, access: "ro"|"rw", enabled, config: {...}, tags?: [...]}`.

@@ -4,6 +4,7 @@ Configuration (the student's work), kept as plain data:
   conns   [{id, name, proto: modbus_tcp, host, port, unit, timeout_ms} | {id, name, proto: modbus_rtu, com, baud, parity, stop, unit, timeout_ms}
           | {id, name, proto: opcua, host, port, user, password, mode: sub|poll, timeout_ms} | {id, name, proto: mqtt, host, port, user, password, client}]
   points  [{id, conn, name, area: CO|DI|HR|IR, addr, dtype, order, bit, scale, offset, unit, period_ms, node? (OPC UA), topic? + path? (MQTT)}]
+  site    {device: {power, battery, module, unit, baud}}: work done at the devices (troubleshooting tasks only, see field.py)
 How it works: points of one connection with the same area and period whose addresses touch are read with one request (a block). A TCP
 connection has its own line; all connections on one serial port share the bus, one request at a time, and every request takes the time
 its bytes need at the baud rate. A device that does not answer costs a timeout, during which nothing else on that bus is read.
@@ -15,6 +16,7 @@ from collections import deque
 
 from ..i18n import _tr
 from . import codec as C
+from . import field as F
 from . import sessions as N
 
 PROTOS = ('modbus_tcp', 'modbus_rtu', 'opcua', 'mqtt')
@@ -84,7 +86,12 @@ def clean(work):
                        'dtype': dt, 'order': p.get('order') if p.get('order') in C.ORDERS else 'ABCD', 'bit': _i(p.get('bit'), 0, 0, 15),
                        'scale': _f(p.get('scale'), 1.0), 'offset': _f(p.get('offset'), 0.0), 'unit': _s(p.get('unit'), 16),
                        'period_ms': _i(p.get('period_ms'), 1000, *PERIODS), **{k: _s(p[k], 160) for k in ('node', 'topic', 'path') if p.get(k)}})
-    return {'conns': conns, 'points': points}
+    site = {}
+    for dev, x in list(w['site'].items())[:MAX_CONNS] if isinstance(w.get('site'), dict) else []:
+        got = {k: _i(v, lo, lo, hi) for k, (lo, hi) in F.SITE.items() if isinstance(x, dict) and (v := x.get(k)) is not None}
+        if got:
+            site[_s(dev, 12)] = got
+    return {'conns': conns, 'points': points, **({'site': site} if site else {})}
 
 
 ERR = {'unreachable': '连不上：网络里没有 {host} 这个地址', 'refused': '{host} 能连上，但端口 {port} 没有打开', 'timeout': '设备没有应答（等了 {ms} ms）',
@@ -92,6 +99,7 @@ ERR = {'unreachable': '连不上：网络里没有 {host} 这个地址', 'refuse
        'crc': '收到的数据校验不对，应答是乱的', 'port_cfg': '{com} 已经按 {cfg} 打开，这个连接的串口参数和它不一样', 'nan': '这几个字节不是一个有效的数',
        'protocol': '{host}:{port} 上有设备，但它不用这种协议', 'ua_anon': '服务器不允许匿名登录，要填用户名和密码', 'ua_login': '服务器拒绝登录：用户名或密码不对',
        'ua_none': '还没有填节点标识', 'ua_node': '服务器上没有这个节点：{node}', 'ua_folder': '{node} 是文件夹，没有值，要选它下面的变量', 'ua_text': '这个节点的值是文字，不是数',
+       'mq_taken': '服务器断开了连接：另一个客户端用同样的客户端 ID {client} 登录了',
        'mq_login': 'MQTT 服务器拒绝登录：用户名或密码不对', 'mq_path': '消息里没有 {path} 这个字段', 'mq_notnum': '{path} 的内容不是数'}
 
 
@@ -99,7 +107,7 @@ def err_text(e):
     """An error {code, …} as text in the current language."""
     if not e:
         return ''
-    return _tr(ERR.get(e['code'], '{code}'), **{**{'host': '', 'port': '', 'ms': '', 'com': '', 'cfg': '', 'node': '', 'path': ''}, **e})
+    return _tr(ERR.get(e['code'], '{code}'), **{**{'host': '', 'port': '', 'ms': '', 'com': '', 'cfg': '', 'node': '', 'path': '', 'client': ''}, **e})
 
 
 class Point:
@@ -118,7 +126,7 @@ class Point:
         self.raw, self.x = raw, v                    # x: the number before scale and offset
         if self.ts is not None:
             g = now - self.ts
-            self.gap = g if self.gap is None else self.gap + (g - self.gap) * 0.3
+            self.gap = g if self.gap is None or self.gap > 10 * g else self.gap + (g - self.gap) * 0.3      # a pause before is not an interval
         self.ts, self.n = now, self.n + 1
         if v is None:
             self.value, self.q, self.err = None, 'bad', {'code': 'nan'}
@@ -154,6 +162,7 @@ class Conn:
         self.blocks: list = []
         self.sent: dict = {}                # OPC UA subscription: the last value of every point
         self.subs, self.msg = set(), 0      # MQTT: subscribed topics, number of the last message taken in
+        self.kick, self.kicks = None, 0     # MQTT: when the server cuts this client off, and how often it has done so
 
     @property
     def proto(self):
@@ -187,6 +196,7 @@ class Gateway:
     def load(self, work):
         """Take a configuration over. Connections and points whose settings did not change keep running."""
         self.work = w = clean(work)
+        self.field.site(w.get('site') or {})
         old_c, old_p = getattr(self, 'conns', {}), getattr(self, 'points', {})
         strip = lambda d: {k: v for k, v in d.items() if k != 'name'}  # noqa: E731
         self.conns, self.points = {}, {}
@@ -299,6 +309,17 @@ class Gateway:
                 if cid in self.conns:
                     self._blocks(self.conns[cid])
 
+    def scan(self, cid):
+        """Ask every station number on the serial port of a connection -> [{unit, state: ok | mixed}] of those that answer."""
+        c = self.conns.get(cid)
+        if c is None or not c.rtu:
+            return []
+        n: dict = {}
+        for d in self.field.on_bus(c.d['com']):
+            if d.power and (d.net.get('baud', 9600), d.net.get('parity', 'N'), d.net.get('stop', 1)) == self._ser(c.d):
+                n[int(d.net.get('unit', 1))] = n.get(int(d.net.get('unit', 1)), 0) + 1
+        return [{'unit': u, 'state': 'ok' if k == 1 else 'mixed'} for u, k in sorted(n.items())]
+
     def lookup(self, ok):
         """The first open connection that fits (fn(settings) -> bool)."""
         return next((c for c in self.conns.values() if (c.open or c.rtu) and c.state == 'online' and ok(c.d)), None)
@@ -382,8 +403,6 @@ class Gateway:
             else:
                 b.points[0].bad(err)
             return dur
-        if not any(p.err for k in c.blocks for p in k.points):
-            c.err = None
         if b.look:
             self.seen = {'data': x, 't': self.t, 'err': None}
         for p in b.points:
@@ -395,6 +414,8 @@ class Gateway:
                 p.put(x[off * 2:(off + C.regs_of(p.d['dtype'])) * 2], self.t)
             if self.on_sample:
                 self.on_sample(p)
+        if not any(p.err for k in c.blocks for p in k.points):
+            c.err = None
         return dur
 
     # ---------------- for the page ----------------

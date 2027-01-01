@@ -1,0 +1,19 @@
+{
+ "排故：无线传感器和 OPC UA": "Troubleshooting: wireless sensors and OPC UA",
+ "周末检修以后，点几乎全停了：登录、主题、旧消息、同名的网关。": "After weekend maintenance almost every point stopped: login, topic, old messages, two gateways with one name.",
+ "周末做了一次检修：注塑机改了密码，冷却塔换了新水表，机房里一台停用的旧网关又通上了电。周一早上，看板上的点几乎全停了。\n\nMQTT 的故障不像 Modbus 那样直接报错。连接在线、点上也有数，这个数却可能是**几天前留下的**：服务器会保留每个主题的最后一条消息。要看消息是什么时候发的。\n\n一次只处理一个问题，看到结果，再找下一个。": "There was maintenance at the weekend: the moulding machine got a new password, the cooling tower a new water meter, and an old gateway in the server room that nobody used any more was switched on again. On Monday morning almost every point on the board has stopped.\n\nMQTT faults are less obvious than Modbus faults. A connection can be online and a point can show a value that was **left there days ago**: the server keeps the last message of every topic. Check when a message was sent.\n\nDeal with one problem at a time, see the result, then look for the next.",
+ "1 号风机传感器": "Fan 1 sensor",
+ "2 号风机传感器": "Fan 2 sensor",
+ "冷却塔水表": "Cooling tower water meter",
+ "2 号注塑机": "Moulding machine 2",
+ "轴承温度": "Bearing temperature",
+ "振动有效值": "Vibration RMS",
+ "瞬时流量": "Flow rate",
+ "累计流量": "Total volume",
+ "运行状态": "Operating state",
+ "累计模次": "Shot count",
+ "一段料温": "Barrel zone 1",
+ "连上几秒就断，隔一会儿又这样：在报文里看服务器断开连接的理由。": "Connected for a few seconds, then cut off, again and again: look in the messages for the reason the server gives.",
+ "同一个 MQTT 服务器上，每个客户端的 ID 必须都不一样。": "On one MQTT server every client needs a client ID of its own.",
+ "电池供电的传感器没电了，自己不会报警，只是不再发消息。": "A battery-powered sensor does not raise an alarm when its battery is empty. It just stops sending."
+}

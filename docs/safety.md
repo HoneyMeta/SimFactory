@@ -101,9 +101,10 @@ A permit allows writes on one connection that a running plant uses.
 | program hash | The PLC program the permit was granted for (taken automatically). |
 | granted by, note | Recorded in the audit log. |
 
-A permit ends when it expires, when the connection reconnects (new epoch), when the PLC program changes, on
-**Revoke**, and on **Stop all writes**. When a permit ends early (revoke, program change, reconnect detected at the
-next write), safe values are written.
+A permit ends when it expires, when the connection reconnects (new epoch), when the device is stopped (a PLC in STOP)
+or refuses the heartbeat, when the PLC program changes, on **Revoke**, and on **Stop all writes**. When a permit ends
+early (revoke, program change, stopped device, reconnect detected at the next write), safe values are written. After the
+device runs again, a new permit is needed.
 
 Who grants: admins, engineers and teachers (`POST /api/p/<plant>/devio/permit`; UI: plant **Devices** page →
 **Grant write permit**, or the teacher's bench board in the Training Edition). For a classroom task with
