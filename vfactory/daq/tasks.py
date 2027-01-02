@@ -3,10 +3,15 @@
 A task file (jobs/<id>.json, English texts in jobs/i18n/) says which field devices there are and which points to collect:
   {id, name, desc, level, intro, hints, run_s?, script?: [[t, device, operation], …] (what happens at the devices while it is graded), devices: [{id, type, label, net, init?}],
    points: [{key, name, dev, reg, bit?, label, unit, period_ms}]}
-  Troubleshooting tasks start with a configuration somebody else made:
-   start: {conns?: {device: changes}, points?: {name: changes}, more?: {conns, points}}   how it differs from the right one
+  Tasks can start with a configuration somebody else made:
+   start: {conns?: {device: changes}, points?: {name: changes}, more?: {conns, points}, up?: changes | null, drop?: {conns: [device], points: [name]}}
+          how it differs from the right one ({}: not at all; up null: no upload yet; drop: not set up yet)
+  Troubleshooting tasks (broken is given) have faults in it and at the devices:
    found: {device: {power, battery, module, unit, baud, was?}}   what is wrong at the devices (field.py SITE)
    fix: {site?, conns?, points?}   what the reference does besides;  broken: [point names that do not work at the start]
+  Upload tasks (see upload.py):
+   platform: {label, net: {ip, port, client, user, password, topic}, every_s, hold_h?}     script lines [t, 'wan', 'off' | 'on'] cut its line
+  weights: {rule: points}   how the 100 points are divided, see rules()
    clients: [{ip, port, client}]   other programs on an MQTT server;  kept: [{ip, port, topic, age_s, payload}]   old messages it still holds
   points[].name is the point code the student has to use; reg / bit point into the register map of the device type (manuals/devices.json).
 
@@ -21,13 +26,16 @@ from __future__ import annotations
 import copy
 import glob
 import json
+import math
 import os
 
 from ..i18n import _tr, content, label
 from . import codec as C
 from . import engine as E
 from . import field as F
+from . import own as O
 from . import sessions as N
+from . import upload as U
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TASK_DIR = os.path.join(HERE, 'jobs')
@@ -42,7 +50,7 @@ def task_ids():
 
 
 def load(tid, translated=True):
-    p = os.path.join(TASK_DIR, os.path.basename(str(tid)) + '.json')
+    p = O.path_of(tid) or os.path.join(TASK_DIR, os.path.basename(str(tid)) + '.json')
     if not os.path.isfile(p):
         return None
     mt = os.path.getmtime(p)
@@ -50,7 +58,8 @@ def load(tid, translated=True):
     if not c or c[0] != mt:
         with open(p, encoding='utf-8') as f:
             c = _cache[p] = (mt, json.load(f))
-    return content(copy.deepcopy(c[1]), p) if translated else copy.deepcopy(c[1])
+    t = copy.deepcopy(c[1])
+    return t if not translated else O.localize(t) if t.get('own') else content(t, p)
 
 
 def ref_reg(task, pt):
@@ -76,23 +85,56 @@ def _layout(task):
     return {'size': [L, 3.6], 'components': comps, 'io': []}
 
 
+def added(task):
+    """Names of the points the student has to set up: all of them, or those a given configuration does not have yet."""
+    st = task.get('start')
+    if st is None:
+        return [p['name'] for p in task['points']]
+    drop = st.get('drop') or {}
+    return [p['name'] for p in task['points'] if p['name'] in (drop.get('points') or []) or p['dev'] in (drop.get('conns') or [])]
+
+
+def weights(task):
+    """{rule: points}, 100 in all: as the task says, or by what it asks for."""
+    if task.get('weights'):
+        return task['weights']
+    w = {'fix': 80, 'clean': 20} if task.get('broken') else dict(WEIGHTS)
+    if task.get('broken') and added(task):
+        w = {'fix': 40, 'value': 45, 'clean': 15}
+    if task.get('platform'):
+        south = 0 if task.get('start') is not None and not task.get('broken') and not added(task) else 60          # a given configuration without faults earns nothing
+        w = {k: round(v * south / 100) for k, v in w.items() if k != 'clean'} if south else {}
+        left = 90 - sum(w.values())
+        up = {'link': 20, 'up': 50, 'gap': 20, 'hold': 10} if task['platform'].get('hold_h') else {'link': 20, 'up': 80}
+        for k, v in up.items():
+            w[k] = round(v * left / 100)
+        w['clean'] = 100 - sum(w.values())
+    return w
+
+
 def rules(task):
-    if task.get('start'):
-        n = len(task['broken'])
-        return [{'key': 'fix', 'label': _tr('故障都排除了'), 'op': '>=', 'value': n, 'weight': 80,
-                 'goal': _tr('原来不正常的点现在数值对、更新及时，按修好的点数给分（{n} 个点）', n=n), 'how': _tr('把"采集值"和设备表头上的读数对一对，再看"实际周期"')},
-                {'key': 'clean', 'label': _tr('没有留下问题'), 'op': '==', 'value': 1, 'weight': 20,
-                 'goal': _tr('原来正常的点没有弄坏，也没有出错的点和连不上的连接'), 'how': _tr('不用的连接和点要删掉')}]
-    n, m = len(task['devices']), len(task['points'])
-    W = WEIGHTS
-    return [{'key': 'conn', 'label': _tr('设备都连上'), 'op': '>=', 'value': n, 'weight': W['conn'],
-             'goal': _tr('每台设备都有连接，而且在线（{n} 台）', n=n), 'how': _tr('看网关窗口左边"连接"里的状态')},
-            {'key': 'value', 'label': _tr('采到的值正确'), 'op': '>=', 'value': m, 'weight': W['value'],
-             'goal': _tr('每个点的数值和设备表头上显示的一样，按采对的点数给分（{n} 个点）', n=m), 'how': _tr('把"采集值"和设备表头上的读数对一对；点"检查"会说明哪里不对')},
-            {'key': 'period', 'label': _tr('采集周期达到要求'), 'op': '>=', 'value': m, 'weight': W['period'],
-             'goal': _tr('每个点实际多久采一次，不能慢于任务单上的周期'), 'how': _tr('看点表里的"实际周期"')},
-            {'key': 'clean', 'label': _tr('没有出错的连接和点'), 'op': '==', 'value': 1, 'weight': W['clean'],
-             'goal': _tr('点表里没有报错的点、没有重名的点，也没有连不上的连接'), 'how': _tr('不用的连接和点要删掉')}]
+    W = weights(task)
+    n, m, k = len(task['devices']), len(added(task)), len(task.get('broken') or [])
+    pl = task.get('platform') or {}
+    part = m < len(task['points'])
+    R = {'fix': (_tr('故障都排除了'), k, _tr('原来不正常的点现在数值对、更新及时，按修好的点数给分（{n} 个点）', n=k), _tr('把"采集值"和设备表头上的读数对一对，再看"实际周期"')),
+         'conn': (_tr('设备都连上'), n, _tr('每台设备都有连接，而且在线（{n} 台）', n=n), _tr('看网关窗口左边"连接"里的状态')),
+         'value': (_tr('新加的点正确') if part else _tr('采到的值正确'), m, _tr('每个点的数值和设备表头上显示的一样，按采对的点数给分（{n} 个点）', n=m), _tr('把"采集值"和设备表头上的读数对一对；点"检查"会说明哪里不对')),
+         'period': (_tr('采集周期达到要求'), m, _tr('每个点实际多久采一次，不能慢于任务单上的周期'), _tr('看点表里的"实际周期"')),
+         'link': (_tr('连上平台'), 1, _tr('网关用平台给的参数登录，状态是"在线"'), _tr('看网关窗口左边"上传到平台"里的状态')),
+         'up': (_tr('平台上的数据正确'), len(task['points']), _tr('每个点都用点名出现在平台上，数值和时间都对，至少 {s} s 一次', s=f"{pl.get('every_s') or 0:g}"), _tr('看窗口下方的"平台"')),
+         'gap': (_tr('断网期间的数据补上了'), None, _tr('外网断开又恢复以后，平台上那段时间的数据没有缺口'), _tr('在"平台"里断开外网，等一会儿再接通，看曲线')),
+         'hold': (_tr('缓存够用'), 1, _tr('断网 {h} 小时以内，缓存不会存满', h=f"{pl.get('hold_h') or 0:g}"), _tr('算一算断网这么久有多少条消息')),
+         'clean': ((_tr('没有留下问题'), 1, _tr('原来正常的点没有弄坏，也没有出错的点和连不上的连接'), _tr('不用的连接和点要删掉')) if task.get('start') is not None else
+                   (_tr('没有出错的连接和点'), 1, _tr('点表里没有报错的点、没有重名的点，也没有连不上的连接'), _tr('不用的连接和点要删掉')))}
+    out = []
+    for key, wt in W.items():
+        lab, val, goal, how = R[key]
+        if key == 'gap':
+            val = sum(int((b - a) / float(pl['every_s']) + 1e-6) for a, b in U.outages(task))
+        if wt and val:
+            out.append({'key': key, 'label': lab, 'op': '==' if key in ('clean', 'link', 'hold') else '>=', 'value': val, 'weight': wt, 'goal': goal, 'how': how})
+    return out
 
 
 def _net_text(net):
@@ -106,7 +148,18 @@ def _net_text(net):
 
 
 def _steps(task):
-    if task.get('start'):
+    pl = task.get('platform')
+    ship = () if not pl else (_tr('点左边"上传到平台"下面的平台，按右边"平台"里的接入参数填写，状态变成"在线"就是登录成功了。'),
+                              _tr('窗口下方的"平台"是平台那一头看到的数据。看每个点的数值和时间对不对。')) + ((
+                              _tr('在"平台"里点"断开外网"，等一会儿再接通，看断网那段时间的曲线有没有补上。'),) if pl.get('hold_h') else ())
+    end = (_tr('点"检查"看还有哪里不对。都对了就回到本课点"提交评分"，没做完也可以交。'),)
+    if task.get('start') is not None and not task.get('broken') and not added(task):
+        return (_tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。连接和点表都配好了，不用改。'), *ship, *end)
+    if task.get('broken') and (pl or added(task)):
+        return (_tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。里面有前一个人做了一半的配置。'),
+                _tr('先看已有的点哪些不正常，从现象找原因。现场的事在右边每台设备下面的"现场检查"里做。'),
+                *((_tr('再把还没有的点补上：建连接、加点，和设备表头上的读数对一对。'),) if added(task) else ()), *ship, *end)
+    if task.get('broken'):
         return (_tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。连接和点表都是现成的，不用重建。'),
                 _tr('先看哪些点不正常：没有数，数不动，还是数不对。把采集值和右边设备表头上的读数对一对。'),
                 _tr('从现象找原因：看连接的状态、报文和寄存器。原因可能在网关的设置里，也可能在现场。'),
@@ -127,7 +180,7 @@ def _steps(task):
     return (_tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。右边的设备手册写着每台设备的通信参数和寄存器表。') if kinds == modbus
             else _tr('打开"数据采集网关"窗口（左侧图标栏里的"数据采集网关"）。右边的设备手册写着每台设备的通信参数。'),
             _tr('先建连接：按手册填地址和通信参数，状态变成"在线"就说明设备有应答。'), how,
-            _tr('把采集值和设备表头上的读数对一对，点"检查"看还有哪里不对。'),
+            _tr('把采集值和设备表头上的读数对一对，点"检查"看还有哪里不对。'), *ship,
             _tr('都对了就回到本课点"提交评分"。没做完也可以交，按采对的点数给分。'))
 
 
@@ -138,10 +191,12 @@ def task_text(name, intro, task):
     for d in task['devices']:                                                   # one short table per device: the side panel is narrow
         rows = [f"| `{p['name']}` | {p['label']} | {' · '.join(x for x in (p.get('unit'), format(p['period_ms'] / 1000, 'g') + ' s') if x)} |" for p in task['points'] if p['dev'] == d['id']]
         parts += [_tr('{a}：{b}', a=f"**{d['label']}**", b=_net_text(d.get('net') or {}))] + ([head + '\n'.join(rows)] if rows else [])
-    return '\n\n'.join([
-        '# ' + name, intro,
+    pl = task.get('platform')
+    ship = ['## ' + _tr('上传到平台'), '\n'.join(['- ' + _tr('上面的点全部上传，至少 {s} s 一次。', s=f"{pl['every_s']:g}")] + ([
+        '- ' + _tr('外网断开 {h} 小时以内，恢复以后平台上的数据不能有缺口。', h=f"{pl['hold_h']:g}")] if pl.get('hold_h') else []))] if pl else []
+    return '\n\n'.join(['# ' + name] + ([intro] if intro else []) + [
         '## ' + _tr('设备和要采的点'), *parts,
-        _tr('点名要和任务单一样，数值要换算成表里的单位。'),
+        _tr('点名要和任务单一样，数值要换算成表里的单位。'), *ship,
         '## ' + _tr('怎么做'),
         '\n'.join(f'{i}. {x}' for i, x in enumerate(_steps(task), 1))])
 
@@ -204,7 +259,7 @@ def full_work(scene):
 
 def start_work(t):
     """What is in the gateway at the start: nothing, or (troubleshooting) somebody else's configuration."""
-    return E.clean(_patched(*_ref(t), t['start'])) if t.get('start') else {}
+    return E.clean(_patched(*_ref(t), t['start'])) if t.get('start') is not None else {}
 
 
 def _patched(w, cid, x):
@@ -212,8 +267,12 @@ def _patched(w, cid, x):
         next(c for c in w['conns'] if c['id'] == cid[dev]).update(ch)
     for name, ch in (x.get('points') or {}).items():
         next(p for p in w['points'] if p['name'] == name).update(ch)
-    more = x.get('more') or {}
-    return {'conns': w['conns'] + (more.get('conns') or []), 'points': w['points'] + (more.get('points') or []), 'site': x.get('site') or {}}
+    more, drop = x.get('more') or {}, x.get('drop') or {}
+    gone = {cid[d] for d in drop.get('conns') or []}
+    up = w.get('up') and ({**w['up'], **x['up']} if x.get('up') else w['up'] if 'up' not in x else None)
+    return {'conns': [c for c in w['conns'] if c['id'] not in gone] + (more.get('conns') or []),
+            'points': [p for p in w['points'] if p['conn'] not in gone and p['name'] not in (drop.get('points') or [])] + (more.get('points') or []),
+            'site': x.get('site') or {}, 'up': up}
 
 
 def _ref(t):
@@ -241,7 +300,13 @@ def _ref(t):
         cid[d['id']] = c['id']
     for i, p in enumerate(t['points']):
         points.append({'id': f'P{i + 1}', 'conn': cid[p['dev']], 'name': p['name'], 'unit': p.get('unit') or '', 'period_ms': p['period_ms'], **ref_point(t, p)})
-    return {'conns': conns, 'points': points}, cid
+    pl = t.get('platform')
+    up = None
+    if pl:
+        s, n = pl['every_s'], pl['net']
+        up = {'host': n['ip'], **{k: n[k] for k in ('port', 'client', 'user', 'password', 'topic')}, 'every_s': s, 'qos': 1, 'ts': 'ms',
+              'cache': min(U.MAX_CACHE, math.ceil(float(pl.get('hold_h') or 0) * 3600 / s / 100) * 100 + 100)}
+    return {'conns': conns, 'points': points, 'up': up}, cid
 
 
 def ref_point(t, p):
@@ -310,7 +375,10 @@ def run(t, w, seconds=None, seed=1):
     for _ in range(int((seconds or t.get('run_s') or RUN_S) / dt)):
         while todo and fld.t >= todo[0][0]:
             _at, dev, op = todo.pop(0)
-            fld.devs[dev].model.operate(op)
+            if dev == 'wan':
+                fld.wan = op == 'on'
+            else:
+                fld.devs[dev].model.operate(op)
         fld.step(dt)
         gw.step(dt)
     return res, gw, fld, dup
@@ -333,7 +401,7 @@ def conn_fits(c, dev):
 def why_wrong(t, p, x, gw, fld):
     """What is wrong with one required point, in one sentence. It names the setting to look at, not the right value."""
     g = x['point']
-    if t.get('start'):
+    if t.get('broken') and p['name'] not in added(t):
         return _symptom(x, gw)
     if g is None:
         return _tr('点表里还没有这个点')
@@ -420,34 +488,44 @@ def score(scene, x):
     n_conn = sum(any(conn_fits(c.d, dev) and c.state == 'online' for c in gw.conns.values()) for dev in fld.devs.values())
     idle = [label(c.d['name']) or c.d['id'] for c in gw.conns.values() if c.state != 'online' or c.kicks or c.d['id'] not in used]
     bad = [p.d['name'] or p.d['id'] for p in gw.points.values() if p.err or p.n == 0]
-    was = set(t.get('broken') or [])                                    # troubleshooting: the points that did not work at the start
+    was, new = set(t.get('broken') or []), set(added(t))                # the points that did not work at the start; the points to set up
+    mine = [r for r in rows if r['name'] in new]
     n_fix = sum(r['ok'] and r['period_ok'] for r in rows if r['name'] in was)
-    hurt = [r['name'] for r in rows if was and r['name'] not in was and not (r['ok'] and r['period_ok'])]
-    clean = 1 if (n_fix if was else n_val) and not idle and not bad and not dup and not hurt else 0
-    total = {'conn': len(t['devices']), 'value': len(t['points']), 'period': len(t['points']), 'clean': 1, 'fix': len(was)}
-    got = {'conn': n_conn, 'value': n_val, 'period': n_per, 'clean': clean, 'fix': n_fix}
-    wrong = [r for r in rows if not r['ok']]
+    hurt = [r['name'] for r in rows if r['name'] not in was and r['name'] not in new and not (r['ok'] and r['period_ok'])]
+    J = U.judge(t, rows, gw, fld) if fld.plat else None
+    done = n_fix or sum(r['ok'] for r in mine) or (J and (J['got'] if J['all'] else J['up']))
+    clean = 1 if done and not idle and not bad and not dup and not hurt else 0
+    total = {'conn': len(t['devices']), 'value': len(mine), 'period': len(mine), 'clean': 1, 'fix': len(was)}
+    got = {'conn': n_conn, 'value': sum(r['ok'] for r in mine), 'period': sum(r['period_ok'] for r in mine), 'clean': clean, 'fix': n_fix}
+    if J:
+        total.update(link=1, up=len(rows), gap=J['all'], hold=1)
+        got.update(link=J['link'], up=J['up'], gap=J['got'], hold=J['hold'])
+    wrong = [r for r in mine if not r['ok']]
     sep = _tr('；')
     why = {'conn': _tr('还有 {n} 台设备没连上', n=total['conn'] - n_conn) if n_conn < total['conn'] else '',
            'value': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in wrong[:4]) + (_tr('，等 {n} 个点', n=len(wrong)) if len(wrong) > 4 else ''),
-           'period': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in rows if r['ok'] and not r['period_ok'])[:300],
+           'period': sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in mine if r['ok'] and not r['period_ok'])[:300],
            'clean': '' if clean else _tr('重名的点：{x}', x=_tr('、').join(sorted(dup))) if dup else _tr('连不上或者没有用到的连接：{x}', x=_tr('、').join(idle)) if idle
-           else _tr('出错的点：{x}', x=_tr('、').join(bad)) if bad else _tr('原来正常的点现在不对了：{x}', x=_tr('、').join(hurt)) if hurt else _tr('还没有采对的点')}
+           else _tr('出错的点：{x}', x=_tr('、').join(bad)) if bad else _tr('原来正常的点现在不对了：{x}', x=_tr('、').join(hurt)) if hurt else _tr('平台上还没有正确的数据') if J and not mine and not was else _tr('还没有采对的点')}
+    if J:
+        why.update(link='' if J['link'] else J['why_up'] or E.err_text(gw.up.err), up=J['why_up'], gap=J['why_gap'], hold=J['why_hold'])
     slow = [r for r in rows if r['name'] in was and not (r['ok'] and r['period_ok'])]
     why['fix'] = sep.join(_tr('{a}：{b}', a=r['name'], b=r['why']) for r in slow[:4]) + (_tr('，等 {n} 个点', n=len(slow)) if len(slow) > 4 else '')
     det, tot, mx = [], 0.0, 0.0
     for rule in (scene.get('scoring') or {}).get('rules') or []:
         k, wt = rule.get('key'), float(rule.get('weight') or 0)
-        if k not in got:
+        if not total.get(k):
             continue
         full, v = total[k], got[k]
         pt = round(wt * v / full, 2)
         mx += wt
         tot += pt
         good = v >= full
-        txt = (_tr('{a} / {b} 台', a=v, b=full) if k == 'conn' else _tr('{a} / {b} 个点', a=v, b=full) if k != 'clean' else _tr('通过') if good else _tr('没通过'))
+        txt = _tr('{a} / {b} 台', a=v, b=full) if k == 'conn' else _tr('{a} / {b} 条', a=v, b=full) if k == 'gap' else \
+            (_tr('通过') if good else _tr('没通过')) if k in ('clean', 'link', 'hold') else _tr('{a} / {b} 个点', a=v, b=full)
         det.append({'key': k, 'label': rule.get('label') or k, 'op': rule.get('op'), 'target': full, 'value': v, 'weight': wt, 'score': pt, 'ok': good,
                     'goal': rule.get('goal') or '', 'value_text': txt, 'desc': why[k], 'text': _tr('{a}：{b}', a=rule.get('label') or k, b=txt)})
-    msg = _tr('全部采对了') if n_val == len(rows) and clean and n_per == len(rows) else _tr('采对 {a} / {b} 个点', a=n_val, b=len(rows))
+    msg = _tr('全部采对了') if n_val == len(rows) and clean and n_per == len(rows) and all(d['ok'] for d in det) else \
+        _tr('平台上有 {a} / {b} 个点的数据正确', a=J['up'], b=len(rows)) if J else _tr('采对 {a} / {b} 个点', a=n_val, b=len(rows))
     return {'ok': True, 'score': round(tot, 2), 'max': round(mx, 2) or 100, 'details': det, 'points': rows,
             'stats': {'conn': n_conn, 'value': n_val, 'total': len(rows)}, 'checks': {}, 'log': [{'t': 0, 'msg': msg}]}

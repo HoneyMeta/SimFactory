@@ -1,0 +1,15 @@
+{
+ "断网不丢数据": "Nothing lost in an outage",
+ "泵站的外网经常断，断网期间的数据要能补上。": "The network of the pump station often fails. The data of that time must not be missing.",
+ "这个泵站在厂区外面，靠 4G 上网，每个月总要断几次，最长的一次断了 8 个小时。每次断网，平台上的曲线就缺一段，月底的水量怎么都对不上。\n\n网关可以先把数据**存下来**，等网络恢复了再补发。要做到一条不丢，四个设置要配合好：缓存、QoS、时间戳和上传间隔。\n\n在窗口下方的**平台**里点“断开外网”，过半分钟再接通，看曲线缺了什么，再决定改哪一个。": "This pump station is outside the plant and goes online over 4G. The network fails a few times a month; the longest outage lasted 8 hours. Each time the curve on the platform has a gap, and the water balance at the end of the month never adds up.\n\nThe gateway can **keep** the data and send it once the network is back. Four settings have to work together so that nothing is lost: cache, QoS, time stamp and upload interval.\n\nClick \"Cut the network\" under **Platform** at the bottom of the window, connect it again after half a minute, see what the curve is missing, and then decide which one to change.",
+ "2 号水泵变频器": "Pump 2 drive",
+ "出水流量计": "Outlet flow meter",
+ "输出频率": "Output frequency",
+ "运行中": "Running",
+ "瞬时流量": "Flow rate",
+ "累计流量": "Total volume",
+ "网关要过几秒才发现断网。这几秒里用 QoS 0 发出去的消息，没人知道它丢了。": "It takes the gateway a few seconds to notice an outage. Nobody knows that the QoS 0 messages sent in these seconds are lost.",
+ "补发的消息如果不带时间，平台只能按收到的时间记，全挤在恢复的那一刻。": "If a message that is sent later has no time stamp, the platform can only file it under the time of arrival, and everything ends up at the moment the network came back.",
+ "8 小时有多少秒？除以上传间隔，就是缓存至少要装下的条数。缓存最多 10000 条，装不下就把间隔放长一点，但不能超过平台的要求。": "How many seconds are 8 hours? Divided by the upload interval, that is how many messages the cache has to hold. It can hold 10,000 at most. If that is not enough, make the interval longer, but not longer than the platform allows.",
+ "水务平台": "Water platform"
+}

@@ -5,6 +5,7 @@ Configuration (the student's work), kept as plain data:
           | {id, name, proto: opcua, host, port, user, password, mode: sub|poll, timeout_ms} | {id, name, proto: mqtt, host, port, user, password, client}]
   points  [{id, conn, name, area: CO|DI|HR|IR, addr, dtype, order, bit, scale, offset, unit, period_ms, node? (OPC UA), topic? + path? (MQTT)}]
   site    {device: {power, battery, module, unit, baud}}: work done at the devices (troubleshooting tasks only, see field.py)
+  up      {host, port, client, user, password, topic, every_s, qos, ts, cache}: upload to a platform (see upload.py)
 How it works: points of one connection with the same area and period whose addresses touch are read with one request (a block). A TCP
 connection has its own line; all connections on one serial port share the bus, one request at a time, and every request takes the time
 its bytes need at the baud rate. A device that does not answer costs a timeout, during which nothing else on that bus is read.
@@ -18,6 +19,7 @@ from ..i18n import _tr
 from . import codec as C
 from . import field as F
 from . import sessions as N
+from . import upload as U
 
 PROTOS = ('modbus_tcp', 'modbus_rtu', 'opcua', 'mqtt')
 PORTS = {'modbus_tcp': 502, 'opcua': 4840, 'mqtt': 1883}
@@ -91,7 +93,8 @@ def clean(work):
         got = {k: _i(v, lo, lo, hi) for k, (lo, hi) in F.SITE.items() if isinstance(x, dict) and (v := x.get(k)) is not None}
         if got:
             site[_s(dev, 12)] = got
-    return {'conns': conns, 'points': points, **({'site': site} if site else {})}
+    up = U.clean(w.get('up'))
+    return {'conns': conns, 'points': points, **({'site': site} if site else {}), **({'up': up} if up else {})}
 
 
 ERR = {'unreachable': '连不上：网络里没有 {host} 这个地址', 'refused': '{host} 能连上，但端口 {port} 没有打开', 'timeout': '设备没有应答（等了 {ms} ms）',
@@ -100,6 +103,7 @@ ERR = {'unreachable': '连不上：网络里没有 {host} 这个地址', 'refuse
        'protocol': '{host}:{port} 上有设备，但它不用这种协议', 'ua_anon': '服务器不允许匿名登录，要填用户名和密码', 'ua_login': '服务器拒绝登录：用户名或密码不对',
        'ua_none': '还没有填节点标识', 'ua_node': '服务器上没有这个节点：{node}', 'ua_folder': '{node} 是文件夹，没有值，要选它下面的变量', 'ua_text': '这个节点的值是文字，不是数',
        'mq_taken': '服务器断开了连接：另一个客户端用同样的客户端 ID {client} 登录了',
+       'up_net': '连不上 {host}：网络不通', 'up_lost': '和平台的连接断了（{s} s 没有回应）', 'up_client': '平台不认识这个客户端 ID：{client}',
        'mq_login': 'MQTT 服务器拒绝登录：用户名或密码不对', 'mq_path': '消息里没有 {path} 这个字段', 'mq_notnum': '{path} 的内容不是数'}
 
 
@@ -107,7 +111,7 @@ def err_text(e):
     """An error {code, …} as text in the current language."""
     if not e:
         return ''
-    return _tr(ERR.get(e['code'], '{code}'), **{**{'host': '', 'port': '', 'ms': '', 'com': '', 'cfg': '', 'node': '', 'path': '', 'client': ''}, **e})
+    return _tr(ERR.get(e['code'], '{code}'), **{**{'host': '', 'port': '', 'ms': '', 'com': '', 'cfg': '', 'node': '', 'path': '', 'client': '', 's': ''}, **e})
 
 
 class Point:
@@ -190,6 +194,7 @@ class Gateway:
         self.on_sample = None               # scoring: fn(point) after every successful read
         self.look = None                    # {conn, area, addr, qty}: a range of registers read once a second to look at; not part of the configuration
         self.seen = {}                      # its last answer {data, t, err}
+        self.up = U.Uplink(self)
         self.load(work)
 
     # ---------------- configuration ----------------
@@ -197,6 +202,7 @@ class Gateway:
         """Take a configuration over. Connections and points whose settings did not change keep running."""
         self.work = w = clean(work)
         self.field.site(w.get('site') or {})
+        self.up.load(w.get('up'))
         old_c, old_p = getattr(self, 'conns', {}), getattr(self, 'points', {})
         strip = lambda d: {k: v for k, v in d.items() if k != 'name'}  # noqa: E731
         self.conns, self.points = {}, {}
@@ -291,6 +297,7 @@ class Gateway:
                 ln.free = start + dur
                 ln.busy += dur / 10
                 b.due = max(b.due + b.period, ln.free)
+        self.up.step()
 
     def _frame(self, c, direction, data=b'', **info):
         if self.log:
@@ -442,4 +449,4 @@ class Gateway:
             if x is not None and self.look['area'] in C.BIT_AREAS:
                 x = bytes((x[i // 8] >> (i % 8)) & 1 for i in range(self.look['qty']))
             look = {**self.look, 'data': None if x is None else x.hex().upper(), 'err': err_text(self.seen.get('err'))}
-        return {'look': look, 't': round(self.t, 1), 'conns': cs, 'points': ps, 'frames': fr, 'seq': self.seq}
+        return {'look': look, 'up': self.up.view() if self.up.d else None, 't': round(self.t, 1), 'conns': cs, 'points': ps, 'frames': fr, 'seq': self.seq}

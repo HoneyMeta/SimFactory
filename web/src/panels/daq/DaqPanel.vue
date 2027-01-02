@@ -18,7 +18,7 @@
       <div v-if="dq.check" class="res" :class="{ ok: dq.check.score >= dq.check.max }" data-k="daq-result">
         <b class="sc mono">{{ Math.round(dq.check.score) }}<small>/{{ Math.round(dq.check.max) }}</small></b>
         <span v-for="d in dq.check.details" :key="d.key" class="ri" :class="d.ok ? 'y' : 'n'" :title="d.desc || d.goal"><el-icon><component :is="d.ok ? 'Select' : 'Close'" /></el-icon>{{ d.text }}</span>
-        <span v-if="cleanWhy" class="why">{{ cleanWhy }}</span>
+        <span v-for="x in whys" :key="x" class="why">{{ x }}</span>
         <button class="x" :aria-label="$t('daq.closeResult')" @click="dq.check = null"><el-icon><Close /></el-icon></button>
       </div>
       <div v-if="!wide" class="tabs" role="tablist">
@@ -65,6 +65,14 @@
               <div class="fend"><span class="muted">{{ $t(selConn.proto === 'mqtt' ? 'daq.msgStat' : 'daq.connStat', [cst(selConn).polls ?? 0, cst(selConn).errs ?? 0]) }}<template v-if="cst(selConn).ms != null"> · {{ cst(selConn).ms }} ms</template><template v-if="cst(selConn).load != null"> · {{ $t('daq.busLoad', [cst(selConn).load]) }}</template></span>
                 <button v-if="!readOnly" class="plc-btn st" data-k="daq-del" @click="remove('conns', selConn.id)"><el-icon><Delete /></el-icon>{{ $t('daq.delConn') }}</button></div>
             </div>
+            <!-- upload: the platform is reached like a device, but it is the gateway that sends -->
+            <template v-if="dq.data.platform">
+              <div class="sec"><h4>{{ $t('daq.upload') }}</h4><span class="muted">{{ $t('daq.uploadHint') }}</span></div>
+              <div class="conns"><button class="conn" :class="[ust, { on: dq.sel === UP }]" :data-conn="UP" :aria-expanded="dq.sel === UP" @click="openUp()">
+                <i class="dot" /><span class="cn"><b>{{ dq.data.platform.label }}</b><small class="mono">{{ dq.work.up?.host ? `${dq.work.up.host}:${dq.work.up.port}` : $t('daq.upNone') }}</small></span>
+                <span class="cstat"><b>{{ $t(`daq.s_${ust}`) }}</b><small>{{ dq.st?.up?.kept ? $t('daq.upKept', [dq.st.up.kept]) : 'MQTT' }}</small></span></button></div>
+              <UpForm v-if="dq.sel === UP && dq.work.up" />
+            </template>
             <!-- points: the task list first (set up or not), then the student's other points -->
             <div class="sec"><h4>{{ $t('daq.points') }}</h4><span class="muted">{{ $t('daq.pointsHint') }}</span></div>
             <table class="pts">
@@ -93,13 +101,13 @@
             </table>
             <button v-if="!readOnly" class="plc-btn more" data-k="daq-add-point" @click="addPoint()"><el-icon><Plus /></el-icon>{{ $t('daq.addPoint') }}</button>
           </div>
-          <div v-if="wide || tab === 'frames' || tab === 'regs'" class="log" :class="{ shut: wide && !logOpen, tall: low === 'regs' }">
+          <div v-if="wide || lows.includes(tab)" class="log" :class="{ shut: wide && !logOpen, tall: low !== 'frames' }">
             <div v-if="wide" class="lh" role="tablist">
-              <button v-for="t in lows" :key="t" role="tab" :class="{ on: logOpen && low === t }" :aria-selected="logOpen && low === t" :data-k="t === 'frames' ? 'daq-log' : 'daq-regs-tab'" @click="logOpen = !(logOpen && low === t); low = t">{{ $t(`daq.tab_${t}`) }}</button>
-              <span class="muted">{{ $t(low === 'regs' ? 'daq.regsHint' : 'daq.framesHint') }}</span>
+              <button v-for="t in lows" :key="t" role="tab" :class="{ on: logOpen && low === t }" :aria-selected="logOpen && low === t" :data-k="t === 'frames' ? 'daq-log' : `daq-${t}-tab`" @click="logOpen = !(logOpen && low === t); low = t">{{ $t(`daq.tab_${t}`) }}</button>
+              <span class="muted">{{ $t(low === 'regs' ? 'daq.regsHint' : low === 'plat' ? 'daq.platHint' : 'daq.framesHint') }}</span>
               <button class="fold" :aria-label="$t(logOpen ? 'daq.fold' : 'daq.unfold')" :title="$t(logOpen ? 'daq.fold' : 'daq.unfold')" @click="logOpen = !logOpen"><el-icon><component :is="logOpen ? 'ArrowDown' : 'ArrowUp'" /></el-icon></button>
             </div>
-            <template v-if="!wide || logOpen"><RegView v-if="shown === 'regs'" class="lb" /><FrameLog v-else class="lb" /></template>
+            <template v-if="!wide || logOpen"><RegView v-if="shown === 'regs'" class="lb" /><PlatView v-else-if="shown === 'plat'" class="lb" /><FrameLog v-else class="lb" /></template>
           </div>
         </div>
         <Devices v-if="wide || tab === 'devices'" class="right" />
@@ -119,20 +127,23 @@ import { ctl, ed, mode } from '../../editor/store';
 import EmptyState from '../../components/EmptyState.vue';
 import Devices from './Devices.vue';
 import FrameLog from './FrameLog.vue';
+import PlatView from './PlatView.vue';
 import PointForm from './PointForm.vue';
 import RegView from './RegView.vue';
-import { addConn, addPoint, attach, check, connFor, connOf, daqCells, detach, dq, isBits, load, num, protoName, PROTOS, readOnly, remove, scan, setProto, touch } from './state';
+import UpForm from './UpForm.vue';
+import { addConn, addPoint, attach, check, connFor, connOf, daqCells, detach, dq, isBits, load, num, openUp, protoName, PROTOS, readOnly, remove, scan, setProto, touch, UP } from './state';
 
 const props = defineProps<{ pid: string }>();
 const root = ref<HTMLElement | null>(null);
 const wide = ref(false);
 const tab = ref('setup');
 const logOpen = ref(innerHeight > 860), low = ref('frames');
-const lows = computed(() => (dq.data?.devices.some((d: any) => /^modbus/.test(d.proto)) ? ['frames', 'regs'] : ['frames']));
+const lows = computed<string[]>(() => ['frames', ...(dq.data?.devices.some((d: any) => /^modbus/.test(d.proto)) ? ['regs'] : []), ...(dq.data?.platform ? ['plat'] : [])]);
 const tabs = computed(() => ['setup', 'devices', ...lows.value]);
 const shown = computed(() => (lows.value.includes(wide.value ? low.value : tab.value) ? (wide.value ? low.value : tab.value) : 'frames'));
-// registers nobody has described: the viewer is the tool for them
-watch(() => dq.data?.task.id, () => { const lost = dq.data?.devices.some((d: any) => d.ranges); low.value = lost ? 'regs' : 'frames'; if (lost) logOpen.value = true; }, { immediate: true });
+// what is most useful below: the platform in upload tasks, the viewer for registers nobody has described
+watch(() => dq.data?.task.id, () => { const at = dq.data?.platform ? 'plat' : dq.data?.devices.some((d: any) => d.ranges) ? 'regs' : 'frames'; low.value = at; if (at !== 'frames') logOpen.value = true; }, { immediate: true });
+const ust = computed(() => dq.st?.up?.state || 'idle');
 // station numbers that answer on the port of a serial connection
 const scanned = ref<any>(null), scanning = ref(false);
 async function doScan(c: any) { scanning.value = true; try { scanned.value = { id: c.id, found: await scan(c.id) }; } catch { /* already notified */ } finally { scanning.value = false; } }
@@ -159,7 +170,8 @@ const good = computed(() => tasks.value.filter((t) => dq.work.points.some((p: an
 const selConn = computed(() => connOf(dq.sel));
 /** The first device without a connection: "Add connection" takes its name and protocol over. */
 const nextDev = computed(() => dq.data.devices.find((d: any) => !connFor(d)));
-const cleanWhy = computed(() => dq.check?.details.find((d: any) => d.key === 'clean' && !d.ok)?.desc || '');
+/** Reasons that do not belong to a single point, each once. */
+const whys = computed<string[]>(() => [...new Set<string>((dq.check?.details || []).filter((d: any) => ['link', 'up', 'gap', 'hold', 'clean'].includes(d.key) && !d.ok).map((d: any) => d.desc))].filter(Boolean));
 const SHORT: Record<string, string> = { modbus_tcp: 'Modbus TCP', modbus_rtu: 'Modbus RTU', opcua: 'OPC UA', mqtt: 'MQTT' };
 function where(c: any) {
   if (c.proto === 'modbus_rtu') return `${c.com} · ${c.baud} · #${c.unit}`;
@@ -206,7 +218,7 @@ function pick(id: string) { dq.bid = id; dq.data = null; dq.check = null; dq.sel
 .ri { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; } .y .el-icon { color: var(--hm-run); } .n .el-icon { color: var(--hm-fault); }
 .res .why { flex-basis: 100%; font-size: 12px; color: var(--hm-text-2); }
 .res .x { position: absolute; right: 8px; top: 7px; border: 0; background: none; cursor: pointer; color: var(--hm-text-2); width: 24px; height: 24px; border-radius: 6px; } .res .x:hover { background: rgba(15, 32, 60, .08); }
-.tabs { display: flex; border-bottom: 1px solid var(--ld-ln); background: var(--ld-card); flex: none; padding: 0 6px; }
+.tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--ld-ln); background: var(--ld-card); flex: none; padding: 0 6px; }
 .tabs button { border: 0; background: none; padding: 8px 12px; font: inherit; font-size: 12.5px; color: var(--hm-text-2); cursor: pointer; border-bottom: 2px solid transparent; }
 .tabs button.on { color: var(--ld-tx); font-weight: 600; border-bottom-color: var(--ld-acc); }
 .main { flex: 1; min-height: 0; display: flex; }

@@ -1,7 +1,20 @@
 <template>
   <div class="dv" data-k="daq-devices">
-    <div v-if="dq.data.devices.length > 1" class="pick" role="tablist">
+    <div v-if="dq.data.devices.length > 1 || pl" class="pick" role="tablist">
       <button v-for="x in dq.data.devices" :key="x.id" role="tab" :aria-selected="x.id === dq.dev" :class="{ on: x.id === dq.dev }" :data-dev="x.id" @click="dq.dev = x.id">{{ x.label }}</button>
+      <button v-if="pl" role="tab" :aria-selected="dq.dev === PLAT" :class="{ on: dq.dev === PLAT }" :data-dev="PLAT" @click="dq.dev = PLAT"><el-icon><MostlyCloudy /></el-icon>{{ $t('daq.platform') }}</button>
+    </div>
+    <!-- the platform: what its operator hands out to somebody who wants to connect a gateway -->
+    <div v-if="pl && dq.dev === PLAT" class="body" data-k="daq-platform">
+      <h4 class="t0">{{ pl.label }}</h4>
+      <p class="desc">{{ $t('daq.platDesc') }}</p>
+      <h4>{{ $t('daq.platAccess') }}</h4>
+      <dl class="net" data-k="daq-net"><template v-for="[k, v] in access" :key="k"><dt>{{ k }}</dt><dd class="mono">{{ v }}</dd></template></dl>
+      <h4>{{ $t('daq.platNeeds') }}</h4>
+      <ul class="need"><li>{{ $t('daq.platEvery', [pl.every_s]) }}</li><li v-if="pl.hold_h">{{ $t('daq.platHold', [pl.hold_h]) }}</li></ul>
+      <h4>{{ $t('daq.platMsg') }}</h4>
+      <pre class="mono">{{ sample }}</pre>
+      <p class="note">{{ $t('daq.platTs') }}</p>
     </div>
     <div v-if="d" class="body">
       <!-- the instrument itself: its own display is the reference for the collected values -->
@@ -54,9 +67,12 @@ import { $t } from '../../i18n';
 import { computed } from 'vue';
 import NodeTree from './NodeTree.vue';
 import TopicView from './TopicView.vue';
-import { areaName, device, dq, operate, protoName, readOnly, setSite, siteOf } from './state';
+import { areaName, device, dq, operate, PLAT, protoName, readOnly, setSite, siteOf } from './state';
 
 const d = computed(() => device(dq.dev));
+const pl = computed(() => dq.data.platform);
+const access = computed(() => { const n = pl.value.net; return [[$t('daq.host'), n.ip], [$t('daq.port'), n.port], [$t('daq.client'), n.client], [$t('daq.user'), n.user], [$t('daq.password'), n.password], [$t('daq.topic'), n.topic]]; });
+const sample = computed(() => { const p = dq.data.task.points[0]?.name; return `{\n  "ts": ${pl.value.epoch * 1000},\n  "values": {\n    "${p}": 12.34,\n    …\n  }\n}`; });
 const live = computed(() => dq.st?.devices?.[dq.dev]);
 const unitW = computed(() => Math.max(42, ...(d.value?.panel || []).map((x: any) => 6 + 5.6 * String(x.unit || '').length)) + 'px');      // room for the longest unit, the same in every line
 const pairs = (e: any) => Object.entries(e).map(([k, v]) => `${k} ${v}`).join(' · ');
@@ -80,7 +96,7 @@ const net = computed(() => {
 .dv { display: flex; flex-direction: column; min-height: 0; background: var(--ld-card); }
 .pick { display: flex; flex-wrap: wrap; gap: 5px; padding: 9px 12px; border-bottom: 1px solid var(--ld-ln); flex: none; }
 .pick button { border: 1px solid var(--ld-ln); background: var(--ld-card); border-radius: 14px; padding: 3px 11px; font: inherit; font-size: 12px; cursor: pointer; color: var(--hm-text-2); }
-.pick button:hover { border-color: var(--el-color-primary-light-5); } .pick button.on { background: var(--ld-selbg); border-color: var(--ld-acc); color: var(--hm-setup-ink); font-weight: 600; }
+.pick .el-icon { margin-right: 4px; vertical-align: -2px; } .pick button:hover { border-color: var(--el-color-primary-light-5); } .pick button.on { background: var(--ld-selbg); border-color: var(--ld-acc); color: var(--hm-setup-ink); font-weight: 600; }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 12px; scrollbar-gutter: stable; }
 .face { border-radius: 10px; padding: 10px 11px 11px; background: linear-gradient(#e9edf2, #d9dfe7); box-shadow: inset 0 0 0 1px #c3ccd7, inset 0 1px 0 1px #fff; }
 .fh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: 12px; color: #2c3a4d; } .fh span { font-size: 11px; color: #56657a; }
@@ -95,7 +111,8 @@ const net = computed(() => {
 .pw { display: inline-flex; align-items: center; gap: 8px; } .pw small { font-size: 12px; color: var(--hm-text-2); }
 .act .ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--hm-run-ink); }
 .desc { margin: 9px 0 0; font-size: 12px; line-height: 1.6; color: var(--hm-text-2); }
-h4 { margin: 15px 0 6px; font-size: 12.5px; }
+h4 { margin: 15px 0 6px; font-size: 12.5px; } .t0 { margin-top: 2px; font-size: 14px; }
+.need { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.7; } pre { margin: 0 0 7px; padding: 8px 11px; border-radius: 8px; background: var(--hm-surface-3); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; user-select: text; }
 .net { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 12px; } dt { color: var(--hm-text-2); } dd { margin: 0; user-select: text; overflow-wrap: anywhere; }
 .note { margin: 0 0 5px; font-size: 12px; line-height: 1.6; color: var(--hm-amber-ink); background: var(--hm-amber-soft); border-radius: 6px; padding: 5px 9px; }
 .regs { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; } .regs th { text-align: left; font-weight: 500; font-size: 11px; color: var(--hm-text-2); padding: 4px 6px; border-bottom: 1px solid var(--ld-ln2); white-space: nowrap; }

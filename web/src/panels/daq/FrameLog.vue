@@ -1,7 +1,7 @@
 <template>
   <div class="fl" data-k="daq-frames">
     <div class="fb">
-      <el-select v-model="conn" size="small" clearable :placeholder="$t('daq.allConns')" style="width: 170px"><el-option v-for="c in dq.work.conns" :key="c.id" :value="c.id" :label="c.name || c.id" /></el-select>
+      <el-select v-model="conn" size="small" clearable :placeholder="$t('daq.allConns')" style="width: 170px"><el-option v-for="c in dq.work.conns" :key="c.id" :value="c.id" :label="c.name || c.id" /><el-option v-if="dq.data.platform" :value="UP" :label="dq.data.platform.label" /></el-select>
       <el-checkbox v-model="hold" size="small" data-k="daq-hold">{{ $t('daq.hold') }}</el-checkbox>
       <span class="muted">{{ $t('daq.clickFrame') }}</span>
     </div>
@@ -26,7 +26,7 @@
 // to see what each byte means or what is in it.
 import { $t } from '../../i18n';
 import { computed, ref, shallowRef, watch } from 'vue';
-import { dq } from './state';
+import { dq, UP } from './state';
 
 const conn = ref(''), hold = ref(false), sel = shallowRef<any>(null), kept = shallowRef<any[]>([]);
 const list = computed(() => (hold.value ? kept.value : dq.frames).filter((f: any) => !conn.value || f.conn === conn.value).slice(-80).reverse());

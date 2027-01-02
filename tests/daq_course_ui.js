@@ -42,7 +42,7 @@ const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const 
     ok(`${lang}: course card: data acquisition and quiz, its own cover`, (zh ? /数据采集/ : /Data acquisition/).test(kinds) && !/PLC/.test(kinds) && (await card.locator('.cc-cover img').evaluate((e) => e.naturalWidth > 100 && /course-daq/.test(e.currentSrc))), kinds);
     await shot('1_card');
     const les = (await api('GET', '/api/teach/my/courses', null, P, lang)).courses.find((c) => c.course === 'data_acquisition').chapters.flatMap((c) => c.lessons);
-    ok(`${lang}: 22 lessons, 15 of them labs`, les.length === 22 && les.filter((l) => l.bench === 'daq').length === 15, les.map((l) => l.id + ':' + (l.bench || l.kind)).join(' '));
+    ok(`${lang}: 26 lessons, 18 of them labs`, les.length === 26 && les.filter((l) => l.bench === 'daq').length === 18, les.map((l) => l.id + ':' + (l.bench || l.kind)).join(' '));
     await card.locator('.cc-more').click(); await p.waitForTimeout(1200);
     await shot('2_course');
     // ---- lesson d01: one compressor, everything through the window

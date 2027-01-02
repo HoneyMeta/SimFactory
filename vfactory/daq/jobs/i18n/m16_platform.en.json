@@ -1,0 +1,15 @@
+{
+ "把数据送上平台": "Send the data to a platform",
+ "网关已经采好了 5 个点，把它们传到集团的能源平台。": "The gateway already collects five points. Send them to the energy platform of the group.",
+ "空压站的 5 个点已经采进网关了，现在要传到集团的能源平台。连接和点表都是现成的，你只管**上传**这一头。\n\n网关把所有点的当前值打成一条 JSON 消息，隔几秒往平台发一次，走的还是 MQTT。平台不认识你的设备，它只认三样东西：**登录参数**、**主题**和**消息里的时间戳**。\n\n网关显示“在线”，只说明登录成功。数据到没到、时间对不对，要到平台那一头看。": "The gateway already collects the five points of the compressor station. Now they have to go to the energy platform of the group. Connections and points are ready, so you only deal with the **upload**.\n\nThe gateway packs the current values of all points into one JSON message and sends it to the platform every few seconds, again over MQTT. The platform does not know your devices. It only knows three things: the **login**, the **topic** and the **time stamp in the message**.\n\n\"Online\" in the gateway only means that the login worked. Look at the platform to see whether the data has arrived and whether its time is right.",
+ "1 号空压机": "Compressor 1",
+ "空压站电表": "Compressor station meter",
+ "排气压力": "Discharge pressure",
+ "排气温度": "Discharge temperature",
+ "运行中": "Running",
+ "有功功率": "Active power",
+ "有功电能": "Active energy",
+ "平台收到 0 条消息，网关却说发出去了：对一对主题，一个字符都不能差。": "The platform has received nothing, but the gateway says it has sent messages: compare the topic character by character.",
+ "数据跑到 1970 年去了？数一数时间戳有几位，10 位是秒，13 位是毫秒。": "Does the data end up in 1970? Count the digits of the time stamp: 10 digits are seconds, 13 are milliseconds.",
+ "集团能源平台": "Group energy platform"
+}

@@ -17,6 +17,7 @@
   lesson.unlock：{min: 60}（上一课的及格分）、{after: [课编号…], min}（指定先修课，全部 ≥ min 才解锁）、{free: true}（不锁）。
   lesson.params：[{block, param, value}] 在模板工厂上先改好的参数；lesson.model：内嵌的完整工厂模型（老师做的课发布时会把模板冻结进来）；
   lesson.plant 可以写 "tpl:<templates 下的模板名>"。lesson.lock 多了 structure（不能增删设备/连线）、editable（只有这些 [块, 参数] 能改）。
+  lesson.daq：老师自己出的采集题（7.2.4，vfactory/daq/own.py）：设备、点、故障、要不要上传；lesson.scene 由它生成。
   course.cover：封面（/brand/… 或课程包里的 assets/…）；course.tags；course.origin = builtin | authored | package。
 老师做的课程（authoring）：草稿在数据库，发布后冻结成 data/teach/courses/<编号>.json（服务器用这一份评分）和签名的课程包 .vfcourse（coursepkg.py）；
 客户端装到 data/client/courses/<编号>.vfcourse，每次读取都验签名，被改过的包不加载。
@@ -128,6 +129,14 @@ def all_course_ids():
     return out
 
 
+def _own_tasks(course):
+    """7.2.4 老师自己出的采集题（lesson.daq）：任务文件不在就照课里写的重新生成，lesson.scene 指到它（daq/own.py）。"""
+    if any(isinstance(l.get('daq'), dict) for _ch, l in lessons(course)):
+        from ..daq import own
+        own.ensure_all(course)
+    return course
+
+
 _pkg_cache: dict = {}
 package_error: dict = {}
 
@@ -151,6 +160,7 @@ def _load_installed(cid):
         for ch in course.get('chapters') or []:
             for l in ch.get('lessons') or []:
                 l['_course'] = course['id']
+        _own_tasks(course)
         package_error.pop(cid, None)
     except Exception as e:                           # noqa: BLE001  签名不对 / 文件坏了：不加载
         package_error[cid] = str(e)
@@ -168,9 +178,9 @@ def get_course(cid):
     if os.path.exists(p):
         c = copy.deepcopy(_load(p))
         c['origin'] = 'authored'
-        return c
+        return _own_tasks(c)
     c = _load_installed(cid)
-    return copy.deepcopy(c) if c else None
+    return _own_tasks(copy.deepcopy(c)) if c else None
 
 
 _peek: dict = {}         # (路径, 语言) → (文件时间, 英文对照的时间, 课程)
@@ -198,7 +208,7 @@ def peek_course(cid):
     if not (c and c[0] == mt and c[1] == mm):
         d = _load(p)
         c = _peek[k] = (mt, mm, {**d, 'origin': 'authored'} if authored else d)
-    return c[2]
+    return _own_tasks(c[2])
 
 
 def peek_lesson(cid, lid):

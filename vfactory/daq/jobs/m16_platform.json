@@ -1,0 +1,95 @@
+{
+ "id": "m16_platform",
+ "name": "把数据送上平台",
+ "desc": "网关已经采好了 5 个点，把它们传到集团的能源平台。",
+ "level": 2,
+ "intro": "空压站的 5 个点已经采进网关了，现在要传到集团的能源平台。连接和点表都是现成的，你只管**上传**这一头。\n\n网关把所有点的当前值打成一条 JSON 消息，隔几秒往平台发一次，走的还是 MQTT。平台不认识你的设备，它只认三样东西：**登录参数**、**主题**和**消息里的时间戳**。\n\n网关显示“在线”，只说明登录成功。数据到没到、时间对不对，要到平台那一头看。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "compressor",
+   "label": "1 号空压机",
+   "net": {
+    "ip": "192.168.10.21",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D2",
+   "type": "power_meter",
+   "label": "空压站电表",
+   "net": {
+    "ip": "192.168.10.25",
+    "port": 502,
+    "unit": 1
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "ac1_pressure",
+   "name": "ac1_pressure",
+   "dev": "D1",
+   "reg": "p",
+   "label": "排气压力",
+   "unit": "MPa",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac1_temp",
+   "name": "ac1_temp",
+   "dev": "D1",
+   "reg": "t",
+   "label": "排气温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "ac1_run",
+   "name": "ac1_run",
+   "dev": "D1",
+   "reg": "run",
+   "label": "运行中",
+   "unit": "",
+   "period_ms": 1000
+  },
+  {
+   "key": "acs_kw",
+   "name": "acs_kw",
+   "dev": "D2",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "acs_kwh",
+   "name": "acs_kwh",
+   "dev": "D2",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 5000
+  }
+ ],
+ "hints": [
+  "平台收到 0 条消息，网关却说发出去了：对一对主题，一个字符都不能差。",
+  "数据跑到 1970 年去了？数一数时间戳有几位，10 位是秒，13 位是毫秒。"
+ ],
+ "start": {
+  "up": null
+ },
+ "platform": {
+  "label": "集团能源平台",
+  "net": {
+   "ip": "10.20.0.15",
+   "port": 1883,
+   "client": "gw-air-01",
+   "user": "air-station",
+   "password": "Up-4417",
+   "topic": "v1/gw-air-01/telemetry"
+  },
+  "every_s": 5
+ }
+}

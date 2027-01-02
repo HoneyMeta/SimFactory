@@ -202,7 +202,7 @@ ok('撤销课程发布', n_before - n_after == 15, (n_before, n_after))
 # ---------- 演示班 ----------
 d = call('POST', '/api/teach/demo', tok=T)
 n_demo = len(call('GET', f"/api/teach/assignments?class_id={d['class_id']}", tok=T))
-ok('一键创建演示班级（6 个学生、机加 + PLC + 电机接线 + 数据采集共 60 课）', n_demo == 60 and len(d['students']) == 6, (d, n_demo))
+ok('一键创建演示班级（6 个学生、机加 + PLC + 电机接线 + 数据采集共 64 课）', n_demo == 64 and len(d['students']) == 6, (d, n_demo))
 ds = login('demo_s01', '123456')
 dm = call('GET', '/api/teach/my/courses', tok=ds)
 ok('演示学生看到机加、PLC、电机接线和数据采集四门课', {c['course'] for c in dm['courses']} >= {'machining', 'plc_basics', 'motor_circuits', 'data_acquisition'}, [c['name'] for c in dm['courses']])

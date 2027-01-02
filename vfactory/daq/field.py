@@ -14,6 +14,7 @@ from collections import deque
 
 from ..i18n import content
 from . import codec as C
+from . import upload as U
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEV_FILE = os.path.join(HERE, 'manuals', 'devices.json')
@@ -497,6 +498,8 @@ class Field:
         self.pub = {k: 0.3 + 0.45 * i for i, (k, d) in enumerate(self.devs.items()) if d.proto == 'mqtt'}
         # troubleshooting tasks: what is wrong at the devices, other clients on the broker, messages of devices that are gone
         t = task or {}
+        self.epoch, self.wan = EPOCH, True                      # wan: the line to the outside, where the platform is
+        self.plat = U.Platform(t['platform'], EPOCH) if t.get('platform') else None
         self.found = t.get('found')
         self.clients = {(c['ip'], int(c.get('port') or 1883), c['client']) for c in t.get('clients') or []}
         for k in t.get('kept') or []:

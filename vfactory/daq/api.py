@@ -1,11 +1,13 @@
 """HTTP API of the acquisition training (the data acquisition gateway window). Registered in server.py next to the sensor bench API.
 
   GET  /api/p/{pid}/cells/{bid}/daq                 task, required points, field devices with their manuals, the configuration, live state
-  GET  /api/p/{pid}/cells/{bid}/daq/state?since=n   live state only: connections, points, frames after n, the instruments' own displays
+  GET  /api/p/{pid}/cells/{bid}/daq/state?since=n&rows=m   live state only: connections, points, frames after n, the instruments' own displays, what the
+                                                    platform got after message m
   PUT  /api/p/{pid}/cells/{bid}/daq/work            {conns, points}  take over the whole configuration (the window saves by itself)
   POST /api/p/{pid}/cells/{bid}/daq/check           what is right and wrong per required point, the same run as grading
   POST /api/p/{pid}/cells/{bid}/daq/operate         {dev, op}  operate a device (start / stop, open / close the cold room door)
   POST /api/p/{pid}/cells/{bid}/daq/look            {conn, area, addr, qty}  read a range of registers to look at it, once a second; {}: stop
+  POST /api/p/{pid}/cells/{bid}/daq/wan             {on}  cut or connect the line to the outside, where the platform of an upload task is
   POST /api/p/{pid}/cells/{bid}/daq/scan            {conn}  which station numbers answer on the serial port of a connection
 Students reach only their own sandboxes (teach.guard). The gateway is part of the cell simulation: no network connection is opened.
 """
@@ -94,8 +96,15 @@ def manual(d, found=None):
             'ops': [{'op': o, 'label': _tr(OPS[o])} for o in F.MODELS[t['model']].ops]}
 
 
-def state(g, since=0):
+def _seen(body):
+    """What the page already has: the number of its last frame and of the last message on the platform."""
+    return [body.get(k) if isinstance(body.get(k), int) else 0 for k in ('since', 'rows')]
+
+
+def state(g, since=0, rows=0):
     out = g.gw.view(since)
+    if g.field.plat:
+        out['plat'] = {**g.field.plat.view(rows), 'wan': g.field.wan}
     if getattr(g, 'rev_of', None) is not g.gw.work:              # changes when somebody else (a teacher who took over) edited it
         g.rev_of, g.rev = g.gw.work, zlib.crc32(json.dumps(g.gw.work, sort_keys=True).encode())
     out['rev'] = g.rev
@@ -113,7 +122,7 @@ def view(g):
     dev = {d['id']: d['label'] for d in t['devices']}
     return {'task': {'id': t['id'], 'name': t['name'],
                      'points': [{**{k: p.get(k) for k in ('key', 'name', 'dev', 'label', 'unit', 'period_ms')}, 'dev_label': dev.get(p['dev'])} for p in t['points']]},
-            'faults': bool(t.get('start')), 'devices': [manual(d, t.get('found') if t.get('start') else None) for d in t['devices']], 'work': g.gw.work, 'state': state(g),
+            'faults': bool(t.get('broken')), 'platform': t.get('platform') and {**t['platform'], 'epoch': g.field.epoch}, 'devices': [manual(d, (t.get('found') or {}) if t.get('broken') else None) for d in t['devices']], 'work': g.gw.work, 'state': state(g),
             'options': {'bauds': list(E.BAUDS), 'orders': list(C.ORDERS), 'dtypes': list(C.DTYPES), 'coms': sorted({'COM1', 'COM2'} | {d['net']['com'] for d in t['devices'] if 'com' in d['net']}),
                         'max_conns': E.MAX_CONNS, 'max_points': E.MAX_POINTS}}
 
@@ -145,9 +154,9 @@ def register(app, mgr):
         return view(_gateway(mgr, pid, bid)[2])
 
     @app.get('/api/p/{pid}/cells/{bid}/daq/state')
-    async def daq_state(pid: str, bid: str, request: Request, since: int = 0):
+    async def daq_state(pid: str, bid: str, request: Request, since: int = 0, rows: int = 0):
         _need(request)
-        return state(_gateway(mgr, pid, bid)[2], since)
+        return state(_gateway(mgr, pid, bid)[2], since, rows)
 
     @app.put('/api/p/{pid}/cells/{bid}/daq/work')
     async def daq_work(pid: str, bid: str, request: Request, body: dict = Body(...)):
@@ -157,7 +166,7 @@ def register(app, mgr):
         g.load(w)
         T.set_work(st.cell_def, w)
         _persist(rt, st, pid)
-        return {'work': w, 'state': state(g, body.get('since') if isinstance(body.get('since'), int) else 0)}
+        return {'work': w, 'state': state(g, *_seen(body))}
 
     @app.post('/api/p/{pid}/cells/{bid}/daq/check')
     def daq_check(pid: str, bid: str, request: Request):         # sync: runs in a worker thread, one check takes about 0.1 s
@@ -171,12 +180,22 @@ def register(app, mgr):
         _need(request)
         g = _gateway(mgr, pid, bid)[2]
         g.gw.watch(body if body.get('conn') else None)
-        return state(g, body.get('since') if isinstance(body.get('since'), int) else 0)
+        return state(g, *_seen(body))
 
     @app.post('/api/p/{pid}/cells/{bid}/daq/scan')
     async def daq_scan(pid: str, bid: str, request: Request, body: dict = Body(...)):
         _need(request)
         return {'found': _gateway(mgr, pid, bid)[2].gw.scan(str(body.get('conn') or ''))}
+
+    @app.post('/api/p/{pid}/cells/{bid}/daq/wan')
+    async def daq_wan(pid: str, bid: str, request: Request, body: dict = Body(...)):
+        _need(request)
+        rt, st, g = _gateway(mgr, pid, bid)
+        if not g.field.plat:
+            raise HTTPException(400, _tr('这个任务没有要上传的平台'))
+        g.field.wan = bool(body.get('on'))
+        rt.plant.log(bid, 'daq', _tr('外网接通') if g.field.wan else _tr('外网断开'))
+        return state(g, *_seen(body))
 
     @app.post('/api/p/{pid}/cells/{bid}/daq/operate')
     async def daq_operate(pid: str, bid: str, request: Request, body: dict = Body(...)):
@@ -187,4 +206,4 @@ def register(app, mgr):
             raise HTTPException(400, _tr('这台设备没有这个操作'))
         d.model.operate(op)
         rt.plant.log(bid, 'daq', _tr('{d}：{op}', d=d.d['label'], op=_tr(OPS[op])))
-        return state(g)
+        return state(g, *_seen(body))

@@ -3,9 +3,9 @@
 Since 7.2 SimFactory has a virtual collection gateway and virtual field devices (`vfactory/daq`) for practising the work
 of an industrial data engineer without hardware: read the manual of a device, set up the connection, enter the point
 list, and check that the collected values are the ones on the device's own display. The built-in course **Industrial Data
-Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: six chapters with fifteen labs and
-seven quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1, devices without a register map with 7.2.2,
-troubleshooting with 7.2.3.
+Acquisition** (`data_acquisition`, Chinese and English) is made of these tasks: seven chapters with eighteen labs and
+eight quizzes. Modbus TCP and RTU came with 7.2.0, OPC UA and MQTT with 7.2.1, devices without a register map with 7.2.2,
+troubleshooting with 7.2.3, the upload to a platform and tasks made by teachers with 7.2.4.
 
 This is a training model inside the simulation. The gateway reads the virtual devices of the task; it does not open
 network connections. To connect SimFactory to real equipment see [device-access.md](device-access.md); to read a running
@@ -71,6 +71,50 @@ work is part of what is handed in. *Scan stations* in the settings of a serial c
 answer. In these tasks *Check* names the symptom of a point, not the cause. Graded are the points that did not work at the
 start (80) and whether anything was broken or left behind (20).
 
+## Upload to a platform
+
+In three tasks the collected points have to get to a platform outside the factory. The gateway sends all good points together
+in one JSON message, `{"ts": 1793606412000, "values": {"ac1_pressure": 0.71, …}}`, over MQTT. The student enters what the
+platform has given out: server, port, client ID, user name, password and topic; and decides on the interval, QoS, the time
+stamp and the size of the cache. *Platform* at the bottom of the window shows the other end: which values have arrived, for
+which time, and their curves.
+
+*Cut the network* there takes down the line to the outside, and the devices are still collected. What the curve looks like
+after the network is back shows whether the settings are right:
+
+| Setting | After an outage |
+|---|---|
+| Cache 0 | The data of the outage is missing |
+| Cache too small | The oldest messages are gone, the gap is at the start |
+| QoS 0 | A gateway notices an outage only after some seconds; what it sent in these seconds is lost |
+| No time stamp | The platform files everything it gets later under the time of arrival |
+| Time stamp in seconds where milliseconds are expected | The data is filed under January 1970 |
+
+Grading runs the configuration, cuts the line for a while and counts the messages that are missing on the platform. A task
+says how long a real outage may last (for example 8 hours); whether the cache is large enough for that is calculated from
+the interval.
+
+## Tasks made by teachers
+
+The lesson type *Data acquisition* in the course editor takes one of the built-in tasks, or a task of your own: *Make your
+own* starts as a copy of the task chosen before.
+
+- **Devices:** up to eight of the thirteen types, each with its address or serial settings. Two devices cannot have the same
+  address, and all devices on a serial port need the same baud rate.
+- **Points:** tick what has to be collected. Names are filled in and can be changed; the interval is per point.
+- **What students find:** nothing, or everything set up. In a finished configuration up to eight faults can be put in: at a
+  device (no power, changed station number or baud rate, communication module hangs, battery empty), in its connection (wrong
+  address or password) or in a point (address, 32-bit value read as 16, byte order, scale, interval).
+- **Upload:** whether the points have to go to a platform, how often, and how long an outage may last without losing data.
+
+The editor says at once what is missing or cannot work, for example a fault that does not show. Everything else is made by
+the system: the task text with devices and points below your introduction, the grading (what counts follows from the task;
+criteria can be left out), the check and the reference. The trial run grades the start and the reference, and *Preview as
+Student* opens the lesson the way students see it. The task is part of the lesson, so it goes along when a course is copied
+or exported as a course package.
+
+![The form for an acquisition task in the course editor](images/daq-own-task.webp)
+
 ## The gateway
 
 - Points of one connection with the same area and interval whose addresses touch are read with one request.
@@ -111,20 +155,28 @@ unloads, the filling machine counts bottles, the cold store warms up when its do
 | `daq_m13_bus_faults` | Troubleshooting on a serial bus: power, station numbers, a removed instrument |
 | `daq_m14_wrong_values` | Troubleshooting: everything online, six of ten values wrong |
 | `daq_m15_wireless_faults` | Troubleshooting with MQTT and OPC UA: client ID, old messages, battery, password |
+| `daq_m16_platform` | Upload: log in to a platform, topic, interval, time stamp |
+| `daq_m17_outage` | Upload: an outage of eight hours without losing data |
+| `daq_m18_final` | Final exercise: finish and repair a configuration of five devices and send it to a platform |
 
-A teacher can assign each task from the publish wizard, or put it into a course of their own: the lesson type *Data
-acquisition* in the course editor takes one of the tasks, with the teacher's own introduction and hints.
+A teacher can assign each task from the publish wizard, or put it into a course of their own with another introduction and
+other hints.
 
 ## Files and API
 
 `vfactory/daq/`: `codec.py` (values, registers, messages), `field.py` (device models), `engine.py` (gateway), `sessions.py`
-(OPC UA and MQTT connections), `tasks.py` (scenes and grading), `parts.py` (cell components), `api.py`;
+(OPC UA and MQTT connections), `upload.py` (upload and platform), `tasks.py` (scenes and grading), `own.py` (tasks made by
+teachers), `parts.py` (cell components), `api.py`;
 `manuals/devices.json` (register maps) and `jobs/*.json` (tasks), with English texts in `i18n/` next to them.
 
 Under `/api/p/<plant>/cells/<cell>/daq`: `GET` (task, devices with manuals, configuration), `GET /state?since=` (values,
 states, messages), `PUT /work` (the configuration), `POST /check`, `POST /operate` (`{dev, op}`), `POST /look` (`{conn, area, addr, qty}`: read a range
 of registers once a second, the answer is in `look` of the state; `{}` stops), `POST /scan` (`{conn}`:
-station numbers that answer on its serial port).
+station numbers that answer on its serial port), `POST /wan` (`{on}`: cut or connect the line to the outside).
+
+Course editor: `GET /api/teach/authoring/daq/library` (device types, what can be collected and which faults fit), `POST
+/api/teach/authoring/daq/task` (`{daq, title}`: what is missing, and the grading criteria). A lesson keeps its definition in
+`daq`; the task files made from it are in `data/teach/daq_tasks` and are made again when they are missing.
 
 ## Checks
 
@@ -132,4 +184,6 @@ station numbers that answer on its serial port).
 reference configuration); `daq_course_ui.js` (browser: the first lab from the empty window to 100 points, the serial
 station, the narrow sidebar, Chinese and English), `daq_names_ui.js` (OPC UA and MQTT: browsing, clicking values, the
 mistakes *Check* names, three protocols together), `daq_regs_ui.js` (the register viewer: remembering values, operating the
-device, clicking numbers and bits, byte orders) and `daq_faults_ui.js` (troubleshooting: the scan, work on site, old values).
+device, clicking numbers and bits, byte orders) `daq_faults_ui.js` (troubleshooting: the scan, work on site, old values),
+`daq_upload_ui.js` (the platform, outages, the final exercise) and `daq_own_ui.js` (a task made in the course editor, solved
+by a student).

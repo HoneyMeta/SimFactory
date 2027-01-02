@@ -24,6 +24,7 @@ from ..i18n import _tr, default_lang, lang
 import asyncio
 import base64
 import copy
+import glob
 import hashlib
 import json
 import os
@@ -35,6 +36,8 @@ from fastapi.responses import Response
 
 from .. import courses, store
 from ..courses import coursepkg, rules as R, verify
+from ..daq import own as daq_own
+from ..daq.tasks import rules as daq_rules
 from . import db, scenes
 
 ID_RE = re.compile(r'^[A-Za-z0-9_\-]{1,32}$')
@@ -150,6 +153,12 @@ def validate_lesson(l):
         return out
     rs = l.get('rules') or []
     if kind == 'cell':
+        if isinstance(l.get('daq'), dict):               # 老师自己出的采集题：先照课里写的生成任务
+            bad = daq_own.ensure(l)
+            if bad:
+                for x in bad:
+                    E(x)
+                return out
         s = scenes.load_scene(l.get('scene'))
         if not s:
             E(_tr('PLC 场景 {v} 不存在', v=l.get('scene') or _tr('（没选）')))
@@ -429,6 +438,21 @@ def freeze(c, cid, owner, version):
     return f
 
 
+def _drop_tasks(old, new):
+    """采集题每改一次就生成一个新的任务文件：草稿里不再用、别的课程（草稿、预览、发布版）也没在用的删掉。"""
+    ids = lambda c: {str(l.get('scene')) for _ch, l in courses.lessons(c) if isinstance(l, dict) and isinstance(l.get('daq'), dict)}       # noqa: E731
+    for sid in ids(old) - ids(new):
+        p = daq_own.path_of(sid[4:])
+        if not p or not os.path.isfile(p) or db.q('select id from authored_courses where data like ? limit 1', (f'%{sid}%',)) or db.q('select id from assignments where scene=? limit 1', (sid,)):
+            continue
+        used = False
+        for n in glob.glob(os.path.join(courses.authored_dir(), '*.json')):
+            with open(n, encoding='utf-8') as fh:
+                used = used or sid in fh.read()
+        if not used:
+            os.remove(p)
+
+
 def _write_frozen(cid, data):
     d = courses.authored_dir()
     os.makedirs(d, exist_ok=True)
@@ -630,6 +654,19 @@ def register(app, mgr):
                 'ops': R.OP_CN, 'qtypes': R.QTYPE_CN, 'covers': ['/brand/' + x for x in COVERS], 'engine': R.RULES_VERSION,
                 'signature': coursepkg.public_info()['alg']}
 
+    @app.get('/api/teach/authoring/daq/library')
+    def daq_library(request: Request):
+        """自己出采集题：有哪些设备，每种设备能采什么，能设哪些故障。"""
+        need_teacher(request)
+        return daq_own.library()
+
+    @app.post('/api/teach/authoring/daq/task')
+    def daq_task(request: Request, body: dict = Body(...)):
+        """编辑时看一眼：这道题还缺什么、怎么评分（不保存）。"""
+        need_teacher(request)
+        t, bad = daq_own.build(body.get('daq'), str(body.get('title') or '')[:60])
+        return {'issues': bad, 'rules': daq_rules(t) if t else [], 'broken': len((t or {}).get('broken') or [])}
+
     @app.get('/api/teach/authoring')
     async def mine(request: Request):
         u = need_teacher(request)
@@ -685,16 +722,18 @@ def register(app, mgr):
 
     @app.put('/api/teach/authoring/{cid}')
     async def save(cid: str, request: Request, body: dict = Body(...)):
-        _u, r = need_own(request, cid)
+        _u, _r = need_own(request, cid)
         c = body.get('course')
         if not isinstance(c, dict):
             raise HTTPException(400, _tr('缺少课程内容'))
         c = {k: v for k, v in c.items() if k not in ('id', 'owner', 'version', 'origin', 'package')}
+        daq_own.ensure_all(c)
         raw = json.dumps(c, ensure_ascii=False)
         if len(raw) > 2_000_000:
             raise HTTPException(413, _tr('课程太大了（超过 2 MB）'))
         db.x('update authored_courses set data=?, updated=?, shared=coalesce(?, shared) where id=?',
              (raw, store.now(), (1 if body['shared'] else 0) if 'shared' in body else None, cid))
+        _drop_tasks(db.jl(_r['data'], {}) or {}, c)
         await run_baselines(cid, c)                    # 4.6.1 出题检查：改过的课在后台试运行（结果按内容缓存，没改的不重跑）
         return view(_row(cid))
 

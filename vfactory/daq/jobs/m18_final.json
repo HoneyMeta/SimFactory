@@ -1,0 +1,253 @@
+{
+ "id": "m18_final",
+ "name": "综合考核：接入烘干车间",
+ "desc": "排故、找点、接传感器、上传平台，一次做完。",
+ "level": 3,
+ "intro": "烘干车间的采集系统做了一半，前一个人就调走了。交给你的是这样一个网关：\n\n- 空压机、电表和温湿度的连接和点都建好了，可是有几个点**不正常**，看板上已经报了好几天。\n- 冷水机换过控制板，手上只有旧版手册；排风机刚装了无线传感器。这两台**还没有接**。\n- 上传平台的设置还是调试时留下的，数据没有到正式的平台，断网也会丢。\n\n前面学过的都会用到。顺序由你定，做完一部分就点一次“检查”。",
+ "devices": [
+  {
+   "id": "D1",
+   "type": "compressor",
+   "label": "烘干空压机",
+   "net": {
+    "ip": "192.168.70.11",
+    "port": 502,
+    "unit": 1
+   },
+   "init": {
+    "hours": 7012.6
+   }
+  },
+  {
+   "id": "D2",
+   "type": "power_meter",
+   "label": "烘干电表",
+   "net": {
+    "com": "COM1",
+    "unit": 2,
+    "baud": 9600,
+    "parity": "N",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D3",
+   "type": "climate",
+   "label": "烘干间温湿度",
+   "net": {
+    "com": "COM1",
+    "unit": 3,
+    "baud": 9600,
+    "parity": "N",
+    "stop": 1
+   }
+  },
+  {
+   "id": "D4",
+   "type": "chiller",
+   "label": "2 号冷水机",
+   "net": {
+    "ip": "192.168.70.13",
+    "port": 502,
+    "unit": 1
+   }
+  },
+  {
+   "id": "D5",
+   "type": "vib_sensor",
+   "label": "排风机传感器",
+   "net": {
+    "proto": "mqtt",
+    "ip": "192.168.70.20",
+    "port": 1883,
+    "topic": "plant1/dry/fan3/vibration",
+    "user": "gateway",
+    "password": "collect-07"
+   }
+  }
+ ],
+ "points": [
+  {
+   "key": "dry_pressure",
+   "name": "dry_pressure",
+   "dev": "D1",
+   "reg": "p",
+   "label": "排气压力",
+   "unit": "MPa",
+   "period_ms": 1000
+  },
+  {
+   "key": "dry_hours",
+   "name": "dry_hours",
+   "dev": "D1",
+   "reg": "hours",
+   "label": "累计运行时间",
+   "unit": "h",
+   "period_ms": 5000
+  },
+  {
+   "key": "dry_kw",
+   "name": "dry_kw",
+   "dev": "D2",
+   "reg": "kw",
+   "label": "有功功率",
+   "unit": "kW",
+   "period_ms": 1000
+  },
+  {
+   "key": "dry_kwh",
+   "name": "dry_kwh",
+   "dev": "D2",
+   "reg": "kwh",
+   "label": "有功电能",
+   "unit": "kWh",
+   "period_ms": 5000
+  },
+  {
+   "key": "dry_temp",
+   "name": "dry_temp",
+   "dev": "D3",
+   "reg": "t",
+   "label": "温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "dry_hum",
+   "name": "dry_hum",
+   "dev": "D3",
+   "reg": "h",
+   "label": "湿度",
+   "unit": "%",
+   "period_ms": 2000
+  },
+  {
+   "key": "ch2_out",
+   "name": "ch2_out",
+   "dev": "D4",
+   "reg": "tout",
+   "label": "冷水出水温度",
+   "unit": "℃",
+   "period_ms": 1000
+  },
+  {
+   "key": "ch2_current",
+   "name": "ch2_current",
+   "dev": "D4",
+   "reg": "a",
+   "label": "压缩机电流",
+   "unit": "A",
+   "period_ms": 1000
+  },
+  {
+   "key": "fan3_temp",
+   "name": "fan3_temp",
+   "dev": "D5",
+   "reg": "t",
+   "label": "轴承温度",
+   "unit": "℃",
+   "period_ms": 2000
+  },
+  {
+   "key": "fan3_vib",
+   "name": "fan3_vib",
+   "dev": "D5",
+   "reg": "rms",
+   "label": "振动有效值",
+   "unit": "mm/s",
+   "period_ms": 2000
+  }
+ ],
+ "hints": [
+  "先看连接，再看数：不在线的先查现场，在线但是数不对的查点的设置。",
+  "旧手册上的地址都差同样的几格。找到一个，其他的也就找到了。",
+  "平台的登录参数和主题写在右边的“平台”里，一项一项对。"
+ ],
+ "run_s": 90,
+ "start": {
+  "points": {
+   "dry_hours": {
+    "addr": 11,
+    "dtype": "uint16"
+   },
+   "dry_temp": {
+    "scale": 1
+   }
+  },
+  "drop": {
+   "conns": [
+    "D4",
+    "D5"
+   ]
+  },
+  "up": {
+   "client": "gw-test",
+   "topic": "v1/gw-test/telemetry",
+   "ts": "s",
+   "qos": 0,
+   "cache": 100
+  }
+ },
+ "broken": [
+  "dry_hours",
+  "dry_kw",
+  "dry_kwh",
+  "dry_temp"
+ ],
+ "found": {
+  "D2": {
+   "baud": 19200
+  }
+ },
+ "fix": {
+  "site": {
+   "D2": {
+    "baud": 9600
+   }
+  }
+ },
+ "platform": {
+  "label": "工厂数据平台",
+  "net": {
+   "ip": "10.20.0.40",
+   "port": 1883,
+   "client": "gw-dry-01",
+   "user": "dry-shop",
+   "password": "Dr-5530",
+   "topic": "v1/gw-dry-01/telemetry"
+  },
+  "every_s": 5,
+  "hold_h": 4
+ },
+ "script": [
+  [
+   20,
+   "D4",
+   "stop"
+  ],
+  [
+   33,
+   "wan",
+   "off"
+  ],
+  [
+   40,
+   "D4",
+   "start"
+  ],
+  [
+   63,
+   "wan",
+   "on"
+  ]
+ ],
+ "weights": {
+  "fix": 20,
+  "value": 25,
+  "link": 10,
+  "up": 20,
+  "gap": 10,
+  "hold": 5,
+  "clean": 10
+ }
+}

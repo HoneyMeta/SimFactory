@@ -10,7 +10,7 @@ const gatewayOf = (b: any) => (b?.params?.cell?.components || []).find((c: any) 
 /** Control cells of the factory with an acquisition gateway. */
 export const daqCells = computed(() => cellBlocks.value.filter(gatewayOf));
 
-export const dq = reactive<any>({ pid: '', bid: '', data: null, work: { conns: [], points: [] }, st: null, frames: [], err: '', saving: false, dirty: false,
+export const dq = reactive<any>({ pid: '', bid: '', data: null, work: { conns: [], points: [] }, st: null, frames: [], plat: null, err: '', saving: false, dirty: false,
   check: null, checking: false, stale: {} as Record<string, boolean>, sel: '', dev: '' });
 export const readOnly = computed(() => !canEdit() || String(dq.pid).startsWith('sb-review-'));
 const base = () => P(dq.pid) + `/cells/${encodeURIComponent(dq.bid)}/daq`;
@@ -18,11 +18,14 @@ const copy = (x: any) => JSON.parse(JSON.stringify(x));
 
 // ---------------- loading and polling ----------------
 let users = 0, timer: any = null, rev: any = null, seq = 0, edits = 0;
+const seen = () => ({ since: seq, rows: dq.plat?.n || 0 });
 function takeState(s: any) {
   dq.st = s;
   if (s.seq < seq) dq.frames = [];                       // the gateway was restarted
   if (s.frames?.length) dq.frames = [...dq.frames.filter((f: any) => f.n < s.frames[0].n), ...s.frames].slice(-160);
   seq = s.seq;
+  const x = s.plat, old = x && dq.plat && x.n >= dq.plat.n ? dq.plat.rows : [];        // what the platform has received, new messages only
+  dq.plat = x ? { ...x, rows: [...old.filter((r: any) => !x.rows.length || r.n < x.rows[0].n), ...x.rows].slice(-400) } : null;
 }
 export async function load() {
   if (!dq.bid || !dq.pid) return;
@@ -31,15 +34,15 @@ export async function load() {
     const d = await get(base(), true);
     dq.data = d; dq.err = '';
     if (at === edits) { dq.work = copy(d.work); rev = d.state.rev; }
-    seq = 0; dq.frames = [];
+    seq = 0; dq.frames = []; dq.plat = null;
     takeState(d.state);
-    if (!d.devices.some((x: any) => x.id === dq.dev)) dq.dev = d.devices[0]?.id || '';
+    if (!d.devices.some((x: any) => x.id === dq.dev) && !(d.platform && dq.dev === PLAT)) dq.dev = d.devices[0]?.id || '';
   } catch (e: any) { dq.err = e?.message || String(e); }
 }
 async function tick() {
   if (!document.hidden && dq.data && !dq.saving) {
     try {
-      const s = await get(base() + '/state?since=' + seq, true);
+      const k = seen(), s = await get(base() + `/state?since=${k.since}&rows=${k.rows}`, true);
       dq.err = '';
       takeState(s);
       // edited somewhere else (a teacher who took over, the other window, "start over"): take that configuration
@@ -49,7 +52,7 @@ async function tick() {
   if (users) timer = setTimeout(tick, 500);
 }
 export function attach(pid: string) {
-  if (dq.pid !== pid) { Object.assign(dq, { pid, bid: '', data: null, work: { conns: [], points: [] }, st: null, frames: [], check: null, sel: '', dev: '', err: '' }); rev = null; }
+  if (dq.pid !== pid) { Object.assign(dq, { pid, bid: '', data: null, work: { conns: [], points: [] }, st: null, frames: [], plat: null, check: null, sel: '', dev: '', err: '' }); rev = null; }
   if (!users++) timer = setTimeout(tick, 500);
   follow();
 }
@@ -77,7 +80,7 @@ async function save() {
   const at = edits;
   dq.saving = true;
   try {
-    const r = await put(base() + '/work', { ...copy(dq.work), since: seq });
+    const r = await put(base() + '/work', { ...copy(dq.work), ...seen() });
     rev = r.state.rev;
     if (at === edits) { dq.work = copy(r.work); dq.dirty = false; }
     const c = gatewayOf(blocksById.value[dq.bid]);        // keep the editor's copy in step: a later draft save must not undo it
@@ -143,13 +146,25 @@ export async function check() {
   } catch { /* already notified */ } finally { dq.checking = false; }
 }
 /** Read a range of registers to look at it (once a second); null: stop. */
-export async function look(x: any) { try { if (x) await settled(); takeState(await post(base() + '/look', { ...(x || {}), since: seq })); } catch { /* already notified */ } }
+export async function look(x: any) { try { if (x) await settled(); takeState(await post(base() + '/look', { ...(x || {}), ...seen() })); } catch { /* already notified */ } }
 /** Which station numbers answer on the serial port of a connection: [{unit, state: ok | mixed}]. */
 export async function scan(conn: string): Promise<any[]> { await settled(); return (await post(base() + '/scan', { conn })).found; }
 /** Work done at a device in a troubleshooting task (power, station number, …). It is part of what is handed in. */
 export const siteOf = (d: any, x: any) => dq.work.site?.[d.id]?.[x.key] ?? x.value ?? 0;
 export function setSite(d: any, x: any, v: number) { const s = (dq.work.site ||= {}); s[d.id] = { ...s[d.id], [x.key]: v }; touch(); }
-export async function operate(dev: string, op: string) { try { takeState(await post(base() + '/operate', { dev, op })); } catch { /* already notified */ } }
+export async function operate(dev: string, op: string) { try { takeState(await post(base() + '/operate', { dev, op, ...seen() })); } catch { /* already notified */ } }
+
+// ---------------- upload to a platform ----------------
+/** Stands for the platform where a connection or device id is expected. */
+export const UP = 'UP', PLAT = 'PLAT';
+/** Open the upload settings; the first time they start with what a new gateway comes with. */
+export function openUp() {
+  if (!dq.work.up && !readOnly.value) { dq.work.up = { host: '', port: 1883, client: '', user: '', password: '', topic: '', every_s: 10, qos: 0, ts: 's', cache: 0 }; touch({ id: UP }); }
+  dq.sel = dq.sel === UP ? '' : UP;
+  if (dq.sel) dq.dev = PLAT;
+}
+/** Cut or connect the line to the outside. */
+export async function wan(on: boolean) { try { takeState(await post(base() + '/wan', { on, ...seen() })); } catch { /* already notified */ } }
 
 /** The point whose settings are open, if its data has names (OPC UA, MQTT): a click in the address space or in a message fills it in. */
 export const target = computed(() => { const p = dq.work.points.find((x: any) => x.id === dq.sel); return p && !readOnly.value ? { p, proto: connOf(p.conn)?.proto } : null; });

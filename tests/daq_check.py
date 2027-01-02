@@ -7,17 +7,20 @@ import json
 import os
 import struct
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('VF_NO_PLUGINS', '1')
+TMP = os.environ['VF_HOME'] = tempfile.mkdtemp(prefix='daq_check_')      # own data folder
 sys.stdout.reconfigure(encoding='utf-8')
 
 from vfactory import courses, i18n  # noqa: E402
 from vfactory.control import catalog  # noqa: E402
 from vfactory.control.sim import CellSim  # noqa: E402
 from vfactory.courses import verify  # noqa: E402
-from vfactory.daq import api, codec as C, engine as E, field as F, sessions as N, tasks as T  # noqa: E402
+from vfactory.courses import coursepkg  # noqa: E402
+from vfactory.daq import api, codec as C, engine as E, field as F, own as O, sessions as N, tasks as T, upload as U  # noqa: E402
 from vfactory.teach import package, scenes, tasks as teach_tasks  # noqa: E402
 
 bad = []
@@ -346,12 +349,205 @@ raw = package.build({'student': {'username': 'x', 'name': 'x'}, 'kind': 'cell'},
 pkg = package.parse(raw) if hasattr(package, 'parse') else package.read(raw)
 ok('through an assignment package and back', package.artifact(pkg, t) == T.work(cell))
 
+# ---------------------------------------------------------------- upload to a platform
+u_ = U.clean({'host': ' 10.20.0.15 ', 'port': '99999', 'qos': '1', 'ts': 'h', 'cache': 1e9, 'every_s': 0, 'junk': 1})
+ok('upload settings from outside are put in order', u_ == {'host': '10.20.0.15', 'port': 65535, 'client': '', 'user': '', 'password': '', 'topic': '', 'every_s': 1, 'qos': 1, 'ts': 'none', 'cache': 10000}, u_)
+ok('no settings: nothing in the configuration', U.clean({}) is None and U.clean(None) is None and 'up' not in E.clean({'up': {}}))
+for tid in ('m01_compressor', 'm16_platform', 'm17_outage', 'm18_final'):
+    t_ = T.load(tid)
+    ok(f'{tid}: the rules add up to 100', sum(r_['weight'] for r_ in T.rules(t_)) == 100, T.rules(t_))
+
+
+def upload(tid, script=(), secs=60, step=None, **ch):
+    """The right configuration with changes in the upload; script: [(t, line on or off)]."""
+    t_ = T.load(tid)
+    w_ = T.full_work(T.get_scene('daq_' + tid))['daq']
+    w_['up'].update(ch)
+    g_ = E.Gateway(F.Field(t_['devices'], task=t_), w_)
+    for i_ in range(int(secs / .05)):
+        for at_, on_ in script:
+            if abs(i_ * .05 - at_) < 1e-6:
+                g_.field.wan = on_
+        g_.field.step(.05)
+        g_.step(.05)
+        if step:
+            step(g_)
+    return g_
+
+
+g = upload('m16_platform', secs=31)
+pl_ = g.field.plat
+ok('one message every 5 s with all points under their names', pl_.n == 7 and set(pl_.rows[-1]['v']) == {'ac1_pressure', 'ac1_temp', 'ac1_run', 'acs_kw', 'acs_kwh'}, (pl_.n, pl_.rows[-1]))
+ok('filed under the time it was sampled', all(abs(r_['t'] - r_['at']) < .06 for r_ in pl_.rows))
+ok('and the state for the page', g.view()['up'] == {'state': 'online', 'err': '', 'sent': 7, 'kept': 0, 'dropped': 0}, g.view()['up'])
+g = upload('m16_platform', secs=5.5)
+pay = [json.loads(f['body']) for f in g.frames if f['conn'] == 'UP' and f.get('op') == 'PUBLISH']
+ok('the messages are in the list: milliseconds, 13 digits', len(pay) == 2 and all(len(str(m_['ts'])) == 13 for m_ in pay), pay[-1:])
+rows = [f for f in g.frames if f['conn'] == 'UP']
+ok('login first, with the client ID', [f['op'] for f in rows[:3]] == ['CONNECT', 'CONNACK', 'PUBLISH'] and rows[0]['sum'] == 'gw-air-01', rows[:2])
+for ch, code in (({'host': '10.20.0.16'}, 'unreachable'), ({'port': 8883}, 'refused'), ({'client': 'gw'}, 'up_client'), ({'user': 'x'}, 'mq_login'), ({'password': 'up-4417'}, 'mq_login')):
+    g = upload('m16_platform', secs=12, **ch)
+    ok(f'login refused: {code}', g.up.state == 'offline' and g.up.err['code'] == code and g.field.plat.n == 0 and g.view()['up']['err'], (g.up.state, g.up.err))
+g = upload('m16_platform', secs=21, topic='v1/gw-air-01/Telemetry')
+ok('wrong topic: online, sent, and nobody reads it', g.up.state == 'online' and g.up.sent == 5 and g.field.plat.n == 0 and g.field.plat.other == 5)
+g = upload('m16_platform', secs=21, ts='s')
+ok('seconds instead of milliseconds: January 1970', all(1.7e6 < g.field.epoch + r_['t'] < 1.9e6 for r_ in g.field.plat.rows))
+cut = [(18, False), (48, True)]
+g = upload('m17_outage', cut, 75)
+r_ = [x_ for x_ in g.field.plat.rows]
+ok('outage: noticed after 8 s, everything sent later, oldest first, with its own time', [round(x_['t']) for x_ in r_] == list(range(0, 76, 5)) and [round(x_['t']) for x_ in r_ if x_['late']] == [20, 25, 30, 35, 40, 45, 50], [(round(x_['t']), round(x_['at']), x_['late']) for x_ in r_])
+ok('kept messages go out one after the other, not at once', max(x_['at'] for x_ in r_ if x_['late']) - min(x_['at'] for x_ in r_ if x_['late']) > .5)
+seen_ = []
+upload('m17_outage', cut, 47, step=lambda g_: seen_.append((g_.up.state, len(g_.up.kept), len(g_.up.wait))))
+ok('during the outage: first still "online" with unconfirmed messages, then offline and a growing cache', seen_[int(24 / .05)][0] == 'online' and seen_[int(26 / .05) - 5][2] == 2 and seen_[-1][0] == 'offline' and seen_[-1][1] == 6, (seen_[int(24 / .05)], seen_[-1]))
+g = upload('m17_outage', cut, 75, qos=0)
+ok('QoS 0: the messages of the first seconds are gone', [round(x_['t']) for x_ in g.field.plat.rows] == [0, 5, 10, 15, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75] and g.up.lost == 2)
+g = upload('m17_outage', cut, 75, cache=3)
+ok('small cache: only the newest are left', [round(x_['t']) for x_ in g.field.plat.rows if x_['late']] == [40, 45, 50] and g.up.dropped == 4, ([round(x_['t']) for x_ in g.field.plat.rows], g.up.dropped))
+g = upload('m17_outage', cut, 75, ts='none')
+ok('no time stamp: everything lands at the moment the network came back', sum(48 < x_['t'] < 54 for x_ in g.field.plat.rows) == 7 and not any(16 < x_['t'] < 48 for x_ in g.field.plat.rows))
+g = upload('m17_outage', [(18, False), (22, True)], 40, qos=1)
+ok('a cut of a few seconds is not even noticed with QoS 1', [round(x_['t']) for x_ in g.field.plat.rows] == list(range(0, 41, 5)) and g.up.state == 'online' and not any(f.get('code') == 'up_lost' for f in g.frames))
+w_ = copy.deepcopy(g.work)
+w_['up']['cache'] = 50
+k_ = g.up.sent
+g.load(w_)
+ok('changing the cache does not break the connection', g.up.state == 'online' and g.up.sent == k_)
+w_['up']['password'] = 'x'
+g.load(w_)
+g.field.step(.05)
+g.step(.05)
+ok('changing the login does', g.up.state == 'offline' and g.up.err['code'] == 'mq_login')
+del w_['up']
+g.load(w_)
+ok('upload removed: nothing left of it', g.view()['up'] is None)
+
+
+def graded(tid, **ch):
+    sc_ = T.get_scene('daq_' + tid)
+    w_ = T.full_work(sc_)
+    w_['daq']['up'].update(ch)
+    with i18n.use('zh-CN'):
+        return T.score(sc_, w_)
+
+
+by = lambda r_: {d_['key']: d_ for d_ in r_['details']}  # noqa: E731
+r = graded('m16_platform', topic='v1/x/telemetry')
+ok('grading: wrong topic: the login counts, the data does not', r['score'] == 18 and '主题' in by(r)['up']['desc'], r['details'])
+r = graded('m16_platform', ts='s')
+ok('grading: says when the platform thinks it is', '1970-01-21' in by(r)['up']['desc'] and r['score'] == 18, r['details'])
+r = graded('m16_platform', every_s=20)
+ok('grading: too slow', '上传太慢' in by(r)['up']['desc'], r['details'])
+for ch, got, word in (({'qos': 0}, 4, '没有人确认'), ({'cache': 0}, 0, '缓存'), ({'ts': 'none'}, 0, '没有带时间'), ({'every_s': 10}, 2, '上传太慢')):
+    r = graded('m17_outage', **ch)
+    ok(f'grading an outage with {ch}: {got} of 6', by(r)['gap']['value'] == got and word in by(r)['gap']['desc'], r['details'])
+r = graded('m17_outage', every_s=2, cache=10000)
+ok('grading: every 2 s the largest cache is too small for 8 hours', r['score'] == 80 and '5.56' in by(r)['hold']['desc'], r['details'])
+r = graded('m17_outage', every_s=4, cache=7200)
+ok('grading: other settings that work are right as well', r['score'] == 100, r['details'])
+r = T.score(T.get_scene('daq_m17_outage'), {'daq': T.start_work(T.load('m17_outage'))})
+ok('the settings found at the start: 0', r['score'] == 0, r['details'])
+t_ = T.load('m18_final')
+w_ = T.start_work(t_)
+ok('final exercise: starts with three of five devices, six of ten points and the test upload', len(w_['conns']) == 3 and len(w_['points']) == 6 and w_['up']['client'] == 'gw-test' and T.added(t_) == ['ch2_out', 'ch2_current', 'fan3_temp', 'fan3_vib'], (len(w_['conns']), T.added(t_)))
+with i18n.use('zh-CN'):
+    r = T.score(T.get_scene('daq_m18_final'), {'daq': w_})
+ok('final exercise: symptoms for the given points, help for the new ones, 0 points', r['score'] == 0 and '还没有这个点' in next(p['why'] for p in r['points'] if p['name'] == 'ch2_out') and '对不上' in next(p['why'] for p in r['points'] if p['name'] == 'dry_hours'), r['points'])
+f_ = T.full_work(T.get_scene('daq_m18_final'))['daq']
+r = T.score(T.get_scene('daq_m18_final'), {'daq': {**w_, 'up': f_['up']}})
+ok('final exercise: only the upload repaired: login, cache and the points that are right', by(r)['link']['ok'] and by(r)['hold']['ok'] and by(r)['up']['value'] == 2 and not by(r)['clean']['ok'], r['details'])
+
+# ---------------------------------------------------------------- tasks made by teachers
+os.makedirs(courses.authored_dir(), exist_ok=True)
+os.makedirs(courses.installed_dir(), exist_ok=True)
+lib = O.library()
+sig = {t['type']: t['signals'] for t in lib['types']}
+ok('library: every device type, something to collect from each, and a start for every ready-made task', len(lib['types']) == 13 and all(sig.values()) and len(lib['samples']) == 18 and all(x['points'] for x in lib['samples'].values()))
+with i18n.use('en'):
+    ok('library in English', not any('一' <= c <= '龥' for c in json.dumps({**O.library(), 'samples': 0}, ensure_ascii=False)))
+
+
+def dev(i, typ, **net):
+    return {'id': f'D{i}', 'type': typ, 'label': f'{typ} {i}', 'net': net}
+
+
+def pts(devs, ms=1000):
+    return [{'dev': d['id'], 'reg': s['reg'], **({'bit': s['bit']} if 'bit' in s else {}), 'name': f"{d['id']}_{s['name']}", 'period_ms': ms} for d in devs for s in sig[d['type']]]
+
+
+odd = []
+k_ = 0
+for typ in sig:                                            # every fault that is offered: the reference gets full marks, the start nothing
+    fam = O.family(F.device_type(typ))
+    for net in ([{'com': 'COM2', 'unit': 7, 'baud': 19200}, {}] if fam == 'modbus' else [{'user': 'a', 'password': 'b'}]):
+        d_ = [dev(1, typ, **net)]
+        base = {'devices': d_, 'points': pts(d_)}
+        t_, why = O.build(base, 'x')
+        k_ += 1
+        if not t_:
+            odd.append((typ, net, why))
+        for f_ in [{'kind': k, 'dev': 'D1'} for k in O.faults_for(F.device_type(typ), 'com' in net, bool(net.get('user')))] + ([] if 'com' in net else [
+                {'kind': k, 'point': p['name']} for p, s in {tuple(O.faults_for(F.device_type(typ), False, False, s)): (p, s) for p, s in zip(base['points'], sig[typ])}.values()
+                for k in O.faults_for(F.device_type(typ), False, False, s)]):       # one point of each sort
+            with i18n.use('zh-CN'):
+                t_, why = O.build({**base, 'begin': 'given', 'faults': [f_]}, 'x')
+            k_ += 1
+            if not t_ and not (f_['kind'] == 'addr' and '看不出影响' in why[0]) or t_ and 'point' in f_ and len(t_['broken']) != 1:
+                odd.append((typ, f_, why, t_ and t_['broken']))
+ok(f'every fault at every device and point works ({k_} tasks)', not odd and k_ > 100, odd[:4])
+devs = [dev(1, 'compressor', ip='192.168.1.5', unit=2), dev(2, 'climate', com='COM1', unit=4), dev(3, 'filler', ip='192.168.1.6', user='u', password='p'), dev(4, 'vib_sensor', ip='192.168.1.7', topic='a/b')]
+FL = [{'kind': 'power', 'dev': 'D1'}, {'kind': 'baud', 'dev': 'D2'}, {'kind': 'login', 'dev': 'D3'}, {'kind': 'battery', 'dev': 'D4'}]
+D_ = {'devices': devs, 'points': pts(devs), 'begin': 'given', 'faults': FL, 'upload': {'every_s': 2, 'hold_h': 4}}
+t_, why = O.build(D_, 'Everything')
+sc_ = {'daq_task': t_, 'scoring': {'rules': T.rules(t_)}} if t_ else {}
+r = T.score(sc_, T.full_work(sc_))
+ok('four kinds of devices, four faults and an upload: reference 100, start 0, weights 100', r['score'] == 100 and T.score(sc_, {'daq': T.start_work(t_)})['score'] == 0 and sum(x['weight'] for x in sc_['scoring']['rules']) == 100, (why, r['details']))
+w_ = T.full_work(sc_)['daq']
+del w_['site']['D2']
+ok('one fault left: only its points are missing', [p['name'] for p in T.score(sc_, {'daq': w_})['points'] if not p['ok']] == ['D2_t', 'D2_h'])
+
+
+def says(word, **ch):
+    with i18n.use('zh-CN'):
+        t_, why = O.build({**{k: copy.deepcopy(D_[k]) for k in D_}, **ch}, 'x')
+    return t_ is None and any(word in x for x in why)
+
+
+ok('what is missing or wrong is said', says('还没有设备', devices=[], points=[]) and says('还没有要采的点', points=D_['points'][:3]) and says('IP 地址不对', devices=[dev(1, 'climate', ip='1.2.3')], points=[], faults=[])
+   and says('地址一样', devices=[dev(1, 'climate', ip='1.2.3.4'), dev(2, 'climate', ip='1.2.3.4')]) and says('波特率要一样', devices=[dev(1, 'climate', com='COM1', baud=9600), dev(2, 'climate', com='COM1', unit=2, baud=19200)])
+   and says('点名重复', points=D_['points'] + [{**D_['points'][0], 'reg': 't'}]) and says('点名只能用', points=[{**D_['points'][0], 'name': 'a b'}]) and says('没有事可做', faults=[], upload=None)
+   and says('装不下', upload={'every_s': 1, 'hold_h': 24}) and says('还没有选好', faults=[{'kind': 'scale', 'point': 'nothing'}]) and says('只能有一处填错', faults=[{'kind': k, 'point': 'D1_p'} for k in ('scale', 'addr')]))
+ok('rubbish from outside does no harm', all(O.build(x)[0] is None for x in (None, 5, [], {'devices': 1}, {'devices': [{'type': '../x'}, 3], 'points': [None, {'dev': []}], 'faults': [[]], 'upload': 3})) and O.path_of('u_../../x') == '' and T.load('u_../../x') is None)
+c_ = O.clean({'devices': [{**dev(1, 'climate', ip='1.2.3.4', port='99999999', evil='<b>'), 'init': {'t': 9}}], 'points': [{'dev': 'D1', 'reg': 't', 'name': 'a', 'period_ms': 1}] * 90, 'extra': 1})
+ok('a definition is cut down to known keys and sensible numbers', c_['devices'][0] == {'id': 'D1', 'type': 'climate', 'label': 'climate 1', 'net': {'ip': '1.2.3.4', 'port': 65535, 'unit': 1}} and len(c_['points']) == 60 and c_['points'][0]['period_ms'] == 200 and 'extra' not in c_, c_['devices'])
+les = {'id': 'l1', 'title': '四种设备', 'kind': 'cell', 'brief_md': '早上看板上没有数。', 'hints': [], 'rules': [], 'daq': D_, 'scene': 'daq_u_ffffffffffffffff'}
+course = {'id': 'tc-own1', 'name': '自己出的题', 'version': 1, 'chapters': [{'id': 'c1', 'title': '一', 'lessons': [les]}]}
+with open(os.path.join(courses.authored_dir(), 'tc-own1.json'), 'w', encoding='utf-8') as f_:
+    json.dump(course, f_, ensure_ascii=False)
+l_ = courses.get_course('tc-own1')['chapters'][0]['lessons'][0]
+ok('the lesson of a published course points to its own task', l_['scene'].startswith('daq_u_') and l_['scene'] != les['scene'] and courses.bench_of(l_) == 'daq' and scenes.is_daq(scenes.load_scene(l_['scene'])), l_['scene'])
+os.remove(O.path_of(l_['scene'][4:]))
+ok('a task file that is gone is made again', courses.peek_lesson('tc-own1', 'l1')[1]['scene'] == l_['scene'] and os.path.isfile(O.path_of(l_['scene'][4:])))
+with i18n.use('zh-CN'):
+    s_ = scenes.overlay_scene(scenes.load_scene(l_['scene']), l_)
+with i18n.use('en'):
+    e_ = scenes.load_scene(l_['scene'])
+ok('task text: the words of the teacher, the devices and the upload; English for English readers', all(x in s_['task_md'] for x in ('四种设备', '早上看板上没有数', 'D2_h', 'COM1', '断开 4 小时')) and 'Bearing temperature' in e_['task_md'] and 'Data platform' == e_['daq_task']['platform']['label'], e_['task_md'][:300])
+b = verify._baseline(l_)
+ok('trial run of the lesson: 0 and 100', b['start']['pct'] == 0 and b['ref']['pct'] == 100, b)
+pk_ = coursepkg.public_info()
+coursepkg.pinned_keys = lambda: {pk_['key_id']: pk_['public_key']}
+coursepkg.install(coursepkg.build({**course, 'id': 'tc-own2'}, {}), coursepkg.pinned_keys())
+os.remove(O.path_of(l_['scene'][4:]))
+i_ = courses.get_lesson('tc-own2', 'l1')[1]
+ok('a course package brings the task along', i_ and i_['scene'] == l_['scene'] and scenes.load_scene(i_['scene']) is not None, courses.package_error or i_ and i_['scene'])
+
 # ---------------------------------------------------------------- the course
 C_ = courses.get_course('data_acquisition')
 LS = [l for _ch, l in courses.lessons(C_)]
-ok('the course is built in: 6 chapters, 15 labs, 7 quizzes', len(C_['chapters']) == 6 and sum(courses.bench_of(l) == 'daq' for l in LS) == 15 and sum(l['kind'] == 'quiz' for l in LS) == 7)
+ok('the course is built in: 7 chapters, 18 labs, 8 quizzes', len(C_["chapters"]) == 7 and sum(courses.bench_of(l) == "daq" for l in LS) == 18 and sum(l['kind'] == "quiz" for l in LS) == 8)
 rows = verify.verify(['data_acquisition'], quiet=True)
-ok('every lesson: untouched 0, reference full marks', len(rows) == 22 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
+ok('every lesson: untouched 0, reference full marks', len(rows) == 26 and all(r['ok'] and r['start'] == 0 for r in rows), [(r['lesson'], r['start'], r['ref']) for r in rows if not r['ok']])
 ok('course card: data acquisition and quiz', courses.course_card(C_)['kinds'] == ['daq', 'quiz'])
 b = verify._baseline(next(l for l in LS if l['id'] == 'd03'))
 ok('trial run in the course editor: 0 and 100', b['start']['pct'] == 0 and b['ref']['pct'] == 100 and b['ref_source'] == 'daq', b)

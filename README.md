@@ -29,9 +29,10 @@
 
 > [!TIP]
 > **New in 7.2:** data acquisition training. Students read device manuals, set up Modbus, OPC UA and MQTT connections and a
-> point list in a virtual gateway, find the registers of devices nobody has described, track down faults, see every message
-> on the wire, and are graded automatically ([details](docs/data-acquisition.md)). 7.1 brought a new look for every page, ladder programs as block files for the
-> Siemens programming software, and a course on wiring motor control circuits.
+> point list in a virtual gateway, find the registers of devices nobody has described, track down faults, send the data to a
+> platform without losing any in an outage, and are graded automatically; teachers make their own acquisition tasks in the
+> course editor ([details](docs/data-acquisition.md)). 7.1 brought a new look for every page, ladder programs as block files
+> for the Siemens programming software, and a course on wiring motor control circuits.
 > On Windows you can also run the [portable zip](#windows-portable-no-installation) without installing anything. See the
 > [changelog](CHANGELOG.md).
 
@@ -152,6 +153,8 @@ Demo plant: a fictional ductile-iron foundry with machining.
 | OPC UA: browse the address space of a machine and click the variable for a point | MQTT: topics and messages on the server; a click on a value fills in topic and field |
 | ![Register viewer: a range of registers as hexadecimal, bits and numbers, changed ones marked](docs/images/daq-registers.webp) | ![Hot water station, mixing tank and chiller in 3D](docs/images/daq-devices.webp) |
 | No register map: remember the values, operate the device and see which registers follow | Hot water station, mixing tank on load cells and chiller of the fifth chapter |
+| ![Troubleshooting a serial bus: station scan and work on site](docs/images/daq-faults.webp) | ![Data on the platform with a gap from an outage](docs/images/daq-platform.webp) |
+| Troubleshooting: two instruments answer under one station number, and nobody under the other | Upload: what has arrived at the platform; the line was cut, and the messages of that time are missing |
 
 ## 🧩 Features
 
@@ -216,10 +219,13 @@ Demo plant: a fictional ductile-iron foundry with machining.
 ### Teaching
 
 - Built-in courses: Factory and Equipment Basics, Sensors and Actuators, Production Operations Basics, PLC Control
-  Basics (15 lessons), Motor Control Circuits (11 wiring lessons, 4 quizzes), Industrial Data Acquisition (15 labs, 7
+  Basics (15 lessons), Motor Control Circuits (11 wiring lessons, 4 quizzes), Industrial Data Acquisition (18 labs, 8
   quizzes), Production Line Simulation and Optimization (machining), Foundry Operations, MES Basics.
 - Data acquisition labs: a virtual gateway and thirteen field devices; Modbus TCP and RTU with every message taken
-  apart byte by byte, OPC UA with a browsable address space, MQTT with topics and JSON messages, a register viewer for devices without a register map, and troubleshooting of buses, wrong values and MQTT. Details in [docs/data-acquisition.md](docs/data-acquisition.md).
+  apart byte by byte, OPC UA with a browsable address space, MQTT with topics and JSON messages, a register
+  viewer for devices without a register map, troubleshooting of buses, wrong values and MQTT, and the upload to a platform
+  with outages. Teachers put together tasks of their own from the devices, points and faults they choose. Details in
+  [docs/data-acquisition.md](docs/data-acquisition.md).
 - Lesson types: PLC exercise, circuit wiring, data acquisition, production-line task graded by KPI, budget and limit rules, fault
   diagnosis, quiz, "point at the device" and MES tasks; teachers build their own courses in a course editor.
 - Classes, roster import, assignments, one sandbox per student (sleeps when idle), automatic grading with anti-cheat

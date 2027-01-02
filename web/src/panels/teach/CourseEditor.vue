@@ -140,8 +140,12 @@
             <el-tab-pane v-if="curL.kind === 'cell'" :label="$t('courseEditor.scenarioGrading')" name="spec">
               <el-form label-width="96px" size="small">
                 <el-form-item :label="benchOf(curL) === 'daq' ? $t('courseEditor.daqTask') : benchOf(curL) ? $t('courseEditor.wiringTask') : $t('courseEditor.labScenario')">
-                  <el-select v-model="curL.scene" filterable style="width: 100%" data-k="ce-scene" @change="onScene">
-                    <el-option v-for="s in sceneList" :key="s.id" :value="s.id" :label="s.bench ? s.name : `${s.id} ${s.name}`" /></el-select></el-form-item>
+                  <el-radio-group v-if="benchOf(curL) === 'daq'" :model-value="curL.daq ? 'own' : 'ready'" class="ownpick" @change="(v: any) => setOwn(v === 'own')">
+                    <el-radio value="ready" data-k="ce-daq-ready">{{ $t('courseEditor.daqReady') }}</el-radio><el-radio value="own" data-k="ce-daq-own">{{ $t('courseEditor.daqOwn') }}</el-radio>
+                  </el-radio-group>
+                  <el-select v-if="!curL.daq" v-model="curL.scene" filterable style="width: 100%" data-k="ce-scene" @change="onScene">
+                    <el-option v-for="s in sceneList" :key="s.id" :value="s.id" :label="s.bench ? s.name : `${s.id} ${s.name}`" /></el-select>
+                  <OwnTask v-else :key="curL._k" :task="curL.daq" :title="curL.title" @rules="(r: any[]) => (ownRules = r)" /></el-form-item>
                 <el-form-item v-if="!benchOf(curL)" :label="$t('courseEditor.lockModel')"><el-switch :model-value="curL.lock_model !== false" :active-text="$t('courseEditor.studentsCanOnlyWriteCode')" @change="(v: any) => (curL.lock_model = v ? undefined : false)" /></el-form-item>
                 <el-form-item v-if="scene" :label="$t('courseEditor.criterion')">
                   <div class="rubric">
@@ -286,6 +290,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { del, get, post, put, session } from '../../api';
 import { KIND_ICON } from './courses';
+import OwnTask from '../daq/OwnTask.vue';
 import './panel.css';
 
 const props = defineProps<{ id: string }>();
@@ -317,7 +322,25 @@ const key = () => 'k' + kseq++;
 const curCh = computed(() => (sel.value.t !== 'course' ? c.chapters[sel.value.ci!] : null));
 const curL = computed<any>(() => (sel.value.t === 'l' ? c.chapters[sel.value.ci!]?.lessons[sel.value.li!] : null));
 watch(() => sel.value.t === 'l' && curL.value?._k, () => { if (!['base', 'spec', 'plant', 'rules'].includes(ltab.value) || sel.value.t === 'l') ltab.value = 'base'; loadCustom(); });
-const scene = computed(() => meta.scenes.find((s: any) => s.id === curL.value?.scene));
+const ownRules = ref<any[]>([]);                                        // grading of the acquisition task that is being made (OwnTask.vue)
+const scene = computed(() => (curL.value?.daq ? (ownRules.value.length ? { bench: 'daq', rules: ownRules.value } : null) : meta.scenes.find((s: any) => s.id === curL.value?.scene)));
+/** Acquisition lesson: a ready-made task, or one of the teacher's own that starts as a copy of the task chosen before. */
+const kept = new Map<string, any>();
+async function setOwn(on: boolean) {
+  const l = curL.value;
+  const old = kept.get(l._k) || {};
+  if (on) {
+    const d = old.daq || (await get('/api/teach/authoring/daq/library')).samples[l.scene] || { devices: [], points: [], begin: 'empty', faults: [], upload: null };
+    kept.set(l._k, { scene: l.scene });
+    ownRules.value = [];
+    Object.assign(l, { daq: d, scene: 'daq_u_none' });
+  } else {
+    kept.set(l._k, { daq: l.daq });
+    delete l.daq;
+    l.scene = old.scene || sceneList.value[0]?.id;
+  }
+  l.rubric = undefined;
+}
 /** Lessons without a PLC program, of the same kind (cell) as a PLC lab: 'wiring' (a circuit scene with a wiring task), 'daq' (data acquisition). */
 const benchOf = (l: any): string => (l?.kind !== 'cell' ? '' : /^circuit_.+__/.test(l.scene || '') ? 'wiring' : /^daq_/.test(l.scene || '') ? 'daq' : '');
 const sceneList = computed(() => meta.scenes.filter((s: any) => (s.bench || '') === benchOf(curL.value)));
@@ -677,6 +700,7 @@ defineExpose({ save, c });
 .cv.up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px dashed var(--el-border-color); color: var(--el-text-color-secondary); font-size: 12px; background: transparent; }
 .cv.up input { display: none; }
 .hints, .ptab, .xt, .rubric { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.ownpick { width: 100%; margin-bottom: 6px; }
 .rb { display: flex; justify-content: space-between; align-items: center; min-width: 320px; max-width: 560px; }
 .xt-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12.5px; }
 .rl { margin-bottom: 10px; padding: 10px 12px; }

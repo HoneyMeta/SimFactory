@@ -1,5 +1,32 @@
 # Changelog
 
+## 7.2.4 (2027-01-02)
+
+The last part of the data acquisition training: getting the collected data to a platform without gaps. And teachers can make
+acquisition tasks of their own.
+
+### New
+
+- **Upload to a platform.** The gateway sends the points as JSON messages to a platform on the other side of the factory's
+  line to the outside: server, client ID, login, topic, interval, QoS, time stamp and the size of the cache are set by the
+  student. *Platform* at the bottom of the window shows what has arrived there, as values with their times and as curves.
+- **Store and forward.** The line can be cut and connected again. Whether the curves have a gap afterwards depends on the
+  cache, on QoS and on the time stamp in the messages. Grading cuts the line as well and counts what is missing.
+- **Chapter "Upload and final exercise"** in the course "Industrial Data Acquisition": connecting to a platform, an outage of
+  eight hours, a quiz, and a final exercise with five devices, a half-finished configuration, faults and an upload. The
+  course is complete now: seven chapters with eighteen labs and eight quizzes.
+- **Teachers make their own acquisition tasks** in the course editor: choose devices, addresses and the points to collect,
+  start empty or with a finished configuration that has faults in it (power, station number, baud rate, communication
+  module, battery, addresses, password, register settings), with or without an upload. The editor says what is missing, the
+  trial run grades the start and the reference, and the task text, the grading and the check are made by the system. Such
+  lessons travel in course packages.
+
+### Changed
+
+- The course has four more lessons, so the demo class now has 64.
+- Tests: `tests/daq_upload_ui.js`, `tests/daq_own_ui.js`; `tests/daq_check.py` covers the platform, outages and the tasks
+  made by teachers.
+
 ## 7.2.3 (2027-01-01)
 
 Troubleshooting in the data acquisition training: a system that used to work, and the faults that stop it. And device access
